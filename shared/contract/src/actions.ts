@@ -12,10 +12,7 @@
  * ## Auth
  *
  * The session token travels in `Authorization: Bearer <token>`, never as an
- * argument. The Apps Script version had to pass it positionally — first for
- * most actions, last for the older admin ones, and inside the payload for
- * createBill — because Apps Script's doPost had no access to request headers.
- * Workers do, so that inconsistency is gone.
+ * argument.
  */
 
 import type { MemberDeletion, AppData, Bank, BankAdminRow, BankInput, BankUpdate, BillAction, BillActionResult, BillDetail, BillMailRound, CreateBillInput, CreateBillResult, DashboardData, LogFilter, LogsResult, MailSettings, MailSettingsInput, MailTestResult, ImportMembersResult, Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok, PasswordResetRound, AdminPost, MyApprovals, MyApprovalsQuery, PasswordChanged, PendingCounts, PendingPayment, PostCategory, BillDraftData, Me, PostDraftData, PostInput, PostListResult, PublicPostDetail, ServerBillDraft, ServerPostDraft, Session, Settings, UnpaidDebtSummaryRow, UnsettledShare, UpdateBillInput, AttachmentFile, BillAttachment, BillTag, UploadAttachmentInput } from './types.js';
@@ -83,6 +80,7 @@ export const ACTIONS = {
   removeMyAvatar:       { method: 'DELETE', path: '/me/avatar',          args: [],                                  auth: 'session' },
   confirmMyPayment:     { method: 'POST',  path: '/bills/:billId/confirm-payment', args: ['billId'],                auth: 'session' },
   getMyCreatedBills:    { method: 'GET',   path: '/me/bills',            args: [],                                  auth: 'session' },
+  resolvePublicLink:    { method: 'GET',   path: '/links/:table/:ref',   args: ['table', 'ref'],                    auth: 'session' },
 
   // --- Session: approvals the caller is entitled to (bill owner, checked in-handler) ---
   getPendingCounts:     { method: 'GET',   path: '/approvals/counts',    args: [],                                  auth: 'session' },
@@ -344,15 +342,15 @@ export interface ApiSignatures {
   /** Returns the section as saved (validated and normalised). */
 
   listAllPosts: [[], AdminPost[]];
-  getPostForEdit: [[postId: number], AdminPost];
-  createPost: [[data: PostInput], { id: number; slug: string }];
-  updatePost: [[postId: number, data: PostInput], { id: number; slug: string }];
+  getPostForEdit: [[postId: string | number], AdminPost];
+  createPost: [[data: PostInput], { id: number; publicId: string; slug: string }];
+  updatePost: [[postId: number, data: PostInput], { id: number; publicId: string; slug: string }];
   setPostStatus: [[postId: number, published: boolean], Ok];
   deletePost: [[postId: number], Ok];
   schedulePost: [[postId: number, at: string | null], Ok];
   listCampaigns: [[], CampaignSummary[]];
-  createCampaign: [[data: CampaignInput], { id: number }];
-  getCampaign: [[campaignId: number], CampaignDetail];
+  createCampaign: [[data: CampaignInput], { id: number; publicId: string }];
+  getCampaign: [[campaignId: string | number], CampaignDetail];
   getMailBudget: [[], MailBudget];
   listMailThreads: [[], MailThreadList];
   getMailThread: [[threadId: number], MailThread];
@@ -366,11 +364,11 @@ export interface ApiSignatures {
   sendCampaignTest: [[campaignId: number, recipientId?: number | null], { to: string }];
   listCampaignRecipients: [[campaignId: number, query?: RecipientsQuery], CampaignRecipientsPage];
   pauseCampaign: [[campaignId: number], CampaignSummary];
-  duplicateCampaign: [[campaignId: number], { id: number }];
+  duplicateCampaign: [[campaignId: number], { id: number; publicId: string }];
   sendCampaign: [[campaignId: number], CampaignSummary];
   sendCampaignRound: [[campaignId: number], CampaignRound];
   retryCampaign: [[campaignId: number, recipientIds?: number[]], CampaignSummary];
-  moveCampaignRest: [[campaignId: number], { id: number; moved: number }];
+  moveCampaignRest: [[campaignId: number], { id: number; publicId: string; moved: number }];
   scheduleCampaign: [[campaignId: number, at: string], CampaignSummary];
   unscheduleCampaign: [[campaignId: number], CampaignSummary];
   getGoogleStatus: [[], GoogleStatus];
@@ -410,6 +408,7 @@ export interface ApiSignatures {
   removeMyAvatar: [[], Me];
   confirmMyPayment: [[billId: number], Ok];
   getMyCreatedBills: [[], MyCreatedBill[]];
+  resolvePublicLink: [[table: 'projects' | 'tasks' | 'bills', ref: string], { id: number; publicId: string }];
 
   getPendingCounts: [[], PendingCounts];
   getMyApprovals: [[query: MyApprovalsQuery], MyApprovals];
@@ -439,9 +438,9 @@ export interface ApiSignatures {
   createEvent: [[data: EventInput], ClubEvent];
   updateEvent: [[eventId: number, data: EventInput], ClubEvent];
   deleteEvent: [[eventId: number], Ok];
-  getEvent: [[eventId: number], EventDetail];
+  getEvent: [[eventId: string | number], EventDetail];
   presentEvent: [[eventId: number, live: boolean], PresentState];
-  checkIn: [[eventId: number, code: string], CheckInResult];
+  checkIn: [[eventId: string | number, code: string], CheckInResult];
   setAttendance: [[eventId: number, memberId: string, present: boolean], Ok];
   getMyAttendance: [[], MyAttendanceRow[]];
   getMyUpcoming: [[], MyUpcoming];

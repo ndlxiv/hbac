@@ -16,10 +16,10 @@ import type { Transport } from './transport';
  */
 
 const MEMBERS: Member[] = [
-  { memberId: '1', fullName: 'Nguyễn Văn An', email: 'an@example.com', bankCode: 'VCB', bankNumber: '0123456789', bankOwner: 'NGUYEN VAN AN', roles: [{ id: 1, name: 'Quản trị viên', isSystem: true }], active: true, status: 'active', genName: 'Gen 7', genIds: ['1'], bankReady: true, avatarUrl: null, teamId: null },
-  { memberId: '2', fullName: 'Trần Thị Bình', email: 'binh@example.com', bankCode: 'TCB', bankNumber: '9876543210', bankOwner: 'TRAN THI BINH', roles: [{ id: 2, name: 'Thủ quỹ', isSystem: false }], active: true, status: 'active', genName: 'Gen 7', genIds: ['1'], bankReady: true, avatarUrl: null, teamId: null },
-  { memberId: '3', fullName: 'Lê Minh Cường', email: 'cuong@example.com', bankCode: 'MB', bankNumber: '5555666677', bankOwner: 'LE MINH CUONG', roles: [], active: true, status: 'active', genName: 'Gen 7', genIds: ['1'], bankReady: true, avatarUrl: null, teamId: null },
-  { memberId: '4', fullName: 'Phạm Thu Dung', email: 'dung@example.com', bankCode: 'ACB', bankNumber: '1112223334', bankOwner: 'PHAM THU DUNG', roles: [], active: false, status: 'active', genName: 'Gen 6', genIds: ['1'], bankReady: true, avatarUrl: null, teamId: null },
+  { memberId: '1', publicId: '00000000-0000-4000-8000-000000000001', fullName: 'Nguyễn Văn An', email: 'an@example.com', bankCode: 'VCB', bankNumber: '0123456789', bankOwner: 'NGUYEN VAN AN', roles: [{ id: 1, name: 'Quản trị viên', isSystem: true }], active: true, status: 'active', genName: 'Gen 7', genIds: ['1'], bankReady: true, avatarUrl: null, teamId: null },
+  { memberId: '2', publicId: '00000000-0000-4000-8000-000000000002', fullName: 'Trần Thị Bình', email: 'binh@example.com', bankCode: 'TCB', bankNumber: '9876543210', bankOwner: 'TRAN THI BINH', roles: [{ id: 2, name: 'Thủ quỹ', isSystem: false }], active: true, status: 'active', genName: 'Gen 7', genIds: ['1'], bankReady: true, avatarUrl: null, teamId: null },
+  { memberId: '3', publicId: '00000000-0000-4000-8000-000000000003', fullName: 'Lê Minh Cường', email: 'cuong@example.com', bankCode: 'MB', bankNumber: '5555666677', bankOwner: 'LE MINH CUONG', roles: [], active: true, status: 'active', genName: 'Gen 7', genIds: ['1'], bankReady: true, avatarUrl: null, teamId: null },
+  { memberId: '4', publicId: '00000000-0000-4000-8000-000000000004', fullName: 'Phạm Thu Dung', email: 'dung@example.com', bankCode: 'ACB', bankNumber: '1112223334', bankOwner: 'PHAM THU DUNG', roles: [], active: false, status: 'active', genName: 'Gen 6', genIds: ['1'], bankReady: true, avatarUrl: null, teamId: null },
 ];
 
 /** The signed-in mock user: the administrator. */

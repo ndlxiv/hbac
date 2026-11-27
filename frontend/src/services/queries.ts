@@ -123,6 +123,18 @@ export function useMyDebts() {
   });
 }
 
+/** Resolve a UUID link to the internal key used by existing task and bill actions. */
+export function usePublicLink(table: 'projects' | 'tasks' | 'bills', ref: string | null) {
+  const { token, member } = useAuth();
+  return useQuery({
+    queryKey: ['public-link', member?.memberId, table, ref],
+    queryFn: () => api().resolvePublicLink(table, ref!),
+    enabled: Boolean(token && ref),
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
 export function useMyCreatedBills() {
   const { token } = useAuth();
   return useQuery({ queryKey: qk.myCreatedBills, queryFn: () => api().getMyCreatedBills(), enabled: Boolean(token) });
@@ -883,9 +895,9 @@ function useInvalidatePosts() {
 }
 
 /** One article with its body, for the editor (Plan X5). */
-export function usePostForEdit(postId: number | null) {
+export function usePostForEdit(postId: string | null) {
   const { can } = useAuth();
-  return useQuery({ queryKey: qk.postEdit(postId ?? 0), queryFn: () => api().getPostForEdit(postId!), enabled: postId !== null && can('posts.manage') });
+  return useQuery({ queryKey: qk.postEdit(postId ?? ''), queryFn: () => api().getPostForEdit(postId!), enabled: postId !== null && can('posts.manage') });
 }
 
 /** Publish a draft on the hour, or cancel that (at = null), Plan Z. */
@@ -963,7 +975,7 @@ export function useEvents() {
  * Puts a change pushed on the live channel into the cached report (Plan AE 4.2).
  * `apply` returns null when the change cannot be placed; false tells the page to read the report again.
  */
-export function useEventPush(id: number) {
+export function useEventPush(id: string | number) {
   const qc = useQueryClient();
   return (apply: (detail: EventDetail) => EventDetail | null): boolean => {
     const current = qc.getQueryData<EventDetail>(qk.event(id));
@@ -977,8 +989,8 @@ export function useEventPush(id: number) {
  * The report. Polled every 5 s while its page is open, or every 30 s while the
  * page hears check-ins on the live channel (Plan AE 4.2); false: not polled.
  */
-export function useEvent(id: number, pollMs: number | false = 5000) {
-  return useQuery({ queryKey: qk.event(id), queryFn: () => api().getEvent(id), refetchInterval: pollMs ? every(pollMs) : false });
+export function useEvent(id: string | number, pollMs: number | false = 5000) {
+  return useQuery({ queryKey: qk.event(id), queryFn: () => api().getEvent(id), enabled: Boolean(id), refetchInterval: pollMs ? every(pollMs) : false });
 }
 
 export function useSaveEvent() {
@@ -986,7 +998,7 @@ export function useSaveEvent() {
   return useMutation({
     mutationFn: ({ id, data }: { id: number | null; data: EventInput }) =>
       id === null ? api().createEvent(data) : api().updateEvent(id, data),
-    onSuccess: (e) => Promise.all([qc.invalidateQueries({ queryKey: qk.events }), qc.invalidateQueries({ queryKey: qk.event(e.id) })]),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.events }),
   });
 }
 
@@ -999,14 +1011,14 @@ export function useSetAttendance(eventId: number) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ memberId, present }: { memberId: string; present: boolean }) => api().setAttendance(eventId, memberId, present),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.event(eventId) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.events }),
   });
 }
 
 export function useCheckIn() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ eventId, code }: { eventId: number; code: string }) => api().checkIn(eventId, code),
+    mutationFn: ({ eventId, code }: { eventId: string | number; code: string }) => api().checkIn(eventId, code),
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.myAttendance }),
   });
 }

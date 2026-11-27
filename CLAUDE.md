@@ -30,7 +30,7 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
 shared/contract/   THE API CONTRACT: 180 actions, domain types, error codes
 e2e/               Playwright against the real Worker, D1 and KV, no mail account
-tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
+tools/             maintenance scripts for the current D1 system
 docs/              decisions.md (highest-priority source), architecture, migration
 .claude/rules/     rules per kind of change (not auto-loaded)
 ```
@@ -58,7 +58,6 @@ VITE_USE_MOCK=1 npm run dev:frontend # UI alone, fixtures, no Worker, no DB
 npm run build            # contract, then frontend
 npm run typecheck        # tsc -b across every workspace
 npm run test             # all workspaces
-node --test tools/migrate.test.mjs   # the migration tool
 npm run build && npm run e2e         # end to end; E2E_CHANNEL=chrome uses the installed browser
 npm run deploy           # build + wrangler deploy
 npm run deploy:staging   # the same, to staging.hbac.io.vn
@@ -1313,7 +1312,7 @@ skip this address and continue.
 |---|---|
 | `api` (Vitest) | PBKDF2 and token round-trips, forgery and expiry; split arithmetic; quota detection; contract invariants |
 | `frontend` (Vitest) | Pure logic: CSV export (formula-injection defusing), log filtering |
-| `tools` (node:test) | The migration tool: CSV edge cases, SQL escaping, and every refusal path |
+| `tools` (node:test) | Maintenance script behavior |
 | `e2e` (Playwright) | The real Worker, D1 and KV from an empty database, no mail account (`MAIL_PROVIDER = 'log'`; `fail+…@` and `quota+…@` answer as a refusal and a limit, in development only): the mail queue, its screens, a form against a stand-in for Google (`server.mjs`), and every screen and main dialog at 390 and 1280 px, light and dark (axe, overflow, CSP). CI runs it |
 
 The split-arithmetic property test is the one to keep: it asserts the parts
@@ -1322,4 +1321,4 @@ always sum back to the total, which is the bug the old `Math.floor` version had.
 ## Deployment
 
 See [`.claude/rules/deploy.md`](.claude/rules/deploy.md). One `npm run deploy`.
-Migrating existing data: [`docs/migration.md`](docs/migration.md).
+Historical cutover notes: [`docs/migration.md`](docs/migration.md).

@@ -5,6 +5,7 @@ import { archiveHint, dueState, filterCards, groupByStatus, projectMeta, shortDa
 const person = (memberId: string, fullName: string) => ({ memberId, fullName });
 const card = (over: Partial<TaskCard>): TaskCard => ({
   id: 1,
+  publicId: '00000000-0000-4000-8000-000000000001',
   projectId: 1,
   title: 'Việc',
   status: 'todo',
@@ -54,7 +55,7 @@ describe('filterCards', () => {
 
 describe('project kinds and archiving', () => {
   const p = (over: Partial<Project>): Project => ({
-    id: 1, name: 'P', description: '', kind: 'event', genName: null, genCurrent: true, startsOn: null, endsOn: null,
+    id: 1, publicId: '00000000-0000-4000-8000-000000000001', name: 'P', description: '', kind: 'event', genName: null, genCurrent: true, startsOn: null, endsOn: null,
     archivedAt: null, members: [], createdBy: person('1', 'An'), teamId: null, partnerTeamIds: [], ...over,
   });
 
@@ -109,7 +110,7 @@ describe('dates', () => {
 
 describe('older work read on request (Plan AV)', () => {
   const card = (id: number, status: TaskCard['status'], doneAt: string | null = null) =>
-    ({ id, projectId: 1, title: `t${id}`, status, priority: 'normal', dueDate: null, assignees: [], createdBy: { memberId: '1', fullName: 'A' }, updatedAt: '2026-10-01T10:00:00+07:00', doneAt, commentCount: 0, linkCount: 0 }) as TaskCard;
+    ({ id, publicId: `00000000-0000-4000-8000-${String(id).padStart(12, '0')}`, projectId: 1, title: `t${id}`, status, priority: 'normal', dueDate: null, assignees: [], createdBy: { memberId: '1', fullName: 'A' }, updatedAt: '2026-10-01T10:00:00+07:00', doneAt, commentCount: 0, linkCount: 0 }) as TaskCard;
   const now = Date.parse('2026-10-01T12:00:00+07:00');
   const old = card(3, 'done', '2026-07-01T10:00:00+07:00');
 

@@ -111,7 +111,7 @@ export function AccountMenu() {
             </div>
           </div>
           <div className="border-t border-slate-100 pt-1.5 dark:border-navy-700">
-            {item('Hồ sơ của tôi', UserRound, () => navigate(`/members/${me.memberId}`))}
+            {item('Hồ sơ của tôi', UserRound, () => navigate(`/members/${me.publicId}`))}
             {item('Cài đặt tài khoản', Settings, () => accountDialog.open())}
           </div>
           <div className="mt-1.5 border-t border-slate-100 pt-1.5 dark:border-navy-700">{item('Đăng xuất', LogOut, auth.logout, true)}</div>

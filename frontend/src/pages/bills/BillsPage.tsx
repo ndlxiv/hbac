@@ -17,7 +17,7 @@ import { useSelection } from '../../hooks/use-selection';
 import { allIn, someIn } from '../../lib/selection';
 import { dayVN, formatCurrency } from '../../lib/format';
 import { paths } from '../../routes/paths';
-import { useAllPendingPayments, useBillDraft, useMyCreatedBills, useMyDebts } from '../../services/queries';
+import { useAllPendingPayments, useBillDraft, useMyCreatedBills, useMyDebts, usePublicLink } from '../../services/queries';
 import { OwedCard } from './OwedCard';
 import { groupByBill, matchShares } from '../approvals/approval-groups';
 import { pickDraft, readDraft, readDraftAt, sessionStore } from './bill-draft';
@@ -50,13 +50,20 @@ export function BillsPage() {
   // Shown to the holder of bills.viewAll only, by permission and never by a role's name.
   const viewAll = can('bills.viewAll');
   const scope: 'mine' | 'club' = viewAll && params.get('scope') === 'club' ? 'club' : 'mine';
-  const [openId, setOpenId] = useState<number | null>(() => Number(params.get('bill')) || null);
+  const billRef = params.get('bill');
+  const billLink = usePublicLink('bills', billRef);
+  const [openId, setOpenId] = useState<number | null>(null);
 
   // A link from a notification carries ?bill=12: open that khoản (again if the address changes).
   useEffect(() => {
-    const id = Number(params.get('bill'));
-    if (id) setOpenId(id);
-  }, [params]);
+    if (!billLink.data) return;
+    setOpenId(billLink.data.id);
+    if (billRef !== billLink.data.publicId) {
+      const next = new URLSearchParams(params);
+      next.set('bill', billLink.data.publicId);
+      setParams(next, { replace: true });
+    }
+  }, [billRef, billLink.data, params, setParams]);
   const closeBill = () => {
     setOpenId(null);
     if (params.has('bill')) {

@@ -2,6 +2,8 @@ import { buildExportNow, createExportKey, createPeriod, deletePeriod, getExportS
 import type { ActionName, Me } from '@hbac/contract';
 import { checkMemberDeletion, deleteMember } from '../domain/member-delete';
 import { getSettings, setConfigValue } from '../db/config';
+import { resolvePublicLink, resolveRecordId, type PublicLinkTable } from '../db/public-ids';
+import { notFound } from '../lib/errors';
 import { getMailSettings, removeMailAccount, updateMailSettings } from '../db/mail-config';
 import { getMailThread, getMailThreadFile, listMailThreads, readMailThread, replyMailThread } from '../domain/mail-replies';
 import { mailProblem, sendTestEmail } from '../mail/send';
@@ -67,7 +69,21 @@ function must(member: Me | null): Me {
   return member;
 }
 
+async function eventIdFromRef(env: Env, ref: unknown): Promise<number> {
+  const id = await resolveRecordId(env.DB, 'events', String(ref));
+  if (id === null) throw notFound('Không tìm thấy sự kiện.');
+  return id;
+}
+
 export const handlers: Record<ActionName, Handler> = {
+  resolvePublicLink: async (env, m, [table, ref]) => {
+    if (table !== 'projects' && table !== 'tasks' && table !== 'bills') throw notFound('Không tìm thấy liên kết.');
+    const record = await resolvePublicLink(env.DB, table as PublicLinkTable, String(ref));
+    if (!record) throw notFound('Không tìm thấy liên kết.');
+    // Bill existence is private; use the same access check as its detail screen.
+    if (table === 'bills') await getBillDetail(env, must(m), record.id);
+    return record;
+  },
   // --- Public site: articles. No member is resolved for these. ---
   listPublishedPosts: (env, _m, [filter]) => listPublishedPosts(env, (filter ?? {}) as never),
   getPublishedPost: (env, _m, [slug]) => getPublishedPost(env, String(slug)),
@@ -81,7 +97,11 @@ export const handlers: Record<ActionName, Handler> = {
 
   // --- Articles (CMS) ---
   listAllPosts: (env) => listAllPosts(env),
-  getPostForEdit: (env, _m, [postId]) => getPostForEdit(env, Number(postId)),
+  getPostForEdit: async (env, _m, [postId]) => {
+    const id = await resolveRecordId(env.DB, 'posts', String(postId));
+    if (id === null) throw notFound('Không tìm thấy bài viết.');
+    return getPostForEdit(env, id);
+  },
   createPost: (env, m, [data]) => createPost(env, must(m), data as never),
   updatePost: (env, m, [postId, data]) => updatePost(env, must(m), Number(postId), data as never),
   setPostStatus: (env, m, [postId, published]) => setPostStatus(env, must(m), Number(postId), Boolean(published)),
@@ -89,7 +109,11 @@ export const handlers: Record<ActionName, Handler> = {
   schedulePost: (env, m, [postId, at]) => schedulePost(env, must(m), Number(postId), at),
   listCampaigns: (env) => listCampaigns(env),
   createCampaign: (env, m, [data]) => createCampaign(env, must(m), data),
-  getCampaign: (env, _m, [id]) => getCampaign(env, Number(id)),
+  getCampaign: async (env, _m, [ref]) => {
+    const id = await resolveRecordId(env.DB, 'mail_campaigns', String(ref));
+    if (id === null) throw notFound('Không tìm thấy đợt gửi.');
+    return getCampaign(env, id);
+  },
   getMailBudget: async (env) => ({ ...(await mailBudget(env)), problem: await mailProblem(env) }),
   saveCampaign: (env, _m, [id, data]) => saveCampaign(env, Number(id), data),
   deleteCampaign: (env, m, [id]) => deleteCampaign(env, must(m), Number(id)),
@@ -232,9 +256,9 @@ export const handlers: Record<ActionName, Handler> = {
   createEvent: (env, m, [data]) => createEvent(env, must(m), data),
   updateEvent: (env, m, [id, data]) => updateEvent(env, must(m), Number(id), data),
   deleteEvent: (env, m, [id]) => deleteEvent(env, must(m), Number(id)),
-  getEvent: (env, _m, [id]) => getEvent(env, Number(id)),
+  getEvent: async (env, _m, [id]) => getEvent(env, await eventIdFromRef(env, id)),
   presentEvent: (env, _m, [id, live]) => presentEvent(env, Number(id), live === true),
-  checkIn: (env, m, [id, code]) => checkIn(env, must(m), Number(id), code),
+  checkIn: async (env, m, [id, code]) => checkIn(env, must(m), await eventIdFromRef(env, id), code),
   setAttendance: (env, m, [id, memberId, present]) => setAttendance(env, must(m), Number(id), memberId, present),
   getMyAttendance: (env, m) => getMyAttendance(env, must(m)),
   getMyUpcoming: (env, m) => getMyUpcoming(env, must(m)),

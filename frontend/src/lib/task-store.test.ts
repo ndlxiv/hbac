@@ -5,7 +5,7 @@ import { DETAILS_KEPT, findDetail, forgetTasks, keepBoard, packBoard, readKeptBo
 
 const person = (memberId: string, fullName: string) => ({ memberId, fullName });
 const task = (id: number): Task => ({
-  id, projectId: 1, title: `Việc ${id}`, status: 'todo', priority: 'normal', dueDate: null,
+  id, publicId: `00000000-0000-4000-8000-${String(id).padStart(12, '0')}`, projectId: 1, title: `Việc ${id}`, status: 'todo', priority: 'normal', dueDate: null,
   assignees: [person('2', 'Lê Minh Cường')], createdBy: person('1', 'Nguyễn Văn An'),
   updatedAt: '2026-09-29T10:00:00+07:00', doneAt: null, commentCount: 0, linkCount: 0,
   description: 'Mô tả', links: [], createdAt: '2026-09-29T09:00:00+07:00',

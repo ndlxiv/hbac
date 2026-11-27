@@ -29,12 +29,12 @@ export function useMailBudget() {
  * paused one is looked at every minute, since a quota pause lasts an hour, and
  * so is one waiting for its hour.
  */
-export function useCampaign(id: number, fast = false) {
+export function useCampaign(id: string | number, fast = false) {
   const { can } = useAuth();
   return useQuery({
     queryKey: qk.campaign(id),
     queryFn: () => api().getCampaign(id),
-    enabled: can('mail.campaigns') && id > 0,
+    enabled: can('mail.campaigns') && Boolean(id),
     refetchInterval: (q) => {
       const status = q.state.data?.status;
       if (status === 'sending') return spreadFor(fast ? 3_000 : 15_000, q.state.dataUpdatedAt);

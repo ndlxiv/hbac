@@ -21,7 +21,7 @@ import { pagingKeys, parseSize, writePaging } from '../../lib/paging';
 import { PageBar } from '../../components/ui/PageBar';
 import { Avatar } from '../../components/ui/Avatar';
 import { BillDetailModal } from '../bills/BillDetailModal';
-import { useAvatarOf, useConfirmPayment, useMemberActivity, useMyDebts, useMyUpcoming, useUnsettledShares } from '../../services/queries';
+import { useAvatarOf, useConfirmPayment, useMemberActivity, useMyDebts, useMyUpcoming, usePublicLink, useUnsettledShares } from '../../services/queries';
 import { BankAppActions } from '../../components/BankAppActions';
 import { CopyValue } from '../../components/CopyValue';
 import * as ui from '../../components/ui/styles';
@@ -61,7 +61,15 @@ export function Portal() {
    * clicked while already on this screen).
    */
   const [searchParams, setSearchParams] = useSearchParams();
-  const dlBill = searchParams.get('bill');
+  const billRef = searchParams.get('bill');
+  const billLink = usePublicLink('bills', billRef);
+  const dlBill = billLink.data?.id ?? null;
+  useEffect(() => {
+    if (!billRef || !billLink.data || billRef === billLink.data.publicId) return;
+    const next = new URLSearchParams(searchParams);
+    next.set('bill', billLink.data.publicId);
+    setSearchParams(next, { replace: true });
+  }, [billRef, billLink.data, searchParams, setSearchParams]);
 
   // "Khoản cần trả" in pages (Plan BK), one set for the phone's cards and the table, each with its
   // own row estimate. A new view (Chưa xong, Đã xong) starts at its first page.
@@ -83,7 +91,7 @@ export function Portal() {
   const dlDoneRef = useRef(false);
   useEffect(() => {
     dlDoneRef.current = false;
-  }, [dlBill]);
+  }, [billRef]);
 
   useEffect(() => {
     if (!dlBill || loading || !debts || dlDoneRef.current) return;
@@ -428,7 +436,7 @@ export function Portal() {
                 ))}
                 {upcomingTasks.map((t) => (
                   <li key={`t${t.taskId}`}>
-                    <Link to={`${paths.tasks}?task=${t.taskId}`} className="flex items-start gap-3 px-5 py-3 hover:bg-slate-50 dark:hover:bg-navy-700/40">
+                    <Link to={`${paths.tasks}?task=${t.publicId}`} className="flex items-start gap-3 px-5 py-3 hover:bg-slate-50 dark:hover:bg-navy-700/40">
                       <DateBlock top="HẠN" day={t.dueDate.slice(8, 10)} warn />
                       <span className="min-w-0">
                         <span className="block font-semibold text-slate-800 dark:text-slate-100">{t.title}</span>

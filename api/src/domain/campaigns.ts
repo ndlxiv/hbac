@@ -50,6 +50,7 @@ const LIMITS = { name: 120, subject: 200, body: 200_000, columns: 30, value: 100
 
 interface CampaignRow {
   id: number;
+  public_id: string;
   name: string;
   subject: string;
   body: string;
@@ -109,11 +110,11 @@ const COUNTS = `(SELECT COUNT(*) FROM mail_recipients r WHERE r.campaign_id = c.
   FROM mail_campaigns c JOIN members m ON m.id = c.created_by`;
 const SELECT = `SELECT c.*, m.full_name AS created_by_name, (SELECT t.name FROM mail_templates t WHERE t.id = c.template_id) AS template_name, ${COUNTS}`;
 /** The list leaves out bodies (up to 100 KB each). */
-const SELECT_LIST = `SELECT c.id, c.name, c.subject, c.status, c.created_at, c.updated_at, c.paused_reason, c.scheduled_at, m.full_name AS created_by_name,
+const SELECT_LIST = `SELECT c.id, c.public_id, c.name, c.subject, c.status, c.created_at, c.updated_at, c.paused_reason, c.scheduled_at, m.full_name AS created_by_name,
   (SELECT t.name FROM mail_templates t WHERE t.id = c.template_id) AS template_name, ${COUNTS}`;
 
 const toSummary = (r: CampaignRow): CampaignSummary => ({
-  id: r.id, name: r.name, subject: r.subject, status: r.status, total: r.total, sent: r.sent, failed: r.failed, pending: r.pending,
+  id: r.id, publicId: r.public_id, name: r.name, subject: r.subject, status: r.status, total: r.total, sent: r.sent, failed: r.failed, pending: r.pending,
   createdAt: vnIso(r.created_at), createdByName: r.created_by_name,
   updatedAt: vnIso(r.updated_at), lastSentAt: vnIso(r.last_sent), templateName: r.template_name,
   ...(r.paused_reason ? { pausedReason: r.paused_reason } : {}),
@@ -124,6 +125,12 @@ async function row(env: Env, id: number): Promise<CampaignRow> {
   const r = await env.DB.prepare(`${SELECT} WHERE c.id = ?`).bind(id).first<CampaignRow>();
   if (!r) throw notFound('Không tìm thấy đợt gửi.');
   return r;
+}
+
+async function publicIdOf(env: Env, id: number): Promise<string> {
+  const r = await env.DB.prepare('SELECT public_id FROM mail_campaigns WHERE id = ?').bind(id).first<{ public_id: string }>();
+  if (!r) throw notFound('Không tìm thấy đợt gửi.');
+  return r.public_id;
 }
 
 export function sanitizeCampaign(input: unknown): CampaignInput {
@@ -223,7 +230,7 @@ export async function listCampaignRecipients(env: Env, id: number, query?: unkno
   };
 }
 
-export async function createCampaign(env: Env, actor: Me, input: unknown): Promise<{ id: number }> {
+export async function createCampaign(env: Env, actor: Me, input: unknown): Promise<{ id: number; publicId: string }> {
   const c = await htmlOnly(env, sanitizeCampaign(input));
   // A template that is not there (deleted meanwhile) is simply not remembered.
   const res = await env.DB.prepare(
@@ -231,7 +238,8 @@ export async function createCampaign(env: Env, actor: Me, input: unknown): Promi
      VALUES (?, ?, ?, ?, ?, (SELECT id FROM mail_templates WHERE id = ?), ?, ?, ?, ?, ?, ?, ?)`,
   ).bind(c.name, c.subject, c.body, JSON.stringify(c.style), c.format, c.templateId ?? null, Number(actor.memberId), ...senderBinds(c.sender ?? sanitizeMailSender(null))).run();
   await logEvent(env.DB, 'INFO', 'CREATE_CAMPAIGN', c.name, actor.fullName);
-  return { id: Number(res.meta.last_row_id) };
+  const id = Number(res.meta.last_row_id);
+  return { id, publicId: await publicIdOf(env, id) };
 }
 
 function mustBeDraft(r: CampaignRow): void {
@@ -509,8 +517,8 @@ const DUE_PER_RUN = 20;
  * means nobody is mailed twice. With no way to send, they pause with why, and their creators are told.
  */
 export async function releaseDueCampaigns(env: Env, nowMs: number = Date.now()): Promise<number> {
-  const { results: due } = await env.DB.prepare("SELECT id, name, created_by FROM mail_campaigns WHERE scheduled_at IS NOT NULL AND scheduled_at <= ? AND status = 'draft' ORDER BY scheduled_at LIMIT ?")
-    .bind(vnStamp(nowMs), DUE_PER_RUN).all<{ id: number; name: string; created_by: number }>();
+  const { results: due } = await env.DB.prepare("SELECT id, public_id, name, created_by FROM mail_campaigns WHERE scheduled_at IS NOT NULL AND scheduled_at <= ? AND status = 'draft' ORDER BY scheduled_at LIMIT ?")
+    .bind(vnStamp(nowMs), DUE_PER_RUN).all<{ id: number; public_id: string; name: string; created_by: number }>();
   if (due.length === 0) return 0;
   const ids = due.map((c) => c.id);
   const marks = ids.map(() => '?').join(',');
@@ -520,7 +528,7 @@ export async function releaseDueCampaigns(env: Env, nowMs: number = Date.now()):
     const reason = `Đến giờ hẹn nhưng chưa gửi được: ${problem} Sửa xong bấm "Gửi tiếp".`;
     await env.DB.prepare(`UPDATE mail_campaigns SET status = 'paused', paused_reason = ?, scheduled_at = NULL, updated_at = datetime('now', '+7 hours') WHERE id IN (${stillWaiting})`).bind(reason, ...ids).run();
     await logEvent(env.DB, 'WARN', 'CAMPAIGN_NOT_STARTED', `${ids.join(', ')}: ${problem}`);
-    for (const c of due) await campaignNotStarted(env, { id: c.id, name: c.name, createdBy: c.created_by }, problem);
+    for (const c of due) await campaignNotStarted(env, { id: c.id, publicId: c.public_id, name: c.name, createdBy: c.created_by }, problem);
     return 0;
   }
   await env.DB.batch([
@@ -576,7 +584,7 @@ export async function retryCampaign(env: Env, actor: Me, id: number, recipientId
 }
 
 /** A copy of a campaign, content and list, as a new draft: for a mailing that repeats (Plan AD). */
-export async function duplicateCampaign(env: Env, actor: Me, id: number): Promise<{ id: number }> {
+export async function duplicateCampaign(env: Env, actor: Me, id: number): Promise<{ id: number; publicId: string }> {
   const r = await row(env, id);
   const name = `${r.name.slice(0, 105)} (bản sao)`;
   // A copy is a new draft, so it is written in HTML like every draft (Plan AZ).
@@ -591,7 +599,7 @@ export async function duplicateCampaign(env: Env, actor: Me, id: number): Promis
   ]);
   const newId = Number(created!.results[0]!.id);
   await logEvent(env.DB, 'INFO', 'DUPLICATE_CAMPAIGN', `#${id} → #${newId} ${r.name}`, actor.fullName);
-  return { id: newId };
+  return { id: newId, publicId: await publicIdOf(env, newId) };
 }
 
 /**
@@ -599,7 +607,7 @@ export async function duplicateCampaign(env: Env, actor: Me, id: number): Promis
  * everyone who already had it. This moves those who have not had it into a new draft, in one batch,
  * and the campaign ends: nobody can get both.
  */
-export async function moveCampaignRest(env: Env, actor: Me, id: number): Promise<{ id: number; moved: number }> {
+export async function moveCampaignRest(env: Env, actor: Me, id: number): Promise<{ id: number; publicId: string; moved: number }> {
   const r = await row(env, id);
   if (r.status !== 'paused') throw badRequest('Tạm dừng đợt gửi trước khi sửa nội dung cho người chưa nhận.');
   const content = await htmlOnly(env, { body: r.body, style: styleOf(r.style), format: mailFormat(r.format) });
@@ -617,7 +625,7 @@ export async function moveCampaignRest(env: Env, actor: Me, id: number): Promise
     throw badRequest('Không còn ai chưa nhận.');
   }
   await logEvent(env.DB, 'INFO', 'MOVE_CAMPAIGN_REST', `#${id} → #${newId}: ${n} người`, actor.fullName);
-  return { id: newId, moved: n };
+  return { id: newId, publicId: await publicIdOf(env, newId), moved: n };
 }
 
 export async function deleteCampaign(env: Env, actor: Me, id: number): Promise<{ success: true }> {

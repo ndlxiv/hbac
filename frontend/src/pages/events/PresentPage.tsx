@@ -114,10 +114,11 @@ function Qr({ text }: { text: string }) {
  * page, closing the tab) ends the code at once.
  */
 export function PresentPage() {
-  const id = Number(useParams().eventId);
+  const ref = useParams().eventId ?? '';
   const navigate = useNavigate();
   // The title only; the refresh below already brings the live numbers.
-  const { data: detail } = useEvent(id, false);
+  const { data: detail } = useEvent(ref, false);
+  const id = detail?.event.id ?? 0;
   const present = usePresentEvent(id);
   const [state, setState] = useState<PresentState | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -125,9 +126,14 @@ export function PresentPage() {
   const presentRef = useRef(present);
   presentRef.current = present;
 
+  useEffect(() => {
+    if (detail?.event.publicId && ref !== detail.event.publicId) navigate(`/events/${detail.event.publicId}/present`, { replace: true });
+  }, [detail?.event.publicId, navigate, ref]);
+
   const [live, setLive] = useState(false);
 
   useEffect(() => {
+    if (!id) return;
     let stopped = false;
     let timer = 0;
     // The live channel (Plan T): check-ins are pushed here the moment they happen.
@@ -257,7 +263,7 @@ export function PresentPage() {
     };
   }, [id]);
 
-  const url = state?.code ? `${window.location.origin}/checkin/${id}?c=${state.code}` : null;
+  const url = state?.code && detail?.event.publicId ? `${window.location.origin}/checkin/${detail.event.publicId}?c=${state.code}` : null;
   const event = detail?.event;
   const checkedIn = state?.checkedInCount ?? 0;
   const expected = state?.expectedCount;
@@ -279,7 +285,7 @@ export function PresentPage() {
             {fullscreen ? 'Thu nhỏ' : 'Toàn màn hình'}
           </button>
           <button
-            onClick={() => navigate(`/events/${id}`)}
+            onClick={() => navigate(`/events/${detail?.event.publicId ?? ref}`)}
             className="flex min-h-10 items-center gap-1.5 rounded-xl bg-white/[0.08] px-4 text-sm font-bold hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
           >
             <X size={16} aria-hidden /> Đóng trình chiếu

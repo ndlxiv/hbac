@@ -46,6 +46,7 @@ const DANGER = '#ef4444';
 export interface BillNoticeVars {
   memberName: string;
   billId: number;
+  publicId?: string;
   description: string;
   amount: number;
   payerName: string;
@@ -145,7 +146,7 @@ export const templates = {
          </table>
          ${v.qrUrl ? `<p style="text-align:center;"><img src="${escapeHtml(v.qrUrl)}" alt="VietQR" style="max-width:240px; width:100%;" /></p>` : ''}
          <p style="text-align:center; margin-top:20px;">
-           <a href="${escapeHtml(appLink(v.appUrl, `/portal?bill=${v.billId}`))}" style="background-color:${BRAND}; color:white; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:bold;">Xem chi tiết</a>
+           <a href="${escapeHtml(appLink(v.appUrl, `/portal?bill=${v.publicId ?? v.billId}`))}" style="background-color:${BRAND}; color:white; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:bold;">Xem chi tiết</a>
          </p>`,
       ),
     };
@@ -168,7 +169,7 @@ export const templates = {
          </table>
          ${v.qrUrl ? `<p style="text-align:center;"><img src="${escapeHtml(v.qrUrl)}" alt="VietQR" style="max-width:240px; width:100%;" /></p>` : ''}
          <p style="text-align:center; margin-top:20px;">
-           <a href="${escapeHtml(appLink(v.appUrl, `/portal?bill=${v.billId}`))}" style="background-color:${DANGER}; color:white; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:bold;">Thanh toán</a>
+           <a href="${escapeHtml(appLink(v.appUrl, `/portal?bill=${v.publicId ?? v.billId}`))}" style="background-color:${DANGER}; color:white; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:bold;">Thanh toán</a>
          </p>`,
       ),
     };

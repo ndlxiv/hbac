@@ -42,7 +42,9 @@ test('from a new campaign to everyone mailed, one step at a time', async ({ page
   await expect(page.getByTestId('save-state')).toHaveText('Đã lưu');
 
   // A word edited on the mail itself: the variable and nothing of the editor stay in what is saved.
-  const id = Number(new URL(page.url()).pathname.split('/').pop());
+  const publicId = new URL(page.url()).pathname.split('/').pop()!;
+  expect(publicId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  const id = (await call<{ id: number }>('GET', `/mail/campaigns/${publicId}`)).data.id;
   const frame = page.frameLocator('iframe[title^="Mail, bấm"]');
   await frame.locator('p', { hasText: 'Nội dung mail viết ở đây' }).click();
   await page.keyboard.press('End');
@@ -181,10 +183,12 @@ test('changing the mail for those who have not had it, from a paused campaign', 
   await call('POST', `/mail/campaigns/${id}/pause`, {});
   await new Promise((r) => setTimeout(r, 1200));
   await page.goto(`/mail/${id}`);
+  await expect(page).toHaveURL(/\/mail\/[0-9a-f-]{36}$/);
+  const originalUrl = page.url();
   await page.getByRole('button', { name: /Thêm thao tác|Thao tác|⋯/ }).first().click();
   await page.getByRole('menuitem', { name: 'Sửa nội dung cho người chưa nhận' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Chuyển sang đợt mới' }).click();
-  await expect(page).not.toHaveURL(new RegExp(`/mail/${id}$`));
+  await expect(page).not.toHaveURL(originalUrl);
   await page.goto(page.url().replace(/\?.*$/, '') + '?step=3');
   await expect(page.locator('#campaign-subject')).toBeEnabled();
   expect((await campaign(id)).status).toBe('done');

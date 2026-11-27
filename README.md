@@ -238,7 +238,7 @@ Người mới đọc [CONTRIBUTING.md](CONTRIBUTING.md) trước: quyền, nhá
 | [STATUS.md](STATUS.md) | Trạng thái hiện tại và việc tiếp theo |
 | [`implementation-plan.md`](implementation-plan.md) | Kế hoạch từng đợt |
 | [`docs/google-sheets.md`](docs/google-sheets.md) | Kết nối Google Sheets cho gửi mail |
-| [`docs/migration.md`](docs/migration.md) | Chuyển dữ liệu từ Google Sheets (đã xong, giữ để tham khảo) |
+| [`docs/migration.md`](docs/migration.md) | Ghi chú lịch sử chuyển dữ liệu từ Google Sheets sang D1 |
 
 ## Giấy phép
 

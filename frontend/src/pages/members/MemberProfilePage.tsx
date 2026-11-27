@@ -1,7 +1,7 @@
 import type { ActivityPeriod, RoleHistoryEntry } from '@hbac/contract';
 import { Camera, History, ShieldCheck } from 'lucide-react';
-import { useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Avatar } from '../../components/ui/Avatar';
 import { GenChips, StatusBadge } from '../../components/ui/MemberBadges';
 import { useAuth } from '../../contexts/auth';
@@ -27,12 +27,13 @@ const ACTION_DOT: Record<RoleHistoryEntry['action'], string> = {
 
 export function MemberProfilePage() {
   const { memberId } = useParams();
+  const navigate = useNavigate();
   const { member: me, can } = useAuth();
   const { data: p, isPending, isError } = useMemberProfile(memberId);
-  const isMe = me?.memberId === memberId;
+  const isMe = me?.memberId === p?.memberId;
   // Activity: your own; anyone's for those who manage members or read the reports; your own Ban's for reports.team (Plan AL).
   const appData = useAppData().data;
-  const theirTeam = appData?.members.find((m) => m.memberId === memberId)?.teamId ?? null;
+  const theirTeam = appData?.members.find((m) => m.memberId === p?.memberId)?.teamId ?? null;
   // Their Ban (Plan AL): who they are grouped with, shown to everyone like the gen.
   const teamName = appData?.teams.find((t) => t.id === theirTeam)?.name ?? '';
   const teammate = can('reports.team') && me?.teamId != null && theirTeam === me.teamId;
@@ -43,6 +44,10 @@ export function MemberProfilePage() {
   const genLabels = useGenChipsOf();
   const [editingAvatar, setEditingAvatar] = useState(false);
   const [period, setPeriod] = useState<ActivityPeriod>('gen');
+
+  useEffect(() => {
+    if (p?.publicId && memberId !== p.publicId) navigate(`/members/${p.publicId}${window.location.search}`, { replace: true });
+  }, [memberId, navigate, p?.publicId]);
 
   if (isPending) return <Spinner area="page" />;
   if (isError || !p) return <p className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">Không tìm thấy thành viên.</p>;

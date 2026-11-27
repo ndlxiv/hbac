@@ -166,6 +166,7 @@ export interface ProjectMember {
 
 export interface Project {
   id: number;
+  publicId: string;
   name: string;
   description: string;
   kind: ProjectKind;
@@ -201,6 +202,7 @@ export interface ProjectInput {
 /** A card on the board: what the board needs, without the description or timeline. */
 export interface TaskCard {
   id: number;
+  publicId: string;
   projectId: number;
   title: string;
   status: TaskStatus;

@@ -5,6 +5,7 @@ import { TASK_BOARD_DONE_DAYS, type ProjectInput, type ProjectKind, type Project
 
 export interface ProjectRow {
   id: number;
+  public_id: string;
   name: string;
   description: string;
   kind: ProjectKind;
@@ -30,6 +31,7 @@ export interface ProjectMemberRow {
 
 export interface TaskRow {
   id: number;
+  public_id: string;
   project_id: number;
   title: string;
   /** Not read for the board (a card shows neither): only for one task. */
@@ -66,7 +68,7 @@ export interface ActivityRow {
 }
 
 const SELECT_TASK = `
-  SELECT t.id, t.project_id, t.title, t.description, t.status, t.priority, t.due_date, t.links, t.created_by,
+  SELECT t.id, t.public_id, t.project_id, t.title, t.description, t.status, t.priority, t.due_date, t.links, t.created_by,
          m.full_name AS created_by_name, t.created_at, t.updated_at, t.done_at,
          t.comment_count
   FROM tasks t JOIN members m ON m.id = t.created_by`;
@@ -76,14 +78,14 @@ const SELECT_TASK = `
  * never shows; up to a thousand of them are read whenever the board changes.
  */
 const SELECT_CARD = `
-  SELECT t.id, t.project_id, t.title, '' AS description, t.status, t.priority, t.due_date, '[]' AS links,
+  SELECT t.id, t.public_id, t.project_id, t.title, '' AS description, t.status, t.priority, t.due_date, '[]' AS links,
          json_array_length(t.links) AS link_count, t.created_by,
          m.full_name AS created_by_name, t.created_at, t.updated_at, t.done_at,
          t.comment_count
   FROM tasks t JOIN members m ON m.id = t.created_by`;
 
 const SELECT_PROJECT = `
-  SELECT p.id, p.name, p.description, p.kind, g.name AS gen_name,
+  SELECT p.id, p.public_id, p.name, p.description, p.kind, g.name AS gen_name,
          CASE WHEN p.gen_id IS NULL OR g.status = 'current' THEN 1 ELSE 0 END AS gen_current,
          p.starts_on, p.ends_on, p.archived_at, p.created_by, m.full_name AS created_by_name, p.team_id,
          (SELECT group_concat(pt.team_id) FROM project_partner_teams pt WHERE pt.project_id = p.id) AS partner_team_ids
@@ -540,10 +542,10 @@ export async function deleteTaskRow(db: D1Database, id: number, actorId: number 
 }
 
 /** Tasks due on `date` that nobody has submitted yet, with who is on them. Archived projects are left alone. */
-export async function tasksDueOn(db: D1Database, date: string): Promise<Array<{ id: number; title: string; member_id: number }>> {
+export async function tasksDueOn(db: D1Database, date: string): Promise<Array<{ id: number; public_id: string; title: string; member_id: number }>> {
   const { results } = await db
     .prepare(
-      `SELECT t.id, t.title, ta.member_id
+      `SELECT t.id, t.public_id, t.title, ta.member_id
        FROM tasks t JOIN projects p ON p.id = t.project_id AND p.archived_at IS NULL
             JOIN task_assignees ta ON ta.task_id = t.id JOIN members m ON m.id = ta.member_id
        WHERE t.due_date = ? AND t.status IN ('todo', 'doing') AND m.active = 1 AND m.status = 'active'
@@ -551,11 +553,12 @@ export async function tasksDueOn(db: D1Database, date: string): Promise<Array<{ 
          -- reminded of this task in the last 20 hours is not reminded again.
          AND NOT EXISTS (
            SELECT 1 FROM notifications n
-           WHERE n.member_id = ta.member_id AND n.kind = 'TASK_DUE' AND n.link = '/tasks?task=' || t.id
+           WHERE n.member_id = ta.member_id AND n.kind = 'TASK_DUE'
+             AND n.link IN ('/tasks?task=' || t.id, '/tasks?task=' || t.public_id)
              AND n.created_at > datetime('now', '+7 hours', '-20 hours'))`,
     )
     .bind(date)
-    .all<{ id: number; title: string; member_id: number }>();
+    .all<{ id: number; public_id: string; title: string; member_id: number }>();
   return results;
 }
 
@@ -611,10 +614,10 @@ export function tasksForMeStatement(db: D1Database, memberId: number): D1Prepare
  * A member's own unfinished tasks with a deadline, nearest first (Cá nhân's "Sắp tới", Plan BF):
  * only projects still open, only tasks they are on.
  */
-export async function listMyDueTasks(db: D1Database, memberId: number, limit = 3): Promise<Array<{ id: number; title: string; due_date: string; project_name: string }>> {
+export async function listMyDueTasks(db: D1Database, memberId: number, limit = 3): Promise<Array<{ id: number; public_id: string; title: string; due_date: string; project_name: string }>> {
   const { results } = await db
     .prepare(
-      `SELECT t.id, t.title, t.due_date, p.name AS project_name
+      `SELECT t.id, t.public_id, t.title, t.due_date, p.name AS project_name
          FROM task_assignees a
          JOIN tasks t ON t.id = a.task_id AND t.status != 'done' AND t.due_date IS NOT NULL
          JOIN projects p ON p.id = t.project_id AND p.archived_at IS NULL
@@ -623,6 +626,6 @@ export async function listMyDueTasks(db: D1Database, memberId: number, limit = 3
         LIMIT ?`,
     )
     .bind(memberId, limit)
-    .all<{ id: number; title: string; due_date: string; project_name: string }>();
+    .all<{ id: number; public_id: string; title: string; due_date: string; project_name: string }>();
   return results;
 }

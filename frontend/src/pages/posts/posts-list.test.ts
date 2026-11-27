@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { categoryParam, filterPosts, postCounts, postState, readPostFilters, shortDate } from './posts-list';
 
 const post = (id: number, over: Partial<AdminPost>): AdminPost => ({
-  id, slug: `bai-${id}`, title: `Bài ${id}`, excerpt: '', body: '', coverUrl: null,
+  id, publicId: String(id), slug: `bai-${id}`, title: `Bài ${id}`, excerpt: '', body: '', coverUrl: null,
   category: 'tin-tuc', publishedAt: '', authorName: 'Nguyễn Văn An', status: 'DRAFT', ...over,
 });
 

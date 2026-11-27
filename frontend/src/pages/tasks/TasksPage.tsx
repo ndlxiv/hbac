@@ -4,7 +4,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/auth';
 import { useMediaQuery } from '../../hooks/use-media-query';
-import { useKeepTasks, usePrefetchTasks, useProjectHistory, useTasks, useTasksLive } from '../../services/queries';
+import { useKeepTasks, usePrefetchTasks, useProjectHistory, usePublicLink, useTasks, useTasksLive } from '../../services/queries';
 import { ProjectEditor, useProjectArchiver } from './ProjectEditor';
 import { ProjectPicker } from './ProjectPicker';
 import { archiveHint, dueState, filterCards, filterCount, groupByStatus, NO_FILTER, projectMeta, refineCards, vnToday, withHistory, type CardFilter, type View } from './task-board';
@@ -112,7 +112,9 @@ export function TasksPage() {
   // One layout in the DOM, not both: the board is ~4x the nodes of one tab.
   const wide = useMediaQuery('(min-width: 1024px)');
   const [params, setParams] = useSearchParams();
-  const openId = Number(params.get('task')) || null;
+  const taskRef = params.get('task');
+  const taskLink = usePublicLink('tasks', taskRef);
+  const openId = taskLink.data?.id ?? null;
   const [q, setQ] = useState('');
   const [tab, setTab] = useState<TaskStatus>('todo');
   // A new task, from Thêm việc (the column it was asked in: the task then moves there).
@@ -128,14 +130,22 @@ export function TasksPage() {
   // What to show: the URL's choice, else the open task's project, else "Việc của tôi"
   // (what is assigned to me, the page's default, decided 27/09/2026).
   const param = params.get('project');
+  const projectLink = usePublicLink('projects', param && param !== 'mine' ? param : null);
+  useEffect(() => {
+    const next = new URLSearchParams(params);
+    let changed = false;
+    if (taskRef && taskLink.data && taskRef !== taskLink.data.publicId) { next.set('task', taskLink.data.publicId); changed = true; }
+    if (param && projectLink.data && param !== projectLink.data.publicId) { next.set('project', projectLink.data.publicId); changed = true; }
+    if (changed) setParams(next, { replace: true });
+  }, [params, setParams, taskRef, taskLink.data, param, projectLink.data]);
   const view: View = useMemo(() => {
     if (param === 'mine') return 'mine';
-    const n = Number(param);
+    const n = projectLink.data?.id;
     if (n && projects.some((p) => p.id === n)) return n;
     const task = openId ? cards?.find((c) => c.id === openId) : undefined;
     if (task) return task.projectId;
     return 'mine';
-  }, [param, projects, openId, cards]);
+  }, [param, projectLink.data, projects, openId, cards]);
 
   const archivedIds = useMemo(() => new Set(projects.filter((p) => p.archivedAt).map((p) => p.id)), [projects]);
   // Unfinished tasks per project, and mine (archived projects aside), for the picker.
@@ -202,7 +212,10 @@ export function TasksPage() {
       ),
     [setParams],
   );
-  const open = useCallback((id: number) => setParam('task', String(id)), [setParam]);
+  const open = useCallback((id: number, publicId?: string) => {
+    const ref = publicId ?? shown.find((c) => c.id === id)?.publicId;
+    if (ref) setParam('task', ref);
+  }, [setParam, shown]);
   const prefetch = usePrefetchTasks();
   const close = () => setParam('task', null, true);
   const endDrag = useCallback(() => {
@@ -289,7 +302,7 @@ export function TasksPage() {
               openCount={openCount}
               myOpen={myOpen}
               disabled={isPending}
-              onChange={(v) => setParam('project', String(v))}
+              onChange={(v) => setParam('project', typeof v === 'number' ? projects.find((p) => p.id === v)?.publicId ?? null : v)}
               onNewProject={can('projects.create') ? () => setProjectDialog('new') : undefined}
             />
           </div>
@@ -472,12 +485,12 @@ export function TasksPage() {
           onSaved={(t) => {
             // Asked in another column: the new task goes there, by the same rules as a drag.
             if (creating !== 'todo') void moveTo(t, creating);
-            else open(t.id);
+            else open(t.id, t.publicId);
           }}
         />
       )}
       {projectDialog === 'new' && (
-        <ProjectEditor project={null} canEdit onClose={() => setProjectDialog(null)} onSaved={(p) => setParam('project', String(p.id))} />
+        <ProjectEditor project={null} canEdit onClose={() => setProjectDialog(null)} onSaved={(p) => setParam('project', p.publicId)} />
       )}
       {projectDialog === 'current' && project && (
         <ProjectEditor project={project} canEdit={canManage} canArchive={canArchive} onClose={() => setProjectDialog(null)} />

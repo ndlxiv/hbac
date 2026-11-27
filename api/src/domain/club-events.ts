@@ -30,6 +30,7 @@ function toEvent(r: EventRow, roles: Array<{ id: number; name: string }>, teams:
   const audience = JSON.parse(r.audience) as Audience;
   return {
     id: r.id,
+    publicId: r.public_id,
     title: r.title,
     kind: r.kind,
     location: r.location,
@@ -297,6 +298,6 @@ export async function getMyUpcoming(env: Env, me: Me, nowMs = Date.now()): Promi
       .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
       .slice(0, 3)
       .map((e) => ({ eventId: e.id, title: e.title, startsAt: e.starts_at, location: e.location, kind: e.kind as EventKind })),
-    tasks: tasks.map((t) => ({ taskId: t.id, title: t.title, projectName: t.project_name, dueDate: t.due_date })),
+    tasks: tasks.map((t) => ({ taskId: t.id, publicId: t.public_id, title: t.title, projectName: t.project_name, dueDate: t.due_date })),
   };
 }

@@ -38,12 +38,13 @@ type Filter = 'all' | AttendanceStatus;
 
 /** One event: its attendance report, check-in on someone's behalf, CSV, and the way to the QR screen. */
 export function EventDetailPage() {
-  const id = Number(useParams().eventId);
-  const push = useEventPush(id);
+  const ref = useParams().eventId ?? '';
+  const push = useEventPush(ref);
   // Check-ins arrive on the live channel as they happen (Plan AE 4.2); the poll then only
   // double-checks every 30 s, and goes back to every 5 s whenever the channel is down.
   const [liveUp, setLiveUp] = useState(false);
-  const { data, isPending, isError, refetch } = useEvent(id, liveUp ? 30_000 : 5_000);
+  const { data, isPending, isError, refetch } = useEvent(ref, liveUp ? 30_000 : 5_000);
+  const id = data?.event.id ?? 0;
   const reload = useRef(0);
   const reloadSoon = () => {
     window.clearTimeout(reload.current);
@@ -66,6 +67,9 @@ export function EventDetailPage() {
   const confirm = useConfirm();
   const handleAuthError = useAuthGuard();
   const navigate = useNavigate();
+  useEffect(() => {
+    if (data?.event.publicId && ref !== data.event.publicId) navigate(`/events/${data.event.publicId}${window.location.search}`, { replace: true });
+  }, [data?.event.publicId, navigate, ref]);
   const avatarOf = useAvatarOf();
   const genLabels = useGenChipsOf();
   const [filter, setFilter] = useState<Filter>('all');
@@ -159,7 +163,7 @@ export function EventDetailPage() {
               { label: 'Xoá sự kiện', icon: Trash2, danger: true, onClick: () => void remove() },
             ]}
           />
-          <Link to={`/events/${e.id}/present`} className={`${ui.button.primary} ml-1 flex-1 md:flex-none`}>
+          <Link to={`/events/${e.publicId}/present`} className={`${ui.button.primary} ml-1 flex-1 md:flex-none`}>
             <QrCode size={17} aria-hidden /> <span className="sm:hidden">Chiếu QR</span><span className="hidden sm:inline">Trình chiếu QR điểm danh</span>
           </Link>
         </div>

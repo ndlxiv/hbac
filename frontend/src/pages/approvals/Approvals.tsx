@@ -13,7 +13,7 @@ import { useSelection } from '../../hooks/use-selection';
 import { dayVN } from '../../lib/format';
 import { allIn, lockedKind, pickable, someIn } from '../../lib/selection';
 import { paths } from '../../routes/paths';
-import { useMyApprovals } from '../../services/queries';
+import { useMyApprovals, usePublicLink } from '../../services/queries';
 import { KIND_LABEL, stageBadge } from '../bills/bill-stage';
 import { BillDetailModal } from '../bills/BillDetailModal';
 import { bulkKind, bulkWhy } from './approval-bulk';
@@ -41,16 +41,23 @@ export function Approvals() {
   const askedChip = params.get('chip');
   const chip = tab === 'done' && isDoneChip(askedChip) ? askedChip : undefined;
   const q = params.get('q') ?? '';
-  const [openId, setOpenId] = useState<number | null>(() => Number(params.get('bill')) || null);
+  const billRef = params.get('bill');
+  const billLink = usePublicLink('bills', billRef);
+  const [openId, setOpenId] = useState<number | null>(null);
   // Chọn (Plan BW): several khoản of the first tab at once, all of one kind.
   const selection = useSelection<number>();
   const bulk = useBulkApprovals();
 
   // A link from a notification carries ?bill=12: open that khoản (again if the address changes).
   useEffect(() => {
-    const id = Number(params.get('bill'));
-    if (id) setOpenId(id);
-  }, [params]);
+    if (!billLink.data) return;
+    setOpenId(billLink.data.id);
+    if (billRef !== billLink.data.publicId) {
+      const next = new URLSearchParams(params);
+      next.set('bill', billLink.data.publicId);
+      setParams(next, { replace: true });
+    }
+  }, [billRef, billLink.data, params, setParams]);
   // The old names of a tab in mail already sent: the work waiting on the viewer is the first tab.
   useEffect(() => {
     if (!legacy || 'bills' in legacy) return;

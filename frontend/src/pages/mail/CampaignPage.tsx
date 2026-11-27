@@ -200,11 +200,11 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
       if (kind === 'delete') return navigate('/mail');
       if (kind === 'duplicate') {
         toast.success('Đã tạo bản sao');
-        return navigate(`/mail/${(r as { id: number }).id}`);
+        return navigate(`/mail/${(r as { publicId: string }).publicId}`);
       }
       if (kind === 'rest') {
         toast.success(`Đã chuyển ${(r as unknown as { moved: number }).moved} người sang đợt nháp mới`);
-        return navigate(`/mail/${(r as { id: number }).id}`);
+        return navigate(`/mail/${(r as { publicId: string }).publicId}`);
       }
       if (kind === 'test') {
         setTestedFor(`${subject}\n${body}`);
@@ -527,7 +527,8 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
 /** /mail/:campaignId (Plan AB, Plan AD). */
 export function CampaignPage() {
   const { campaignId } = useParams<{ campaignId: string }>();
-  const id = Number(campaignId);
+  const navigate = useNavigate();
+  const id = campaignId ?? '';
   // Right after a send the progress is followed closely for a minute, then every 15 s.
   const [fast, setFast] = useState(false);
   useEffect(() => {
@@ -536,6 +537,9 @@ export function CampaignPage() {
     return () => window.clearTimeout(t);
   }, [fast]);
   const { data, isPending, isError } = useCampaign(id, fast);
+  useEffect(() => {
+    if (data?.publicId && campaignId !== data.publicId) navigate(`/mail/${data.publicId}${window.location.search}`, { replace: true });
+  }, [campaignId, data?.publicId, navigate]);
   if (isPending) return <Spinner area="page" />;
   if (isError || !data) return <p className="py-16 text-center text-sm text-slate-500 dark:text-slate-400">Không tìm thấy đợt gửi.</p>;
   return <Editor key={data.id} c={data} onActed={() => setFast(true)} />;

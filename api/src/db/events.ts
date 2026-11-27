@@ -5,6 +5,7 @@ import type { Audience } from '@hbac/contract';
 
 export interface EventRow {
   id: number;
+  public_id: string;
   title: string;
   kind: 'meeting' | 'event' | 'other';
   location: string;
@@ -25,7 +26,7 @@ export interface EventRow {
 }
 
 const SELECT_EVENT = `
-  SELECT e.id, e.title, e.kind, e.location, e.starts_at, e.late_minutes, e.audience, e.present_code, e.present_seen_ms,
+  SELECT e.id, e.public_id, e.title, e.kind, e.location, e.starts_at, e.late_minutes, e.audience, e.present_code, e.present_seen_ms,
          m.full_name AS created_by_name,
          (SELECT COUNT(*) FROM event_checkins c WHERE c.event_id = e.id) AS checked_in_count,
          e.ends_at, e.team_id, e.invitees_taken_at,

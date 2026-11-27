@@ -262,18 +262,17 @@ function Editor({ post }: { post: AdminPost | null }) {
   };
 
   /** Saves to the server; returns the post's id and settled address, or null when refused. */
-  const saveAs = async (): Promise<{ id: number; slug: string } | null> => {
+  const saveAs = async (): Promise<{ id: number; publicId: string; slug: string } | null> => {
     const data = input();
     if (!data) return null;
     try {
       const saved = postId ? await update.mutateAsync({ postId, data }) : await create.mutateAsync(data);
-      const id = saved.id;
       clearDraft(storage(), postId);
       dropServer.mutate(postKey);
       setBase(draft);
       setKeptAt(null);
       setServerAt(null);
-      if (!postId) navigate(`/posts/${id}/edit`, { replace: true });
+      if (!postId) navigate(`/posts/${saved.publicId}/edit`, { replace: true });
       return saved;
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
@@ -295,7 +294,7 @@ function Editor({ post }: { post: AdminPost | null }) {
       // Plan AM: say so, and offer the article itself, rather than leaving for the list at once.
       // Through the address's state: a new article has just moved from /posts/new to its own
       // edit address, which mounts this page afresh (and a reload must not show it again).
-      navigate(`/posts/${saved.id}/edit`, { replace: true, state: { published: { slug: saved.slug, title: draft.title.trim() } } });
+      navigate(`/posts/${saved.publicId}/edit`, { replace: true, state: { published: { slug: saved.slug, title: draft.title.trim() } } });
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
     }
@@ -636,9 +635,12 @@ function ScheduleDialog({ busy, onClose, onSubmit }: { busy: boolean; onClose: (
 /** /posts/new and /posts/:postId/edit (Plan X5). */
 export function PostEditorPage() {
   const { postId } = useParams<{ postId: string }>();
-  const id = postId ? Number(postId) : null;
-  const { data, isPending, isError } = usePostForEdit(id);
-  if (id === null) return <Editor key="new" post={null} />;
+  const navigate = useNavigate();
+  const { data, isPending, isError } = usePostForEdit(postId ?? null);
+  useEffect(() => {
+    if (data?.publicId && postId !== data.publicId) navigate(`/posts/${data.publicId}/edit${window.location.search}`, { replace: true });
+  }, [data?.publicId, navigate, postId]);
+  if (!postId) return <Editor key="new" post={null} />;
   if (isPending) return <Spinner area="page" />;
   if (isError || !data) return <p className="py-16 text-center text-sm text-slate-500 dark:text-slate-400">Không tìm thấy bài viết.</p>;
   return <Editor key={data.id} post={data} />;
