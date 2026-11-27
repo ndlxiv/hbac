@@ -5,7 +5,7 @@ import { getSettings, setConfigValue } from '../db/config';
 import { resolvePublicLink, resolveRecordId, type PublicLinkTable } from '../db/public-ids';
 import { AppError, notFound } from '../lib/errors';
 import { getMailSettings, listMailAccounts, removeMailAccount, setMailAccountOrder, updateMailSettings } from '../db/mail-config';
-import { getMailThread, getMailThreadFile, listMailThreads, readMailThread, replyMailThread } from '../domain/mail-replies';
+import { archiveMailThread, getMailThread, getMailThreadFile, listMailThreads, readMailThread, replyMailThread } from '../domain/mail-replies';
 import { mailProblem, sendTestEmail } from '../mail/send';
 import { getLogs, listScheduleRuns, logEvent } from '../db/log';
 import { sanitizeSettings } from '../domain/settings';
@@ -370,10 +370,11 @@ export const handlers: Record<ActionName, Handler> = {
 
   // --- Email configuration ---
   getMailSettings: (env, _m, [account]) => getMailSettings(env, account),
-  listMailThreads: (env) => listMailThreads(env),
+  listMailThreads: (env, _m, [archived]) => listMailThreads(env, archived === true),
   getMailThread: (env, _m, [threadId]) => getMailThread(env, Number(threadId)),
   readMailThread: (env, _m, [threadId]) => readMailThread(env, Number(threadId)),
-  replyMailThread: (env, m, [threadId, text]) => replyMailThread(env, must(m), Number(threadId), text),
+  archiveMailThread: (env, _m, [threadId, archived]) => archiveMailThread(env, Number(threadId), archived),
+  replyMailThread: (env, m, [threadId, text, account]) => replyMailThread(env, must(m), Number(threadId), text, account),
   getMailThreadFile: (env, _m, [threadId, messageId, index]) => getMailThreadFile(env, Number(threadId), Number(messageId), Number(index)),
   removeMailAccount: (env, _m, [account]) => removeMailAccount(env, account),
   listMailAccounts: (env) => listMailAccounts(env),

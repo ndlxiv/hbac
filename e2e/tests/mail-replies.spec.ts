@@ -45,7 +45,7 @@ test('a reply is filed under its campaign, read with its pictures held back, and
   const list = page.getByTestId('reply-threads');
   await expect(list).toContainText('An Trả Lời');
   await expect(list).toContainText('Phản hồi CG');
-  await expect(page.getByRole('tab', { name: /Phản hồi/ })).toContainText('1');
+  await expect(page.getByRole('tab', { name: /Hòm thư/ })).toContainText('1');
   await list.getByRole('button', { name: /An Trả Lời/ }).click();
 
   const thread = page.getByTestId('reply-thread');
@@ -88,6 +88,14 @@ test('mail sent straight to the inbox is filed under Thư đến and answered fr
   await thread.getByLabel('Trả lời doitac@e2e.test').fill('Cảm ơn anh chị, CLB sẽ liên hệ lại.');
   await thread.getByRole('button', { name: 'Gửi trả lời' }).click();
   await expect(page.getByText('Đã gửi trả lời tới doitac@e2e.test')).toBeVisible();
+  await thread.getByRole('button', { name: 'Lưu trữ' }).click();
+  await expect(list).not.toContainText('Công ty Đối Tác');
+  await page.getByRole('tab', { name: 'Lưu trữ' }).click();
+  await list.getByRole('button', { name: /Công ty Đối Tác/ }).click();
+  await thread.getByRole('button', { name: 'Chuyển về hòm thư' }).click();
+  await expect(list).toContainText('Chưa có hội thoại nào được lưu trữ.');
+  await page.getByRole('tab', { name: /Thư đến/ }).click();
+  await expect(list).toContainText('Công ty Đối Tác');
   // The empty other box says so instead of showing nothing.
   await page.getByRole('tab', { name: /Trả lời đợt gửi/ }).click();
   await expect(page.getByTestId('reply-threads')).toContainText(/Chưa có ai trả lời đợt gửi nào|Phản hồi CG/);

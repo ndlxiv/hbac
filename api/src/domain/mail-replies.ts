@@ -1,5 +1,5 @@
 import PostalMime from 'postal-mime';
-import { vnIso, type AttachmentFile, type Me, type MailThread, type MailThreadFile, type MailThreadList, type MailThreadSummary } from '@hbac/contract';
+import { isMailAccountNo, vnIso, type AttachmentFile, type Me, type MailThread, type MailThreadFile, type MailThreadList, type MailThreadSummary } from '@hbac/contract';
 import { getConfigValue, setConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
@@ -147,13 +147,13 @@ export async function receiveReply(env: Env, message: Incoming): Promise<'filed'
     const thread = rec
       ? await env.DB.prepare(
           `INSERT INTO mail_threads (campaign_id, recipient_id, email, name, subject, unread) VALUES (?, ?, ?, ?, ?, 1)
-           ON CONFLICT(recipient_id) DO UPDATE SET unread = unread + 1, last_at = datetime('now', '+7 hours'), name = CASE WHEN excluded.name != '' THEN excluded.name ELSE name END
+           ON CONFLICT(recipient_id) DO UPDATE SET unread = unread + 1, archived_at = NULL, last_at = datetime('now', '+7 hours'), name = CASE WHEN excluded.name != '' THEN excluded.name ELSE name END
            RETURNING id`,
         ).bind(rec.campaign_id, rec.id, rec.email, name, subject).first<{ id: number }>()
       : // One conversation per sender's address; its subject the latest one.
         await env.DB.prepare(
           `INSERT INTO mail_threads (source, email, name, subject, unread) VALUES ('direct', ?, ?, ?, 1)
-           ON CONFLICT(email) WHERE source = 'direct' DO UPDATE SET unread = unread + 1, last_at = datetime('now', '+7 hours'), subject = excluded.subject,
+           ON CONFLICT(email) WHERE source = 'direct' DO UPDATE SET unread = unread + 1, archived_at = NULL, last_at = datetime('now', '+7 hours'), subject = excluded.subject,
              name = CASE WHEN excluded.name != '' THEN excluded.name ELSE name END
            RETURNING id`,
         ).bind(fromAddr.toLowerCase().slice(0, 254), name, subject).first<{ id: number }>();
@@ -183,22 +183,23 @@ interface ThreadRow {
   name: string;
   subject: string;
   unread: number;
+  archived_at: string | null;
   last_at: string;
   last_text: string | null;
 }
 
 const toSummary = (r: ThreadRow): MailThreadSummary => ({
   id: r.id, source: r.source === 'direct' ? 'direct' : 'reply', campaignId: r.campaign_id, campaignName: r.campaign_name, email: r.email, name: r.name, subject: r.subject,
-  unread: r.unread, lastAt: vnIso(r.last_at)!, lastText: String(r.last_text ?? '').replace(/\s+/g, ' ').trim().slice(0, 140),
+  unread: r.unread, archived: r.archived_at !== null, lastAt: vnIso(r.last_at)!, lastText: String(r.last_text ?? '').replace(/\s+/g, ' ').trim().slice(0, 140),
 });
 const THREAD_SELECT = `SELECT t.*, c.name AS campaign_name,
   (SELECT m.text FROM mail_messages m WHERE m.thread_id = t.id ORDER BY m.id DESC LIMIT 1) AS last_text
   FROM mail_threads t LEFT JOIN mail_campaigns c ON c.id = t.campaign_id`;
 
-export async function listMailThreads(env: Env): Promise<MailThreadList> {
+export async function listMailThreads(env: Env, archived = false): Promise<MailThreadList> {
   const [inbox, { results }] = await Promise.all([
     replyInbox(env),
-    env.DB.prepare(`${THREAD_SELECT} ORDER BY t.last_at DESC, t.id DESC LIMIT 200`).all<ThreadRow>(),
+    env.DB.prepare(`${THREAD_SELECT} WHERE (t.archived_at IS NOT NULL) = ? ORDER BY t.last_at DESC, t.id DESC LIMIT 200`).bind(archived ? 1 : 0).all<ThreadRow>(),
   ]);
   return { enabled: Boolean(inbox), threads: results.map(toSummary) };
 }
@@ -225,11 +226,21 @@ export async function readMailThread(env: Env, threadId: number): Promise<{ succ
   return { success: true };
 }
 
+export async function archiveMailThread(env: Env, threadId: number, archived: unknown): Promise<{ success: true }> {
+  if (typeof archived !== 'boolean') throw badRequest('Trạng thái lưu trữ không hợp lệ.');
+  const updated = await env.DB.prepare(
+    "UPDATE mail_threads SET archived_at = CASE WHEN ? THEN COALESCE(archived_at, datetime('now', '+7 hours')) ELSE NULL END WHERE id = ? RETURNING id",
+  ).bind(archived ? 1 : 0, threadId).first();
+  if (!updated) throw notFound('Không tìm thấy hội thoại.');
+  return { success: true };
+}
+
 /**
  * An answer from the web: plain text (escaped, its lines kept), from the campaign's account and name, threaded
  * under the last mail received (In-Reply-To, References), its Reply-To the same token so the talk goes on here.
  */
-export async function replyMailThread(env: Env, actor: Me, threadId: number, rawText: unknown): Promise<MailThread> {
+export async function replyMailThread(env: Env, actor: Me, threadId: number, rawText: unknown, account?: unknown): Promise<MailThread> {
+  if (account !== undefined && account !== null && !isMailAccountNo(account)) throw badRequest('Tài khoản gửi không hợp lệ.');
   const text = String(rawText ?? '').replace(/\r\n?/g, '\n').trim();
   if (!text) throw badRequest('Viết nội dung trả lời.');
   if (text.length > MAX_REPLY) throw badRequest(`Trả lời tối đa ${MAX_REPLY} ký tự.`);
@@ -266,7 +277,7 @@ export async function replyMailThread(env: Env, actor: Me, threadId: number, raw
         'Message-ID': messageId,
         ...(refs.length ? { 'In-Reply-To': refs[refs.length - 1]!, References: refs.slice(-10).join(' ') } : {}),
       },
-    }, { account: sender.account });
+    }, { account: account === undefined ? sender.account : account });
     if (!out.ok) throw badRequest(`Không gửi được: ${out.error}`);
   } finally {
     await session.close();

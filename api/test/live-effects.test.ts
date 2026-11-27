@@ -70,7 +70,7 @@ describe('the table of live effects', () => {
     const quiet = [
       {
         reason: 'Private session, preference, draft or read state. The caller sees the result.',
-        actions: 'login changePassword updateMyBank setPasswordWithCode resetPasswordWithLink setMyMailPrefs markNotificationsRead saveBillDraft deleteBillDraft readMailThread savePostDraft deletePostDraft',
+        actions: 'login changePassword updateMyBank setPasswordWithCode resetPasswordWithLink setMyMailPrefs markNotificationsRead saveBillDraft deleteBillDraft readMailThread archiveMailThread savePostDraft deletePostDraft',
       },
       {
         reason: 'Updates shared records or configuration. The refreshed view carries the change.',

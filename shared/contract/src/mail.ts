@@ -128,6 +128,7 @@ export interface MailThreadSummary {
   name: string;
   subject: string;
   unread: number;
+  archived?: boolean;
   /** ISO. */
   lastAt: string;
   /** The newest message's first words. */

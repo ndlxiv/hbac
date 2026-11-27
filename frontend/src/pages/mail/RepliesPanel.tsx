@@ -1,12 +1,14 @@
 import { friendlyError, type MailThreadMessage } from '@hbac/contract';
-import { ArrowLeft, ImageIcon, Inbox, Loader2, Paperclip, Send } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, ImageIcon, Inbox, Loader2, Paperclip, Send } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useAuth } from '../../contexts/auth';
+import { ErrorState } from '../../components/ui/StatePanel';
 import * as ui from '../../components/ui/styles';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useMediaQuery } from '../../hooks/use-media-query';
-import { useMailThread, useMailThreads, useReadMailThread, useReplyMailThread, downloadMailThreadFile } from '../../services/mail-queries';
+import { useArchiveMailThread, useMailBudget, useMailThread, useMailThreads, useReadMailThread, useReplyMailThread, downloadMailThreadFile } from '../../services/mail-queries';
 import { MailFrame } from './MailFrame';
 import { Tabs } from '../../components/ui/Tabs';
 
@@ -23,32 +25,34 @@ export function withoutRemoteImages(html: string): string {
  * made safe, its pictures off until asked for, and a box to answer.
  */
 export function RepliesPanel() {
-  const { data, isPending } = useMailThreads();
   const [params, setParams] = useSearchParams();
+  const { can } = useAuth();
   const wide = useMediaQuery('(min-width: 1024px)');
   const open = Number(params.get('thread')) || null;
-  const box: 'reply' | 'direct' = params.get('box') === 'direct' ? 'direct' : 'reply';
-  const setBox = (b: string) => setParams((p) => { const q = new URLSearchParams(p); if (b === 'direct') q.set('box', 'direct'); else q.delete('box'); q.delete('thread'); return q; });
+  const boxParam = params.get('box');
+  const box = boxParam === 'direct' || boxParam === 'archived' ? boxParam : 'reply';
+  const { data, isPending, isError, refetch } = useMailThreads(box === 'archived');
+  const setBox = (b: string) => setParams((p) => { const q = new URLSearchParams(p); if (b !== 'reply') q.set('box', b); else q.delete('box'); q.delete('thread'); return q; });
   const choose = (id: number | null) => setParams((p) => { const q = new URLSearchParams(p); if (id) q.set('thread', String(id)); else q.delete('thread'); return q; });
 
   if (isPending) return <Loader2 size={20} className="mx-auto my-10 animate-spin text-brand-700 dark:text-brand-300" />;
-  if (data && !data.enabled && data.threads.length === 0) {
-    return (
-      <div className={`${ui.card} text-center`} data-testid="replies-off">
-        <Inbox size={28} aria-hidden className="mx-auto text-slate-400 dark:text-slate-500" />
-        <p className="mt-2 font-semibold text-slate-800 dark:text-slate-100">Chưa bật hòm thư</p>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Bật Email Routing cho tên miền rồi lưu địa chỉ nhận ở Cài đặt, Email.</p>
-      </div>
-    );
-  }
+  if (isError) return <ErrorState detail="Chưa tải được danh sách hội thoại." retry={() => void refetch()} />;
   const all = data?.threads ?? [];
-  const threads = all.filter((t) => (t.source ?? 'reply') === box);
+  const threads = box === 'archived' ? all : all.filter((t) => (t.source ?? 'reply') === box);
   const unreadOf = (b: 'reply' | 'direct') => all.filter((t) => (t.source ?? 'reply') === b && t.unread > 0).length;
-  const list = (
+  const list = box !== 'archived' && data && !data.enabled && threads.length === 0 ? (
+    <div className={`${ui.card} space-y-2 text-center`} data-testid="replies-off">
+      <Inbox size={28} aria-hidden className="mx-auto text-slate-400 dark:text-slate-500" />
+      <p className="font-semibold text-slate-800 dark:text-slate-100">Chưa bật hòm thư</p>
+      {can('settings.manage')
+        ? <Link to="/settings?tab=email" className={ui.button.secondarySm}>Mở Cài đặt Email</Link>
+        : <p className="text-sm text-slate-600 dark:text-slate-300">Nhờ quản trị viên cấu hình địa chỉ nhận ở Cài đặt, Email.</p>}
+    </div>
+  ) : (
     <ul className={`${ui.card} !p-0 divide-y divide-slate-100 overflow-clip dark:divide-navy-700`} aria-label="Hội thoại" data-testid="reply-threads">
       {threads.length === 0 && (
         <li className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-          {box === 'direct' ? 'Chưa có thư nào gửi thẳng vào hòm thư.' : 'Chưa có ai trả lời đợt gửi nào.'}
+          {box === 'archived' ? 'Chưa có hội thoại nào được lưu trữ.' : box === 'direct' ? 'Chưa có thư nào gửi thẳng vào hòm thư.' : 'Chưa có ai trả lời đợt gửi nào.'}
         </li>
       )}
       {threads.map((t) => (
@@ -74,24 +78,29 @@ export function RepliesPanel() {
       items={[
         { key: 'reply', label: `Trả lời đợt gửi${unreadOf('reply') ? ` (${unreadOf('reply')})` : ''}` },
         { key: 'direct', label: `Thư đến${unreadOf('direct') ? ` (${unreadOf('direct')})` : ''}` },
+        { key: 'archived', label: 'Lưu trữ' },
       ]} />
   );
-  if (!wide) return open ? <ThreadView id={open} onBack={() => choose(null)} /> : <div className="space-y-3">{boxes}{list}</div>;
+  if (!wide) return open ? <ThreadView key={open} id={open} onBack={() => choose(null)} onArchived={() => choose(null)} /> : <div className="space-y-3">{boxes}{list}</div>;
   return (
     <div className="grid gap-4 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
       <div className="space-y-3">{boxes}{list}</div>
-      {open ? <ThreadView id={open} /> : <p className={`${ui.card} py-16 text-center text-sm text-slate-500 dark:text-slate-400`}>Chọn một hội thoại để đọc.</p>}
+      {open ? <ThreadView key={open} id={open} onArchived={() => choose(null)} /> : <p className={`${ui.card} py-16 text-center text-sm text-slate-500 dark:text-slate-400`}>Chọn một hội thoại để đọc.</p>}
     </div>
   );
 }
 
-function ThreadView({ id, onBack }: { id: number; onBack?: () => void }) {
-  const { data, isPending } = useMailThread(id);
+function ThreadView({ id, onBack, onArchived }: { id: number; onBack?: () => void; onArchived: () => void }) {
+  const { data, isPending, isError, refetch } = useMailThread(id);
+  const { data: budget } = useMailBudget();
+  const archive = useArchiveMailThread();
   const read = useReadMailThread();
   const reply = useReplyMailThread();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
   const [text, setText] = useState('');
+  const [account, setAccount] = useState('default');
+  const [problem, setProblem] = useState('');
   const fieldId = useId();
   const unread = data?.thread.unread ?? 0;
   useEffect(() => {
@@ -99,14 +108,26 @@ function ThreadView({ id, onBack }: { id: number; onBack?: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, unread]);
 
+  if (isError) return <ErrorState detail="Chưa mở được hội thoại." retry={() => void refetch()} />;
   if (isPending || !data) return <Loader2 size={20} className="mx-auto my-10 animate-spin text-brand-700 dark:text-brand-300" />;
-  const send = async () => {
+  const archived = data.thread.archived === true;
+  const archiveOrRestore = async () => {
     try {
-      await reply.mutateAsync({ id, text });
+      await archive.mutateAsync({ id, archived: !archived });
+      toast.success(archived ? 'Đã chuyển hội thoại về hòm thư' : 'Đã lưu trữ hội thoại');
+      onArchived();
+    } catch (e) {
+      if (!handleAuthError(e)) setProblem(friendlyError(e));
+    }
+  };
+  const send = async () => {
+    setProblem('');
+    try {
+      await reply.mutateAsync({ id, text, account: account === 'default' ? undefined : account === 'auto' ? null : Number(account) });
       setText('');
       toast.success(`Đã gửi trả lời tới ${data.thread.email}`);
     } catch (e) {
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
+      if (!handleAuthError(e)) setProblem(friendlyError(e));
     }
   };
   return (
@@ -117,12 +138,27 @@ function ThreadView({ id, onBack }: { id: number; onBack?: () => void }) {
           <h2 className="truncate text-base font-bold text-slate-800 dark:text-slate-100">{data.thread.subject || '(không tiêu đề)'}</h2>
           <p className="truncate text-sm text-slate-500 dark:text-slate-400">{data.thread.name ? `${data.thread.name}, ` : ''}{data.thread.email}{data.thread.campaignName ? `, đợt ${data.thread.campaignName}` : ''}</p>
         </div>
+        <button type="button" onClick={() => void archiveOrRestore()} disabled={archive.isPending} className={`${ui.button.secondarySm} ml-auto shrink-0`}>
+          {archived ? <ArchiveRestore size={16} aria-hidden /> : <Archive size={16} aria-hidden />}
+          {archived ? 'Chuyển về hòm thư' : 'Lưu trữ'}
+        </button>
       </div>
+      {problem && <p role="alert" className="text-sm font-medium text-rose-700 dark:text-rose-300">{problem}</p>}
       {data.messages.map((m) => <MessageCard key={m.id} threadId={id} m={m} />)}
       <div className={`${ui.card} space-y-2`}>
         <label htmlFor={fieldId} className={ui.label}>Trả lời {data.thread.email}</label>
-        <textarea id={fieldId} rows={5} value={text} onChange={(e) => setText(e.target.value)} maxLength={10000} className={ui.field} />
-        <div className="flex justify-end">
+        <textarea id={fieldId} rows={5} value={text} onChange={(e) => { setText(e.target.value); setProblem(''); }} maxLength={10000} className={ui.field} />
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <label className="min-w-0 space-y-1">
+            <span className={ui.label}>Gửi từ</span>
+            <select value={account} onChange={(e) => { setAccount(e.target.value); setProblem(''); }} className={ui.field}>
+              <option value="default">{data.thread.campaignId ? 'Theo tài khoản của đợt gửi' : 'Tự chọn theo thứ tự'}</option>
+              {data.thread.campaignId && <option value="auto">Tự chọn theo thứ tự</option>}
+              {budget?.accounts?.filter((a) => a.address && a.enabled !== false).map((a) => (
+                <option key={a.account} value={String(a.account)}>{a.address} ({a.left} mail còn lại)</option>
+              ))}
+            </select>
+          </label>
           <button type="button" onClick={() => void send()} disabled={!text.trim() || reply.isPending} className={ui.button.primary}>
             {reply.isPending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} aria-hidden />} Gửi trả lời
           </button>

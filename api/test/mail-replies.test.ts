@@ -16,7 +16,7 @@ const notified: unknown[] = [];
 vi.mock('../src/domain/events', () => ({ mailReplied: async (_e: unknown, r: unknown) => void notified.push(r), mailArrived: async (_e: unknown, r: unknown) => void notified.push({ arrived: r }) }));
 
 import { replyToken, verifyReplyToken } from '../src/lib/crypto';
-import { failsAuthentication, getMailThread, listMailThreads, purgeOldThreads, receiveReply, replyAddressFor, replyMailThread } from '../src/domain/mail-replies';
+import { archiveMailThread, failsAuthentication, getMailThread, listMailThreads, purgeOldThreads, receiveReply, replyAddressFor, replyMailThread } from '../src/domain/mail-replies';
 import type { Env } from '../src/env';
 
 /** Plan CG 7: replies to a campaign filed under their recipient, read and answered on the web. */
@@ -216,3 +216,19 @@ describe('mail sent straight to the inbox', () => {
   });
 });
 
+
+
+it('archives a conversation, sends an answer from the chosen account, and restores it on new mail', async () => {
+  const { env } = setup();
+  const address = 'phanhoi@hbac.io.vn';
+  await receiveReply(env, incoming(address, rawMail({ subject: 'Mở đầu' })).message);
+  const [thread] = (await listMailThreads(env)).threads;
+  await archiveMailThread(env, thread!.id, true);
+  expect((await listMailThreads(env)).threads).toEqual([]);
+  expect((await listMailThreads(env, true)).threads).toMatchObject([{ id: thread!.id, archived: true }]);
+  await replyMailThread(env, admin, thread!.id, 'Xin chào', 3);
+  expect(sent.at(-1)).toMatchObject({ to: 'an@x.vn', account: 3 });
+  await receiveReply(env, incoming(address, rawMail({ subject: 'Tiếp theo', messageId: '<m2@x.vn>' })).message);
+  expect((await listMailThreads(env)).threads).toMatchObject([{ id: thread!.id, archived: false, unread: 1 }]);
+  expect((await listMailThreads(env, true)).threads).toEqual([]);
+});

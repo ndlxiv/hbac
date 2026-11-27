@@ -248,9 +248,9 @@ export function useConvertMailToHtml() {
 const threadsKey = [...qk.campaigns, 'threads'] as const;
 
 /** The conversations, read again every minute while the mail screen is open. */
-export function useMailThreads() {
+export function useMailThreads(archived = false) {
   const { can } = useAuth();
-  return useQuery({ queryKey: threadsKey, queryFn: () => api().listMailThreads(), enabled: can('mail.campaigns'), refetchInterval: 60_000 });
+  return useQuery({ queryKey: [...threadsKey, { archived }], queryFn: () => api().listMailThreads(archived || undefined), enabled: can('mail.campaigns'), refetchInterval: 60_000 });
 }
 
 export function useMailThread(id: number | null) {
@@ -265,11 +265,19 @@ export function useReadMailThread() {
 export function useReplyMailThread() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { id: number; text: string }) => api().replyMailThread(v.id, v.text),
+    mutationFn: (v: { id: number; text: string; account?: number | null }) => api().replyMailThread(v.id, v.text, v.account),
     onSuccess: (thread, v) => {
       qc.setQueryData([...threadsKey, v.id], thread);
-      return qc.invalidateQueries({ queryKey: threadsKey, exact: true });
+      return qc.invalidateQueries({ queryKey: threadsKey });
     },
+  });
+}
+
+export function useArchiveMailThread() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, archived }: { id: number; archived: boolean }) => api().archiveMailThread(id, archived),
+    onSuccess: () => qc.invalidateQueries({ queryKey: threadsKey }),
   });
 }
 

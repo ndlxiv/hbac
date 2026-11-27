@@ -123,6 +123,7 @@ export const LIVE_EFFECTS = {
   updateMailSettings: t('settings'),
   removeMailAccount: t('settings'),
   setMailAccountOrder: t('settings'),
+  archiveMailThread: t('mail'),
   readMailThread: none('Đọc hội thoại phản hồi: chỉ màn của người đọc đổi'),
   replyMailThread: none('Trả lời một phản hồi: chỉ màn của người trả lời đổi'),
   sendTestEmail: none('one mail to the caller'),

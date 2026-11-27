@@ -257,10 +257,11 @@ export const ACTIONS = {
   createCampaign:       { method: 'POST',   path: '/mail/campaigns',   args: ['data'],                           auth: 'mail.campaigns' },
   getCampaign:          { method: 'GET',    path: '/mail/campaigns/:campaignId', args: ['campaignId'],           auth: 'mail.campaigns' },
   getMailBudget:        { method: 'GET',    path: '/mail/budget',      args: ['history'],                                 auth: 'mail.campaigns' },
-  listMailThreads:      { method: 'GET',    path: '/mail/threads',     args: [],                                 auth: 'mail.campaigns' },
+  listMailThreads:      { method: 'GET',    path: '/mail/threads',     args: ['archived'],                                 auth: 'mail.campaigns' },
   getMailThread:        { method: 'GET',    path: '/mail/threads/:threadId', args: ['threadId'],                 auth: 'mail.campaigns' },
   readMailThread:       { method: 'POST',   path: '/mail/threads/:threadId/read', args: ['threadId'],            auth: 'mail.campaigns' },
-  replyMailThread:      { method: 'POST',   path: '/mail/threads/:threadId/reply', args: ['threadId', 'text'],   auth: 'mail.campaigns' },
+  archiveMailThread:    { method: 'PATCH',  path: '/mail/threads/:threadId/archive', args: ['threadId', 'archived'], auth: 'mail.campaigns' },
+  replyMailThread:      { method: 'POST',   path: '/mail/threads/:threadId/reply', args: ['threadId', 'text', 'account'],   auth: 'mail.campaigns' },
   getMailThreadFile:    { method: 'GET',    path: '/mail/threads/:threadId/files/:messageId/:index', args: ['threadId', 'messageId', 'index'], auth: 'mail.campaigns' },
   saveCampaign:         { method: 'PATCH',  path: '/mail/campaigns/:campaignId', args: ['campaignId', 'data'],   auth: 'mail.campaigns' },
   deleteCampaign:       { method: 'DELETE', path: '/mail/campaigns/:campaignId', args: ['campaignId'],           auth: 'mail.campaigns' },
@@ -365,10 +366,11 @@ export interface ApiSignatures {
   createCampaign: [[data: CampaignInput], { id: number; publicId: string }];
   getCampaign: [[campaignId: string | number], CampaignDetail];
   getMailBudget: [[history?: import('./types.js').ReportRange], MailBudget];
-  listMailThreads: [[], MailThreadList];
+  listMailThreads: [[archived?: boolean], MailThreadList];
   getMailThread: [[threadId: number], MailThread];
   readMailThread: [[threadId: number], Ok];
-  replyMailThread: [[threadId: number, text: string], MailThread];
+  archiveMailThread: [[threadId: number, archived: boolean], Ok];
+  replyMailThread: [[threadId: number, text: string, account?: number | null], MailThread];
   getMailThreadFile: [[threadId: number, messageId: number, index: number], AttachmentFile];
   saveCampaign: [[campaignId: number, data: CampaignInput], Ok];
   deleteCampaign: [[campaignId: number], Ok];

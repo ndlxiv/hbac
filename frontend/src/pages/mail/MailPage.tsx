@@ -281,7 +281,7 @@ export function MailPage() {
             { key: 'campaigns', label: 'Đợt gửi', count: isPending ? undefined : all.length },
             { key: 'templates', label: 'Mẫu mail', short: 'Mẫu', count: templates.data?.length },
             { key: 'forms', label: 'Form tự động', short: 'Form', count: forms.data?.length },
-            ...(threads.data?.enabled || (threads.data?.threads.length ?? 0) > 0 ? [{ key: 'replies', label: 'Phản hồi', count: unreadReplies || undefined }] : []),
+            { key: 'replies', label: 'Hòm thư', count: unreadReplies || undefined },
           ]}
         />
         {tab === 'campaigns' && (
