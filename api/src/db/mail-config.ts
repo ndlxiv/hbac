@@ -1,7 +1,7 @@
 import { isMailAccountNo, MAX_MAIL_ACCOUNTS, vnStamp, type MailAccountNo, type MailProviderName, type MailSettings, type MailSettingsInput } from '@hbac/contract';
 import type { Env } from '../env';
 import { normaliseSmtpPassword } from '../domain/settings';
-import { badRequest } from '../lib/errors';
+import { badRequest, fieldError } from '../lib/errors';
 import { getConfigValue, loadConfig, setConfigValue } from './config';
 
 /**
@@ -168,10 +168,10 @@ export async function updateMailSettings(env: Env, input: MailSettingsInput): Pr
   const provider: MailProviderName = input.provider === 'resend' ? 'resend' : 'smtp';
 
   const fromAddress = String(input.fromAddress ?? '').trim();
-  if (!EMAIL.test(fromAddress)) throw badRequest('Địa chỉ gửi không hợp lệ.');
+  if (!EMAIL.test(fromAddress)) throw fieldError('fromAddress', 'Địa chỉ gửi không hợp lệ.');
 
   const fromName = String(input.fromName ?? '').replace(/\s+/g, ' ').trim();
-  if (!fromName) throw badRequest('Thiếu tên người gửi.');
+  if (!fromName) throw fieldError('fromName', 'Thiếu tên người gửi.');
 
   const writes: Array<[string, string]> = [
     [key(MAIL_KEYS.provider), provider],
@@ -180,18 +180,18 @@ export async function updateMailSettings(env: Env, input: MailSettingsInput): Pr
   ];
   if (input.dailyBudget !== undefined) {
     const budget = Math.floor(Number(input.dailyBudget));
-    if (!Number.isFinite(budget) || budget < 1 || budget > 100_000) throw badRequest('Hạn mức mỗi ngày là một số từ 1.');
+    if (!Number.isFinite(budget) || budget < 1 || budget > 100_000) throw fieldError('dailyBudget', 'Hạn mức mỗi ngày là một số từ 1.');
     writes.push([budgetKey(account), String(budget)]);
   }
 
   if (provider === 'smtp') {
     const host = String(input.smtpHost ?? '').trim();
     const port = Number(input.smtpPort);
-    if (!host) throw badRequest('Thiếu máy chủ SMTP.');
+    if (!host) throw fieldError('smtpHost', 'Thiếu máy chủ SMTP.');
     // Cloudflare blocks outbound 25 outright; saying so here is more useful
     // than letting the send fail later with a connection error.
-    if (port === 25) throw badRequest('Cloudflare chặn cổng 25. Dùng 465 (khuyến nghị) hoặc 587.');
-    if (!Number.isFinite(port) || port <= 0 || port > 65535) throw badRequest('Cổng SMTP không hợp lệ.');
+    if (port === 25) throw fieldError('smtpPort', 'Cloudflare chặn cổng 25. Dùng 465 (khuyến nghị) hoặc 587.');
+    if (!Number.isFinite(port) || port <= 0 || port > 65535) throw fieldError('smtpPort', 'Cổng SMTP không hợp lệ.');
 
     writes.push([key(MAIL_KEYS.smtpHost), host], [key(MAIL_KEYS.smtpPort), String(port)], [key(MAIL_KEYS.smtpUser), String(input.smtpUser ?? '').trim()]);
   }

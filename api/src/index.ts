@@ -215,7 +215,7 @@ app.onError(async (err, c) => {
     } catch {
       // Never let a logging failure replace the response.
     }
-    return c.json({ success: false, error: err.code }, err.status as never);
+    return c.json(err.field ? { success: false, error: err.code, field: err.field } : { success: false, error: err.code }, err.status as never);
   }
 
   const message = err instanceof Error ? err.message : String(err);

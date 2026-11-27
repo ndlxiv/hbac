@@ -14,7 +14,7 @@ import {
 } from '../db/tasks';
 import type { Env } from '../env';
 import { signTasksTicket } from '../lib/crypto';
-import { badRequest, forbidden, notFound } from '../lib/errors';
+import { badRequest, forbidden, notFound, fieldError } from '../lib/errors';
 import { pushTasks, tasksLiveOn } from '../live/task-push';
 import { deliver, deliverEach } from './inbox';
 import { can } from './rbac';
@@ -231,12 +231,12 @@ export async function createProject(env: Env, me: Me, raw: unknown): Promise<Pro
   const draft = sanitizeProject({ ...(raw as object), members: [...(((raw as ProjectInput | null)?.members) ?? []), { memberId: me.memberId, role: 'manager' }] });
   await checkProjectMembers(env, draft);
   await checkTeamLead(env.DB, { teamId: draft.teamId ?? null, partnerTeamIds: draft.partnerTeamIds ?? [] });
-  if (await nameTaken(env.DB, 'projects', draft.name, null)) throw badRequest('Đã có dự án cùng tên.');
+  if (await nameTaken(env.DB, 'projects', draft.name, null)) throw fieldError('name', 'Đã có dự án cùng tên.');
   let id: number;
   try {
     id = await insertProject(env.DB, draft, Number(me.memberId));
   } catch (e) {
-    if (String(e).includes('UNIQUE')) throw badRequest('Đã có dự án cùng tên.');
+    if (String(e).includes('UNIQUE')) throw fieldError('name', 'Đã có dự án cùng tên.');
     throw e;
   }
   await logEvent(env.DB, 'INFO', 'CREATE_PROJECT', `#${id} "${draft.name}"`, me.fullName);
@@ -260,11 +260,11 @@ export async function updateProject(env: Env, me: Me, id: number, raw: unknown):
   const removed = before.filter((m) => !after.has(m));
   const stuck = await openAssignments(env.DB, id, removed);
   if (stuck.length) throw badRequest(`Giao lại các việc sau trước khi bỏ người khỏi dự án: ${stuck.join(', ')}.`);
-  if (await nameTaken(env.DB, 'projects', input.name, id)) throw badRequest('Đã có dự án cùng tên.');
+  if (await nameTaken(env.DB, 'projects', input.name, id)) throw fieldError('name', 'Đã có dự án cùng tên.');
   try {
     await updateProjectRow(env.DB, id, input);
   } catch (e) {
-    if (String(e).includes('UNIQUE')) throw badRequest('Đã có dự án cùng tên.');
+    if (String(e).includes('UNIQUE')) throw fieldError('name', 'Đã có dự án cùng tên.');
     throw e;
   }
   await logEvent(env.DB, 'INFO', 'UPDATE_PROJECT', `#${id} "${input.name}"`, me.fullName);

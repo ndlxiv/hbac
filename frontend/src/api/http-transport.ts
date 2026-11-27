@@ -1,5 +1,5 @@
 import {
-  ACTIONS, pathParams, type ActionName, type ApiResponse, type ArgsOf, type ResultOf,
+  ACTIONS, ApiError, pathParams, type ActionName, type ApiResponse, type ArgsOf, type ResultOf,
 } from '@hbac/contract';
 import type { Transport } from './transport';
 
@@ -83,7 +83,7 @@ export class HttpTransport implements Transport {
       throw new Error(`Máy chủ trả về dữ liệu không hợp lệ (${res.status}).`);
     }
 
-    if (!payload.success) throw new Error(payload.error);
+    if (!payload.success) throw new ApiError(payload.error, payload.field);
     return payload.data;
   }
 }

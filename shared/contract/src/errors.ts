@@ -46,3 +46,17 @@ export function friendlyError(e: unknown): string {
 
 export const isEmail = (s: unknown): boolean =>
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s ?? '').trim());
+
+/** An answer carrying `field` is thrown by the transport as this: the message is as before, `field` names the input it is about (Plan CN 3). */
+export class ApiError extends Error {
+  constructor(message: string, readonly field?: string) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+/** The input a thrown error names, if the server named one. */
+export function fieldOf(e: unknown): string | null {
+  const f = (e as { field?: unknown } | null | undefined)?.field;
+  return typeof f === 'string' && f !== '' ? f : null;
+}

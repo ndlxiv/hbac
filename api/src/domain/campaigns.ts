@@ -5,7 +5,7 @@ import {
 import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
-import { badRequest, notFound } from '../lib/errors';
+import { badRequest, notFound, fieldError } from '../lib/errors';
 import { accountName, mailProblem, mailSender, openMailSession } from '../mail/send';
 import { campaignLayout, compileMailBody, fillMailBody, mailText } from '../mail/render-markdown';
 import { compileHtmlBody, fillHtmlMail, htmlToText, markdownMailAsHtml, senderNotice } from '../mail/render-html';
@@ -152,12 +152,12 @@ async function publicIdOf(env: Env, id: number): Promise<string> {
 export function sanitizeCampaign(input: unknown): CampaignInput {
   const d = (input ?? {}) as Record<string, unknown>;
   const name = String(d.name ?? '').trim().replace(/\s+/g, ' ');
-  if (!name) throw badRequest('Đặt tên cho đợt gửi.');
-  if (name.length > LIMITS.name) throw badRequest(`Tên tối đa ${LIMITS.name} ký tự.`);
+  if (!name) throw fieldError('name', 'Đặt tên cho đợt gửi.');
+  if (name.length > LIMITS.name) throw fieldError('name', `Tên tối đa ${LIMITS.name} ký tự.`);
   const subject = String(d.subject ?? '').replace(/[\r\n]+/g, ' ').trim();
-  if (subject.length > LIMITS.subject) throw badRequest(`Tiêu đề tối đa ${LIMITS.subject} ký tự.`);
+  if (subject.length > LIMITS.subject) throw fieldError('subject', `Tiêu đề tối đa ${LIMITS.subject} ký tự.`);
   const body = String(d.body ?? '');
-  if (body.length > LIMITS.body) throw badRequest('Nội dung quá dài.');
+  if (body.length > LIMITS.body) throw fieldError('body', 'Nội dung quá dài.');
   const tid = Number(d.templateId);
   return {
     name, subject, body, style: sanitizeMailStyle(d.style), format: mailFormat(d.format), templateId: Number.isInteger(tid) && tid > 0 ? tid : null,

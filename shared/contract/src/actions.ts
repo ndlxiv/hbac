@@ -571,7 +571,7 @@ export type ArgsOf<A extends ActionName> = ApiSignatures[A][0];
 export type ResultOf<A extends ActionName> = ApiSignatures[A][1];
 
 /** Wire envelope returned by doPost. */
-export type ApiResponse<T> = { success: true; data: T } | { success: false; error: string };
+export type ApiResponse<T> = { success: true; data: T } | { success: false; error: string; field?: string };
 
 /** Referenced by types.ts consumers that only import actions.ts. */
 export type { Bank, Settings, LogsResult };

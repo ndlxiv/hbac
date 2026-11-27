@@ -1,4 +1,4 @@
-import { DOC_CATEGORIES, DOC_CATEGORY_LABEL, friendlyError, type Doc, type DocCategory, type DocInput, type DocLink, type RoleSummary } from '@hbac/contract';
+import { ApiError, DOC_CATEGORIES, DOC_CATEGORY_LABEL, fieldOf, friendlyError, type Doc, type DocCategory, type DocInput, type DocLink, type RoleSummary } from '@hbac/contract';
 import { ArrowLeft, ChevronLeft, ChevronRight, History, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -6,6 +6,8 @@ import * as ui from '../../components/ui/styles';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
+import { useFieldErrors } from '../../hooks/use-field-errors';
+import { FieldError, FormError } from '../../components/ui/FieldError';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useDocumentTitle } from '../../hooks/use-document-title';
 import { useDeleteDoc, useDoc, useRoles, useSaveDoc } from '../../services/queries';
@@ -139,12 +141,15 @@ function Form({ doc }: { doc: Doc | null }) {
   const lacks = (r: RoleSummary) => r.permissions.some((p) => !member?.permissions.includes(p));
   const setLink = (i: number, patch: Partial<DocLink>) => setLinks((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
+  // The server names the input a refusal is about (Plan CN 3); title and body are on the Viết part, summary on the other.
+  const fe = useFieldErrors({ prefix: 'doc' });
   const submit = async (e?: React.FormEvent) => {
     e?.preventDefault();
+    fe.clear();
     const cleanLinks = links.map((l) => ({ url: l.url.trim(), title: l.title.trim() })).filter((l) => l.url);
     // What stops saving is on the information part: say it there.
-    if (cleanLinks.some((l) => !l.url.startsWith('https://'))) { goPart('info'); return toast.error('Liên kết phải bắt đầu bằng https://'); }
-    if (limited && readerRoleIds.length === 0) { goPart('info'); return toast.error('Chọn ít nhất một vai trò được đọc'); }
+    if (cleanLinks.some((l) => !l.url.startsWith('https://'))) { goPart('info'); return fe.fail(new ApiError('Liên kết phải bắt đầu bằng https://')); }
+    if (limited && readerRoleIds.length === 0) { goPart('info'); return fe.fail(new ApiError('Chọn ít nhất một vai trò được đọc.')); }
     const data: DocInput = {
       title, category, summary, body, links: cleanLinks, pinned, editorRoleIds, readerRoleIds: limited ? readerRoleIds : [],
     };
@@ -155,7 +160,12 @@ function Form({ doc }: { doc: Doc | null }) {
       leave.allow();
       navigate(`/docs/${saved.slug}`, { replace: true });
     } catch (err) {
-      if (!handleAuthError(err)) toast.error(friendlyError(err));
+      if (handleAuthError(err)) return;
+      const at = { title: 'write', body: 'write', summary: 'info' }[fieldOf(err) ?? ''];
+      if (at && at !== part) {
+        goPart(at as 'write' | 'info');
+        window.setTimeout(() => fe.fail(err), 80);
+      } else fe.fail(err);
     }
   };
 
@@ -176,15 +186,16 @@ function Form({ doc }: { doc: Doc | null }) {
     <section className="flex min-h-0 flex-1 flex-col gap-3" aria-labelledby="doc-part-title">
       <h2 id="doc-part-title" ref={part === 'write' ? partTitle : undefined} tabIndex={-1} className="sr-only">Viết</h2>
       <input
-        id="doc-title"
+        {...fe.props('title')}
         value={title}
-        onChange={(e) => setTitle(e.target.value)}
+        onChange={(e) => { setTitle(e.target.value); fe.touch('title'); }}
         required
         maxLength={120}
         placeholder="Tiêu đề tài liệu"
         aria-label="Tiêu đề"
-        className="w-full rounded-xl border border-transparent bg-transparent px-1 py-1 text-2xl font-bold text-slate-800 outline-none placeholder:text-slate-500 hover:border-slate-200 focus:border-brand-600 focus:ring-1 focus:ring-brand-600 dark:text-slate-100 dark:placeholder:text-slate-400 dark:hover:border-navy-600"
+        className="w-full rounded-xl border border-transparent bg-transparent px-1 py-1 text-2xl font-bold text-slate-800 outline-none placeholder:text-slate-500 hover:border-slate-200 focus:border-brand-600 focus:ring-1 focus:ring-brand-600 aria-[invalid=true]:border-rose-600 dark:text-slate-100 dark:placeholder:text-slate-400 dark:hover:border-navy-600 dark:aria-[invalid=true]:border-rose-400"
       />
+      <FieldError {...fe.slot('title')} />
       {/* The tools stay in reach however far the body runs. */}
       <div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-2 bg-slate-50/95 px-1 py-1.5 backdrop-blur dark:bg-navy-950/95">
         {(wide || pane === 'write') && <MarkdownToolbar apply={apply} />}
@@ -196,9 +207,9 @@ function Form({ doc }: { doc: Doc | null }) {
         {(wide || pane === 'write') && (
           <textarea
             ref={bodyArea}
-            id="doc-body"
+            {...fe.props('body')}
             value={body}
-            onChange={(e) => setBody(e.target.value)}
+            onChange={(e) => { setBody(e.target.value); fe.touch('body'); }}
             onKeyDown={(e) => markdownShortcut(e, apply)}
             maxLength={50_000}
             aria-label="Nội dung (Markdown)"
@@ -245,7 +256,8 @@ function Form({ doc }: { doc: Doc | null }) {
         </div>
         <div>
           <label htmlFor="doc-summary" className={ui.label}>Tóm tắt</label>
-          <input id="doc-summary" value={summary} onChange={(e) => setSummary(e.target.value)} maxLength={300} placeholder="Một câu nói tài liệu này để làm gì" className={ui.field} />
+          <input {...fe.props('summary')} value={summary} onChange={(e) => { setSummary(e.target.value); fe.touch('summary'); }} maxLength={300} placeholder="Một câu nói tài liệu này để làm gì" className={ui.field} />
+          <FieldError {...fe.slot('summary')} />
         </div>
       </section>
 
@@ -311,6 +323,7 @@ function Form({ doc }: { doc: Doc | null }) {
   return (
     // At least the screen tall, so the bar sits at its foot and the editor takes what is left.
     <form onSubmit={submit} className={`${ui.page.work} flex min-h-[calc(100dvh-6rem)] flex-col gap-4 md:min-h-[calc(100dvh-7rem)]`} data-testid="doc-editor">
+      <FormError id={fe.formErrorId} message={fe.formError} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           to={doc ? `/docs/${doc.slug}` : '/docs'}

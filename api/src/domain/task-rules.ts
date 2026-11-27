@@ -2,7 +2,7 @@ import { sanitizeTeamLead } from './team-lead';
 import {
   TASK_STATUSES, type ProjectInput, type ProjectKind, type ProjectRole, type TaskInput, type TaskLink, type TaskMove, type TaskPriority, type TaskStatus,
 } from '@hbac/contract';
-import { badRequest } from '../lib/errors';
+import { badRequest, fieldError } from '../lib/errors';
 
 /**
  * The rules of the task board, as pure functions: no database, so they are
@@ -63,10 +63,10 @@ export function sanitizeTask(raw: unknown): TaskInput {
   const description = String(d.description ?? '').trim();
   const dueRaw = d.dueDate == null ? '' : String(d.dueDate).trim();
   const priority = (d.priority ?? 'normal') as TaskPriority;
-  if (!title) throw badRequest('Việc cần có tiêu đề.');
-  if (title.length > TITLE_MAX) throw badRequest(`Tiêu đề tối đa ${TITLE_MAX} ký tự.`);
-  if (description.length > DESCRIPTION_MAX) throw badRequest(`Mô tả tối đa ${DESCRIPTION_MAX} ký tự.`);
-  if (dueRaw && !isCalendarDate(dueRaw)) throw badRequest('Hạn chót không hợp lệ.');
+  if (!title) throw fieldError('title', 'Việc cần có tiêu đề.');
+  if (title.length > TITLE_MAX) throw fieldError('title', `Tiêu đề tối đa ${TITLE_MAX} ký tự.`);
+  if (description.length > DESCRIPTION_MAX) throw fieldError('description', `Mô tả tối đa ${DESCRIPTION_MAX} ký tự.`);
+  if (dueRaw && !isCalendarDate(dueRaw)) throw fieldError('dueDate', 'Hạn chót không hợp lệ.');
   if (!PRIORITIES.includes(priority)) throw badRequest('Mức ưu tiên không hợp lệ.');
   if (!Array.isArray(d.assigneeIds)) throw badRequest('Chọn người được giao.');
   const assigneeIds = [...new Set(d.assigneeIds.map((x) => String(x)))];
@@ -88,19 +88,19 @@ export function sanitizeProject(raw: unknown): ProjectInput {
   const d = (raw ?? {}) as Partial<Record<keyof ProjectInput, unknown>>;
   const name = String(d.name ?? '').trim().replace(/\s+/g, ' ');
   const description = String(d.description ?? '').trim();
-  if (!name) throw badRequest('Dự án cần có tên.');
-  if (name.length > PROJECT_NAME_MAX) throw badRequest(`Tên dự án tối đa ${PROJECT_NAME_MAX} ký tự.`);
-  if (description.length > PROJECT_DESCRIPTION_MAX) throw badRequest(`Mô tả tối đa ${PROJECT_DESCRIPTION_MAX} ký tự.`);
+  if (!name) throw fieldError('name', 'Dự án cần có tên.');
+  if (name.length > PROJECT_NAME_MAX) throw fieldError('name', `Tên dự án tối đa ${PROJECT_NAME_MAX} ký tự.`);
+  if (description.length > PROJECT_DESCRIPTION_MAX) throw fieldError('description', `Mô tả tối đa ${PROJECT_DESCRIPTION_MAX} ký tự.`);
   const kind = (d.kind ?? 'event') as ProjectKind;
   if (kind !== 'team' && kind !== 'event') throw badRequest('Loại dự án không hợp lệ.');
-  const date = (v: unknown, what: string) => {
+  const date = (v: unknown, what: string, field: string) => {
     const s = v == null ? '' : String(v).trim();
-    if (s && !isCalendarDate(s)) throw badRequest(`Ngày ${what} không hợp lệ.`);
+    if (s && !isCalendarDate(s)) throw fieldError(field, `Ngày ${what} không hợp lệ.`);
     return s || null;
   };
-  const startsOn = kind === 'event' ? date(d.startsOn, 'bắt đầu') : null;
-  const endsOn = kind === 'event' ? date(d.endsOn, 'kết thúc') : null;
-  if (startsOn && endsOn && endsOn < startsOn) throw badRequest('Ngày kết thúc phải sau ngày bắt đầu.');
+  const startsOn = kind === 'event' ? date(d.startsOn, 'bắt đầu', 'startsOn') : null;
+  const endsOn = kind === 'event' ? date(d.endsOn, 'kết thúc', 'endsOn') : null;
+  if (startsOn && endsOn && endsOn < startsOn) throw fieldError('endsOn', 'Ngày kết thúc phải sau ngày bắt đầu.');
   if (!Array.isArray(d.members)) throw badRequest('Danh sách thành viên dự án không hợp lệ.');
   const byId = new Map<string, ProjectRole>();
   for (const m of d.members as Array<Record<string, unknown>>) {

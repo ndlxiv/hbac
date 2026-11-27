@@ -1,7 +1,9 @@
-import { friendlyError, TASK_PRIORITY_LABEL, type Project, type Task, type TaskInput, type TaskLink, type TaskPriority } from '@hbac/contract';
+import { ApiError, TASK_PRIORITY_LABEL, type Project, type Task, type TaskInput, type TaskLink, type TaskPriority } from '@hbac/contract';
 import { Loader2, Plus, Search, Trash2, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useToast } from '../../contexts/toast';
+import { useFieldErrors } from '../../hooks/use-field-errors';
+import { FieldError, FormError } from '../../components/ui/FieldError';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAppData, useSaveTask } from '../../services/queries';
 import { fold } from '../members/directory-filter';
@@ -38,6 +40,8 @@ export function TaskEditor({ project: given, choices, task, onClose, onSaved }: 
   const [priority, setPriority] = useState<TaskPriority>(task?.priority ?? 'normal');
   const [links, setLinks] = useState<TaskLink[]>(task?.links ?? []);
   const [q, setQ] = useState('');
+  // The server names the input a refusal is about (Plan CN 3).
+  const fe = useFieldErrors({ prefix: 'task', ids: { project: 'task-project', title: 'task-title', description: 'task-desc', dueDate: 'task-due' } });
 
   // The project's members who are current club members, plus anyone already on
   // the task (so an edit never silently drops them).
@@ -56,11 +60,12 @@ export function TaskEditor({ project: given, choices, task, onClose, onSaved }: 
   const setLink = (i: number, patch: Partial<TaskLink>) => setLinks((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
   const submit = async () => {
-    if (!project) return toast.error('Chọn dự án');
-    if (!title.trim()) return toast.error('Nhập tiêu đề việc');
-    if (assigneeIds.length === 0) return toast.error('Chọn ít nhất một người được giao');
+    fe.clear();
+    if (!project) return fe.fail(new ApiError('Chọn dự án.', 'project'));
+    if (!title.trim()) return fe.fail(new ApiError('Nhập tiêu đề việc.', 'title'));
+    if (assigneeIds.length === 0) return fe.fail(new ApiError('Chọn ít nhất một người được giao.'));
     const cleanLinks = links.map((l) => ({ url: l.url.trim(), title: l.title.trim() })).filter((l) => l.url);
-    if (cleanLinks.some((l) => !l.url.startsWith('https://'))) return toast.error('Liên kết phải bắt đầu bằng https://');
+    if (cleanLinks.some((l) => !l.url.startsWith('https://'))) return fe.fail(new ApiError('Liên kết phải bắt đầu bằng https://'));
     const data: TaskInput = { title, description, assigneeIds, dueDate: dueDate || null, priority, links: cleanLinks };
     try {
       const saved = await save.mutateAsync({ id: task?.id ?? null, projectId: project.id, data });
@@ -68,7 +73,7 @@ export function TaskEditor({ project: given, choices, task, onClose, onSaved }: 
       onSaved?.(saved.task);
       onClose();
     } catch (e) {
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
+      if (!handleAuthError(e)) fe.fail(e);
     }
   };
 
@@ -96,6 +101,7 @@ export function TaskEditor({ project: given, choices, task, onClose, onSaved }: 
             left, when and who on the right, in the phone's order for the keyboard. */}
         <div className="space-y-4 overflow-y-auto p-5 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:content-start lg:gap-x-6 lg:gap-y-4 lg:space-y-0 xl:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="lg:col-start-1 lg:row-start-1">
+            <FormError id={fe.formErrorId} message={fe.formError} />
             {choices && (
               <div className="mb-4">
                 <label htmlFor="task-project" className={LABEL}>Dự án</label>
@@ -115,17 +121,20 @@ export function TaskEditor({ project: given, choices, task, onClose, onSaved }: 
               </div>
             )}
             <label htmlFor="task-title" className={LABEL}>Tiêu đề</label>
-            <input id="task-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="Thiết kế poster HBAAC" className={FIELD} />
+            <input {...fe.props('title')} value={title} onChange={(e) => { setTitle(e.target.value); fe.touch('title'); }} maxLength={120} placeholder="Thiết kế poster HBAAC" className={FIELD} />
+            <FieldError {...fe.slot('title')} />
           </div>
           <div className="lg:col-start-1 lg:row-start-2">
             <label htmlFor="task-desc" className={LABEL}>Mô tả</label>
-            <textarea id="task-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={4000} rows={3} className={`${FIELD} resize-y lg:min-h-[12rem]`} />
+            <textarea {...fe.props('description')} value={description} onChange={(e) => { setDescription(e.target.value); fe.touch('description'); }} maxLength={4000} rows={3} className={`${FIELD} resize-y lg:min-h-[12rem]`} />
+            <FieldError {...fe.slot('description')} />
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2 lg:col-start-2 lg:row-start-1">
             <div>
               <label htmlFor="task-due" className={LABEL}>Hạn chót</label>
-              <input id="task-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className={FIELD} />
+              <input {...fe.props('dueDate')} type="date" value={dueDate} onChange={(e) => { setDueDate(e.target.value); fe.touch('dueDate'); }} className={FIELD} />
+              <FieldError {...fe.slot('dueDate')} />
             </div>
             <div>
               <p className={LABEL}>Ưu tiên</p>
