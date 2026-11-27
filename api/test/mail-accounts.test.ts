@@ -16,7 +16,7 @@ vi.mock('../src/mail/smtp', () => ({
   },
 }));
 
-import { openMailSession } from '../src/mail/send';
+import { mailProblem, openMailSession } from '../src/mail/send';
 import { accountPauseKey } from '../src/db/mail-config';
 import { compileCampaign, mailBudget } from '../src/domain/campaigns';
 import type { Env } from '../src/env';
@@ -135,3 +135,39 @@ describe('how a mail ends', () => {
     expect(sanitizeMailSender({ account: 2, replyTo: 'ban@hbac.vn' })).toMatchObject({ account: 2, replyTo: 'ban@hbac.vn' });
   });
 });
+
+// Plan CN 7: on staging a campaign set to the backup account, which was not set up, answered "hết hạn mức hôm nay".
+describe('a named account says what is really wrong', () => {
+  it('not set up: says so and where to set it, and holds no queue (it is no limit)', async () => {
+    const { env } = setup('one@hbac.vn', null);
+    const session = await openMailSession(env, { queue: true });
+    const out = await session.send(message('a@x.vn'), { account: 2 });
+    await session.close();
+    expect(out).toMatchObject({ ok: false, quotaExceeded: false });
+    expect((out as { error: string }).error).toMatch(/dự phòng chưa được cài.*Cài đặt → Email/);
+    expect(sentFrom).toEqual([]);
+    expect(await mailProblem(env, 2)).toMatch(/dự phòng chưa được cài/);
+    expect(await mailProblem(env, null)).toBeNull();
+    expect(await mailProblem(env, 1)).toBeNull();
+  });
+
+  it('held after Gmail answered with its limit: says it rests an hour and how to send anyway', async () => {
+    const { env } = setup('one@hbac.vn', 'two@hbac.vn');
+    await env.CACHE.put(accountPauseKey(2), String(Date.now() + 3_600_000));
+    const session = await openMailSession(env, { queue: true });
+    const out = await session.send(message('a@x.vn'), { account: 2 });
+    await session.close();
+    expect(out).toMatchObject({ ok: false, quotaExceeded: true });
+    expect((out as { error: string }).error).toMatch(/dự phòng đang tạm nghỉ một giờ.*Tự động/);
+  });
+
+  it('out of its 24 hours: says that account is out, not every one', async () => {
+    const { env } = setup('one@hbac.vn', 'two@hbac.vn', { two: 1 });
+    const session = await openMailSession(env, { queue: true });
+    expect(await session.send(message('a@x.vn'), { account: 2 })).toMatchObject({ ok: true, account: 2 });
+    const out = await session.send(message('b@x.vn'), { account: 2 });
+    await session.close();
+    expect((out as { error: string }).error).toBe('Tài khoản gửi dự phòng đã dùng hết lượt gửi trong 24 giờ.');
+  });
+});
+

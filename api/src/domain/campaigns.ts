@@ -180,7 +180,7 @@ export async function getCampaign(env: Env, id: number): Promise<CampaignDetail>
     templateId: r.template_name ? r.template_id : null,
     budget,
     // Only where sending is still to come: a campaign that is sending or done has nothing to ask of it.
-    mailProblem: r.status === 'draft' || r.status === 'paused' ? await mailProblem(env) : null,
+    mailProblem: r.status === 'draft' || r.status === 'paused' ? await mailProblem(env, senderOf(r).account) : null,
     blankCounts: JSON.parse(r.blank_counts || '{}') as Record<string, number>,
   };
 }
@@ -410,6 +410,7 @@ export async function sendCampaignTest(env: Env, actor: Me, id: number, recipien
   if (!actor.email) throw badRequest('Tài khoản của bạn chưa có email.');
   const rec = await recipient(env, id, recipientId);
   const sender = senderOf(r);
+  await mustBeAbleToSend(env, r);
   const mail = composeCampaignMail({ ...r, sender }, rec ? (JSON.parse(rec.fields) as Record<string, string>) : {}, await mailContext(env));
   const session = await openMailSession(env);
   try {
@@ -434,9 +435,9 @@ function inBackground(env: Env, work: Promise<unknown>): Promise<unknown> | unde
   return quiet;
 }
 
-/** Mail that cannot go (no sending account) is refused here too, not only on the screen (Plan CA). */
-async function mustBeAbleToSend(env: Env): Promise<void> {
-  const problem = await mailProblem(env);
+/** Mail that cannot go (no sending account, or the one it names is not set up) is refused here too, not only on the screen (Plans CA, CN 7). */
+async function mustBeAbleToSend(env: Env, r: Parameters<typeof senderOf>[0]): Promise<void> {
+  const problem = await mailProblem(env, senderOf(r).account);
   if (problem) throw badRequest(problem);
 }
 
@@ -451,7 +452,7 @@ export async function sendCampaign(env: Env, actor: Me, id: number): Promise<Cam
   if (!r.subject.trim()) throw badRequest('Thiếu tiêu đề mail.');
   if (!r.body.trim()) throw badRequest('Thiếu nội dung mail.');
   if (r.total === 0) throw badRequest('Chưa có người nhận.');
-  await mustBeAbleToSend(env);
+  await mustBeAbleToSend(env, r);
   await env.DB.batch([
     env.DB.prepare("UPDATE mail_recipients SET status = 'pending', claimed_at = NULL WHERE campaign_id = ? AND status = 'held'").bind(id),
     env.DB.prepare(
@@ -491,7 +492,7 @@ export async function scheduleCampaign(env: Env, actor: Me, id: number, at: unkn
   if (!r.subject.trim()) throw badRequest('Thiếu tiêu đề mail.');
   if (!r.body.trim()) throw badRequest('Thiếu nội dung mail.');
   if (r.total === 0) throw badRequest('Chưa có người nhận.');
-  await mustBeAbleToSend(env);
+  await mustBeAbleToSend(env, r);
   const when = parseCampaignSchedule(at, vnStamp());
   if ('problem' in when) throw badRequest(when.problem);
   await env.DB.prepare("UPDATE mail_campaigns SET scheduled_at = ?, updated_at = datetime('now', '+7 hours') WHERE id = ? AND status = 'draft'").bind(when.at, id).run();
@@ -569,7 +570,7 @@ export async function retryCampaign(env: Env, actor: Me, id: number, recipientId
     ids = Array.isArray(recipientIds) ? [...new Set(recipientIds.map(Number))] : [];
     if (ids.length === 0 || ids.length > RETRY_MAX || ids.some((n) => !Number.isSafeInteger(n) || n <= 0)) throw badRequest(`Chọn từ 1 đến ${RETRY_MAX} người để gửi lại.`);
   }
-  await mustBeAbleToSend(env);
+  await mustBeAbleToSend(env, r);
   const back = r.status === 'paused' && r.pending === 0 ? 'held' : 'pending';
   const named = ids ? `AND id IN (${ids.map(() => '?').join(',')})` : '';
   const [moved] = await env.DB.batch([

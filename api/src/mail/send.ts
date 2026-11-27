@@ -181,8 +181,16 @@ export async function openMailSession(env: Env, opts: { queue?: boolean } = {}):
       if ('error' in r) return { ok: false, provider: providerName, error: r.error, quotaExceeded: false };
       const tries = order(r, choice);
       if (tries.length === 0) {
-        // Every account (or the one named) is held or has used its day.
-        return { ok: false, provider: providerName, error: 'Tài khoản gửi đã hết hạn mức hôm nay.', quotaExceeded: true };
+        const named = choice?.account ?? null;
+        // A named account that is not set up is no limit (Plan CN 7): said as such, and it holds no queue.
+        if (named && !r.accounts.some((a) => a.account === named)) {
+          return { ok: false, provider: providerName, error: `${accountName(named)} chưa được cài (Cài đặt → Email). Chọn Tự động hoặc tài khoản khác ở mục "Gửi từ".`, quotaExceeded: false };
+        }
+        if (named && r.held.has(named)) {
+          return { ok: false, provider: providerName, error: `${accountName(named)} đang tạm nghỉ một giờ vì Gmail báo chạm hạn mức. Chọn Tự động để gửi từ tài khoản kia.`, quotaExceeded: true };
+        }
+        // Every account (or the one named) has used its day.
+        return { ok: false, provider: providerName, error: named ? `${accountName(named)} đã dùng hết lượt gửi trong 24 giờ.` : 'Tài khoản gửi đã hết hạn mức hôm nay.', quotaExceeded: true };
       }
       let last: SendOutcome = { ok: false, provider: providerName, error: '', quotaExceeded: true };
       for (const cfg of tries) {
@@ -246,15 +254,25 @@ export async function sendMail(env: Env, message: MailMessage): Promise<SendOutc
   }
 }
 
-/** Null when email can be sent, else why not (shown to the admin as is). */
-export async function mailProblem(env: Env, account: MailAccountNo = 1): Promise<string | null> {
+/** How an account is named to a person: the main one, the backup. */
+export const accountName = (account: MailAccountNo): string => (account === 1 ? 'Tài khoản gửi chính' : 'Tài khoản gửi dự phòng');
+
+/**
+ * Null when email can be sent, else why not, said so a person knows what to do (shown as is).
+ * `chosen`: the account a campaign or a template names (null: either, as the main one must be set). A named account
+ * that is not set up is told apart (Plan CN 7): it used to be answered as "hết hạn mức", which it is not.
+ */
+export async function mailProblem(env: Env, chosen: MailAccountNo | null = null): Promise<string | null> {
   // Local development with MAIL_PROVIDER = 'log' sends nothing, so nothing is missing.
   if (env.ENVIRONMENT === 'development' && (await getConfigValue(env.DB, 'MAIL_PROVIDER', 'smtp')) === 'log') return null;
+  const account = chosen ?? 1;
   try {
     providerFor(await resolveMailConfig(env, account));
     return null;
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
+    // The backup named and not (fully) set up: whatever is missing in it, the way out is the same.
+    if (chosen === 2) return `${accountName(2)} chưa được cài. Cài ở Cài đặt → Email, hoặc ở mục "Gửi từ" chọn Tự động hay tài khoản chính.`;
     return msg.startsWith('Missing SMTP configuration') ? 'Chưa cấu hình đủ email gửi đi (Cài đặt → Email).' : msg;
   }
 }
