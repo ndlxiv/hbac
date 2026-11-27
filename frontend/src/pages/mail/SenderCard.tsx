@@ -1,6 +1,7 @@
 import { MAIL_SENDER_LIMITS, type MailAccountBudget, type MailSender } from '@hbac/contract';
 import { useId } from 'react';
 import * as ui from '../../components/ui/styles';
+import { senderOptions, senderProblem } from './sender-options';
 
 /**
  * Who a mail is from and how it ends (Plan CG 5): the account (or the first with room), the name shown,
@@ -15,8 +16,8 @@ export function SenderCard({ value, onChange, accounts, club, disabled = false }
 }) {
   const id = useId();
   const set = (patch: Partial<MailSender>) => onChange({ ...value, ...patch });
-  const accountLabel = (a: MailAccountBudget) => `${a.account === 1 ? 'Tài khoản chính' : 'Tài khoản dự phòng'}: ${a.address || 'chưa cài'}`;
   const chosen = accounts.find((a) => a.account === value.account);
+  const problem = senderProblem(accounts, value.account);
   return (
     <section aria-labelledby={`${id}-title`} className={`${ui.card} space-y-4`} data-testid="sender-card">
       <h3 id={`${id}-title`} className={ui.sectionTitle}>Người gửi và chân mail</h3>
@@ -28,12 +29,21 @@ export function SenderCard({ value, onChange, accounts, club, disabled = false }
             id={`${id}-account`}
             value={value.account ?? ''}
             disabled={disabled}
+            aria-invalid={problem ? true : undefined}
+            aria-describedby={problem ? `${id}-account-problem` : undefined}
             onChange={(e) => set({ account: e.target.value === '2' ? 2 : e.target.value === '1' ? 1 : null })}
-            className={ui.field}
+            className={`${ui.field} ${problem ? 'border-rose-600 dark:border-rose-400' : ''}`}
+            data-testid="sender-account"
           >
-            <option value="">{accounts.length > 1 ? 'Tự động (hết hạn mức thì sang tài khoản kia)' : 'Tài khoản gửi của CLB'}</option>
-            {accounts.map((a) => <option key={a.account} value={a.account}>{accountLabel(a)}</option>)}
+            {senderOptions(accounts, value.account).map((o) => (
+              <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>
+            ))}
           </select>
+          {problem && (
+            <p id={`${id}-account-problem`} role="alert" className="mt-1.5 text-[13px] text-rose-700 dark:text-rose-300" data-testid="sender-account-problem">
+              {problem}
+            </p>
+          )}
         </div>
         <div>
           <label htmlFor={`${id}-name`} className={ui.label}>Tên hiển thị</label>
