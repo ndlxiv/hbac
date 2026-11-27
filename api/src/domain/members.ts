@@ -23,6 +23,18 @@ export async function mailAccountChange(
   what: 'locked' | 'unlocked' | 'emailChanged',
   extra: { oldEmail?: string; newEmail?: string } = {},
 ): Promise<void> {
+  // In the background where there is one: locking (one person or a selection) never waits on Gmail.
+  const run = sendAccountChange(env, to, what, extra);
+  if (env.defer) env.defer(run);
+  else await run;
+}
+
+async function sendAccountChange(
+  env: Env,
+  to: { fullName: string; email: string },
+  what: 'locked' | 'unlocked' | 'emailChanged',
+  extra: { oldEmail?: string; newEmail?: string },
+): Promise<void> {
   try {
     const [club, appUrl] = await Promise.all([clubName(env), getConfigValue(env.DB, 'PUBLIC_APP_URL', '')]);
     const { subject, html } = templates.accountChange({ fullName: to.fullName, what, appUrl, ...extra }, club);
