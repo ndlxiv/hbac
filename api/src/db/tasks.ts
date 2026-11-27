@@ -185,7 +185,7 @@ export async function listTaskRows(
     db.prepare('SELECT id, full_name FROM members'),
     db.prepare('SELECT project_id, member_id, role FROM project_members'),
     db.prepare(
-      `SELECT t.id, t.project_id, t.title, '' AS description, t.status, t.priority, t.due_date, '[]' AS links,
+      `SELECT t.id, t.public_id, t.project_id, t.title, '' AS description, t.status, t.priority, t.due_date, '[]' AS links,
               json_array_length(t.links) AS link_count, t.created_by, t.created_at, t.updated_at, t.done_at, t.comment_count
        FROM tasks t WHERE ${ON_BOARD} ORDER BY t.updated_at DESC, t.id DESC LIMIT ?`,
     ).bind(limit),

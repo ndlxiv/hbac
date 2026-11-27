@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { resolvePublicLink, resolveRecordId } from '../src/db/public-ids';
+import { historyRows, listTaskRows } from '../src/db/tasks';
 import { sqliteD1 } from './support/sqlite-d1';
 
 const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -52,5 +53,23 @@ describe('public IDs', () => {
     expect(ids.every((id) => uuidV4.test(id))).toBe(true);
     expect(new Set(ids).size).toBe(ids.length);
     expect(await resolveRecordId(db, 'tasks', 'invalid')).toBeNull();
+  });
+
+  // Plan CK: the board's own read once left public_id out, so no card could be opened (its link had no UUID).
+  it('every card and project the board and a project history read carries its UUID', async () => {
+    const db = sqliteD1();
+    const me = Number(db.raw.prepare("INSERT INTO members (full_name, email) VALUES ('An', 'an@example.com')").run().lastInsertRowid);
+    const projectId = Number(db.raw.prepare("INSERT INTO projects (name, created_by) VALUES ('Dự án', ?)").run(me).lastInsertRowid);
+    db.raw.prepare("INSERT INTO tasks (project_id, title, created_by) VALUES (?, 'Trên bảng', ?)").run(projectId, me);
+    db.raw.prepare("INSERT INTO tasks (project_id, title, created_by, status, done_at) VALUES (?, 'Xong lâu rồi', ?, 'done', datetime('now', '+7 hours', '-400 days'))").run(projectId, me);
+
+    const board = await listTaskRows(db);
+    expect(board.tasks.map((t) => t.title)).toEqual(['Trên bảng']);
+    expect(board.tasks.every((t) => uuidV4.test(t.public_id))).toBe(true);
+    expect(board.projects.every((p) => uuidV4.test(p.public_id))).toBe(true);
+
+    const history = await historyRows(db, projectId, null, 10);
+    expect(history.tasks.map((t) => t.title)).toEqual(['Xong lâu rồi']);
+    expect(history.tasks.every((t) => uuidV4.test(t.public_id))).toBe(true);
   });
 });
