@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { HSTS, hostRedirect, withHsts, withSecurityHeaders } from '../src/host';
+import { HSTS, hostRedirect, looksLikeFile, withHsts, withSecurityHeaders } from '../src/host';
 
 const at = (u: string) => new URL(u);
 const CANON = 'https://hbac.io.vn';
@@ -95,3 +95,16 @@ describe('withSecurityHeaders (28/11/2026)', () => {
   });
 });
 
+describe('looksLikeFile (28/11/2026)', () => {
+  it("a script, a style or a picture that is not there is a 404, never the page's HTML", () => {
+    for (const p of ['/assets/index-abc123.js', '/assets/x.css', '/logo/icon-48.png', '/favicon.ico', '/site.webmanifest', '/assets/anything']) {
+      expect(looksLikeFile(p), p).toBe(true);
+    }
+  });
+
+  it('pages, old and new, still get the shell', () => {
+    for (const p of ['/', '/portal', '/news/tin-mo-dau', '/docs/quy-trinh-muon-phong', '/members/3f2a', '/bills', '/login']) {
+      expect(looksLikeFile(p), p).toBe(false);
+    }
+  });
+});

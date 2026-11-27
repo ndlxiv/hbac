@@ -17,7 +17,7 @@ import { serveAvatar, serveMedia } from './media-serve';
 import { needsMeta, renderShellWithMeta } from './seo';
 import { robotsTxt, sitemapXml } from './sitemap';
 import { withCacheControl } from './cache';
-import { hostRedirect, withHsts, withSecurityHeaders } from './host';
+import { hostRedirect, looksLikeFile, withHsts, withSecurityHeaders } from './host';
 import { verifyLiveTicket, verifyTasksTicket } from './lib/crypto';
 import { liveEnabled, liveStub } from './live/push';
 import { openTaskSocket, tasksLiveOn } from './live/task-push';
@@ -321,6 +321,10 @@ app.get('*', async (c) => {
 
   const res = await c.env.ASSETS.fetch(c.req.raw);
   if (res.status !== 404) return withCacheControl(url.pathname, res);
+  // A file that is not there is not a page (looksLikeFile): never stored, so the next deploy's file is found.
+  if (looksLikeFile(url.pathname)) {
+    return new Response('Không tìm thấy tệp.', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
+  }
 
   // Every other page is the member area, the sign-in screen or an unknown
   // address: the same empty shell, never worth a place in search results.

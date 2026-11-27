@@ -66,6 +66,15 @@ export function withSecurityHeaders(res: Response): Response {
   return out;
 }
 
+/**
+ * A path that names a file, not a page (28/11/2026). A missing one is a 404: answered with the page's HTML, a tab
+ * left open across a deploy asked for its old script and got a page ("MIME type text/html"), and that page could be
+ * kept under the script's address.
+ */
+export function looksLikeFile(pathname: string): boolean {
+  return pathname.startsWith('/assets/') || /\.(m?js|css|map|woff2?|ttf|png|jpe?g|webp|avif|gif|svg|ico|webmanifest|txt|xml)$/i.test(pathname);
+}
+
 export function withHsts(res: Response, url: URL): Response {
   if (url.protocol !== 'https:' || res.status === 101 || isLocal(url.hostname)) return res;
   if (res.headers.get('Strict-Transport-Security') === HSTS) return res;
