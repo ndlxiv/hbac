@@ -129,7 +129,10 @@ describe('how a mail ends', () => {
   });
 
   it('keeps a sender to what can be sent: a real account, an address for Reply-To, no header breaks', () => {
-    expect(sanitizeMailSender({ account: 3, replyTo: 'not an address', fromName: 'A\r\nBcc: x@y.vn <z>' })).toEqual({
+    // Plan CL 1: any account 1 to 6 is one; outside that, or not a whole number, it is "either".
+    expect(sanitizeMailSender({ account: 3 }).account).toBe(3);
+    expect(sanitizeMailSender({ account: 1.5 }).account).toBeNull();
+    expect(sanitizeMailSender({ account: 7, replyTo: 'not an address', fromName: 'A\r\nBcc: x@y.vn <z>' })).toEqual({
       account: null, fromName: 'A Bcc: x@y.vn z', replyTo: '', signature: '', reasonEnabled: true, reasonLine: '',
     });
     expect(sanitizeMailSender({ account: 2, replyTo: 'ban@hbac.vn' })).toMatchObject({ account: 2, replyTo: 'ban@hbac.vn' });
@@ -168,6 +171,59 @@ describe('a named account says what is really wrong', () => {
     const out = await session.send(message('b@x.vn'), { account: 2 });
     await session.close();
     expect((out as { error: string }).error).toBe('Tài khoản gửi dự phòng đã dùng hết lượt gửi trong 24 giờ.');
+  });
+});
+
+// Plan CL 1: more than two accounts, in the club's order; the queue moves down the order as each is out.
+describe('several sending accounts in the club order', () => {
+  function setupN(users: Record<number, string>, order = '') {
+    sentFrom.length = 0;
+    const db = sqliteD1();
+    const set = (k: string, v: string) => db.raw.prepare('INSERT INTO system_config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(k, v);
+    for (const [n, user] of Object.entries(users)) {
+      const sfx = n === '1' ? '' : `_${n}`;
+      for (const [k, v] of [['MAIL_PROVIDER', 'smtp'], ['MAIL_FROM_ADDRESS', user], ['MAIL_FROM_NAME', `HBAC ${n}`], ['SMTP_HOST', 'smtp.gmail.com'], ['SMTP_PORT', '465'], ['SMTP_USER', user]]) set(`${k}${sfx}`, v);
+    }
+    if (order) set('MAIL_ACCOUNTS', order);
+    return { env: { DB: db, CACHE: memoryKv(), ENVIRONMENT: 'production' } as unknown as Env };
+  }
+
+  it('sends from the first in the order with room, moving to the third when the first two are out', async () => {
+    const { env } = setupN({ 1: 'full@one.vn', 2: 'full@two.vn', 3: 'three@hbac.vn' });
+    const session = await openMailSession(env, { queue: true });
+    expect(await session.send(message('a@x.vn'))).toMatchObject({ ok: true, account: 3 });
+    await session.close();
+    expect(sentFrom.map((x) => x.user)).toEqual(['three@hbac.vn']);
+    // Counted against account 3's own budget (mail_account_hours allowed only 1 and 2 before migration 0056).
+    const counted = (env.DB as unknown as { raw: { prepare(q: string): { all(): unknown[] } } }).raw.prepare('SELECT account, SUM(n) AS n FROM mail_account_hours GROUP BY account').all();
+    expect(counted).toEqual([{ account: 3, n: 1 }]);
+  });
+
+  it('follows the order the club set, not the numbers', async () => {
+    const { env } = setupN({ 1: 'one@hbac.vn', 2: 'two@hbac.vn', 3: 'three@hbac.vn' }, '3,1,2');
+    const session = await openMailSession(env, { queue: true });
+    expect(await session.send(message('a@x.vn'))).toMatchObject({ ok: true, account: 3 });
+    await session.close();
+  });
+
+  it('lists, orders and removes accounts; the first cannot be removed', async () => {
+    const { listMailAccounts, setMailAccountOrder, removeMailAccount } = await import('../src/db/mail-config');
+    const { env } = setupN({ 1: 'one@hbac.vn', 2: 'two@hbac.vn', 4: 'four@hbac.vn' });
+    expect(await listMailAccounts(env)).toEqual({
+      accounts: [
+        { account: 1, fromAddress: 'one@hbac.vn', configured: true },
+        { account: 2, fromAddress: 'two@hbac.vn', configured: true },
+        { account: 4, fromAddress: 'four@hbac.vn', configured: true },
+      ],
+      next: 3,
+    });
+    await setMailAccountOrder(env, [4, 1, 2]);
+    expect((await listMailAccounts(env)).accounts.map((a) => a.account)).toEqual([4, 1, 2]);
+    await expect(setMailAccountOrder(env, [4, 1])).rejects.toThrow(/đủ mọi tài khoản/);
+    await expect(removeMailAccount(env, 1)).rejects.toThrow(/không bỏ được/);
+    await removeMailAccount(env, 4);
+    expect((await listMailAccounts(env)).accounts.map((a) => a.account)).toEqual([1, 2]);
+    expect(await mailProblem(env, 4)).toMatch(/dự phòng số 4 chưa được cài/);
   });
 });
 

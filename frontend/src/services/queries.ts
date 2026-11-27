@@ -557,7 +557,21 @@ export function useInvalidateAppData() {
 // --- Email configuration -------------------------------------------------
 
 /** One sending account's settings (Plan CG 3): 1 the main one, 2 the backup. */
-export function useMailSettings(account: 1 | 2 = 1) {
+/** Every sending account in the club's order, and the next free number (Plan CL 1). */
+export function useMailAccounts() {
+  const { can } = useAuth();
+  return useQuery({ queryKey: [...qk.mailSettings, 'accounts'], queryFn: () => api().listMailAccounts(), enabled: can('settings.manage') });
+}
+
+export function useSetMailAccountOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (order: number[]) => api().setMailAccountOrder(order),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: qk.mailSettings }), qc.invalidateQueries({ queryKey: [...qk.campaigns, 'budget'] })]),
+  });
+}
+
+export function useMailSettings(account = 1) {
   const { can } = useAuth();
   return useQuery({ queryKey: [...qk.mailSettings, account], queryFn: () => api().getMailSettings(account), enabled: can('settings.manage') });
 }
@@ -565,7 +579,7 @@ export function useMailSettings(account: 1 | 2 = 1) {
 export function useRemoveMailAccount() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => api().removeMailAccount(2),
+    mutationFn: (account: number) => api().removeMailAccount(account),
     onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: qk.mailSettings }), qc.invalidateQueries({ queryKey: [...qk.campaigns, 'budget'] })]),
   });
 }
@@ -579,7 +593,7 @@ export function useUpdateMailSettings() {
 }
 
 /** Deliberately not a query: a test must only fire when someone asks for it. */
-export function useSendTestEmail(account: 1 | 2 = 1) {
+export function useSendTestEmail(account = 1) {
   return useMutation({ mutationFn: () => api().sendTestEmail(account) });
 }
 

@@ -1,4 +1,4 @@
-import { vnStamp, type MailAccountNo, type MailProviderName, type MailSettings, type MailSettingsInput } from '@hbac/contract';
+import { isMailAccountNo, MAX_MAIL_ACCOUNTS, vnStamp, type MailAccountNo, type MailProviderName, type MailSettings, type MailSettingsInput } from '@hbac/contract';
 import type { Env } from '../env';
 import { normaliseSmtpPassword } from '../domain/settings';
 import { badRequest } from '../lib/errors';
@@ -34,10 +34,13 @@ export const MAIL_KEYS = {
 export const DEFAULT_DAILY_BUDGET = 500;
 
 /**
- * The second account (Plan CG 3) keeps the same keys with "_2" at the end; the daily budget is MAIL_DAILY_BUDGET
- * and MAIL_DAILY_BUDGET_2. Only the first falls back to the deployment secrets.
+ * Account n keeps the same keys with "_n" at the end (the second one since Plan CG 3, any up to MAX_MAIL_ACCOUNTS since
+ * Plan CL 1); the daily budget is MAIL_DAILY_BUDGET, MAIL_DAILY_BUDGET_2, … Only account 1 falls back to the deployment
+ * secrets. No table: the account set up before keeps working with nothing moved.
  */
-export const accountKey = (account: MailAccountNo, key: string): string => (account === 1 ? key : `${key}_2`);
+export const accountKey = (account: MailAccountNo, key: string): string => (account === 1 ? key : `${key}_${account}`);
+/** The club's order of its accounts (Plan CL 1): numbers joined by commas, the first being the main one. */
+export const ORDER_KEY = 'MAIL_ACCOUNTS';
 export const budgetKey = (account: MailAccountNo): string => accountKey(account, 'MAIL_DAILY_BUDGET');
 
 /** An account held after its provider answered with a limit (Plan CG 3): the others go on sending. */
@@ -99,13 +102,39 @@ export async function resolveMailConfig(env: Env, account: MailAccountNo = 1): P
   };
 }
 
-/** Both accounts, the main one first; the second only once it has a sending address. */
-export async function sendingAccounts(env: Env): Promise<ResolvedMailConfig[]> {
-  const [one, two] = await Promise.all([resolveMailConfig(env, 1), resolveMailConfig(env, 2)]);
-  return two.configured ? [one, two] : [one];
+/** The stored order, read: known numbers once each, then any account set up but missing from it (set up before it existed). */
+export function parseOrder(stored: string, configured: readonly MailAccountNo[]): MailAccountNo[] {
+  const listed = [...new Set(stored.split(',').map((x) => Number(x.trim())))].filter((n) => isMailAccountNo(n) && configured.includes(n));
+  return [...listed, ...configured.filter((n) => !listed.includes(n)).sort((a, b) => a - b)];
 }
 
-export const accountNo = (raw: unknown): MailAccountNo => (Number(raw) === 2 ? 2 : 1);
+/** Every account set up, in the club's order (the main one first). Account 1 always stands, set up or not: it is the fallback. */
+export async function sendingAccounts(env: Env): Promise<ResolvedMailConfig[]> {
+  const all = await Promise.all(Array.from({ length: MAX_MAIL_ACCOUNTS }, (_, i) => resolveMailConfig(env, i + 1)));
+  const set = all.filter((a) => a.configured || a.account === 1);
+  const order = parseOrder(await getConfigValue(env.DB, ORDER_KEY, ''), set.map((a) => a.account));
+  return order.map((n) => set.find((a) => a.account === n)!);
+}
+
+/** A number as an account: one of 1..MAX_MAIL_ACCOUNTS, else the first. */
+export const accountNo = (raw: unknown): MailAccountNo => (isMailAccountNo(Number(raw)) ? Number(raw) : 1);
+
+/** The accounts as Cài đặt → Email lists them (Plan CL 1): in order, with the next free number for "Thêm tài khoản". */
+export async function listMailAccounts(env: Env): Promise<{ accounts: Array<{ account: MailAccountNo; fromAddress: string; configured: boolean }>; next: MailAccountNo | null }> {
+  const accounts = await sendingAccounts(env);
+  const used = new Set(accounts.map((a) => a.account));
+  const next = Array.from({ length: MAX_MAIL_ACCOUNTS }, (_, i) => i + 1).find((n) => !used.has(n)) ?? null;
+  return { accounts: accounts.map((a) => ({ account: a.account, fromAddress: a.fromAddress, configured: a.configured })), next };
+}
+
+/** The club's order of its accounts: every account set up, once each; the first is the main one. */
+export async function setMailAccountOrder(env: Env, order: unknown): Promise<{ success: true }> {
+  const set = (await sendingAccounts(env)).map((a) => a.account);
+  const asked = Array.isArray(order) ? order.map(Number) : [];
+  if (asked.length !== set.length || set.some((n) => !asked.includes(n))) throw badRequest('Thứ tự phải gồm đủ mọi tài khoản đang cài, mỗi tài khoản một lần.');
+  await setConfigValue(env.DB, ORDER_KEY, asked.join(','));
+  return { success: true };
+}
 
 /** The admin-visible view. Secrets collapse to a boolean. */
 export async function getMailSettings(env: Env, account: unknown = 1): Promise<MailSettings> {
@@ -181,6 +210,9 @@ export async function updateMailSettings(env: Env, input: MailSettingsInput): Pr
   }
 
   for (const [key, value] of writes) await setConfigValue(env.DB, key, value);
+  // A new account joins the end of the club's order (Plan CL 1).
+  const order = parseOrder(await getConfigValue(env.DB, ORDER_KEY, ''), (await sendingAccounts(env)).map((a) => a.account));
+  await setConfigValue(env.DB, ORDER_KEY, order.join(','));
   if (account === 1 && (input.replyInbox !== undefined || input.replyForwardTo !== undefined)) {
     const { saveReplySettings } = await import('../domain/mail-replies');
     await saveReplySettings(env, input.replyInbox, input.replyForwardTo);
@@ -189,9 +221,15 @@ export async function updateMailSettings(env: Env, input: MailSettingsInput): Pr
   return { success: true };
 }
 
-/** Takes the second account away (Plan CG 3): its keys emptied, so the queue sends from the first alone again. */
+/**
+ * Takes an account away (Plan CG 3, any but account 1 since Plan CL 1): its keys emptied, out of the order. Account 1
+ * stays, since the deployment secrets stand behind it; another account can go before it in the order instead.
+ */
 export async function removeMailAccount(env: Env, account: unknown): Promise<{ success: true }> {
-  if (accountNo(account) !== 2) throw badRequest('Chỉ bỏ được tài khoản dự phòng.');
-  for (const k of [...Object.values(MAIL_KEYS), 'MAIL_DAILY_BUDGET']) await setConfigValue(env.DB, accountKey(2, k), '');
+  const n = Number(account);
+  if (!isMailAccountNo(n) || n === 1) throw badRequest('Tài khoản đầu tiên không bỏ được; đổi thứ tự để tài khoản khác gửi trước.');
+  for (const k of [...Object.values(MAIL_KEYS), 'MAIL_DAILY_BUDGET']) await setConfigValue(env.DB, accountKey(n, k), '');
+  const order = parseOrder(await getConfigValue(env.DB, ORDER_KEY, ''), (await sendingAccounts(env)).map((a) => a.account));
+  await setConfigValue(env.DB, ORDER_KEY, order.join(','));
   return { success: true };
 }

@@ -6,7 +6,7 @@ import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
-import { mailProblem, mailSender, openMailSession } from '../mail/send';
+import { accountName, mailProblem, mailSender, openMailSession } from '../mail/send';
 import { campaignLayout, compileMailBody, fillMailBody, mailText } from '../mail/render-markdown';
 import { compileHtmlBody, fillHtmlMail, htmlToText, markdownMailAsHtml, senderNotice } from '../mail/render-html';
 import { sanitizeMailSender, vnMs, type MailAccountBudget, type MailSender } from '@hbac/contract';
@@ -655,13 +655,12 @@ export interface QueueRow {
  */
 export async function mailBudget(env: Env): Promise<{ sent24h: number; budget: number; left: number; accounts: MailAccountBudget[] }> {
   const since = dayStart();
-  const [accounts, hours, held1, held2] = await Promise.all([
+  const [accounts, hours] = await Promise.all([
     sendingAccounts(env),
     env.DB.prepare('SELECT account, hour, n FROM mail_account_hours WHERE hour >= ? AND n > 0 ORDER BY hour').bind(since).all<{ account: number; hour: string; n: number }>(),
-    env.CACHE.get(accountPauseKey(1)),
-    env.CACHE.get(accountPauseKey(2)),
   ]);
-  const held = { 1: Number(held1 ?? 0) > Date.now(), 2: Number(held2 ?? 0) > Date.now() };
+  const pauses = await Promise.all(accounts.map((a) => env.CACHE.get(accountPauseKey(a.account))));
+  const held: Record<number, boolean> = Object.fromEntries(accounts.map((a, i) => [a.account, Number(pauses[i] ?? 0) > Date.now()]));
   const list: MailAccountBudget[] = accounts.map((cfg) => {
     const mine = hours.results.filter((h) => accountNo(h.account) === cfg.account);
     const sent24h = mine.reduce((n, h) => n + Number(h.n), 0);
@@ -676,7 +675,7 @@ export async function mailBudget(env: Env): Promise<{ sent24h: number; budget: n
       budget: cfg.dailyBudget,
       left,
       freeAt: left === 0 && oldest ? vnIso(vnStamp(vnMs(oldest) + 25 * 3_600_000)) : null,
-      paused: held[cfg.account],
+      paused: held[cfg.account] === true,
     };
   });
   const sum = (k: 'sent24h' | 'budget' | 'left') => list.reduce((n, x) => n + x[k], 0);
@@ -831,7 +830,7 @@ export async function drainQueue(
           // The account this campaign names is out: it waits, with why; campaigns on other accounts go on.
           outOfAccount.add(q.campaign_id);
           await env.DB.prepare('UPDATE mail_recipients SET claimed_at = NULL WHERE id = ?').bind(q.id).run();
-          await pauseAll(env, `Tài khoản gửi ${sender.account === 2 ? 'dự phòng' : 'chính'} đã hết hạn mức hôm nay. Hệ thống tự gửi tiếp khi có lượt.`, q.campaign_id);
+          await pauseAll(env, `${accountName(sender.account ?? 1)} đã hết hạn mức hôm nay. Hệ thống tự gửi tiếp khi có lượt.`, q.campaign_id);
         } else if (out.quotaExceeded) {
           // The day's limit: this one stays pending; everything waits an hour.
           await env.CACHE.put(PAUSE_KEY, String(Date.now() + 3600_000), { expirationTtl: 7200 });

@@ -316,6 +316,9 @@ export const ACTIONS = {
   // --- Email configuration ---
   getMailSettings:      { method: 'GET',   path: '/settings/mail',        args: ['account'],                        auth: 'settings.manage' },
   removeMailAccount:    { method: 'DELETE', path: '/settings/mail/accounts/:account', args: ['account'],              auth: 'settings.manage' },
+  /** Every sending account in the club's order, and the next free number to add one (Plan CL 1). */
+  listMailAccounts:     { method: 'GET',   path: '/settings/mail/accounts', args: [],                                 auth: 'settings.manage' },
+  setMailAccountOrder:  { method: 'PATCH', path: '/settings/mail/accounts/order', args: ['order'],                    auth: 'settings.manage' },
   // Plan AF: the Google service account, set from the web.
   getGoogleSettings:    { method: 'GET',    path: '/settings/google',     args: [],                                 auth: 'settings.manage' },
   saveGoogleKey:        { method: 'POST',   path: '/settings/google',     args: ['key'],                            auth: 'settings.manage' },
@@ -539,14 +542,16 @@ export interface ApiSignatures {
   updateBank: [[code: string, data: BankInput], BankAdminRow];
   deleteBank: [[code: string], Ok];
 
-  getMailSettings: [[account?: 1 | 2], MailSettings];
-  removeMailAccount: [[account: 2], Ok];
+  getMailSettings: [[account?: number], MailSettings];
+  removeMailAccount: [[account: number], Ok];
+  listMailAccounts: [[], { accounts: Array<{ account: number; fromAddress: string; configured: boolean }>; next: number | null }];
+  setMailAccountOrder: [[order: number[]], Ok];
   getGoogleSettings: [[], GoogleSettings];
   saveGoogleKey: [[key: string], GoogleSettings];
   removeGoogleKey: [[], GoogleSettings];
   testGoogleSheet: [[url: string], SheetCheck];
   updateMailSettings: [[settings: MailSettingsInput], Ok];
-  sendTestEmail: [[account?: 1 | 2], MailTestResult];
+  sendTestEmail: [[account?: number], MailTestResult];
   triggerBillAction: [[billId: number, action: BillAction], BillActionResult];
   sendBillMail: [[billId: number], BillMailRound[]];
 }

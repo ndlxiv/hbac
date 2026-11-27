@@ -1,10 +1,10 @@
-import { friendlyError, type MailSettings, type MailSettingsInput } from '@hbac/contract';
+import { friendlyError, mailAccountName, type MailSettings, type MailSettingsInput } from '@hbac/contract';
 import { AlertTriangle, CheckCircle2, Loader2, Send } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useMailSettings, useRemoveMailAccount, useSendTestEmail, useUpdateMailSettings } from '../../services/queries';
+import { useMailAccounts, useMailSettings, useRemoveMailAccount, useSendTestEmail, useSetMailAccountOrder, useUpdateMailSettings } from '../../services/queries';
 import { Tabs } from '../../components/ui/Tabs';
 import { useConfirm } from '../../contexts/confirm';
 import * as ui from '../../components/ui/styles';
@@ -42,21 +42,36 @@ const sameForm = (a: Form, b: Form) => (Object.keys(a) as (keyof Form)[]).every(
  * the other two channels.
  */
 export function MailSettingsPanel() {
-  // Two accounts (Plan CG 3): the backup sends on when the main one has used its day.
-  const [account, setAccount] = useState<1 | 2>(1);
+  // Up to six accounts in the club's order (Plan CL 1): each sends on when the ones before it have used their day.
+  const list = useMailAccounts();
+  const [picked, setPicked] = useState<number>(1);
+  const accounts = list.data?.accounts ?? [{ account: 1, fromAddress: '', configured: false }];
+  const next = list.data?.next ?? null;
+  const items = [
+    ...accounts.map((a, i) => ({ key: String(a.account), label: mailAccountName(i, accounts.length), short: i === 0 ? 'Chính' : `Dự phòng ${i}` })),
+    ...(next !== null ? [{ key: String(next), label: '+ Thêm tài khoản', short: '+ Thêm' }] : []),
+  ];
+  const account = items.some((t) => t.key === String(picked)) ? picked : (accounts[0]?.account ?? 1);
+  const position = accounts.findIndex((a) => a.account === account);
   return (
     <>
-      <Tabs label="Tài khoản gửi" value={String(account)} onChange={(k) => setAccount(k === '2' ? 2 : 1)}
-        items={[{ key: '1', label: 'Tài khoản chính' }, { key: '2', label: 'Tài khoản dự phòng' }]} />
-      <MailAccountForm key={account} account={account} />
+      <Tabs label="Tài khoản gửi" value={String(account)} onChange={(k) => setPicked(Number(k))} items={items} />
+      <MailAccountForm key={account} account={account} position={position} order={accounts.map((a) => a.account)} onRemoved={() => setPicked(accounts[0]?.account ?? 1)} />
     </>
   );
 }
 
-function MailAccountForm({ account }: { account: 1 | 2 }) {
+/**
+ * One account. `position` is its place in the club's order (-1: a new one being added); `order` the whole order, for
+ * moving this one up or down. The first is the main one; the ones after it send when those before are out.
+ */
+function MailAccountForm({ account, position, order, onRemoved }: { account: number; position: number; order: number[]; onRemoved: () => void }) {
   const { member } = useAuth();
   const confirm = useConfirm();
   const remove = useRemoveMailAccount();
+  const reorder = useSetMailAccountOrder();
+  const isNew = position < 0;
+  const name = isNew ? 'Tài khoản mới' : mailAccountName(position, order.length);
   // The day's sending, in the status card (Plan BF); read only by those who send campaigns.
   const budget = useMailBudget();
   const toast = useToast();
@@ -117,11 +132,27 @@ function MailAccountForm({ account }: { account: 1 | 2 }) {
   };
 
   const handleRemove = async () => {
-    if (!(await confirm('Bỏ tài khoản dự phòng? Mail chỉ còn gửi từ tài khoản chính.', { title: 'Bỏ tài khoản dự phòng', danger: true, confirmText: 'Bỏ' }))) return;
+    if (!(await confirm(`Bỏ ${name.toLowerCase()} (${settings?.fromAddress ?? ''})? Mail gửi từ các tài khoản còn lại.`, { title: `Bỏ ${name.toLowerCase()}`, danger: true, confirmText: 'Bỏ' }))) return;
     try {
-      await remove.mutateAsync();
+      await remove.mutateAsync(account);
       setForm(null);
-      toast.success('Đã bỏ tài khoản dự phòng');
+      toast.success(`Đã bỏ ${name.toLowerCase()}`);
+      onRemoved();
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    }
+  };
+
+  /** Moves this account one place up or down the club's order: the first is the one mail goes from first. */
+  const move = async (by: -1 | 1) => {
+    const next = [...order];
+    const at = next.indexOf(account);
+    const to = at + by;
+    if (at < 0 || to < 0 || to >= next.length) return;
+    [next[at], next[to]] = [next[to]!, next[at]!];
+    try {
+      await reorder.mutateAsync(next);
+      toast.success(to === 0 ? `${settings?.fromAddress ?? 'Tài khoản này'} giờ là tài khoản chính` : 'Đã đổi thứ tự gửi');
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
     }
@@ -129,7 +160,15 @@ function MailAccountForm({ account }: { account: 1 | 2 }) {
 
   const testButton = (
     <SettingsActions>
-      {account === 2 && settings?.configured && (
+      {!isNew && position > 0 && (
+        <button type="button" onClick={() => void move(-1)} disabled={reorder.isPending} className={ui.button.secondarySm}>
+          {position === 1 ? 'Dùng làm tài khoản chính' : 'Gửi trước'}
+        </button>
+      )}
+      {!isNew && position < order.length - 1 && order.length > 1 && (
+        <button type="button" onClick={() => void move(1)} disabled={reorder.isPending} className={ui.button.secondarySm}>Gửi sau</button>
+      )}
+      {account !== 1 && settings?.configured && (
         <button type="button" onClick={() => void handleRemove()} disabled={remove.isPending} className={ui.button.dangerSoft}>Bỏ tài khoản này</button>
       )}
       <button type="button" onClick={() => void handleTest()} disabled={test.isPending} title={member?.email ? `Gửi tới ${member.email}` : undefined} className={ui.button.secondarySm}>
@@ -174,11 +213,11 @@ function MailAccountForm({ account }: { account: 1 | 2 }) {
             </span>
             <div className="min-w-0">
               <p className="text-[15px] font-bold text-slate-900 dark:text-slate-100">
-                {configured ? `Đang gửi qua ${savedName}` : account === 2 ? 'Chưa có tài khoản dự phòng' : 'Chưa cấu hình gửi mail'}
+                {configured ? `${name}: đang gửi qua ${savedName}` : isNew ? 'Thêm một tài khoản gửi' : 'Chưa cấu hình gửi mail'}
               </p>
               <p className="mt-0.5 text-[13px] text-slate-500 dark:text-slate-400">
-                {account === 2 && !configured
-                  ? 'Tài khoản chính hết hạn mức thì mail tự gửi tiếp từ tài khoản này.'
+                {isNew
+                  ? 'Điền tài khoản, lưu, rồi gửi thử. Tài khoản đứng trước hết hạn mức thì mail tự gửi tiếp từ tài khoản này.'
                   : configured ? 'Đổi tài khoản thì gửi thử một mail.' : 'Điền tài khoản, lưu, rồi gửi thử.'}
               </p>
             </div>

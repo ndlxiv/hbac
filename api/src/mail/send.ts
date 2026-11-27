@@ -80,8 +80,8 @@ async function countSent(env: Env, account: MailAccountNo, n: number): Promise<v
 export async function sentPerAccount(env: Env): Promise<Record<MailAccountNo, number>> {
   const { results } = await env.DB.prepare('SELECT account, SUM(n) AS n FROM mail_account_hours WHERE hour >= ? GROUP BY account')
     .bind(dayStart()).all<{ account: number; n: number }>();
-  const out: Record<MailAccountNo, number> = { 1: 0, 2: 0 };
-  for (const r of results) out[accountNo(r.account)] = Number(r.n ?? 0);
+  const out: Record<MailAccountNo, number> = {};
+  for (const r of results) out[accountNo(r.account)] = (out[accountNo(r.account)] ?? 0) + Number(r.n ?? 0);
   return out;
 }
 
@@ -111,26 +111,22 @@ export async function openMailSession(env: Env, opts: { queue?: boolean } = {}):
   type Ready = { accounts: ResolvedMailConfig[]; sent: Record<MailAccountNo, number>; held: Set<MailAccountNo> } | { error: string };
   let ready: Promise<Ready> | null = null;
   const providers = new Map<MailAccountNo, MailProvider>();
-  const uncounted: Record<MailAccountNo, number> = { 1: 0, 2: 0 };
+  const uncounted = new Map<MailAccountNo, number>();
   const counted = async (account: MailAccountNo) => {
-    uncounted[account] += 1;
-    if (uncounted[account] >= COUNT_EVERY) {
-      await countSent(env, account, uncounted[account]);
-      uncounted[account] = 0;
+    const n = (uncounted.get(account) ?? 0) + 1;
+    uncounted.set(account, n);
+    if (n >= COUNT_EVERY) {
+      await countSent(env, account, n);
+      uncounted.set(account, 0);
     }
   };
   const setup = () =>
     (ready ??= (async (): Promise<Ready> => {
       try {
-        const [accounts, sent, held1, held2] = await Promise.all([
-          sendingAccounts(env),
-          sentPerAccount(env),
-          env.CACHE.get(accountPauseKey(1)),
-          env.CACHE.get(accountPauseKey(2)),
-        ]);
-        const held = new Set<MailAccountNo>();
-        if (Number(held1 ?? 0) > Date.now()) held.add(1);
-        if (Number(held2 ?? 0) > Date.now()) held.add(2);
+        const [accounts, sent] = await Promise.all([sendingAccounts(env), sentPerAccount(env)]);
+        // Each account set up may be resting an hour after its provider answered with a limit.
+        const pauses = await Promise.all(accounts.map((a) => env.CACHE.get(accountPauseKey(a.account))));
+        const held = new Set<MailAccountNo>(accounts.filter((_, i) => Number(pauses[i] ?? 0) > Date.now()).map((a) => a.account));
         return { accounts, sent, held };
       } catch (e) {
         const error = e instanceof Error ? e.message : String(e);
@@ -146,7 +142,7 @@ export async function openMailSession(env: Env, opts: { queue?: boolean } = {}):
     }
     return p;
   };
-  const room = (r: Exclude<Ready, { error: string }>, cfg: ResolvedMailConfig) => r.sent[cfg.account] + uncounted[cfg.account] < cfg.dailyBudget;
+  const room = (r: Exclude<Ready, { error: string }>, cfg: ResolvedMailConfig) => (r.sent[cfg.account] ?? 0) + (uncounted.get(cfg.account) ?? 0) < cfg.dailyBudget;
 
   /** The accounts to try, in order: the one named, or those with room, then (outside the queue) any not held, then the main one. */
   const order = (r: Exclude<Ready, { error: string }>, choice?: SendChoice): ResolvedMailConfig[] => {
@@ -227,10 +223,8 @@ export async function openMailSession(env: Env, opts: { queue?: boolean } = {}):
       return last;
     },
     async close() {
-      for (const a of [1, 2] as const) {
-        await countSent(env, a, uncounted[a]);
-        uncounted[a] = 0;
-      }
+      for (const [a, n] of uncounted) await countSent(env, a, n);
+      uncounted.clear();
       for (const p of providers.values()) await p.close?.().catch(() => undefined);
       providers.clear();
     },
@@ -255,7 +249,8 @@ export async function sendMail(env: Env, message: MailMessage): Promise<SendOutc
 }
 
 /** How an account is named to a person: the main one, the backup. */
-export const accountName = (account: MailAccountNo): string => (account === 1 ? 'Tài khoản gửi chính' : 'Tài khoản gửi dự phòng');
+export const accountName = (account: MailAccountNo): string =>
+  account === 1 ? 'Tài khoản gửi chính' : account === 2 ? 'Tài khoản gửi dự phòng' : `Tài khoản gửi dự phòng số ${account}`;
 
 /**
  * Null when email can be sent, else why not, said so a person knows what to do (shown as is).
@@ -272,7 +267,7 @@ export async function mailProblem(env: Env, chosen: MailAccountNo | null = null)
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     // The backup named and not (fully) set up: whatever is missing in it, the way out is the same.
-    if (chosen === 2) return `${accountName(2)} chưa được cài. Cài ở Cài đặt → Email, hoặc ở mục "Gửi từ" chọn Tự động hay tài khoản chính.`;
+    if (chosen !== null && chosen !== 1) return `${accountName(chosen)} chưa được cài. Cài ở Cài đặt → Email, hoặc ở mục "Gửi từ" chọn Tự động hay tài khoản chính.`;
     return msg.startsWith('Missing SMTP configuration') ? 'Chưa cấu hình đủ email gửi đi (Cài đặt → Email).' : msg;
   }
 }

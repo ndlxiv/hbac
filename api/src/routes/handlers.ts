@@ -4,7 +4,7 @@ import { checkMemberDeletion, deleteMember } from '../domain/member-delete';
 import { getSettings, setConfigValue } from '../db/config';
 import { resolvePublicLink, resolveRecordId, type PublicLinkTable } from '../db/public-ids';
 import { AppError, notFound } from '../lib/errors';
-import { getMailSettings, removeMailAccount, updateMailSettings } from '../db/mail-config';
+import { getMailSettings, listMailAccounts, removeMailAccount, setMailAccountOrder, updateMailSettings } from '../db/mail-config';
 import { getMailThread, getMailThreadFile, listMailThreads, readMailThread, replyMailThread } from '../domain/mail-replies';
 import { mailProblem, sendTestEmail } from '../mail/send';
 import { getLogs, listScheduleRuns, logEvent } from '../db/log';
@@ -347,6 +347,8 @@ export const handlers: Record<ActionName, Handler> = {
   replyMailThread: (env, m, [threadId, text]) => replyMailThread(env, must(m), Number(threadId), text),
   getMailThreadFile: (env, _m, [threadId, messageId, index]) => getMailThreadFile(env, Number(threadId), Number(messageId), Number(index)),
   removeMailAccount: (env, _m, [account]) => removeMailAccount(env, account),
+  listMailAccounts: (env) => listMailAccounts(env),
+  setMailAccountOrder: (env, _m, [order]) => setMailAccountOrder(env, order),
   updateMailSettings: (env, _m, [settings]) => updateMailSettings(env, settings as never),
   // Always to the caller's own address: a test must never be a way to mail
   // someone else from the club's account.

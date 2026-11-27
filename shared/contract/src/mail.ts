@@ -29,8 +29,20 @@ export interface CampaignSummary {
 }
 
 /** The rolling day's sending budget (MAIL_DAILY_BUDGET), shared by every mail the system sends from the queue. */
-/** The two sending accounts (Plan CG 3): 1 the main one, 2 the one the queue moves to when the first is out. */
-export type MailAccountNo = 1 | 2;
+/**
+ * A sending account (Plan CG 3; up to MAX_MAIL_ACCOUNTS since Plan CL 1, 27/11/2026). 1 is the first one set up (its
+ * keys have no suffix and the deployment secrets stand in for it); n keeps the same keys ending in `_n`. Which goes
+ * first is the club's order (MAIL_ACCOUNTS), not the number.
+ */
+export type MailAccountNo = number;
+export const MAX_MAIL_ACCOUNTS = 6;
+export const isMailAccountNo = (v: unknown): v is MailAccountNo => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= MAX_MAIL_ACCOUNTS;
+
+/** How a screen names an account: by its place in the club's order, the first being the main one; numbered only past two. */
+export function mailAccountName(position: number, total = 3): string {
+  if (position === 0) return 'Tài khoản chính';
+  return total <= 2 ? 'Tài khoản dự phòng' : `Tài khoản dự phòng ${position}`;
+}
 
 /** One sending account's day (Plan CG 4): who it sends as, what it sent in 24 hours, and when it has room again. */
 export interface MailAccountBudget {
@@ -77,7 +89,7 @@ export const DEFAULT_MAIL_SENDER: MailSender = { account: null, fromName: '', re
 /** A sender as stored and used: an account that is one, a Reply-To that is an address, text cut to its limits. */
 export function sanitizeMailSender(raw: unknown): MailSender {
   const d = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const account = d.account === 1 || d.account === 2 ? d.account : null;
+  const account = isMailAccountNo(d.account) ? d.account : null;
   const line = (v: unknown, max: number) => String(v ?? '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
   const replyTo = line(d.replyTo, MAIL_SENDER_LIMITS.replyTo);
   return {

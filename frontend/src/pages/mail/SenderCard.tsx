@@ -1,4 +1,4 @@
-import { MAIL_SENDER_LIMITS, type MailAccountBudget, type MailSender } from '@hbac/contract';
+import { MAIL_SENDER_LIMITS, mailAccountName, type MailAccountBudget, type MailSender } from '@hbac/contract';
 import { useId } from 'react';
 import * as ui from '../../components/ui/styles';
 import { senderOptions, senderProblem } from './sender-options';
@@ -103,7 +103,7 @@ export function AccountBudgets({ accounts }: { accounts: MailAccountBudget[] }) 
         {accounts.map((a) => (
           <li key={a.account} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <span className="order-1 min-w-0 flex-1 truncate text-slate-600 dark:text-slate-300 md:w-36 md:flex-none" title={a.address}>
-              {a.account === 1 ? 'Tài khoản chính' : 'Tài khoản dự phòng'}
+              {mailAccountName(accounts.indexOf(a), accounts.length)}
             </span>
             <span className="order-2 whitespace-nowrap tabular-nums md:order-3">
               <span className="text-xs text-slate-500 dark:text-slate-400">Đã gửi {a.sent24h}/{a.budget}, </span>

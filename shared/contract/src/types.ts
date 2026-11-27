@@ -702,7 +702,7 @@ export interface MailSettings {
   hasPassword: boolean;
   hasApiKey: boolean;
   /** Which account this is (Plan CG 3): 1 the main one, 2 the one used when the first is out. */
-  account: 1 | 2;
+  account: number;
   /** Saved with a sending address (account 1 also counts the deployment secrets). */
   configured: boolean;
   /** Mails this account may send in a rolling 24 hours (Gmail allows 500). */
@@ -729,7 +729,7 @@ export interface MailSettingsInput {
   smtpPassword?: string;
   resendApiKey?: string;
   /** Which account is saved (Plan CG 3); absent: the main one. */
-  account?: 1 | 2;
+  account?: number;
   /** Mails a rolling 24 hours; absent keeps what is stored. */
   dailyBudget?: number;
   /** Plan CG 7, saved with the main account: absent keeps what is stored, '' turns replies off. */

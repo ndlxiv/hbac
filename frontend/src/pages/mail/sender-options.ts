@@ -1,4 +1,4 @@
-import type { MailAccountBudget, MailAccountNo } from '@hbac/contract';
+import { mailAccountName, type MailAccountBudget, type MailAccountNo } from '@hbac/contract';
 
 /**
  * The choices of "Gửi từ" on a campaign or a template (Plan CN 7), so the club can move between its mail accounts
@@ -11,7 +11,11 @@ export interface SenderOption {
   disabled: boolean;
 }
 
-const NAME: Record<MailAccountNo, string> = { 1: 'Tài khoản chính', 2: 'Tài khoản dự phòng' };
+/** An account's name by its place in the club's order (the budget lists them in it), or by number when it is not set up. */
+const nameOf = (accounts: readonly MailAccountBudget[], n: MailAccountNo): string => {
+  const at = accounts.findIndex((a) => a.account === n);
+  return at < 0 ? `Tài khoản số ${n}` : mailAccountName(at, accounts.length);
+};
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
@@ -30,9 +34,9 @@ export function senderOptions(accounts: readonly MailAccountBudget[], chosen: Ma
     label: accounts.length > 1 ? `Tự động: tài khoản chính trước, hết lượt thì sang dự phòng (còn ${left} lượt)` : `Tài khoản gửi của CLB (còn ${left} lượt)`,
     disabled: false,
   };
-  const set = accounts.map((a): SenderOption => ({ value: String(a.account) as '1' | '2', label: `${NAME[a.account]}: ${a.address} (${accountState(a)})`, disabled: false }));
+  const set = accounts.map((a): SenderOption => ({ value: String(a.account) as '1' | '2', label: `${nameOf(accounts, a.account)}: ${a.address} (${accountState(a)})`, disabled: false }));
   // An account the campaign names that is not set up stays shown, so the choice on screen is the one that is saved.
-  const missing = chosen && !accounts.some((a) => a.account === chosen) ? [{ value: String(chosen) as '1' | '2', label: `${NAME[chosen]}: chưa cài`, disabled: true }] : [];
+  const missing = chosen && !accounts.some((a) => a.account === chosen) ? [{ value: String(chosen) as '1' | '2', label: `${nameOf(accounts, chosen)}: chưa cài`, disabled: true }] : [];
   return [auto, ...set, ...missing];
 }
 
@@ -40,7 +44,7 @@ export function senderOptions(accounts: readonly MailAccountBudget[], chosen: Ma
 export function senderProblem(accounts: readonly MailAccountBudget[], chosen: MailAccountNo | null): string | null {
   if (!chosen) return accounts.length === 0 ? 'Chưa cài tài khoản gửi nào. Cài ở Cài đặt → Email.' : null;
   const a = accounts.find((x) => x.account === chosen);
-  if (!a) return `${NAME[chosen]} chưa được cài. Cài ở Cài đặt → Email, hoặc chọn Tự động.`;
-  if (a.paused || a.left === 0) return `${NAME[chosen]} ${accountState(a)}. Chọn Tự động để gửi từ tài khoản kia.`;
+  if (!a) return `${nameOf(accounts, chosen)} chưa được cài. Cài ở Cài đặt → Email, hoặc chọn Tự động.`;
+  if (a.paused || a.left === 0) return `${nameOf(accounts, chosen)} ${accountState(a)}. Chọn Tự động để gửi từ tài khoản khác.`;
   return null;
 }
