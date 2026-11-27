@@ -186,9 +186,13 @@ const session = (): Storage | null => {
 const SECTION = 'mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400';
 
 /** One task: details, links, the moves this member may make, and the timeline with a comment box. */
-export function TaskDialog({ id, onClose }: { id: number; onClose: () => void }) {
+export function TaskDialog({ id, onClose }: { id: number | null; onClose: () => void }) {
   const dialogRef = useModal<HTMLDivElement>(onClose);
-  const { data, isPending, isError } = useTask(id);
+  const { data, isPending: reading, isError: failed } = useTask(id);
+  // id null: a link that named no task this member can find (deleted, mistyped, Plan CK). The dialog opens
+  // and says so, as it does when the task itself answers 404; a query that never runs is not waited for.
+  const isPending = id !== null && reading;
+  const isError = id === null || failed;
   const { data: board } = useTasks();
   const project = board?.projects?.find((p) => p.id === data?.task.projectId) ?? null;
 

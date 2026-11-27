@@ -99,3 +99,34 @@ test('a project link to nothing on the board shows Việc của tôi, as before 
   }
   expect(links).toEqual([]);
 });
+
+async function expectTaskGone(page: Page, address: string) {
+  await page.goto(address);
+  const dialog = page.getByRole('dialog', { name: 'Công việc' });
+  await expect(dialog.getByText('Không tìm thấy việc. Có thể việc đã bị xoá.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Đóng' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).not.toHaveURL(/task=/);
+}
+
+test('a link to a deleted task, by UUID or old number, opens the dialog and says it is gone', async ({ page }) => {
+  const p = await makeProject('Dự án việc xoá CK', ['Việc sẽ xoá CK']);
+  const task = p.tasks[0]!;
+  const removed = await call('DELETE', `/tasks/${task.id}`);
+  expect(removed.ok, removed.error).toBe(true);
+  const r = await call('GET', `/links/tasks/${task.publicId}`);
+  expect([r.http, r.error]).toEqual([404, 'LINK_NOT_FOUND']);
+
+  await expectTaskGone(page, `/tasks?task=${task.publicId}`);
+  await expectTaskGone(page, `/tasks?task=${task.id}`);
+  await expectTaskGone(page, `/tasks?project=${p.publicId}&task=${task.publicId}`);
+  // The project in the same link still shows, only the task is gone.
+  await page.goto(`/tasks?project=${p.publicId}&task=${task.publicId}`);
+  await expect(page.getByTestId('project-picker')).toContainText('Dự án việc xoá CK');
+});
+
+test('a task link that is no id at all says it is gone, on a phone too', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectTaskGone(page, '/tasks?task=khong-phai-ma');
+  await expectTaskGone(page, '/tasks?task=999999');
+});

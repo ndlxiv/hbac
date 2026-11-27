@@ -490,7 +490,7 @@ export function TasksPage() {
         </>
       )}
 
-      {openId !== null && <TaskDialog id={openId} onClose={close} />}
+      {(openId !== null || taskLink.gone) && <TaskDialog id={openId} onClose={close} />}
       {creating && (
         <TaskEditor
           project={project}
