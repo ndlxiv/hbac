@@ -32,6 +32,8 @@ export interface EventInput {
 
 export interface ClubEvent extends EventInput {
   id: number;
+  /** Stable UUIDv4 used in links; `id` remains the internal database key. */
+  publicId: string;
   endsAt: string | null;
   teamId: number | null;
   partnerTeamIds: number[];
@@ -128,5 +130,5 @@ export interface MyAttendanceRow {
  */
 export interface MyUpcoming {
   events: Array<{ eventId: number; title: string; startsAt: string; location: string; kind: EventKind }>;
-  tasks: Array<{ taskId: number; title: string; projectName: string; dueDate: string }>;
+  tasks: Array<{ taskId: number; publicId: string; title: string; projectName: string; dueDate: string }>;
 }

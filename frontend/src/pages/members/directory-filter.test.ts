@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { filterDirectory, fold } from './directory-filter';
 
 const m = (fullName: string, extra: Partial<Member> = {}): Member => ({
-  memberId: fullName, fullName, email: `${fold(fullName).replace(/\s/g, '')}@x.vn`, bankCode: '', bankNumber: '', bankOwner: '',
+  memberId: fullName, publicId: fullName, fullName, email: `${fold(fullName).replace(/\s/g, '')}@x.vn`, bankCode: '', bankNumber: '', bankOwner: '',
   roles: [], active: true, status: 'active', genName: 'Gen 7', genIds: ['7'], bankReady: false, avatarUrl: null, teamId: null, ...extra,
 });
 

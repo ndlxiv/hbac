@@ -7,7 +7,7 @@ import { can } from './rbac';
 import { logEvent } from '../db/log';
 import type { BillRow } from '../db/types';
 import type { Env } from '../env';
-import { badRequest, forbidden, notFound } from '../lib/errors';
+import { badRequest, forbidden, notFound, fieldError } from '../lib/errors';
 import { transferContent, vietQrUrl } from '../lib/qr';
 import { assertPayerBank, billMailRule, sanitizeBillBasics, splitEqually, zeroShareProblem, type PayerRow } from './bills';
 import { REASON_MAX, revokeRule } from './approvals';
@@ -140,18 +140,45 @@ function mailFlags(actor: Me, bill: BillRow, approver: boolean): Pick<BillDetail
   return { canRemind: !remind.forbidden, canResend: !resend.forbidden, ...(remind.wait ? { remindBlocked: remind.wait } : {}) };
 }
 
+/**
+ * Who may read a khoản: anyone on it (its people, its payer, its creator), an approver, a holder of bills.viewAll
+ * (Plan BV: Thu/Chi, Toàn CLB, read only), and whoever pays the fund back for a reimbursement (fund.pay, Plan AR).
+ */
+function mayReadBill(actor: Me, bill: { paid_by_member_id: number | string; created_by: number | string; kind: string }, memberIds: Array<number | string>): boolean {
+  const me = String(actor.memberId);
+  return (
+    memberIds.some((id) => String(id) === me) ||
+    String(bill.paid_by_member_id) === me ||
+    String(bill.created_by) === me ||
+    can(actor, 'bills.approve') ||
+    can(actor, 'bills.viewAll') ||
+    (bill.kind === 'reimburse' && can(actor, 'fund.pay'))
+  );
+}
+
+/**
+ * The same check as the khoản's dialog, for a link to it (Plan CK): two small reads, not the whole detail the dialog
+ * reads right after. True when the khoản exists and the actor may read it.
+ */
+export async function canReadBill(env: Env, actor: Me, billId: number): Promise<boolean> {
+  const [bill, people] = await env.DB.batch([
+    env.DB.prepare('SELECT paid_by_member_id, created_by, kind FROM bills WHERE id = ?').bind(billId),
+    env.DB.prepare('SELECT member_id FROM splits WHERE bill_id = ?').bind(billId),
+  ]);
+  const row = (bill?.results?.[0] ?? null) as { paid_by_member_id: number; created_by: number; kind: string } | null;
+  if (!row) return false;
+  return mayReadBill(actor, row, ((people?.results ?? []) as Array<{ member_id: number }>).map((p) => p.member_id));
+}
+
 export async function getBillDetail(env: Env, actor: Me, billId: number): Promise<BillDetail> {
   const { bill, splits } = await loadBill(env, billId);
 
   // Anyone on the bill may look at it; only the creator or an admin gets
   // action flags set.
-  const isParticipant = splits.some((s) => String(s.member_id) === String(actor.memberId));
   const isPayer = String(bill.paid_by_member_id) === String(actor.memberId);
   const isCreator = String(bill.created_by) === String(actor.memberId);
   const approver = can(actor, 'bills.approve');
-  // bills.viewAll opens any khoản to read, with no action in it (Plan BV: Thu/Chi, Toàn CLB).
-  // Whoever pays the fund back (fund.pay, Plan AR) opens the reimbursements they pay.
-  if (!isParticipant && !isPayer && !isCreator && !approver && !can(actor, 'bills.viewAll') && !(bill.kind === 'reimburse' && can(actor, 'fund.pay'))) throw forbidden(`khoản #${billId}`);
+  if (!mayReadBill(actor, bill, splits.map((s) => s.member_id))) throw forbidden(`khoản #${billId}`);
 
   const mayEdit = isCreator || approver;
   const perms = permissions(bill, splits);
@@ -310,7 +337,7 @@ export async function updateBill(
   // approved one goes back to approval (its owner can never approve it).
   if (bill.kind === 'reimburse') {
     const total = Math.round(Number(data.totalAmount ?? bill.total_amount));
-    if (!Number.isFinite(total) || total <= 0) throw badRequest('Số tiền phải lớn hơn 0.');
+    if (!Number.isFinite(total) || total <= 0) throw fieldError('amount', 'Số tiền phải lớn hơn 0.');
     // A new total always goes back to approval (Plan AR), whoever edits it, and a rejected one is sent again.
     const status = bill.status === 'OPEN' || resubmit ? 'PENDING_APPROVAL' : bill.status;
     await env.DB.prepare('UPDATE bills SET description = ?, bill_date = ?, total_amount = ?, status = ? WHERE id = ?')
@@ -332,8 +359,8 @@ export async function updateBill(
     const payer = await env.DB.prepare('SELECT full_name, status, active, bank_code, bank_number, bank_owner FROM members WHERE id = ?')
       .bind(Number(payerId))
       .first<PayerRow>();
-    if (!payer) throw badRequest('Người ứng tiền không tồn tại.');
-    if (ineligibleForNewBill([payer]).length > 0) throw badRequest(`${payer.full_name} không còn là thành viên nên không ứng tiền được.`);
+    if (!payer) throw fieldError('payer', 'Người ứng tiền không tồn tại.');
+    if (ineligibleForNewBill([payer]).length > 0) throw fieldError('payer', `${payer.full_name} không còn là thành viên nên không ứng tiền được.`);
     assertPayerBank(payer);
   }
   // New amounts or people on an approved bill go back through approval, whoever edits it (Plan AR: an approver no
@@ -341,30 +368,30 @@ export async function updateBill(
   // be turned into any debt at all.
   const status = bill.status === 'OPEN' || resubmit ? 'PENDING_APPROVAL' : bill.status;
 
-  if (!Number.isFinite(total) || total <= 0) throw badRequest('Số tiền phải lớn hơn 0.');
-  if (memberIds.length === 0) throw badRequest('Chưa chọn thành viên nào.');
+  if (!Number.isFinite(total) || total <= 0) throw fieldError('amount', 'Số tiền phải lớn hơn 0.');
+  if (memberIds.length === 0) throw fieldError('members', 'Chưa chọn thành viên nào.');
 
   let amounts: Map<string, number>;
   if (splitType === 2) {
     amounts = new Map(memberIds.map((id) => [id, Math.round(Number(data.customAmounts?.[id]) || 0)]));
     const sum = [...amounts.values()].reduce((a, b) => a + b, 0);
     if (sum !== total) {
-      throw badRequest(`Tổng chia (${formatMoney(sum)}) khác tổng khoản (${formatMoney(total)}).`);
+      throw fieldError('members', `Tổng chia (${formatMoney(sum)}) khác tổng khoản (${formatMoney(total)}).`);
     }
   } else {
     amounts = splitEqually(total, memberIds);
   }
   const zero = zeroShareProblem(amounts);
-  if (zero) throw badRequest(zero);
+  if (zero) throw fieldError('members', zero);
 
   const { results: memberRows } = await env.DB.prepare(
     `SELECT id, full_name, status, active FROM members WHERE id IN (${memberIds.map(() => '?').join(',')})`,
   ).bind(...memberIds.map(Number)).all<{ id: number; full_name: string; status: string; active: number }>();
-  if (memberRows.length !== memberIds.length) throw badRequest('Có thành viên không tồn tại.');
+  if (memberRows.length !== memberIds.length) throw fieldError('members', 'Có thành viên không tồn tại.');
   // Someone already on the bill may stay on it; nobody new who has left the club may be added.
   const onBill = new Set(splits.map((s) => String(s.member_id)));
   const offBill = ineligibleForNewBill(memberRows.filter((r) => !onBill.has(String(r.id))));
-  if (offBill.length > 0) throw badRequest(`Không thể thêm cựu thành viên hoặc tài khoản bị khoá vào khoản: ${offBill.join(', ')}.`);
+  if (offBill.length > 0) throw fieldError('members', `Không thể thêm cựu thành viên hoặc tài khoản bị khoá vào khoản: ${offBill.join(', ')}.`);
 
   const club = await getConfigValue(env.DB, 'CLUB_NAME', 'HBAC');
   const nameById = new Map(memberRows.map((r) => [String(r.id), r.full_name]));

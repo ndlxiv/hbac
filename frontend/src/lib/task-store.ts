@@ -13,7 +13,12 @@ import type { HeldDetail } from './task-changes';
  * localStorage. The live channel's ticket is never kept.
  */
 
-const VERSION = 1;
+/**
+ * 2 since PR #44 (Plan CK): cards, projects and tasks carry a publicId, which links are built from. A board kept
+ * before had none, and an unchanged revision kept it: no card opened. A new version drops what was kept.
+ */
+export const KEPT_VERSION = 2;
+const VERSION = KEPT_VERSION;
 /** Most recently opened tasks kept with their description and timeline. */
 export const DETAILS_KEPT = 30;
 const BOARD = 'hbac-tasks:';
@@ -94,6 +99,9 @@ function write(key: string, value: string | null): void {
 export const readKeptBoard = (memberId: string) => unpackBoard(read(BOARD + memberId));
 export const keepBoard = (memberId: string, board: TaskBoard | undefined) => write(BOARD + memberId, packBoard(board));
 export const readKeptDetail = (memberId: string, taskId: number) => findDetail(read(DETAILS + memberId), taskId);
+/** The ids of the tasks kept in full, for finding a link's task without asking the server (Plan CK). */
+export const readKeptTaskRefs = (memberId: string): Array<{ id: number; publicId?: string }> =>
+  unpackDetailList(read(DETAILS + memberId)).map((i) => ({ id: i.detail.task.id, publicId: i.detail.task.publicId }));
 export const keepDetail = (memberId: string, detail: HeldDetail) =>
   write(DETAILS + memberId, rememberDetail(read(DETAILS + memberId), detail));
 

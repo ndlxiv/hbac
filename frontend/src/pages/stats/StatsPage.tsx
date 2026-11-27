@@ -1,3 +1,4 @@
+import { RangeFilter, readDateRange, reportGroup } from '../../components/ui/RangeFilter';
 import type { ActivityPeriod } from '@hbac/contract';
 import { Download, Loader2 } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
@@ -35,6 +36,8 @@ export function StatsPage() {
   const teamName = teams.find((t) => t.id === member?.teamId)?.name ?? '';
   const fund = can('reports.view');
   const [params, setParams] = useSearchParams();
+  const dates = readDateRange(params.get('range'));
+  const range = dates ? { ...dates, group: reportGroup(params.get('group')) } : undefined;
   const tab: Tab = fund && params.get('tab') === 'fund' ? 'fund' : 'members';
   const tabs: Array<TabItem<Tab>> = fund ? [{ key: 'members', label: 'Thành viên' }, { key: 'fund', label: 'Quỹ' }] : [];
   const [period, setPeriod] = useState<ActivityPeriod>('gen');
@@ -49,7 +52,12 @@ export function StatsPage() {
       {table || tab === 'fund' ? (
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           {tabs.length > 1 ? (
-            <Tabs label="Thống kê" items={tabs} value={tab} onChange={(k) => setParams(k === 'members' ? {} : { tab: k }, { replace: true })} />
+            <Tabs label="Thống kê" items={tabs} value={tab} onChange={(k) => setParams((current) => {
+              const next = new URLSearchParams(current);
+              if (k === 'members') next.delete('tab');
+              else next.set('tab', k);
+              return next;
+            }, { replace: true })} />
           ) : team ? (
             <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">Ban {teamName}</p>
           ) : <span />}
@@ -59,7 +67,7 @@ export function StatsPage() {
             </button>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
-              <PeriodPicker value={period} onChange={setPeriod} />
+              {!range && <PeriodPicker value={period} onChange={setPeriod} />}
               {club && teams.length > 0 && (
                 <select value={ban} onChange={(e) => setBan(e.target.value)} aria-label="Lọc theo ban" className={`${ui.fieldBox} min-h-11 w-44 py-1.5 pr-8 text-sm`}>
                   <option value="all">Mọi ban</option>
@@ -74,16 +82,17 @@ export function StatsPage() {
         </div>
       ) : null}
 
+      {tab === 'members' && <RangeFilter grouping defaultLabel="Kỳ có sẵn" />}
       {tab === 'fund' ? (
         <Suspense fallback={<Spinner />}>
           <Dashboard embedded />
         </Suspense>
       ) : club ? (
-        <ClubActivity period={period} team={ban} />
+        <ClubActivity period={period} team={ban} range={range} onClearTeam={() => setBan('all')} />
       ) : team ? (
-        <ClubActivity scope="team" period={period} team="all" />
+        <ClubActivity scope="team" period={period} team="all" range={range} />
       ) : member ? (
-        <ActivityPanel memberId={member.memberId} />
+        <ActivityPanel memberId={member.memberId} range={range} />
       ) : null}
 
       {reportOpen && report.data && (

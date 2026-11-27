@@ -3,9 +3,7 @@ import type { Team } from './teams.js';
 /**
  * Domain types shared by frontend, backend router codegen and the mailer.
  *
- * These mirror the Google Sheet columns declared in `backend/src/00_config.js`
- * (CONFIG.COLS). When a column moves, this file and CONFIG must move together —
- * that pairing is the whole reason the types live outside both apps.
+ * These describe the API responses shared by the frontend and Worker.
  */
 
 import type { MemberStatus } from './generations.js';
@@ -22,12 +20,12 @@ export type SplitType = 1 | 2; // 1 = equal, 2 = custom
 export type LogLevel = 'INFO' | 'WARN' | 'ERROR';
 
 /**
- * A member as the API exposes it. PASSWORD_HASH (Data column 8) is deliberately
- * absent — `getAllMembers` never reads that column, and adding it here would be
- * the first step toward leaking it.
+ * A member as the API exposes it. Password hashes are deliberately absent.
  */
 export interface Member {
   memberId: string;
+  /** Stable UUIDv4 for profile links; memberId is the internal database key. */
+  publicId: string;
   fullName: string;
   email: string;
   bankCode: string;
@@ -124,6 +122,18 @@ export interface MemberDebts {
 }
 
 /** One month of billing activity, for the trend chart. */
+export type ReportGroup = 'day' | 'week' | 'month';
+
+export interface ReportRange {
+  from: string;
+  to: string;
+  group?: ReportGroup;
+}
+
+export interface DashboardFilter extends ReportRange {
+  group: ReportGroup;
+}
+
 export interface MonthlyPoint {
   /** 'YYYY-MM'. */
   month: string;
@@ -230,6 +240,8 @@ export interface LogsResult {
 }
 
 export interface LogFilter {
+  from?: string;
+  to?: string;
   /** Server clamps this; do not rely on large values being honoured. */
   limit?: number;
   level?: LogLevel | '';
@@ -308,9 +320,8 @@ export interface BillMailRound {
 }
 
 /**
- * A bill awaiting admin approval, as getPendingBills / getMyCreatedBills return
- * it. Note `billId` is a STRING here (it comes straight off the sheet cell),
- * while DebtItem.billId is a number — kept faithful rather than normalised.
+ * A bill awaiting approval. `billId` remains a string in this read model;
+ * other bill read models use a number for the same internal database key.
  */
 export interface PendingBill {
   billId: string;
@@ -438,6 +449,12 @@ export interface MyApprovals {
 }
 
 export interface PendingCounts {
+  /** Shares the caller still needs to pay. */
+  unpaidForMe?: number;
+  /** Notices still waiting for explicit acknowledgement. */
+  acknowledgements?: number;
+  /** Campaigns waiting for the caller to review, for mail.approve only. */
+  campaignsToApprove?: number;
   /** Payments awaiting approval by the caller as bill owner. */
   ownerPending: number;
   /** Bills awaiting approval (holders of bills.approve only; 0 otherwise). */
@@ -696,6 +713,7 @@ export type MailProviderName = 'smtp' | 'resend';
  * field.
  */
 export interface MailSettings {
+  enabled?: boolean;
   provider: MailProviderName;
   fromAddress: string;
   fromName: string;
@@ -705,7 +723,7 @@ export interface MailSettings {
   hasPassword: boolean;
   hasApiKey: boolean;
   /** Which account this is (Plan CG 3): 1 the main one, 2 the one used when the first is out. */
-  account: 1 | 2;
+  account: number;
   /** Saved with a sending address (account 1 also counts the deployment secrets). */
   configured: boolean;
   /** Mails this account may send in a rolling 24 hours (Gmail allows 500). */
@@ -723,6 +741,7 @@ export interface MailSettings {
 
 /** Omitted secret fields mean "keep what is stored"; empty string means "clear". */
 export interface MailSettingsInput {
+  enabled?: boolean;
   provider: MailProviderName;
   fromAddress: string;
   fromName: string;
@@ -732,7 +751,7 @@ export interface MailSettingsInput {
   smtpPassword?: string;
   resendApiKey?: string;
   /** Which account is saved (Plan CG 3); absent: the main one. */
-  account?: 1 | 2;
+  account?: number;
   /** Mails a rolling 24 hours; absent keeps what is stored. */
   dailyBudget?: number;
   /** Plan CG 7, saved with the main account: absent keeps what is stored, '' turns replies off. */
@@ -790,6 +809,7 @@ export interface PostListResult {
 /** The admin view: includes drafts and the fields needed to edit. */
 export interface AdminPost extends PublicPostDetail {
   id: number;
+  publicId: string;
   status: PostStatus;
   /** A draft due to go public on the hour (Vietnam time, ISO +07:00), Plan Z. */
   scheduledAt?: string;

@@ -78,6 +78,8 @@ export interface StaleKey {
  */
 export const MONEY_KEYS: readonly StaleKey[] = [
   { key: ['me', 'debts'] },
+  // Việc của bạn counts what is owed and what waits for approval (Plan CN 1).
+  { key: ['me', 'actions'] },
   { key: ['me', 'bills'] },
   { key: ['approvals'] },
   { key: ['dashboard'] },

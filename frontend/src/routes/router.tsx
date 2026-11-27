@@ -1,16 +1,17 @@
 import type { Permission } from '@hbac/contract';
-import { Suspense } from 'react';
+import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Spinner } from '../components/ui/Spinner';
 import { LandingPage } from '../public/LandingPage';
-import { NewsListPage } from '../public/NewsListPage';
 import { PublicLayout } from '../public/PublicLayout';
 import { pages } from './lazy-pages';
 import { paths, publicPaths } from './paths';
 import { RequireMember, RequirePermission } from './RequirePermission';
 import { RequireAuth } from './RequireAuth';
 import { UnknownPath } from './UnknownPath';
+
+const NewsListPage = lazy(() => import('../public/NewsListPage').then((m) => ({ default: m.NewsListPage })));
 
 const {
   AppLayout, Portal, CreateBill, BillsPage, MemberProfilePage, Approvals, SettingsRedirect,
@@ -24,7 +25,7 @@ const guard = (node: React.ReactNode) => (
     <Suspense fallback={<Loading />}>{node}</Suspense>
   </ErrorBoundary>
 );
-const needs = (permission: Permission, node: React.ReactNode) =>
+const needs = (permission: Permission | Permission[], node: React.ReactNode) =>
   guard(<RequirePermission permission={permission}>{node}</RequirePermission>);
 
 function Loading() {
@@ -100,8 +101,9 @@ export const router = createBrowserRouter([
       },
       { path: paths.postNew.slice(1), element: needs('posts.manage', <PostEditorPage />) },
       { path: paths.postEdit.slice(1), element: needs('posts.manage', <PostEditorPage />) },
-      { path: paths.mail.slice(1), element: needs('mail.campaigns', <MailPage />) },
-      { path: paths.campaign.slice(1), element: needs('mail.campaigns', <CampaignPage />) },
+      // An approver without mail.campaigns reviews what waits for them (Plan CL 5); the server shows them only that.
+      { path: paths.mail.slice(1), element: needs(['mail.campaigns', 'mail.approve'], <MailPage />) },
+      { path: paths.campaign.slice(1), element: needs(['mail.campaigns', 'mail.approve'], <CampaignPage />) },
       { path: paths.logs.slice(1), element: needs('logs.view', <Logs />) },
       {
         path: paths.generations.slice(1),

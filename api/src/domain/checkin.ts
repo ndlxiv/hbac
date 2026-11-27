@@ -1,6 +1,6 @@
 import { sanitizeTeamLead } from './team-lead';
 import { vnTime, type AttendanceStatus, type Audience, type EventInput } from '@hbac/contract';
-import { badRequest } from '../lib/errors';
+import { badRequest, fieldError } from '../lib/errors';
 import { sanitizeAudience } from './inbox';
 
 /**
@@ -56,19 +56,19 @@ export function sanitizeEvent(raw: unknown): EventInput {
   const location = String(d.location ?? '').trim();
   const startsAt = String(d.startsAt ?? '').trim();
   const lateMinutes = Number(d.lateMinutes ?? 15);
-  if (!title) throw badRequest('Sự kiện cần có tên.');
-  if (title.length > TITLE_MAX) throw badRequest(`Tên sự kiện tối đa ${TITLE_MAX} ký tự.`);
-  if (location.length > LOCATION_MAX) throw badRequest(`Địa điểm tối đa ${LOCATION_MAX} ký tự.`);
-  if (Number.isNaN(vnTime(startsAt))) throw badRequest('Giờ bắt đầu không hợp lệ.');
+  if (!title) throw fieldError('title', 'Sự kiện cần có tên.');
+  if (title.length > TITLE_MAX) throw fieldError('title', `Tên sự kiện tối đa ${TITLE_MAX} ký tự.`);
+  if (location.length > LOCATION_MAX) throw fieldError('location', `Địa điểm tối đa ${LOCATION_MAX} ký tự.`);
+  if (Number.isNaN(vnTime(startsAt))) throw fieldError('startsAt', 'Giờ bắt đầu không hợp lệ.');
   if (!Number.isInteger(lateMinutes) || lateMinutes < 0 || lateMinutes > 240) {
-    throw badRequest('Mốc tính muộn phải từ 0 đến 240 phút.');
+    throw fieldError('lateMinutes', 'Mốc tính muộn phải từ 0 đến 240 phút.');
   }
   const kind = (d.kind ?? 'event') as EventInput['kind'];
   if (kind !== 'meeting' && kind !== 'event' && kind !== 'other') throw badRequest('Loại sự kiện không hợp lệ.');
   const endsAt = d.endsAt == null || String(d.endsAt).trim() === '' ? null : String(d.endsAt).trim();
   if (endsAt !== null) {
-    if (Number.isNaN(vnTime(endsAt))) throw badRequest('Giờ kết thúc không hợp lệ.');
-    if (vnTime(endsAt) <= vnTime(startsAt)) throw badRequest('Giờ kết thúc phải sau giờ bắt đầu.');
+    if (Number.isNaN(vnTime(endsAt))) throw fieldError('endsAt', 'Giờ kết thúc không hợp lệ.');
+    if (vnTime(endsAt) <= vnTime(startsAt)) throw fieldError('endsAt', 'Giờ kết thúc phải sau giờ bắt đầu.');
   }
   const lead = sanitizeTeamLead(d.teamId, d.partnerTeamIds);
   return { title, kind, location, startsAt, lateMinutes, audience: sanitizeAudience(d.audience), endsAt, ...lead };

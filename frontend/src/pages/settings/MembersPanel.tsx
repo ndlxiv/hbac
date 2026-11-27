@@ -225,7 +225,17 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
       {/* From xl: the table (Plan BD). Below it a list of rows: a tablet's 628 px could not hold the
           columns with real names and roles (02/10/2026), nor a laptop beside Cài đặt's column. */}
       <div className="hidden xl:block" style={paged.minHeight ? { minHeight: paged.minHeight + 44 } : undefined}>
-        <table className="w-full text-left text-sm">
+        {/* Fixed widths (28/11/2026): the name column took half the table and pushed the rest to the far right. The name
+            takes what is left, so with fewer columns shown the ⋯ still sits at the right edge. */}
+        <table className="w-full table-fixed text-left text-sm">
+          <colgroup>
+            <col />
+            {showRoles && <col className="w-[30%]" />}
+            {showTeam && <col className="w-[15%]" />}
+            {showGen && <col className="w-[13%]" />}
+            {showState && <col className="w-[13%]" />}
+            <col className="w-14" />
+          </colgroup>
           <thead className={`text-xs font-medium text-slate-500 dark:text-slate-400 ${selection.active ? '' : 'sticky top-0 z-10 bg-white shadow-[0_1px_0_0_theme(colors.slate.100)] dark:bg-navy-800 dark:shadow-[0_1px_0_0_theme(colors.navy.700)]'}`}>
             <tr>
               {sortHeader('name', 'Thành viên')}
@@ -259,7 +269,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
                 {showTeam && <td className="px-3 py-1.5" data-testid="member-team">
                   {teamName(m.teamId) ? <span className="text-slate-700 dark:text-slate-200">{teamName(m.teamId)}</span> : <span className="text-slate-500 dark:text-slate-400"><span aria-hidden>–</span><span className="sr-only">Chưa vào ban</span></span>}
                 </td>}
-                {showGen && <td className="px-3 py-1.5">{(m.genIds ?? []).length ? <GenChips chips={genLabels.ofIds(m.genIds)} /> : <span className="text-slate-500 dark:text-slate-400">Chưa có</span>}</td>}
+                {showGen && <td className="px-3 py-1.5">{(m.genIds ?? []).length ? <GenChips chips={genLabels.ofIds(m.genIds)} /> : <span className="text-[13px] text-slate-500 dark:text-slate-400">Chưa có gen</span>}</td>}
                 {showState && <td className="px-3 py-1.5"><StateText m={m} quiet /></td>}
                 <td className="py-1.5 pl-3 pr-4 text-right">{!selection.active && actionButton(m)}</td>
               </tr>
@@ -296,7 +306,8 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                   <StateText m={m} quiet />
                   {m.teamId && <span className="text-[13px] text-slate-600 dark:text-slate-300">{teamName(m.teamId)}</span>}
-                  {m.status === 'active' && <RolePills m={m} quiet />}
+                  {/* A phone's row says roles only when there are some: three short lines, not a word on every row. */}
+                  {m.status === 'active' && m.roles.length > 0 && <RolePills m={m} quiet />}
                 </div>
               </div>
               {!selection.active && actionButton(m)}

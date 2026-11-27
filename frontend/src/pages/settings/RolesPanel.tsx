@@ -5,10 +5,13 @@ import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useCreateRole, useDeleteRole, useRoles, useUpdateRole } from '../../services/queries';
+import { Link, useLocation } from 'react-router-dom';
+import { Avatar } from '../../components/ui/Avatar';
+import { useAppData, useCreateRole, useDeleteRole, useRoles, useUpdateRole } from '../../services/queries';
+import { MEMBER_PARAMS, withAccountDialog } from './account-dialog';
 import { grantBlockedReason, permissionGroups } from './role-grant';
 import * as ui from '../../components/ui/styles';
-import { useModal } from '../../hooks/use-modal';
+import { Modal } from '../../components/ui/Modal';
 import { MoreMenu } from '../../components/ui/MoreMenu';
 import { SettingsCard } from './settings-ui';
 import { SettingsActions } from './settings-actions';
@@ -27,6 +30,37 @@ type Editing = null | 'new' | RoleSummary;
  * The permission catalogue itself is fixed in code — only code can give a
  * permission meaning — so this screen composes, it never invents.
  */
+/**
+ * Who holds a role (28/11/2026): their faces, up to four, and the count; a press opens Thành viên filtered to the role.
+ * "1 người" alone said nothing about who.
+ */
+function Holders({ role }: { role: RoleSummary }) {
+  const { data } = useAppData();
+  const { search } = useLocation();
+  const holders = (data?.members ?? []).filter((m) => m.status === 'active' && m.roles.some((x) => x.id === role.id));
+  if (role.memberCount === 0) return <p className="text-[13px] text-slate-500 dark:text-slate-400">Chưa ai giữ</p>;
+  const base = new URLSearchParams(withAccountDialog(search, 'members'));
+  for (const k of MEMBER_PARAMS) base.delete(k);
+  base.set('mrole', String(role.id));
+  const shown = holders.slice(0, 4);
+  return (
+    <Link
+      to={{ search: `?${base.toString()}` }}
+      className="-my-1 flex w-fit items-center gap-2 rounded-xl py-1 pr-2 text-sm text-slate-700 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-slate-200 dark:hover:text-brand-300 dark:focus-visible:ring-brand-400"
+      aria-label={`${role.memberCount} người giữ vai trò ${role.name}: xem danh sách`}
+    >
+      {shown.length > 0 && (
+        <span className="flex -space-x-2" aria-hidden>
+          {shown.map((m) => (
+            <Avatar key={m.memberId} name={m.fullName} url={m.avatarUrl} className="h-7 w-7 text-xs ring-2 ring-white dark:ring-navy-800" />
+          ))}
+        </span>
+      )}
+      <span className="whitespace-nowrap font-medium underline-offset-2 hover:underline">{role.memberCount} người</span>
+    </Link>
+  );
+}
+
 export function RolesPanel() {
   const { data: roles, isPending } = useRoles();
   const { member: me } = useAuth();
@@ -89,7 +123,7 @@ export function RolesPanel() {
               <li
                 key={r.id}
                 data-testid={`role-${r.name}`}
-                className="relative grid gap-2.5 border-b border-slate-100 px-5 py-4 last:border-b-0 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_140px_44px] md:items-center md:gap-4 dark:border-navy-700"
+                className="relative grid gap-2.5 border-b border-slate-100 px-5 py-4 last:border-b-0 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_168px_44px] md:items-center md:gap-4 dark:border-navy-700"
               >
                 <div className="min-w-0 pr-12 md:pr-0">
                   <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -98,10 +132,13 @@ export function RolesPanel() {
                       <span className="inline-flex h-[22px] items-center rounded-full bg-brand-50 px-2 text-xs font-semibold text-brand-800 dark:bg-brand-500/15 dark:text-brand-200">Hệ thống</span>
                     )}
                   </h3>
-                  <p className="mt-0.5 text-[13px] text-slate-500 dark:text-slate-400">
-                    {r.isSystem ? 'Luôn có mọi quyền, chỉ đổi được tên.' : `${perms.length} quyền`}
-                  </p>
-                  {r.description && <p className="mt-0.5 line-clamp-2 text-[13px] text-slate-500 dark:text-slate-400">{r.description}</p>}
+                  {/* One line under the name (28/11/2026): the description, else what a system role is. The count of
+                      permissions went; the pills beside it already show them. */}
+                  {(r.description || r.isSystem) && (
+                    <p className="mt-0.5 line-clamp-2 text-[13px] text-slate-500 dark:text-slate-400">
+                      {r.description || 'Luôn có mọi quyền, chỉ đổi được tên.'}
+                    </p>
+                  )}
                   {blocked && <p className="mt-0.5 text-[13px] text-slate-500 dark:text-slate-400">{blocked}</p>}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -125,19 +162,22 @@ export function RolesPanel() {
                     </>
                   )}
                 </div>
-                <p className={`text-sm ${r.memberCount > 0 ? 'text-slate-700 dark:text-slate-200' : 'text-slate-500 dark:text-slate-400'}`}>
-                  {r.memberCount > 0 ? `${r.memberCount} người` : 'Chưa ai giữ'}
-                </p>
+                <Holders role={r} />
                 <div className="absolute right-3 top-3 md:static md:justify-self-end">
-                  <MoreMenu
-                    label={`Thao tác với vai trò ${r.name}`}
-                    items={[
-                      { label: 'Sửa', icon: Pencil, onClick: () => setEditing(r), disabled: Boolean(blocked) },
-                      ...(r.isSystem
-                        ? []
-                        : [{ label: 'Xoá vai trò', icon: Trash2, onClick: () => void handleDelete(r), danger: true, disabled: Boolean(blocked) || deleteBusyId === r.id }]),
-                    ]}
-                  />
+                  {/* The system role can only be renamed: one action, so a button, not a menu of one (28/11/2026). */}
+                  {r.isSystem ? (
+                    <button type="button" onClick={() => setEditing(r)} disabled={Boolean(blocked)} aria-label={`Sửa vai trò ${r.name}`} className={ui.iconButton}>
+                      <Pencil size={16} aria-hidden />
+                    </button>
+                  ) : (
+                    <MoreMenu
+                      label={`Thao tác với vai trò ${r.name}`}
+                      items={[
+                        { label: 'Sửa', icon: Pencil, onClick: () => setEditing(r), disabled: Boolean(blocked) },
+                        { label: 'Xoá vai trò', icon: Trash2, onClick: () => void handleDelete(r), danger: true, disabled: Boolean(blocked) || deleteBusyId === r.id },
+                      ]}
+                    />
+                  )}
                 </div>
               </li>
             );
@@ -151,7 +191,6 @@ export function RolesPanel() {
 }
 
 function RoleEditor({ role, mine, onClose }: { role: RoleSummary | null; mine: readonly Permission[]; onClose: () => void }) {
-  const dialogRef = useModal<HTMLDivElement>(onClose);
   const toast = useToast();
   const handleAuthError = useAuthGuard();
   const create = useCreateRole();
@@ -185,18 +224,12 @@ function RoleEditor({ role, mine, onClose }: { role: RoleSummary | null; mine: r
   };
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
-      <div
-        ref={dialogRef} role="dialog" aria-modal="true"
-        aria-label={role ? `Sửa vai trò ${role.name}` : 'Tạo vai trò'}
-        className="modal-in relative flex max-h-[90vh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl"
-      >
-        <div className="border-b border-slate-100 px-5 py-4 dark:border-navy-700">
+    <Modal open onClose={onClose} size="form" closedBy="closerequest" label={role ? `Sửa vai trò ${role.name}` : 'Tạo vai trò'}>
+        <div className="shrink-0 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
           <p className="font-bold text-slate-800 dark:text-slate-100">{role ? 'Sửa vai trò' : 'Tạo vai trò'}</p>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto p-5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
           <div>
             <label htmlFor="role-name" className={ui.label}>
               Tên vai trò
@@ -255,7 +288,7 @@ function RoleEditor({ role, mine, onClose }: { role: RoleSummary | null; mine: r
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 border-t border-slate-100 p-4 dark:border-navy-700">
+        <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 p-4 pb-safe dark:border-navy-700">
           <button
             onClick={onClose}
             className="rounded-xl bg-slate-100 min-h-11 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
@@ -270,7 +303,6 @@ function RoleEditor({ role, mine, onClose }: { role: RoleSummary | null; mine: r
             {busy && <Loader2 size={16} className="animate-spin" />} {role ? 'Lưu' : 'Tạo vai trò'}
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

@@ -9,6 +9,7 @@ const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 let sent = 0;
 let draft = 0;
+let docSlug = '';
 
 /** A seed that failed quietly once left two screens unchecked, so each step must have worked. */
 async function seed<T>(what: string, answer: Promise<Answer<T>>): Promise<T> {
@@ -37,6 +38,7 @@ test.beforeAll(async () => {
     await seed('bài viết', call('POST', '/posts', { data: { title: 'Tin mở đầu', slug: 'tin-mo-dau', excerpt: 'Tin', body: 'Nội dung.', category: 'news' } }));
   }
 
+  docSlug = sql<{ slug: string }>("SELECT slug FROM docs WHERE title = 'Quy trình mượn phòng'")[0]!.slug;
   sent = await makeCampaign('Đợt đã gửi', people('sweep', 3));
   await call('POST', `/mail/campaigns/${sent}/send`, {});
   await until('gửi xong', async () => (await campaign(sent)).status === 'done');
@@ -45,7 +47,7 @@ test.beforeAll(async () => {
 
 const SCREENS = (): Array<[string, string]> => [
   ['Cá nhân', '/portal'], ['Thông báo', '/notifications'], ['Công việc', '/tasks'], ['Sự kiện', '/events'], ['Thu/Chi', '/bills'], ['Tạo khoản', '/create-bill'],
-  ['Duyệt', '/approvals'], ['Thống kê', '/dashboard'], ['Tài liệu', '/docs'], ['Bài viết', '/posts'], ['Viết bài', '/posts/new'],
+  ['Duyệt', '/approvals'], ['Thống kê', '/dashboard?range=7d&group=day'], ['Quỹ', '/dashboard?tab=fund&range=7d&group=week'], ['Tài liệu', '/docs'], ['Đọc tài liệu', `/docs/${docSlug}#buoc-1`], ['Bài viết', '/posts'], ['Viết bài', '/posts/new'],
   ['Gửi mail', '/mail'], ['Mẫu mail', '/mail?tab=templates'], ['Form tự động', '/mail?tab=forms'], ['Đợt nháp, mẫu', `/mail/${draft}?step=1`], ['Đợt nháp, người nhận', `/mail/${draft}?step=2`], ['Đợt nháp, nội dung', `/mail/${draft}?step=3`], ['Đợt nháp, xem lại', `/mail/${draft}?step=4`], ['Đợt nháp, gửi', `/mail/${draft}?step=5`], ['Đợt đã gửi', `/mail/${sent}`],
   ['Gen', '/generations'], ['Thành viên', '/settings?tab=members'], ['Email', '/settings?tab=email'], ['Nhật ký', '/logs'],
 ];
@@ -55,6 +57,9 @@ const PUBLIC: Array<[string, string]> = [['Trang chủ', '/'], ['Tin tức', '/n
 /** What a screen must hold to: named, so a failure says which screen and which rule. */
 async function audit(page: Page, name: string): Promise<string[]> {
   const out: string[] = [];
+  // Measured once things are still: a dialog fading in (modal-in) has its words half transparent for a moment, and
+  // axe read that as poor contrast on a fast machine (Plan CN 7). Infinite animations (a spinner) are not waited for.
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity), undefined, { timeout: 5_000 }).catch(() => undefined);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   if (overflow > 0) out.push(`${name}: rộng hơn màn hình ${overflow}px`);
   const { violations } = await new AxeBuilder({ page }).setLegacyMode(true).withTags(WCAG).analyze();
@@ -102,7 +107,8 @@ for (const [label, width, height] of [['phone', 390, 844], ['computer', 1280, 80
       problems.push(...(await audit(page, 'Tạo đợt gửi')));
 
       await page.goto('/mail?tab=forms');
-      await page.getByRole('button', { name: 'Thêm form' }).click();
+      // The page's own button; the dialog's submit has the same name once it is open.
+      await page.getByRole('button', { name: 'Thêm form' }).first().click();
       await expect(page.getByRole('dialog', { name: 'Thêm form' })).toBeVisible();
       await page.waitForTimeout(1200);
       problems.push(...(await audit(page, 'Thêm form')));

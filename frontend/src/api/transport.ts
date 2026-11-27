@@ -1,12 +1,11 @@
 import type { ActionName, ArgsOf, ResultOf } from '@hbac/contract';
 
 /**
- * The seam between the UI and whatever is storing the data.
+ * The seam between the UI and the Worker API (or the local mock transport).
  *
  * Nothing under features/ or components/ may import a concrete transport — they
- * import `api` from ./client only. That is what makes replacing Google Apps
- * Script with a real backend later a one-line change in main.tsx rather than a
- * rewrite of every screen.
+ * import `api` from ./client only. This keeps the screens independent of the
+ * HTTP transport and lets local UI work use the mock.
  */
 export interface Transport {
   readonly name: string;

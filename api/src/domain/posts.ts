@@ -3,9 +3,10 @@ import type {
 } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
+import { postPublished } from './events';
 import { imageKeysIn, releaseImages } from './media';
 import { MEDIA_KEY_PATTERN, MEDIA_PATH_PREFIX, vnIso, vnStamp } from '@hbac/contract';
-import { badRequest, notFound } from '../lib/errors';
+import { badRequest, notFound, fieldError } from '../lib/errors';
 
 /**
  * Articles for the public site.
@@ -94,16 +95,17 @@ export async function getPublishedPost(env: Env, slug: string): Promise<PublicPo
 // --- Admin -----------------------------------------------------------------
 
 const ADMIN_SELECT = `
-  p.id, p.slug, p.title, p.excerpt, p.body, p.cover_url, p.category, p.status,
+  p.id, p.public_id, p.slug, p.title, p.excerpt, p.body, p.cover_url, p.category, p.status,
   p.published_at, p.scheduled_at, m.full_name AS author_name`;
 
 /** The editor also sees when a draft is due to go public (Plan Z). */
 interface AdminRow extends PostRow {
+  public_id: string;
   scheduled_at: string | null;
 }
 
 function toAdmin(r: AdminRow): AdminPost {
-  return { ...toPublic(r), id: r.id, body: r.body, status: r.status, ...(r.scheduled_at ? { scheduledAt: vnIso(r.scheduled_at) } : {}) };
+  return { ...toPublic(r), id: r.id, publicId: r.public_id, body: r.body, status: r.status, ...(r.scheduled_at ? { scheduledAt: vnIso(r.scheduled_at) } : {}) };
 }
 
 export async function listAllPosts(env: Env): Promise<AdminPost[]> {
@@ -156,7 +158,7 @@ export function normaliseCoverUrl(raw: string): string | null {
 
   // An image uploaded to our own storage: a same-origin path, not a URL.
   if (url.startsWith(MEDIA_PATH_PREFIX)) {
-    if (!MEDIA_KEY_PATTERN.test(url.slice(MEDIA_PATH_PREFIX.length))) throw badRequest('Liên kết ảnh đã tải lên không hợp lệ.');
+    if (!MEDIA_KEY_PATTERN.test(url.slice(MEDIA_PATH_PREFIX.length))) throw fieldError('coverUrl', 'Liên kết ảnh đã tải lên không hợp lệ.');
     return url;
   }
 
@@ -164,11 +166,11 @@ export function normaliseCoverUrl(raw: string): string | null {
   try {
     parsed = new URL(url);
   } catch {
-    throw badRequest('Liên kết ảnh không hợp lệ. Dán URL đầy đủ, bắt đầu bằng https://');
+    throw fieldError('coverUrl', 'Liên kết ảnh không hợp lệ. Dán URL đầy đủ, bắt đầu bằng https://');
   }
 
   if (parsed.protocol !== 'https:') {
-    throw badRequest('Liên kết ảnh phải bắt đầu bằng https://. Ảnh http:// sẽ bị trình duyệt chặn.');
+    throw fieldError('coverUrl', 'Liên kết ảnh phải bắt đầu bằng https://. Ảnh http:// sẽ bị trình duyệt chặn.');
   }
 
   if (parsed.hostname === 'drive.google.com') {
@@ -186,16 +188,16 @@ export function normaliseCoverUrl(raw: string): string | null {
 
 function validate(data: PostInput) {
   const title = String(data?.title ?? '').trim();
-  if (!title) throw badRequest('Thiếu tiêu đề.');
+  if (!title) throw fieldError('title', 'Thiếu tiêu đề.');
 
   const body = String(data?.body ?? '').trim();
-  if (!body) throw badRequest('Thiếu nội dung.');
+  if (!body) throw fieldError('body', 'Thiếu nội dung.');
 
   const category = CATEGORIES.includes(data?.category) ? data.category : 'tin-tuc';
 
   // Fall back to the title so an author never has to think about URLs.
   const slug = slugify(data?.slug || title);
-  if (!slug) throw badRequest('Không tạo được đường dẫn từ tiêu đề.');
+  if (!slug) throw fieldError('slug', 'Không tạo được đường dẫn từ tiêu đề.');
 
   return {
     title,
@@ -216,18 +218,20 @@ export async function createPost(env: Env, actor: Member, data: PostInput) {
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
     ).bind(v.slug, v.title, v.excerpt, v.body, v.coverUrl, v.category, Number(actor.memberId)).run();
   } catch (e) {
-    if (String(e).includes('UNIQUE')) throw badRequest(`Đường dẫn "${v.slug}" đã được dùng cho bài khác.`);
+    if (String(e).includes('UNIQUE')) throw fieldError('slug', `Đường dẫn "${v.slug}" đã được dùng cho bài khác.`);
     throw e;
   }
 
   await logEvent(env.DB, 'INFO', 'CREATE_POST', `${v.slug}: ${v.title}`, actor.fullName);
-  return { id: Number(result.meta.last_row_id), slug: v.slug };
+  const id = Number(result.meta.last_row_id);
+  const row = await env.DB.prepare('SELECT public_id FROM posts WHERE id = ?').bind(id).first<{ public_id: string }>();
+  return { id, publicId: row!.public_id, slug: v.slug };
 }
 
 export async function updatePost(env: Env, actor: Member, postId: number, data: PostInput) {
   const v = validate(data);
   // What the article showed before: pictures it no longer uses are let go once nothing needs them (Plan AM).
-  const before = await env.DB.prepare('SELECT body, cover_url FROM posts WHERE id = ?').bind(postId).first<{ body: string; cover_url: string | null }>();
+  const before = await env.DB.prepare('SELECT body, cover_url, public_id FROM posts WHERE id = ?').bind(postId).first<{ body: string; cover_url: string | null; public_id: string }>();
   try {
     const res = await env.DB.prepare(
       `UPDATE posts SET slug = ?, title = ?, excerpt = ?, body = ?, cover_url = ?, category = ?,
@@ -236,7 +240,7 @@ export async function updatePost(env: Env, actor: Member, postId: number, data: 
     ).bind(v.slug, v.title, v.excerpt, v.body, v.coverUrl, v.category, postId).run();
     if (res.meta.changes === 0) throw notFound('Không tìm thấy bài viết.');
   } catch (e) {
-    if (String(e).includes('UNIQUE')) throw badRequest(`Đường dẫn "${v.slug}" đã được dùng cho bài khác.`);
+    if (String(e).includes('UNIQUE')) throw fieldError('slug', `Đường dẫn "${v.slug}" đã được dùng cho bài khác.`);
     throw e;
   }
 
@@ -244,7 +248,7 @@ export async function updatePost(env: Env, actor: Member, postId: number, data: 
   const now = new Set(imageKeysIn(v.body, v.coverUrl));
   releaseImages(env, imageKeysIn(before?.body, before?.cover_url).filter((k) => !now.has(k)));
   // The address as stored (Plan AM): the editor's "Đã đăng" dialog links straight to it.
-  return { id: postId, slug: v.slug };
+  return { id: postId, publicId: before!.public_id, slug: v.slug };
 }
 
 export async function setPostStatus(env: Env, actor: Member, postId: number, published: boolean) {
@@ -322,13 +326,16 @@ export async function schedulePost(env: Env, actor: Member, postId: number, at: 
 
 /** Publishes every draft whose hour has come; the hourly cron calls it. Returns how many. */
 export async function publishDuePosts(env: Env): Promise<number> {
-  const res = await env.DB.prepare(
+  const { results } = await env.DB.prepare(
     `UPDATE posts SET status = 'PUBLISHED', published_at = COALESCE(published_at, scheduled_at), scheduled_at = NULL,
             updated_at = datetime('now', '+7 hours')
-     WHERE status = 'DRAFT' AND scheduled_at IS NOT NULL AND scheduled_at <= datetime('now', '+7 hours')`,
-  ).run();
-  const n = res.meta.changes ?? 0;
+     WHERE status = 'DRAFT' AND scheduled_at IS NOT NULL AND scheduled_at <= datetime('now', '+7 hours')
+     RETURNING title, slug, author_id`,
+  ).all<{ title: string; slug: string; author_id: number }>();
+  const n = results.length;
   if (n > 0) await logEvent(env.DB, 'INFO', 'PUBLISH_SCHEDULED', `${n} bài`);
+  // Plan CN 2: each author is told their article went up (never failing the job).
+  for (const p of results) await postPublished(env, { title: p.title, slug: p.slug, authorId: p.author_id });
   return n;
 }
 

@@ -2,8 +2,10 @@ import { buildExportNow, createExportKey, createPeriod, deletePeriod, getExportS
 import type { ActionName, Me } from '@hbac/contract';
 import { checkMemberDeletion, deleteMember } from '../domain/member-delete';
 import { getSettings, setConfigValue } from '../db/config';
-import { getMailSettings, removeMailAccount, updateMailSettings } from '../db/mail-config';
-import { getMailThread, getMailThreadFile, listMailThreads, readMailThread, replyMailThread } from '../domain/mail-replies';
+import { resolvePublicLink, resolveRecordId, type PublicLinkTable } from '../db/public-ids';
+import { AppError, forbidden, notFound } from '../lib/errors';
+import { getMailSettings, listMailAccounts, removeMailAccount, setMailAccountOrder, updateMailSettings } from '../db/mail-config';
+import { archiveMailThread, getMailThread, getMailThreadFile, listMailThreads, readMailThread, replyMailThread } from '../domain/mail-replies';
 import { mailProblem, sendTestEmail } from '../mail/send';
 import { getLogs, listScheduleRuns, logEvent } from '../db/log';
 import { sanitizeSettings } from '../domain/settings';
@@ -20,7 +22,9 @@ import { approveBill, confirmMyPayment, rejectBill, reviewPayment, revokePayment
 import { deleteBillAttachment, getBillAttachment, listBillTags, markReimbursed, undoReimbursed, uploadBillAttachment } from '../domain/reimburse';
 import { getActivityOverview, getClubActivity, getMemberActivity, getTeamActivity } from '../domain/activity';
 import { createDoc, deleteDoc, getDoc, listDocs, updateDoc } from '../domain/docs';
-import { cancelBill, getBillDetail, updateBill } from '../domain/bill-edit';
+import { getMyMailPrefs, setMyMailPrefs } from '../domain/mail-prefs';
+import { getMyActions } from '../domain/my-actions';
+import { canReadBill, cancelBill, getBillDetail, updateBill } from '../domain/bill-edit';
 import { deleteBill } from '../domain/bill-delete';
 import { createBill, getMyCreatedBills, triggerBillAction } from '../domain/bills';
 import { sendBillMailRound } from '../domain/bill-mail';
@@ -31,7 +35,7 @@ import {
 import { deleteBillDraft, getBillDraft, saveBillDraft } from '../domain/bill-drafts';
 import { deletePostDraft, getPostDraft, savePostDraft } from '../domain/post-drafts';
 import {
-  createCampaign, deleteCampaign, duplicateCampaign, moveCampaignRest, scheduleCampaign, unscheduleCampaign, getCampaign, listCampaignRecipients, mailBudget, listCampaigns, pauseCampaign, previewCampaign, retryCampaign, saveCampaign, sendCampaign, sendCampaignRound, sendCampaignTest, setCampaignRecipients,
+  createCampaign, decideCampaign, deleteCampaign, duplicateCampaign, requestCampaignApproval, withdrawCampaignApproval, moveCampaignRest, scheduleCampaign, unscheduleCampaign, getCampaign, listCampaignRecipients, mailBudget, mailSentHistory, listCampaigns, pauseCampaign, previewCampaign, retryCampaign, saveCampaign, sendCampaign, sendCampaignRound, sendCampaignTest, setCampaignRecipients,
   setCampaignRecipientsFromSheet,
 } from '../domain/campaigns';
 import { getGoogleSettings, removeGoogleKey, saveGoogleKey, testGoogleSheet } from '../domain/google-settings';
@@ -67,7 +71,36 @@ function must(member: Me | null): Me {
   return member;
 }
 
+async function eventIdFromRef(env: Env, ref: unknown): Promise<number> {
+  const id = await resolveRecordId(env.DB, 'events', String(ref));
+  if (id === null) throw notFound('Không tìm thấy sự kiện.');
+  return id;
+}
+
+/** Older clients send the filter as a string; custom ranges add a field to it. */
+function activityQuery(query: unknown, key: 'period' | 'team') {
+  if (!query || typeof query !== 'object') return { value: query, range: undefined };
+  const input = query as Record<string, unknown>;
+  return { value: input[key], range: input.range };
+}
+
+function reviewOnly(member: ReturnType<typeof must>): boolean {
+  if (member.permissions.includes('mail.campaigns')) return false;
+  if (member.permissions.includes('mail.approve')) return true;
+  throw forbidden('Thiếu quyền xem đợt gửi mail.');
+}
+
 export const handlers: Record<ActionName, Handler> = {
+  resolvePublicLink: async (env, m, [table, ref]) => {
+    // One answer for "no such record" and "not yours" (Plan CK): a 403 here would tell a stranger the khoản exists.
+    const gone = () => new AppError('LINK_NOT_FOUND', 404);
+    if (table !== 'projects' && table !== 'tasks' && table !== 'bills') throw gone();
+    const record = await resolvePublicLink(env.DB, table as PublicLinkTable, String(ref));
+    if (!record) throw gone();
+    // Bill existence is private: the same rule as its dialog, without reading the whole detail it reads next.
+    if (table === 'bills' && !(await canReadBill(env, must(m), record.id))) throw gone();
+    return record;
+  },
   // --- Public site: articles. No member is resolved for these. ---
   listPublishedPosts: (env, _m, [filter]) => listPublishedPosts(env, (filter ?? {}) as never),
   getPublishedPost: (env, _m, [slug]) => getPublishedPost(env, String(slug)),
@@ -81,22 +114,36 @@ export const handlers: Record<ActionName, Handler> = {
 
   // --- Articles (CMS) ---
   listAllPosts: (env) => listAllPosts(env),
-  getPostForEdit: (env, _m, [postId]) => getPostForEdit(env, Number(postId)),
+  getPostForEdit: async (env, _m, [postId]) => {
+    const id = await resolveRecordId(env.DB, 'posts', String(postId));
+    if (id === null) throw notFound('Không tìm thấy bài viết.');
+    return getPostForEdit(env, id);
+  },
   createPost: (env, m, [data]) => createPost(env, must(m), data as never),
   updatePost: (env, m, [postId, data]) => updatePost(env, must(m), Number(postId), data as never),
   setPostStatus: (env, m, [postId, published]) => setPostStatus(env, must(m), Number(postId), Boolean(published)),
   deletePost: (env, m, [postId]) => deletePost(env, must(m), Number(postId)),
   schedulePost: (env, m, [postId, at]) => schedulePost(env, must(m), Number(postId), at),
-  listCampaigns: (env) => listCampaigns(env),
+  listCampaigns: (env, m) => listCampaigns(env, reviewOnly(must(m))),
   createCampaign: (env, m, [data]) => createCampaign(env, must(m), data),
-  getCampaign: (env, _m, [id]) => getCampaign(env, Number(id)),
-  getMailBudget: async (env) => ({ ...(await mailBudget(env)), problem: await mailProblem(env) }),
+  getCampaign: async (env, m, [ref]) => {
+    const pendingOnly = reviewOnly(must(m));
+    const id = await resolveRecordId(env.DB, 'mail_campaigns', String(ref));
+    if (id === null) throw notFound('Không tìm thấy đợt gửi.');
+    return getCampaign(env, id, pendingOnly);
+  },
+  getMailBudget: async (env, _m, [history]) => {
+    const [budget, problem, dailySent] = await Promise.all([
+      mailBudget(env), mailProblem(env), history == null ? undefined : mailSentHistory(env, history),
+    ]);
+    return { ...budget, problem, dailySent };
+  },
   saveCampaign: (env, _m, [id, data]) => saveCampaign(env, Number(id), data),
   deleteCampaign: (env, m, [id]) => deleteCampaign(env, must(m), Number(id)),
   setCampaignRecipients: (env, _m, [id, text, column]) => setCampaignRecipients(env, Number(id), text, column),
-  previewCampaign: (env, _m, [id, recipientId]) => previewCampaign(env, Number(id), recipientId),
+  previewCampaign: (env, m, [id, recipientId]) => previewCampaign(env, Number(id), recipientId, reviewOnly(must(m))),
   sendCampaignTest: (env, m, [id, recipientId]) => sendCampaignTest(env, must(m), Number(id), recipientId),
-  listCampaignRecipients: (env, _m, [id, query]) => listCampaignRecipients(env, Number(id), query),
+  listCampaignRecipients: (env, m, [id, query]) => listCampaignRecipients(env, Number(id), query, reviewOnly(must(m))),
   pauseCampaign: (env, m, [id]) => pauseCampaign(env, must(m), Number(id)),
   duplicateCampaign: (env, m, [id]) => duplicateCampaign(env, must(m), Number(id)),
   sendCampaignRound: (env, _m, [id]) => sendCampaignRound(env, Number(id)),
@@ -105,6 +152,9 @@ export const handlers: Record<ActionName, Handler> = {
   moveCampaignRest: (env, m, [id]) => moveCampaignRest(env, must(m), Number(id)),
   scheduleCampaign: (env, m, [id, at]) => scheduleCampaign(env, must(m), Number(id), at),
   unscheduleCampaign: (env, m, [id]) => unscheduleCampaign(env, must(m), Number(id)),
+  requestCampaignApproval: (env, m, [id]) => requestCampaignApproval(env, must(m), Number(id)),
+  withdrawCampaignApproval: (env, m, [id]) => withdrawCampaignApproval(env, must(m), Number(id)),
+  decideCampaign: (env, m, [id, approve, note]) => decideCampaign(env, must(m), Number(id), approve === true, note),
   getGoogleStatus: (env) => googleStatus(env),
   getGoogleSettings: (env) => getGoogleSettings(env),
   saveGoogleKey: (env, m, [key]) => saveGoogleKey(env, must(m), key),
@@ -163,6 +213,9 @@ export const handlers: Record<ActionName, Handler> = {
   getMyDebts: (env, m) => getMyDebts(env, must(m)),
   changePassword: (env, m, [oldPw, newPw]) => changePassword(env, must(m), String(oldPw), String(newPw)),
   updateMyBank: (env, m, [bank]) => updateMyBank(env, must(m), bank as never),
+  getMyMailPrefs: (env, m) => getMyMailPrefs(env, must(m)),
+  getMyActions: (env, m) => getMyActions(env, must(m)),
+  setMyMailPrefs: (env, m, [off]) => setMyMailPrefs(env, must(m), off),
   setMyAvatar: (env, m, [data]) => setMyAvatar(env, must(m), data),
   removeMyAvatar: (env, m) => removeMyAvatar(env, must(m)),
   confirmMyPayment: (env, m, [billId]) => confirmMyPayment(env, must(m), Number(billId)),
@@ -186,10 +239,22 @@ export const handlers: Record<ActionName, Handler> = {
   deleteBillAttachment: (env, m, [billId, id]) => deleteBillAttachment(env, must(m), Number(billId), Number(id)),
   markReimbursed: (env, m, [billId]) => markReimbursed(env, must(m), Number(billId)),
   undoReimbursed: (env, m, [billId, reason]) => undoReimbursed(env, must(m), Number(billId), reason),
-  getMemberActivity: (env, m, [memberId, period]) => getMemberActivity(env, must(m), String(memberId), period),
-  getClubActivity: (env, m, [period]) => getClubActivity(env, must(m), period),
-  getActivityOverview: (env, m, [period, team]) => getActivityOverview(env, must(m), period, team),
-  getTeamActivity: (env, m, [period]) => getTeamActivity(env, must(m), period),
+  getMemberActivity: (env, m, [memberId, query]) => {
+    const { value, range } = activityQuery(query, 'period');
+    return getMemberActivity(env, must(m), String(memberId), value, undefined, range);
+  },
+  getClubActivity: (env, m, [query]) => {
+    const { value, range } = activityQuery(query, 'period');
+    return getClubActivity(env, must(m), value, undefined, range);
+  },
+  getActivityOverview: (env, m, [period, query]) => {
+    const { value, range } = activityQuery(query, 'team');
+    return getActivityOverview(env, must(m), period, value, undefined, range);
+  },
+  getTeamActivity: (env, m, [query]) => {
+    const { value, range } = activityQuery(query, 'period');
+    return getTeamActivity(env, must(m), value, undefined, range);
+  },
   getLiveTicket: (env, m) => getLiveTicket(env, must(m)),
   listDocs: (env, m, [q]) => listDocs(env, must(m), q),
   getDoc: (env, m, [slug]) => getDoc(env, must(m), slug),
@@ -232,9 +297,9 @@ export const handlers: Record<ActionName, Handler> = {
   createEvent: (env, m, [data]) => createEvent(env, must(m), data),
   updateEvent: (env, m, [id, data]) => updateEvent(env, must(m), Number(id), data),
   deleteEvent: (env, m, [id]) => deleteEvent(env, must(m), Number(id)),
-  getEvent: (env, _m, [id]) => getEvent(env, Number(id)),
+  getEvent: async (env, _m, [id]) => getEvent(env, await eventIdFromRef(env, id)),
   presentEvent: (env, _m, [id, live]) => presentEvent(env, Number(id), live === true),
-  checkIn: (env, m, [id, code]) => checkIn(env, must(m), Number(id), code),
+  checkIn: async (env, m, [id, code]) => checkIn(env, must(m), await eventIdFromRef(env, id), code),
   setAttendance: (env, m, [id, memberId, present]) => setAttendance(env, must(m), Number(id), memberId, present),
   getMyAttendance: (env, m) => getMyAttendance(env, must(m)),
   getMyUpcoming: (env, m) => getMyUpcoming(env, must(m)),
@@ -282,7 +347,7 @@ export const handlers: Record<ActionName, Handler> = {
   deleteRole: (env, m, [roleId]) => deleteRole(env, must(m), Number(roleId)),
 
   // --- Operations ---
-  getDashboardData: (env) => getDashboardData(env),
+  getDashboardData: (env, _m, [filter]) => getDashboardData(env, filter),
   getUnpaidDebtSummary: (env) => getUnpaidDebtSummary(env),
   getLogs: (env, _m, [filter]) => getLogs(env.DB, (filter ?? {}) as never),
 
@@ -312,12 +377,15 @@ export const handlers: Record<ActionName, Handler> = {
 
   // --- Email configuration ---
   getMailSettings: (env, _m, [account]) => getMailSettings(env, account),
-  listMailThreads: (env) => listMailThreads(env),
+  listMailThreads: (env, _m, [archived]) => listMailThreads(env, archived === true),
   getMailThread: (env, _m, [threadId]) => getMailThread(env, Number(threadId)),
   readMailThread: (env, _m, [threadId]) => readMailThread(env, Number(threadId)),
-  replyMailThread: (env, m, [threadId, text]) => replyMailThread(env, must(m), Number(threadId), text),
+  archiveMailThread: (env, _m, [threadId, archived]) => archiveMailThread(env, Number(threadId), archived),
+  replyMailThread: (env, m, [threadId, text, account]) => replyMailThread(env, must(m), Number(threadId), text, account),
   getMailThreadFile: (env, _m, [threadId, messageId, index]) => getMailThreadFile(env, Number(threadId), Number(messageId), Number(index)),
   removeMailAccount: (env, _m, [account]) => removeMailAccount(env, account),
+  listMailAccounts: (env) => listMailAccounts(env),
+  setMailAccountOrder: (env, _m, [order]) => setMailAccountOrder(env, order),
   updateMailSettings: (env, _m, [settings]) => updateMailSettings(env, settings as never),
   // Always to the caller's own address: a test must never be a way to mail
   // someone else from the club's account.

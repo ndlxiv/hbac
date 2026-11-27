@@ -136,9 +136,9 @@ export async function deleteRole(env: Env, actor: Me, roleId: number): Promise<O
 
 export async function setMemberRoles(env: Env, actor: Me, memberId: string, roleIdsInput: unknown): Promise<Ok> {
   const id = Number(memberId);
-  const target = await env.DB.prepare('SELECT id, full_name, active, status FROM members WHERE id = ?')
+  const target = await env.DB.prepare('SELECT id, public_id, full_name, active, status FROM members WHERE id = ?')
     .bind(id)
-    .first<{ id: number; full_name: string; active: number; status: string }>();
+    .first<{ id: number; public_id: string; full_name: string; active: number; status: string }>();
   if (!target) throw notFound('Không tìm thấy thành viên.');
   if (target.status === 'alumni') throw badRequest(`${target.full_name} là cựu thành viên nên không giữ vai trò được. Kích hoạt lại trước.`);
 
@@ -185,7 +185,7 @@ export async function setMemberRoles(env: Env, actor: Me, memberId: string, role
       kind: 'ROLE_GRANTED',
       title: `Bạn nhận vai trò ${granted.map((rid) => all.get(rid)!.name).join(', ')}`,
       body: `${actor.fullName} vừa gán. Xem vai trò của bạn trong hồ sơ.`,
-      link: `/members/${id}`,
+      link: `/members/${target.public_id}`,
     });
   }
   if (revoked.length) {
@@ -193,7 +193,7 @@ export async function setMemberRoles(env: Env, actor: Me, memberId: string, role
       kind: 'ROLE_REVOKED',
       title: `Bạn thôi giữ vai trò ${revoked.map((rid) => all.get(rid)!.name).join(', ')}`,
       body: `${actor.fullName} vừa cập nhật vai trò của bạn.`,
-      link: `/members/${id}`,
+      link: `/members/${target.public_id}`,
     });
   }
   return { success: true };

@@ -18,8 +18,11 @@ import { allIn, lockedKind, pickable, someIn } from '../../lib/selection';
 import { useBillWork } from './use-bill-work';
 import { BillSidePanel } from './BillSidePanel';
 import * as ui from '../../components/ui/styles';
+import type { LinkFailure } from '../../lib/public-link';
 import { Avatar } from '../../components/ui/Avatar';
 import { useModal } from '../../hooks/use-modal';
+import { useFieldErrors } from '../../hooks/use-field-errors';
+import { FieldError, FormError } from '../../components/ui/FieldError';
 import { MoreMenu, type MoreMenuItem } from '../../components/ui/MoreMenu';
 import { stageBadge } from './bill-stage';
 
@@ -38,9 +41,15 @@ const money = formatMoney;
 /** Which round a retry sends: the one with failures, the notice first. */
 const retryKind = (rounds: BillMailRound[] | undefined): BillMailKind => (rounds?.find((r) => r.kind === 'notice' && r.failed > 0) ? 'notice' : rounds?.some((r) => r.kind === 'remind' && r.failed > 0) ? 'remind' : 'notice');
 
-export function BillDetailModal({ billId, onClose }: { billId: number; onClose: () => void }) {
+/**
+ * `billId` null: a link that named no khoản this member may read (deleted, or never theirs, Plan CK). The
+ * dialog still opens and says so, as it does when the khoản itself answers 404.
+ */
+export function BillDetailModal({ billId, failure = null, onClose }: { billId: number | null; failure?: LinkFailure | null; onClose: () => void }) {
   const dialogRef = useModal<HTMLDivElement>(onClose);
-  const { data: bill, isPending } = useBillDetail(billId);
+  const { data: bill, isPending: reading } = useBillDetail(billId);
+  // A query that never runs stays pending: with no khoản to read there is nothing to wait for.
+  const isPending = billId !== null && reading;
   const { can } = useAuth();
   // Xoá vĩnh viễn (Plan CG): administrators only, its own dialog over this one.
   const [deleting, setDeleting] = useState(false);
@@ -98,6 +107,8 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
   };
 
   const [editing, setEditing] = useState(false);
+  // A refused edit is written under its input, or at the top of the form (Plan CN 3).
+  const fe = useFieldErrors({ prefix: 'bill-edit' });
   const [desc, setDesc] = useState('');
   const [date, setDate] = useState('');
   const [amount, setAmount] = useState('');
@@ -145,19 +156,20 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
           customAmounts: {},
         }
       : { description: desc, date };
+    fe.clear();
     try {
-      await update.mutateAsync({ billId, data });
+      await update.mutateAsync({ billId: bill.billId, data });
       toast.success(reapproval ? 'Đã lưu, khoản đang chờ duyệt lại' : 'Đã lưu thay đổi');
       setEditing(false);
     } catch (e) {
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
+      if (!handleAuthError(e)) fe.fail(e);
     }
   };
 
   const handleCancel = async () => {
     if (!bill) return;
     const reason = await confirm(
-      `Huỷ khoản #${billId}: ${bill.description} (${money(bill.total)})? ${bill.splits.length} người đang trong khoản này.`,
+      `Huỷ khoản #${bill.billId}: ${bill.description} (${money(bill.total)})? ${bill.splits.length} người đang trong khoản này.`,
       {
         title: 'Huỷ khoản',
         danger: true,
@@ -170,7 +182,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
     );
     if (reason == null) return;
     try {
-      await cancel.mutateAsync({ billId, reason: String(reason) });
+      await cancel.mutateAsync({ billId: bill.billId, reason: String(reason) });
       toast.success('Đã huỷ khoản');
       onClose();
     } catch (e) {
@@ -254,12 +266,12 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
   return (
     <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/50 backdrop-blur-sm" onClick={onClose} />
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Khoản #${billId}`} className="modal-in relative flex max-h-[94vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[90vh] sm:min-h-[30rem] sm:max-w-3xl sm:rounded-3xl lg:h-[min(46rem,90vh)] lg:max-w-5xl dark:bg-navy-800">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={billId === null ? 'Khoản' : `Khoản #${billId}`} className="modal-in relative flex max-h-[94vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[90vh] sm:min-h-[30rem] sm:max-w-3xl sm:rounded-3xl lg:h-[min(46rem,90vh)] lg:max-w-5xl dark:bg-navy-800">
         {/* The head as the BKO dialog draws it: the title in the accent colour at the left, the round close at the right; the ⋯ menu beside it holds the rest. */}
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6 dark:border-navy-700">
           <div className="min-w-0">
             <h2 tabIndex={-1} data-autofocus className="flex flex-wrap items-center gap-2 text-lg font-bold text-brand-700 outline-none dark:text-brand-300">
-              Khoản #{billId}
+              {billId === null ? 'Khoản' : `Khoản #${billId}`}
               {bill && <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${chip!.cls}`}>{chip!.label}</span>}
               {bill?.kind === 'reimburse' && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
@@ -289,7 +301,15 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
           </div>
         </div>
 
-        {!isPending && !bill ? (
+        {billId === null && failure ? (
+          // The link could not be looked up (a network blip, a 5xx), which says nothing about the khoản: try again.
+          <div className="flex-1 px-5 py-10 text-center sm:px-6" data-testid="bill-link-failed" role="alert">
+            <p className="text-sm text-slate-600 dark:text-slate-300">Chưa mở được khoản này: {failure.message}</p>
+            <button type="button" onClick={failure.retry} className={`${ui.button.secondary} mt-4`}>
+              Thử lại
+            </button>
+          </div>
+        ) : !isPending && !bill ? (
           // A link to a khoản deleted since (an old mail, a notification), or one this member may not read.
           <p className="flex-1 px-5 py-10 text-center text-sm text-slate-600 sm:px-6 dark:text-slate-300" data-testid="bill-gone">Khoản này không còn hoặc bạn không xem được.</p>
         ) : isPending || !bill ? (
@@ -301,57 +321,65 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
         ) : editing ? (
           <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
             <div className="mx-auto max-w-xl space-y-4">
+              <FormError id={fe.formErrorId} message={fe.formError} />
               <div>
-                <label className={ui.label}>Nội dung chi</label>
-                <input value={desc} onChange={(e) => setDesc(e.target.value)} className={FIELD} />
+                <label htmlFor="bill-edit-description" className={ui.label}>Nội dung chi</label>
+                <input {...fe.props('description')} value={desc} onChange={(e) => { setDesc(e.target.value); fe.touch('description'); }} className={FIELD} />
+                <FieldError {...fe.slot('description')} />
               </div>
               <div>
-                <label className={ui.label}>Ngày</label>
-                <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={FIELD} />
+                <label htmlFor="bill-edit-date" className={ui.label}>Ngày</label>
+                <input {...fe.props('date')} type="date" value={date} onChange={(e) => { setDate(e.target.value); fe.touch('date'); }} className={FIELD} />
+                <FieldError {...fe.slot('date')} />
               </div>
 
               {bill.canEditFully ? (
                 <>
                   <div>
-                    <label className={ui.label}>Số tiền</label>
+                    <label htmlFor="bill-edit-amount" className={ui.label}>Số tiền</label>
                     <input
+                      {...fe.props('amount')}
                       type="number"
                       value={amount}
-                      onChange={(e) => setAmount(e.target.value)}
+                      onChange={(e) => { setAmount(e.target.value); fe.touch('amount'); }}
                       className={`${FIELD} font-bold text-brand-700 dark:text-brand-400`}
                     />
+                    <FieldError {...fe.slot('amount')} />
                   </div>
                   {bill.kind === 'split' && (
                   <>
                   <div>
-                    <label className={ui.label}>Người ứng tiền</label>
-                    <select value={payer} onChange={(e) => setPayer(e.target.value)} className={`${FIELD} pr-9`}>
+                    <label htmlFor="bill-edit-payer" className={ui.label}>Người ứng tiền</label>
+                    <select {...fe.props('payer')} value={payer} onChange={(e) => { setPayer(e.target.value); fe.touch('payer'); }} className={`${FIELD} pr-9`}>
                       {/* A new payer needs a complete bank account; the one already on the bill may stay. */}
                       {members.filter((m) => m.bankReady || m.memberId === bill.payerId).map((m) => (
                         <option key={m.memberId} value={m.memberId}>{m.fullName}</option>
                       ))}
                     </select>
+                    <FieldError {...fe.slot('payer')} />
                   </div>
                   <div>
                     <p className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">
                       Thành viên ({selected.length}), chia đều
                     </p>
-                    <div className="grid max-h-72 gap-1 overflow-y-auto rounded-xl border sm:grid-cols-2 border-slate-200 p-2 dark:border-navy-700">
+                    <div id="bill-edit-members" tabIndex={-1} aria-describedby={fe.props('members')['aria-describedby']} className={`grid max-h-72 gap-1 overflow-y-auto rounded-xl border p-2 outline-none sm:grid-cols-2 ${fe.slot('members').message ? 'border-rose-600 dark:border-rose-400' : 'border-slate-200 dark:border-navy-700'}`}>
                       {members.map((m) => (
                         <label key={m.memberId} className="flex cursor-pointer items-center gap-2 rounded-lg p-1.5 hover:bg-slate-50 dark:hover:bg-navy-700">
                           <input
                             type="checkbox"
                             checked={selected.includes(m.memberId)}
-                            onChange={() =>
+                            onChange={() => {
+                              fe.touch('members');
                               setSelected((prev) =>
                                 prev.includes(m.memberId) ? prev.filter((x) => x !== m.memberId) : [...prev, m.memberId],
-                              )
-                            }
+                              );
+                            }}
                           />
                           <span className="text-sm text-slate-700 dark:text-slate-200">{m.fullName}</span>
                         </label>
                       ))}
                     </div>
+                    <FieldError {...fe.slot('members')} />
                   </div>
                   </>
                   )}
@@ -490,7 +518,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
       </div>
       {bill && deleting && (
         <DeleteBillDialog
-          facts={{ billId, description: bill.description, total: bill.total, people: bill.splits.length, paid: bill.splits.filter((x) => x.paidStatus === 'PAID').length, reimbursed: bill.kind === 'reimburse' && bill.status === 'DONE' }}
+          facts={{ billId: bill.billId, description: bill.description, total: bill.total, people: bill.splits.length, paid: bill.splits.filter((x) => x.paidStatus === 'PAID').length, reimbursed: bill.kind === 'reimburse' && bill.status === 'DONE' }}
           onClose={() => setDeleting(false)}
           onDeleted={onClose}
         />

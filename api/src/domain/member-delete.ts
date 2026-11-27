@@ -18,7 +18,7 @@ const BLOCKERS: Array<[string, string]> = [
   ['khoản đã tạo, ứng tiền, duyệt, hoàn hoặc huỷ', 'SELECT COUNT(*) FROM bills WHERE ?1 IN (created_by, paid_by_member_id, approved_by, reimbursed_by, cancelled_by)'],
   ['phần chia trong khoản', 'SELECT COUNT(*) FROM splits WHERE member_id = ?1'],
   ['mục trong lịch sử khoản (thanh toán, minh chứng, mail, từ chối)', `SELECT (SELECT COUNT(*) FROM bill_events WHERE ?1 IN (actor_id, member_id))
-    + (SELECT COUNT(*) FROM bill_attachments WHERE uploaded_by = ?1) + (SELECT COUNT(*) FROM bill_mails WHERE member_id = ?1)
+    + (SELECT COUNT(*) FROM bill_attachments WHERE uploaded_by = ?1) + (SELECT COUNT(*) FROM mail_outbox WHERE member_id = ?1 AND kind IN ('bill_notice', 'bill_remind'))
     + (SELECT COUNT(*) FROM rejection_history WHERE rejected_by = ?1)`],
   ['bài viết, tài liệu hoặc ảnh', `SELECT (SELECT COUNT(*) FROM posts WHERE author_id = ?1) + (SELECT COUNT(*) FROM docs WHERE ?1 IN (created_by, updated_by))
     + (SELECT COUNT(*) FROM media WHERE uploaded_by = ?1)`],

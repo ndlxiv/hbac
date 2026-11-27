@@ -1,3 +1,4 @@
+import type { ReportRange } from '@hbac/contract';
 import { foldText, type ActivityPeriod } from '@hbac/contract';
 import { ArrowDown, ArrowUp, Download, Search } from 'lucide-react';
 import { useMemo, useState, type MutableRefObject } from 'react';
@@ -10,6 +11,7 @@ import { gensText } from '../../lib/gen-chips';
 import { dayVN } from '../../lib/format';
 import { clubSummary, compareLine, onTimeRate, pct, rateTone, sortRows, vnd, type SortKey } from './activity-format';
 import { StatCard } from '../../components/ui/StatCard';
+import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
 import { Spinner } from '../../components/ui/Spinner';
 import { PageBar } from '../../components/ui/PageBar';
 import { useMediaQuery } from '../../hooks/use-media-query';
@@ -39,15 +41,17 @@ const SORTS = COLUMNS.filter((c): c is { key: SortKey; label: string } => c.key 
  * reports.view, narrowed by the Ban chosen above. `team`: the caller's own Ban, for reports.team
  * (Plan AL): the permission is a role's, the team only narrows the rows.
  */
-export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' | 'team'; period: ActivityPeriod; team: string }) {
+export function ClubActivity({ scope = 'club', period, team, range, onClearTeam }: { scope?: 'club' | 'team'; period: ActivityPeriod; team: string; range?: ReportRange; onClearTeam?: () => void }) {
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'attendance', desc: true });
   const [q, setQ] = useState('');
-  const club = useClubActivity(period, scope === 'club');
-  const own = useTeamActivity(period, scope === 'team');
-  const overview = useActivityOverview(period, scope === 'club' ? team : 'all');
-  const { data, isPending } = scope === 'club' ? club : own;
-  const teamList = useAppData().data?.teams;
+  const club = useClubActivity(period, scope === 'club', range);
+  const own = useTeamActivity(period, scope === 'team', range);
+  const overview = useActivityOverview(period, scope === 'club' ? team : 'all', true, range);
+  const { data, isPending, isError, refetch } = scope === 'club' ? club : own;
+  const appData = useAppData().data;
+  const teamList = appData?.teams;
   const teamName = useMemo(() => new Map((teamList ?? []).map((t) => [t.id, t.name])), [teamList]);
+  const profileIds = useMemo(() => new Map((appData?.members ?? []).map((m) => [m.memberId, m.publicId])), [appData?.members]);
   const avatarOf = useAvatarOf();
   const genLabels = useGenChipsOf();
   // The figures count the Ban chosen; the search only narrows the table under them.
@@ -63,7 +67,7 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
   // The rows in pages (Plan BK), one set for the phone's cards and the table, each with its
   // own row estimate. A new search, order, Ban or period starts at the first page; the export takes them all.
   const wide = useMediaQuery('(min-width: 640px)');
-  const paged = usePaged(rows, { id: 'club-activity', prefix: 'act', rowEstimate: wide ? 49 : 148, resetKey: `${q.trim()}|${sort.key}|${sort.desc}|${team}|${period}|${scope}` });
+  const paged = usePaged(rows, { id: 'club-activity', prefix: 'act', rowEstimate: wide ? 49 : 148, resetKey: `${q.trim()}|${sort.key}|${sort.desc}|${team}|${period}|${scope}|${range?.from}|${range?.to}` });
   const tallest = useTallest(paged.pages > 1 && !wide, `${paged.per}|${q.trim()}|${sort.key}|${sort.desc}|${team}|${period}`);
   const cardsRef = (el: HTMLUListElement | null) => {
     tallest.ref.current = el;
@@ -72,7 +76,7 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
   const cardsMin = Math.max(paged.minHeight ?? 0, tallest.minHeight ?? 0) || undefined;
   const o = overview.data;
   const versus = compareLine(summary.attendance, o?.previousRate ?? null, period);
-  const since = o ? (period === 'all' ? 'từ trước đến nay' : `${o.genName ? `${o.genName}, ` : ''}từ ${dayVN(o.from)}`) : '…';
+  const since = range ? `${dayVN(range.from)} đến ${dayVN(range.to)}` : o ? (period === 'all' ? 'từ trước đến nay' : `${o.genName ? `${o.genName}, ` : ''}từ ${dayVN(o.from)}`) : '…';
 
   const exportCsv = () =>
     downloadCsv(`hoat-dong-${period}-${dateStamp()}.csv`, [
@@ -87,6 +91,16 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
   const banTag = (id: number | null) =>
     id && teamName.get(id) ? <span className="inline-block max-w-full truncate rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-navy-700 dark:text-slate-300">{teamName.get(id)}</span> : <span className="text-xs text-slate-500 dark:text-slate-400">–</span>;
 
+  if (isError || overview.isError) return <ErrorState detail="Chưa tải được thống kê thành viên." retry={() => {
+    if (isError) void refetch();
+    if (overview.isError) void overview.refetch();
+  }} />;
+
+  const clearFilters = () => {
+    setQ('');
+    onClearTeam?.();
+  };
+  const filtered = Boolean(q.trim()) || team !== 'all';
   return (
     <div className="space-y-4" data-testid="club-activity">
       {/* The club in four figures, over the Ban chosen (as drawn, Plan BF). */}
@@ -107,6 +121,30 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
           subTone={summary.owed > 0 ? 'warning' : undefined}
         />
       </div>
+      {range && o?.attendanceTrend && (
+        <section className={ui.card} aria-labelledby="club-attendance-trend">
+          <h2 id="club-attendance-trend" className="mb-3 text-sm font-bold text-slate-800 dark:text-slate-100">
+            Tỉ lệ có mặt {range.group === 'day' ? 'theo ngày' : range.group === 'week' ? 'theo tuần' : 'theo tháng'}
+          </h2>
+          {o.attendanceTrend.some((point) => point.invited > 0) ? (
+            <ul className="flex items-end gap-4 overflow-x-auto" aria-labelledby="club-attendance-trend">
+              {o.attendanceTrend.filter((point) => point.invited > 0).map(({ period, attended, invited }) => {
+                const rate = pct(attended / invited);
+                const label = period.split('-').reverse().join('/');
+                return (
+                  <li key={period} className="flex min-w-12 flex-col items-center gap-1 text-xs text-slate-600 dark:text-slate-300">
+                    <span className="font-semibold">{rate}</span>
+                    <span aria-hidden className="flex h-20 items-end">
+                      <span className="w-4 rounded-t bg-brand-600 dark:bg-brand-400" style={{ height: rate }} />
+                    </span>
+                    <span>{label}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <p className="text-sm text-slate-600 dark:text-slate-300">Chưa có lượt mời trong khoảng này. Chọn khoảng khác để xem điểm danh.</p>}
+        </section>
+      )}
       <section className={`${ui.card} !p-0 overflow-hidden`} aria-labelledby="club-rows">
         <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3.5 sm:px-5 md:flex-row md:items-center md:justify-between dark:border-navy-700">
           <div>
@@ -126,6 +164,10 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
         </div>
       {isPending ? (
         <Spinner />
+      ) : rows.length === 0 ? (
+        <EmptyState title={filtered ? 'Không tìm thấy thành viên' : 'Chưa có thành viên để thống kê'}
+          detail={filtered ? 'Không có thành viên khớp với tìm kiếm hoặc Ban đang chọn.' : 'Số liệu xuất hiện khi có thành viên đang hoạt động. Nhờ quản trị viên kiểm tra danh sách thành viên.'}
+          action={filtered ? <button type="button" className={ui.button.secondarySm} onClick={clearFilters}>Bỏ lọc</button> : <Link className={ui.button.secondarySm} to="/portal">Về Cá nhân</Link>} />
       ) : (
         <>
         {/* A phone: one card per member, every figure labelled, sorted from a list (UX audit,
@@ -156,7 +198,7 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
             {paged.rows.map((r) => (
               <li key={r.memberId} className="pb-2">
                 <div className="rounded-xl border border-slate-100 p-3 dark:border-navy-700">
-                <Link to={`/members/${r.memberId}?tab=activity`} className="-m-1 flex min-h-11 items-center gap-2 rounded-xl p-1 hover:bg-slate-50 dark:hover:bg-navy-700/40">
+                <Link to={`/members/${profileIds.get(r.memberId) ?? r.memberId}?tab=activity`} className="-m-1 flex min-h-11 items-center gap-2 rounded-xl p-1 hover:bg-slate-50 dark:hover:bg-navy-700/40">
                   <Avatar name={r.fullName} url={avatarOf(r.memberId)} className="h-8 w-8 text-xs" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-bold text-slate-800 dark:text-slate-100">{r.fullName}</span>
@@ -179,7 +221,6 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
                 </div>
               </li>
             ))}
-            {rows.length === 0 && <li className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">Chưa có dữ liệu</li>}
           </ul>
         </div>
         <div className="hidden overflow-x-auto sm:block" style={paged.minHeight ? { minHeight: paged.minHeight + 37 } : undefined}>
@@ -208,7 +249,7 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
                   <td className="px-4 py-2.5">
                     <span className="flex items-center gap-2.5">
                       <Avatar name={r.fullName} url={avatarOf(r.memberId)} className="h-7 w-7 text-xs" />
-                      <Link to={`/members/${r.memberId}?tab=activity`} className="font-semibold text-slate-800 hover:text-brand-700 dark:text-slate-100">
+                      <Link to={`/members/${profileIds.get(r.memberId) ?? r.memberId}?tab=activity`} className="font-semibold text-slate-800 hover:text-brand-700 dark:text-slate-100">
                         {r.fullName}
                       </Link>
                     </span>
@@ -229,11 +270,6 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
                   <td className="px-4 py-2.5 text-right">{owes(r.owesNow)}</td>
                 </tr>
               ))}
-              {rows.length === 0 && (
-                <tr>
-                  <td colSpan={COLUMNS.length} className="py-8 text-center text-slate-500 dark:text-slate-400">Chưa có dữ liệu</td>
-                </tr>
-              )}
             </tbody>
           </table>
         </div>

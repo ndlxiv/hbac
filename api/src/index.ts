@@ -17,7 +17,7 @@ import { serveAvatar, serveMedia } from './media-serve';
 import { needsMeta, renderShellWithMeta } from './seo';
 import { robotsTxt, sitemapXml } from './sitemap';
 import { withCacheControl } from './cache';
-import { hostRedirect, withHsts } from './host';
+import { hostRedirect, looksLikeFile, withHsts, withSecurityHeaders } from './host';
 import { verifyLiveTicket, verifyTasksTicket } from './lib/crypto';
 import { liveEnabled, liveStub } from './live/push';
 import { openTaskSocket, tasksLiveOn } from './live/task-push';
@@ -53,12 +53,17 @@ function deferOn(c: { executionCtx: { waitUntil(p: Promise<unknown>): void } }, 
 app.use('*', async (c, next) => {
   // Local development only is left alone: wrangler dev presents requests as http://<first route>.
   // Staging too gets https (it served plain http before) and HSTS.
-  if (c.env.ENVIRONMENT === 'development') return next();
+  // Its security headers it gets all the same, so the end-to-end runs try every frame of the app under them.
+  if (c.env.ENVIRONMENT === 'development') {
+    await next();
+    c.res = withSecurityHeaders(c.res);
+    return;
+  }
   const url = new URL(c.req.url);
   const to = hostRedirect(url, c.req.method, c.env.ENVIRONMENT === 'production' ? c.env.CANONICAL_ORIGIN : undefined);
   if (to) return c.redirect(to, 301);
   await next();
-  c.res = withHsts(c.res, url);
+  c.res = withSecurityHeaders(withHsts(c.res, url));
 });
 
 /**
@@ -215,7 +220,7 @@ app.onError(async (err, c) => {
     } catch {
       // Never let a logging failure replace the response.
     }
-    return c.json({ success: false, error: err.code }, err.status as never);
+    return c.json(err.field ? { success: false, error: err.code, field: err.field } : { success: false, error: err.code }, err.status as never);
   }
 
   const message = err instanceof Error ? err.message : String(err);
@@ -316,6 +321,10 @@ app.get('*', async (c) => {
 
   const res = await c.env.ASSETS.fetch(c.req.raw);
   if (res.status !== 404) return withCacheControl(url.pathname, res);
+  // A file that is not there is not a page (looksLikeFile): never stored, so the next deploy's file is found.
+  if (looksLikeFile(url.pathname)) {
+    return new Response('Không tìm thấy tệp.', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
+  }
 
   // Every other page is the member area, the sign-in screen or an unknown
   // address: the same empty shell, never worth a place in search results.

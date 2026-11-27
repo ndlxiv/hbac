@@ -55,38 +55,6 @@ export function Section({ id, tone, children, className = '' }: { id: string; to
 }
 
 /**
- * A section heading: a wide English word set in Michroma (`tech`, ASCII only:
- * the font has no Vietnamese letters) or a Vietnamese title, and an optional
- * handwritten line under it.
- */
-export function Title({
-  tech,
-  title,
-  script,
-  kicker,
-  center = true,
-  id,
-}: {
-  tech?: string;
-  title?: string;
-  script?: string;
-  kicker?: string;
-  center?: boolean;
-  id?: string;
-}) {
-  return (
-    <div className={`mb-10 flex flex-col gap-2 md:mb-14 ${center ? 'items-center text-center' : 'items-start'}`}>
-      {kicker && <p className="text-xs font-bold uppercase tracking-[0.3em] text-hbaac-soft">{kicker}</p>}
-      <h2 id={id} className="text-balance">
-        {tech && <span className="block font-tech text-2xl uppercase tracking-[0.18em] sm:text-3xl md:text-4xl">{tech}</span>}
-        {title && <span className="block font-display text-2xl font-extrabold uppercase tracking-[0.08em] sm:text-3xl md:text-4xl">{title}</span>}
-      </h2>
-      {script && <p className="-mt-1 font-script text-4xl leading-none text-hbaac-pink [text-shadow:0_0_18px_rgba(255,62,165,0.55)] md:text-5xl">{script}</p>}
-    </div>
-  );
-}
-
-/**
  * A library picture: smaller copies where Cloudflare makes them, the original
  * if they fail, lazy unless it is the first thing on screen.
  */

@@ -14,6 +14,7 @@ import type { MemberRow } from './types';
 export function toMember(row: MemberRow, roles: RoleRef[] = []): Member {
   return {
     memberId: String(row.id),
+    publicId: row.public_id,
     fullName: row.full_name,
     email: row.email,
     bankCode: row.bank_code,
@@ -35,7 +36,7 @@ export function toMember(row: MemberRow, roles: RoleRef[] = []): Member {
 // Their current Ban (Plan AL): who they are grouped with, never what they may do.
 const TEAM_COLUMN = '(SELECT tm.team_id FROM team_members tm WHERE tm.member_id = m.id AND tm.left_at IS NULL) AS team_id';
 const MEMBER_COLUMNS =
-  `m.id, m.full_name, m.email, m.bank_code, m.bank_number, m.bank_owner, m.active, m.status, m.gen_id, m.avatar_key, g.name AS gen_name, ${GEN_IDS_COLUMN}, ${TEAM_COLUMN}`;
+  `m.id, m.public_id, m.full_name, m.email, m.bank_code, m.bank_number, m.bank_owner, m.active, m.status, m.gen_id, m.avatar_key, g.name AS gen_name, ${GEN_IDS_COLUMN}, ${TEAM_COLUMN}`;
 const FROM_MEMBERS = 'FROM members m LEFT JOIN generations g ON g.id = m.gen_id';
 
 export async function listMembers(db: D1Database): Promise<Member[]> {

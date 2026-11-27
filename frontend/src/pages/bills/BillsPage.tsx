@@ -1,6 +1,8 @@
+import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
+import { RangeFilter, readDateRange } from '../../components/ui/RangeFilter';
 import type { MyCreatedBill } from '@hbac/contract';
 import { Bell, HandCoins, MailWarning, MessageSquareWarning, PencilLine, Plus, Search, Users } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { FilterPills } from '../../components/ui/FilterPills';
 import { PageBar } from '../../components/ui/PageBar';
@@ -18,6 +20,7 @@ import { allIn, someIn } from '../../lib/selection';
 import { dayVN, formatCurrency } from '../../lib/format';
 import { paths } from '../../routes/paths';
 import { useAllPendingPayments, useBillDraft, useMyCreatedBills, useMyDebts } from '../../services/queries';
+import { useBillLink } from './use-bill-link';
 import { OwedCard } from './OwedCard';
 import { groupByBill, matchShares } from '../approvals/approval-groups';
 import { pickDraft, readDraft, readDraftAt, sessionStore } from './bill-draft';
@@ -50,21 +53,8 @@ export function BillsPage() {
   // Shown to the holder of bills.viewAll only, by permission and never by a role's name.
   const viewAll = can('bills.viewAll');
   const scope: 'mine' | 'club' = viewAll && params.get('scope') === 'club' ? 'club' : 'mine';
-  const [openId, setOpenId] = useState<number | null>(() => Number(params.get('bill')) || null);
-
-  // A link from a notification carries ?bill=12: open that khoản (again if the address changes).
-  useEffect(() => {
-    const id = Number(params.get('bill'));
-    if (id) setOpenId(id);
-  }, [params]);
-  const closeBill = () => {
-    setOpenId(null);
-    if (params.has('bill')) {
-      const next = new URLSearchParams(params);
-      next.delete('bill');
-      setParams(next, { replace: true });
-    }
-  };
+  // A link from a notification carries ?bill=<uuid>: open that khoản, or say why it cannot be (Plan CK).
+  const { openId, setOpenId, gone: billGone, failure: billFailure, close: closeBill } = useBillLink();
 
   const setFilter = (key: 'stage' | 'q' | 'scope', value: string) => {
     const next = new URLSearchParams(params);
@@ -74,10 +64,21 @@ export function BillsPage() {
     setParams(next, { replace: true });
   };
 
+  const clearFilters = () => setParams((current) => {
+    const next = new URLSearchParams(current);
+    for (const key of ['stage', 'q', 'range', 'group', 'page', 'clubPage']) next.delete(key);
+    return next;
+  }, { replace: true });
+
   const list = useMemo(() => created.data ?? [], [created.data]);
-  const counts = useMemo(() => stageCounts(list), [list]);
-  const shown = useMemo(() => filterList(list, stage, q), [list, stage, q]);
-  const paged = usePaged(shown, { id: 'bills', rowEstimate: 84, resetKey: `${stage}|${q}` });
+  const range = params.get('range');
+  const dated = useMemo(() => {
+    const days = readDateRange(range);
+    return days ? list.filter((bill) => bill.date >= days.from && bill.date <= days.to) : list;
+  }, [list, range]);
+  const counts = useMemo(() => stageCounts(dated), [dated]);
+  const shown = useMemo(() => filterList(dated, stage, q), [dated, stage, q]);
+  const paged = usePaged(shown, { id: 'bills', rowEstimate: 84, resetKey: `${stage}|${q}|${range}` });
   // Chọn (Plan BW): remind the people who have not paid, on several khoản at once.
   const selection = useSelection<string>();
   const bulk = useBulkBills();
@@ -99,7 +100,7 @@ export function BillsPage() {
     created: list.length, hasDraft: draft !== null, opensBill: Boolean(params.get('bill')) || scope === 'club',
     debtsPending: debts.isPending, owes: (debts.data?.debts.length ?? 0) > 0,
   });
-  if (where === 'form') return <Navigate to={paths.create} replace />;
+  if (where === 'form' && !created.isError) return <Navigate to={paths.create} replace />;
 
   if (where === 'wait') {
     return (
@@ -145,7 +146,7 @@ export function BillsPage() {
         />
       )}
 
-      {scope === 'club' && <ClubKhoan q={q} onQuery={(v) => setFilter('q', v)} onOpen={setOpenId} />}
+      {scope === 'club' && <ClubKhoan q={q} range={range} onClearFilters={clearFilters} onQuery={(v) => setFilter('q', v)} onOpen={setOpenId} />}
 
       {scope === 'mine' && <OwedCard />}
 
@@ -162,7 +163,9 @@ export function BillsPage() {
         </p>
       )}
 
-      {scope === 'club' ? null : list.length === 0 ? (
+      {scope === 'club' ? null : created.isError && !created.data ? (
+        <ErrorState detail="Chưa tải được danh sách thu chi của bạn." retry={() => void created.refetch()} />
+      ) : list.length === 0 ? (
         <p className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500 dark:border-navy-700 dark:text-slate-400" data-testid="bills-empty">
           Bạn chưa tạo hay ứng tiền cho khoản nào.
         </p>
@@ -186,6 +189,7 @@ export function BillsPage() {
           ) : (
           <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 2xl:flex-row 2xl:items-center dark:border-navy-700">
             {/* One row only where the pills and the search both fit; at 1280 px the search hid the last pills. */}
+            <RangeFilter />
             <FilterPills className="hidden sm:flex" {...stageFilter} />
             <div className="flex items-center gap-2 2xl:ml-auto">
               <div className="relative min-w-0 flex-1 2xl:w-72 2xl:flex-none">
@@ -202,7 +206,7 @@ export function BillsPage() {
           {shown.length === 0 ? (
             <div className="flex flex-col items-center gap-3 py-10 text-center">
               <p className="text-sm text-slate-500 dark:text-slate-400">Không có khoản nào khớp.</p>
-              {filtered && <button type="button" onClick={() => setParams({}, { replace: true })} className={ui.button.secondarySm}>Bỏ lọc</button>}
+              {(filtered || range) && <button type="button" onClick={clearFilters} className={ui.button.secondarySm}>Bỏ lọc</button>}
             </div>
           ) : (
             <ul ref={paged.listRef as React.Ref<HTMLUListElement>} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined} data-testid="bills-list">
@@ -227,7 +231,7 @@ export function BillsPage() {
         </div>
       )}
 
-      {openId !== null && <BillDetailModal billId={openId} onClose={closeBill} />}
+      {(openId !== null || billGone || billFailure) && <BillDetailModal billId={openId} failure={billFailure} onClose={closeBill} />}
     </div>
   );
 }
@@ -296,13 +300,20 @@ function BillRow({ bill: b, me, onOpen, select }: { bill: MyCreatedBill; me: str
 }
 
 /** Toàn CLB (bills.viewAll): the khoản with shares reported as paid and waiting for their payer, one row each, to read. */
-function ClubKhoan({ q, onQuery, onOpen }: { q: string; onQuery: (v: string) => void; onOpen: (id: number) => void }) {
+function ClubKhoan({ q, range, onClearFilters, onQuery, onOpen }: { q: string; range: string | null; onClearFilters: () => void; onQuery: (v: string) => void; onOpen: (id: number) => void }) {
   const all = useAllPendingPayments();
-  const groups = useMemo(() => groupByBill(matchShares(all.data ?? [], q)), [all.data, q]);
-  const paged = usePaged(groups, { id: 'club-bills', prefix: 'club', rowEstimate: 76, resetKey: q });
+  const groups = useMemo(() => {
+    const dates = readDateRange(range);
+    const shares = all.data ?? [];
+    const inRange = dates ? shares.filter(({ billDate }) => billDate >= dates.from && billDate <= dates.to) : shares;
+    return groupByBill(matchShares(inRange, q));
+  }, [all.data, range, q]);
+  const filtered = Boolean(q.trim() || readDateRange(range));
+  const paged = usePaged(groups, { id: 'club-bills', prefix: 'club', rowEstimate: 76, resetKey: `${q}|${range}` });
   return (
     <div className={`${ui.card} !p-0 overflow-hidden`} data-testid="club-bills">
-      <div className="border-b border-slate-100 px-4 py-3 sm:px-5 dark:border-navy-700">
+      <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 lg:flex-row dark:border-navy-700">
+        <RangeFilter />
         <div className="relative lg:ml-auto lg:w-72">
           <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
           <input value={q} onChange={(e) => onQuery(e.target.value)} placeholder="Tìm theo tên, số khoản…" aria-label="Tìm trong các khoản của CLB" className={`${ui.field} pl-9`} />
@@ -312,8 +323,12 @@ function ClubKhoan({ q, onQuery, onOpen }: { q: string; onQuery: (v: string) => 
         <div className="space-y-2 p-4" aria-busy="true">
           {[...Array(3)].map((_, i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-slate-200 dark:bg-navy-700" />)}
         </div>
+      ) : all.isError && !all.data ? (
+        <ErrorState detail="Chưa tải được các khoản của CLB." retry={() => void all.refetch()} />
       ) : groups.length === 0 ? (
-        <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">{q.trim() ? 'Không có khoản nào khớp.' : 'Không có khoản nào đang chờ xác nhận.'}</p>
+        <EmptyState title={filtered ? 'Không có khoản nào khớp.' : 'Không có khoản nào đang chờ xác nhận.'}
+          detail={filtered ? 'Bỏ lọc để xem các khoản khác.' : 'Khoản sẽ hiện ở đây khi thành viên báo đã chuyển tiền.'}
+          action={filtered && <button type="button" className={ui.button.secondarySm} onClick={onClearFilters}>Bỏ lọc</button>} />
       ) : (
         <ul ref={paged.listRef as React.Ref<HTMLUListElement>} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined}>
           {paged.rows.map((g) => (

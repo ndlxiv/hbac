@@ -115,6 +115,7 @@ export interface RoleHistoryEntry {
 
 export interface MemberProfile {
   memberId: string;
+  publicId: string;
   fullName: string;
   email: string;
   status: MemberStatus;

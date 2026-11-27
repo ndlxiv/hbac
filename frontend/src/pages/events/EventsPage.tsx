@@ -1,3 +1,4 @@
+import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
 import { EVENT_KIND_LABEL, vnNowString } from '@hbac/contract';
 import { ChevronRight, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -17,7 +18,7 @@ import * as ui from '../../components/ui/styles';
  * its date in a block, what it is, and how many checked in.
  */
 export function EventsPage() {
-  const { data: events, isPending } = useEvents();
+  const { data: events, isPending, isError, refetch } = useEvents();
   const [creating, setCreating] = useState(false);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -55,10 +56,14 @@ export function EventsPage() {
       </div>
 
       {isPending && <Spinner />}
-      {!isPending && list.length === 0 && (
-        <p className="rounded-2xl border border-dashed border-slate-200 py-14 text-center text-sm text-slate-500 dark:text-slate-400 dark:border-navy-700">
-          {all.length === 0 ? 'Chưa có sự kiện nào' : show === 'upcoming' ? 'Không có sự kiện sắp tới' : 'Chưa có sự kiện nào đã qua'}
-        </p>
+      {isError && !events && <ErrorState detail="Chưa tải được sự kiện." retry={() => void refetch()} />}
+      {!isPending && !isError && list.length === 0 && (
+        all.length === 0
+          ? <EmptyState title="Chưa có sự kiện nào" detail="Tạo sự kiện để mời thành viên và chuẩn bị điểm danh."
+            action={<button type="button" className={ui.button.primary} onClick={() => setCreating(true)}>Tạo sự kiện đầu tiên</button>} />
+          : <EmptyState title={show === 'upcoming' ? 'Không có sự kiện sắp tới' : 'Chưa có sự kiện nào đã qua'}
+            detail="Bạn có thể xem các sự kiện ở những mốc thời gian khác."
+            action={<button type="button" className={ui.button.secondarySm} onClick={() => setParams({}, { replace: true })}>Bỏ lọc</button>} />
       )}
 
       <div ref={paged.listRef} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined}>
@@ -67,7 +72,7 @@ export function EventsPage() {
           return (
             <div key={e.id} className="pb-3">
             <Link
-              to={`/events/${e.id}`}
+              to={`/events/${e.publicId}`}
               data-testid="event-row"
               className="flex items-center gap-4 rounded-2xl border border-slate-100 bg-white p-4 transition-colors hover:border-brand-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 sm:px-5 dark:focus-visible:ring-brand-400 dark:border-navy-700 dark:bg-navy-800 dark:hover:border-brand-500/40"
             >
@@ -109,7 +114,7 @@ export function EventsPage() {
       {/* The rows are cards of their own, so the bar stands under them without a line of its own. */}
       {!isPending && <PageBar paged={paged} noun="sự kiện" className="!mt-1 !border-t-0 !px-0" />}
 
-      {creating && <EventEditor event={null} onClose={() => setCreating(false)} onSaved={(e) => navigate(`/events/${e.id}`)} />}
+      {creating && <EventEditor event={null} onClose={() => setCreating(false)} onSaved={(e) => navigate(`/events/${e.publicId}`)} />}
     </div>
   );
 }

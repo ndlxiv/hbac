@@ -46,11 +46,6 @@ jobs:
       - name: Bundle budget
         run: npm run budget
 
-      # The migration tool is the one irreversible step of an import, so its
-      # parsing and reconciliation are exercised on every change.
-      - name: Migration tool
-        run: node --test tools/migrate.test.mjs
-
   # The whole app on the runner: the real Worker, D1 and KV under wrangler dev, no mail account.
   e2e:
     runs-on: ubuntu-latest

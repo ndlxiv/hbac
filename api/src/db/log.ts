@@ -32,6 +32,14 @@ export async function getLogs(db: D1Database, filter: LogFilter = {}): Promise<L
 
   const where: string[] = [];
   const binds: unknown[] = [];
+  if (filter.from && /^\d{4}-\d{2}-\d{2}$/.test(filter.from)) {
+    where.push('ts >= ?');
+    binds.push(filter.from);
+  }
+  if (filter.to && /^\d{4}-\d{2}-\d{2}$/.test(filter.to)) {
+    where.push("ts < date(?, '+1 day')");
+    binds.push(filter.to);
+  }
   if (filter.level) {
     where.push('level = ?');
     binds.push(filter.level);
@@ -48,7 +56,7 @@ export async function getLogs(db: D1Database, filter: LogFilter = {}): Promise<L
     .bind(...binds, limit)
     .all<{ ts: string; level: LogLevel; action: string; details: string; actor: string }>();
 
-  const total = await db.prepare('SELECT COUNT(*) AS n FROM system_log').first<{ n: number }>();
+  const total = await db.prepare(`SELECT COUNT(*) AS n FROM system_log ${clause}`).bind(...binds).first<{ n: number }>();
 
   const logs: LogEntry[] = results.map((r) => ({
     timestamp: r.ts,

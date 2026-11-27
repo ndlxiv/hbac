@@ -5,6 +5,7 @@ import { applyToBoard, applyToDetail, cardOf, countsMayMove, parseTaskLive, refr
 const person = (memberId: string, fullName: string) => ({ memberId, fullName });
 const task = (over: Partial<Task> = {}): Task => ({
   id: 1,
+  publicId: '00000000-0000-4000-8000-000000000001',
   projectId: 1,
   title: 'Việc',
   status: 'todo',

@@ -1,4 +1,5 @@
-import { EVENT_KIND_LABEL, friendlyError, type AttendanceRow, type AttendanceStatus, ATTENDANCE_LABEL } from '@hbac/contract';
+import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
+import { ApiError, EVENT_KIND_LABEL, friendlyError, type AttendanceRow, type AttendanceStatus, ATTENDANCE_LABEL } from '@hbac/contract';
 import { ChevronLeft, Download, Loader2, Pencil, QrCode, Search, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -38,12 +39,13 @@ type Filter = 'all' | AttendanceStatus;
 
 /** One event: its attendance report, check-in on someone's behalf, CSV, and the way to the QR screen. */
 export function EventDetailPage() {
-  const id = Number(useParams().eventId);
-  const push = useEventPush(id);
+  const ref = useParams().eventId ?? '';
+  const push = useEventPush(ref);
   // Check-ins arrive on the live channel as they happen (Plan AE 4.2); the poll then only
   // double-checks every 30 s, and goes back to every 5 s whenever the channel is down.
   const [liveUp, setLiveUp] = useState(false);
-  const { data, isPending, isError, refetch } = useEvent(id, liveUp ? 30_000 : 5_000);
+  const { data, isPending, error, refetch } = useEvent(ref, liveUp ? 30_000 : 5_000);
+  const id = data?.event.id ?? 0;
   const reload = useRef(0);
   const reloadSoon = () => {
     window.clearTimeout(reload.current);
@@ -66,6 +68,9 @@ export function EventDetailPage() {
   const confirm = useConfirm();
   const handleAuthError = useAuthGuard();
   const navigate = useNavigate();
+  useEffect(() => {
+    if (data?.event.publicId && ref !== data.event.publicId) navigate(`/events/${data.event.publicId}${window.location.search}`, { replace: true });
+  }, [data?.event.publicId, navigate, ref]);
   const avatarOf = useAvatarOf();
   const genLabels = useGenChipsOf();
   const [filter, setFilter] = useState<Filter>('all');
@@ -85,7 +90,11 @@ export function EventDetailPage() {
   }, [data, filter, q]);
 
   if (isPending) return <Spinner area="page" />;
-  if (isError || !data) return <p className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">Không tìm thấy sự kiện.</p>;
+  if (error instanceof ApiError && error.status === 404) return (
+    <EmptyState title="Không tìm thấy sự kiện." detail="Sự kiện có thể đã bị xoá. Mở danh sách để xem sự kiện khác."
+      action={<Link to="/events" className={ui.button.secondarySm}>Về Sự kiện</Link>} />
+  );
+  if (!data) return <ErrorState detail="Chưa tải được sự kiện và danh sách điểm danh." retry={() => void refetch()} />;
   const e = data.event;
 
   const toggle = async (r: AttendanceRow) => {
@@ -159,7 +168,7 @@ export function EventDetailPage() {
               { label: 'Xoá sự kiện', icon: Trash2, danger: true, onClick: () => void remove() },
             ]}
           />
-          <Link to={`/events/${e.id}/present`} className={`${ui.button.primary} ml-1 flex-1 md:flex-none`}>
+          <Link to={`/events/${e.publicId}/present`} className={`${ui.button.primary} ml-1 flex-1 md:flex-none`}>
             <QrCode size={17} aria-hidden /> <span className="sm:hidden">Chiếu QR</span><span className="hidden sm:inline">Trình chiếu QR điểm danh</span>
           </Link>
         </div>

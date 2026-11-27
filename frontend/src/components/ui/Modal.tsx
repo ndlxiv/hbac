@@ -10,6 +10,28 @@ import { useEffect, useRef, type ReactNode } from 'react';
  * `[data-autofocus]` inside takes the focus when it opens, as with `useModal`: the safe action of a
  * destructive question, the first field of a form.
  */
+/** The three sizes of a dialog (Plan CN 4). */
+export type ModalSize = 'confirm' | 'form' | 'work';
+
+const BASE =
+  'modal-in m-auto border-0 bg-white p-0 text-slate-700 shadow-2xl backdrop:bg-slate-900/50 dark:bg-navy-800 dark:text-slate-200';
+
+/**
+ * Classes per size. `form` and `work` are flex columns (`open:flex`, so a closed dialog stays hidden): the
+ * caller's children are a title bar (`shrink-0`), a body (`min-h-0 flex-1 overflow-y-auto`) and an actions bar
+ * (`shrink-0 pb-safe`), so the bars stay put while the body scrolls. On a phone both fill the screen.
+ */
+export const MODAL_SIZE_CLASS: Record<ModalSize, string> = {
+  confirm: 'w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] rounded-3xl max-w-md',
+  form: 'h-app max-h-none w-full max-w-none overflow-hidden rounded-none open:flex open:flex-col sm:h-auto sm:max-h-[calc(100dvh-4rem)] sm:w-[calc(100%-2rem)] sm:max-w-[40rem] sm:rounded-3xl',
+  work: 'h-app max-h-none w-full max-w-none overflow-hidden rounded-none open:flex open:flex-col sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)] sm:rounded-3xl lg:h-[min(46rem,calc(100dvh-4rem))] lg:max-w-[80rem]',
+};
+
+export function modalClass(size: ModalSize | undefined, className: string | undefined): string {
+  if (!size) return `${BASE} w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] rounded-3xl ${className ?? 'max-w-md'}`;
+  return `${BASE} ${MODAL_SIZE_CLASS[size]} ${className ?? ''}`;
+}
+
 export function Modal({
   open,
   onClose,
@@ -19,7 +41,8 @@ export function Modal({
   label,
   role,
   closedBy = 'any',
-  className = 'max-w-md',
+  size,
+  className,
   testId,
 }: {
   open: boolean;
@@ -32,6 +55,8 @@ export function Modal({
   role?: 'alertdialog';
   /** `any`: Esc and a click outside; `closerequest`: Esc only; `none`: only the page closes it (a form with unsaved work). */
   closedBy?: 'any' | 'closerequest' | 'none';
+  /** `confirm` (small, centred), `form` (a phone's whole screen; 40rem from sm), `work` (a phone's whole screen; fixed height, up to 80rem from lg). Without it: the old look. */
+  size?: ModalSize;
   /** Its width (and anything else), as a class. */
   className?: string;
   testId?: string;
@@ -77,7 +102,7 @@ export function Modal({
       onClick={(e) => {
         if (closedBy === 'any' && e.target === e.currentTarget) e.currentTarget.close();
       }}
-      className={`modal-in m-auto w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] rounded-3xl border-0 bg-white p-0 text-slate-700 shadow-2xl backdrop:bg-slate-900/50 dark:bg-navy-800 dark:text-slate-200 ${className}`}
+      className={modalClass(size, className)}
     >
       {children}
     </dialog>

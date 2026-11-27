@@ -1,7 +1,7 @@
 import type { AppNotification, NotificationKind } from '@hbac/contract';
 import {
   AlarmClock, BadgeCheck, Ban, Bell, Eye, CircleDollarSign, ClipboardCheck, FilePlus2, GitBranch, GraduationCap, Loader2, MailWarning, Reply, Megaphone,
-  FolderPlus, HandCoins, MessageSquare, PencilLine, Send, SquareKanban, Tag, Undo2, UserCheck, XCircle, type LucideIcon,
+  FolderPlus, HandCoins, CalendarPlus, CalendarClock, CalendarX, Trash2, Users, Newspaper, MailCheck, MessageSquare, PencilLine, Send, SquareKanban, Tag, Undo2, UserCheck, XCircle, type LucideIcon,
 } from 'lucide-react';
 import { SelectBox } from '../../components/ui/SelectBox';
 import { timeAgo } from '../../lib/time-ago';
@@ -41,6 +41,21 @@ const LOOK: Record<NotificationKind, { icon: LucideIcon; tint: string }> = {
   SETTLED_ON_BEHALF: { icon: BadgeCheck, tint: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
   UNREIMBURSED: { icon: Undo2, tint: 'bg-slate-200 text-slate-600 dark:bg-navy-700 dark:text-slate-300' },
   TASK_UPDATED: { icon: PencilLine, tint: 'bg-navy-100 text-navy-600 dark:bg-navy-700 dark:text-navy-200' },
+  EVENT_NEW: { icon: CalendarPlus, tint: 'bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300' },
+  EVENT_CHANGED: { icon: CalendarClock, tint: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
+  EVENT_CANCELLED: { icon: CalendarX, tint: 'bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300' },
+  ATTENDANCE_CHANGED: { icon: UserCheck, tint: 'bg-navy-100 text-navy-600 dark:bg-navy-700 dark:text-navy-200' },
+  BILL_DELETED: { icon: Trash2, tint: 'bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300' },
+  TEAM_MOVED: { icon: Users, tint: 'bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300' },
+  DOC_UPDATED: { icon: Newspaper, tint: 'bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300' },
+  POST_PUBLISHED: { icon: Newspaper, tint: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300' },
+  CAMPAIGN_DONE: { icon: MailCheck, tint: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300' },
+  MAIL_FORM_ISSUE: { icon: MailWarning, tint: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
+  CAMPAIGN_PAUSED: { icon: MailWarning, tint: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
+  CAMPAIGN_PENDING: { icon: MailWarning, tint: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
+  CAMPAIGN_APPROVED: { icon: MailCheck, tint: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300' },
+  CAMPAIGN_REJECTED: { icon: MailWarning, tint: 'bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300' },
+  CAMPAIGN_SELF_SENT: { icon: MailCheck, tint: 'bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300' },
   TASK_DUE: { icon: AlarmClock, tint: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
 };
 

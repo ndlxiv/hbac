@@ -1,6 +1,7 @@
-import { friendlyError } from '@hbac/contract';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { getApi } from '../../api';
+import { FieldError, FormError } from '../../components/ui/FieldError';
+import { useFieldErrors } from '../../hooks/use-field-errors';
 import { Spinner } from '../../components/ui/Spinner';
 import * as ui from '../../components/ui/styles';
 import { useToast } from '../../contexts/toast';
@@ -55,6 +56,7 @@ function SystemTab() {
   const toast = useToast();
   const handleAuthError = useAuthGuard();
   const api = getApi();
+  const errors = useFieldErrors({ ids: { CLUB_NAME: 'sys-name', PUBLIC_APP_URL: 'sys-url' } });
   const settings = appData?.settings ?? null;
 
   const [form, setForm] = useState<ConfigForm | null>(null);
@@ -69,13 +71,14 @@ function SystemTab() {
 
   const save = async () => {
     if (!form) return;
+    errors.clear();
     setSaving(true);
     try {
       await api.updateSettings(form);
       await invalidate();
       toast.success('Đã lưu cấu hình');
     } catch (e) {
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
+      if (!handleAuthError(e)) errors.fail(e);
     } finally {
       setSaving(false);
     }
@@ -86,12 +89,15 @@ function SystemTab() {
   const dirty = form.CLUB_NAME !== saved.CLUB_NAME || form.PUBLIC_APP_URL !== saved.PUBLIC_APP_URL;
 
   return (
-    <SettingsCard label="Thông tin chung" footer={<SaveBar dirty={dirty} saving={saving} onSave={() => void save()} onReset={() => setForm(saved)} />}>
+    <SettingsCard label="Thông tin chung" footer={<SaveBar dirty={dirty} saving={saving} onSave={() => void save()} onReset={() => { setForm(saved); errors.clear(); }} />}>
+      <FormError id={errors.formErrorId} message={errors.formError} />
       <SettingsRow label="Tên câu lạc bộ" hint="Hiện trong mail gửi đi." htmlFor="sys-name">
-        <input id="sys-name" value={form.CLUB_NAME} onChange={(e) => setForm({ ...form, CLUB_NAME: e.target.value })} className={ui.field} />
+        <input {...errors.props('CLUB_NAME')} value={form.CLUB_NAME} onChange={(e) => { setForm({ ...form, CLUB_NAME: e.target.value }); errors.touch('CLUB_NAME'); }} className={ui.field} />
+        <FieldError {...errors.slot('CLUB_NAME')} />
       </SettingsRow>
       <SettingsRow label="Địa chỉ website" hint="Liên kết trong mail trỏ về đây." htmlFor="sys-url">
-        <input id="sys-url" value={form.PUBLIC_APP_URL} onChange={(e) => setForm({ ...form, PUBLIC_APP_URL: e.target.value })} inputMode="url" className={ui.field} />
+        <input {...errors.props('PUBLIC_APP_URL')} value={form.PUBLIC_APP_URL} onChange={(e) => { setForm({ ...form, PUBLIC_APP_URL: e.target.value }); errors.touch('PUBLIC_APP_URL'); }} inputMode="url" className={ui.field} />
+        <FieldError {...errors.slot('PUBLIC_APP_URL')} />
       </SettingsRow>
     </SettingsCard>
   );

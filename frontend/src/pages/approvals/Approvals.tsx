@@ -1,7 +1,8 @@
+import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
 import type { ApprovalDone, MyApprovalRow, MyApprovalsQuery } from '@hbac/contract';
 import { Check, HandCoins, Search, ThumbsUp, XCircle } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { FilterPills } from '../../components/ui/FilterPills';
 import { SelectBox } from '../../components/ui/SelectBox';
 import { SelectionHeader } from '../../components/ui/SelectionHeader';
@@ -14,6 +15,7 @@ import { dayVN } from '../../lib/format';
 import { allIn, lockedKind, pickable, someIn } from '../../lib/selection';
 import { paths } from '../../routes/paths';
 import { useMyApprovals } from '../../services/queries';
+import { useBillLink } from '../bills/use-bill-link';
 import { KIND_LABEL, stageBadge } from '../bills/bill-stage';
 import { BillDetailModal } from '../bills/BillDetailModal';
 import { bulkKind, bulkWhy } from './approval-bulk';
@@ -41,16 +43,12 @@ export function Approvals() {
   const askedChip = params.get('chip');
   const chip = tab === 'done' && isDoneChip(askedChip) ? askedChip : undefined;
   const q = params.get('q') ?? '';
-  const [openId, setOpenId] = useState<number | null>(() => Number(params.get('bill')) || null);
+  // A link from a notification carries ?bill=<uuid>: open that khoản, or say why it cannot be (Plan CK).
+  const { openId, setOpenId, gone: billGone, failure: billFailure, close: closeBill } = useBillLink();
   // Chọn (Plan BW): several khoản of the first tab at once, all of one kind.
   const selection = useSelection<number>();
   const bulk = useBulkApprovals();
 
-  // A link from a notification carries ?bill=12: open that khoản (again if the address changes).
-  useEffect(() => {
-    const id = Number(params.get('bill'));
-    if (id) setOpenId(id);
-  }, [params]);
   // The old names of a tab in mail already sent: the work waiting on the viewer is the first tab.
   useEffect(() => {
     if (!legacy || 'bills' in legacy) return;
@@ -71,10 +69,6 @@ export function Approvals() {
     for (const key of ['bill', 'chip', 'q', 'page']) next.delete(key);
     selection.exit();
     setParams(next, { replace: true });
-  };
-  const closeBill = () => {
-    setOpenId(null);
-    if (params.has('bill')) setParam('bill', '');
   };
 
   // No pages here (Plan BX): few khoản wait on anyone. The server answers at most SHOWN at once; past
@@ -104,7 +98,6 @@ export function Approvals() {
   ];
   const rows = list.data?.rows ?? [];
   const counts = list.data?.counts ?? {};
-  const all = list.data?.all ?? 0;
   const now = Date.now();
   const filtered = Boolean(chip) || q.trim() !== '';
   const choosable = rows.filter((r) => bulkKind(r) !== null);
@@ -171,10 +164,21 @@ export function Approvals() {
           <div className="space-y-2 p-4" aria-busy="true">
             {[...Array(3)].map((_, i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-slate-200 dark:bg-navy-700" />)}
           </div>
+        ) : list.isError && !list.data ? (
+          <ErrorState detail="Chưa tải được danh sách duyệt." retry={() => void list.refetch()} />
         ) : rows.length === 0 ? (
-          <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400" data-testid="approvals-empty">
-            {filtered && all > 0 ? 'Không có khoản nào khớp.' : tab === 'todo' ? 'Không có khoản nào đang chờ bạn.' : 'Bạn chưa xử lý khoản nào.'}
-          </p>
+          <div data-testid="approvals-empty">
+            <EmptyState
+              title={filtered ? 'Không có khoản nào khớp.' : tab === 'todo' ? 'Không có khoản nào đang chờ bạn.' : 'Bạn chưa xử lý khoản nào.'}
+              detail={filtered ? 'Bỏ bộ lọc để xem các khoản khác.' : tab === 'todo' ? 'Khoản cần duyệt, xác nhận hoặc hoàn tiền sẽ xuất hiện ở đây.' : 'Khi bạn xử lý một khoản, khoản đó sẽ hiện trong danh sách này.'}
+              action={filtered ? <button type="button" className={ui.button.secondarySm} onClick={() => {
+                const next = new URLSearchParams(params);
+                next.delete('chip');
+                next.delete('q');
+                setParams(next, { replace: true });
+              }}>Bỏ lọc</button> : <Link to={paths.portal} className={ui.button.secondarySm}>Xem việc của bạn</Link>}
+            />
+          </div>
         ) : (
           <ul data-testid={`approvals-${tab}`}>
             {rows.map((r) => (
@@ -195,7 +199,7 @@ export function Approvals() {
         )}
       </div>
 
-      {openId !== null && <BillDetailModal billId={openId} onClose={closeBill} />}
+      {(openId !== null || billGone || billFailure) && <BillDetailModal billId={openId} failure={billFailure} onClose={closeBill} />}
     </div>
   );
 }

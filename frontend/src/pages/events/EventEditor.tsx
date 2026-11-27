@@ -1,23 +1,26 @@
-import { EVENT_KIND_LABEL, friendlyError, vnNowString, type Audience, type ClubEvent, type EventInput, type EventKind, type TeamLead } from '@hbac/contract';
+import { ApiError, EVENT_KIND_LABEL, vnNowString, type Audience, type ClubEvent, type EventInput, type EventKind, type TeamLead } from '@hbac/contract';
 import { Loader2, X } from 'lucide-react';
 import { useState } from 'react';
 import { AudiencePicker, audienceProblem } from '../../components/AudiencePicker';
 import { TeamLeadPicker } from '../../components/TeamLeadPicker';
 import { useToast } from '../../contexts/toast';
+import { useFieldErrors } from '../../hooks/use-field-errors';
+import { FieldError, FormError } from '../../components/ui/FieldError';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useSaveEvent } from '../../services/queries';
 import * as ui from '../../components/ui/styles';
-import { useModal } from '../../hooks/use-modal';
+import { Modal } from '../../components/ui/Modal';
 
 const FIELD = ui.field;
 const LABEL = ui.label;
 
 /** Create an event (event = null) or edit one. */
 export function EventEditor({ event, onClose, onSaved }: { event: ClubEvent | null; onClose: () => void; onSaved?: (e: ClubEvent) => void }) {
-  const dialogRef = useModal<HTMLDivElement>(onClose);
   const save = useSaveEvent();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
+  // The server names the input a refusal is about (Plan CN 3); these are the ids the inputs already have.
+  const fe = useFieldErrors({ prefix: 'ev', ids: { title: 'ev-title', location: 'ev-location', startsAt: 'ev-start', endsAt: 'ev-end', lateMinutes: 'ev-late' } });
   const [title, setTitle] = useState(event?.title ?? '');
   const [kind, setKind] = useState<EventKind>(event?.kind ?? 'event');
   const [location, setLocation] = useState(event?.location ?? '');
@@ -28,10 +31,11 @@ export function EventEditor({ event, onClose, onSaved }: { event: ClubEvent | nu
   const [lead, setLead] = useState<TeamLead>({ teamId: event?.teamId ?? null, partnerTeamIds: event?.partnerTeamIds ?? [] });
 
   const submit = async () => {
-    if (!title.trim()) return toast.error('Nhập tên sự kiện');
+    fe.clear();
+    if (!title.trim()) return fe.fail(new ApiError('Nhập tên sự kiện.', 'title'));
     const problem = audienceProblem(audience);
-    if (problem) return toast.error(problem);
-    if (endsAt && endsAt <= startsAt) return toast.error('Giờ kết thúc phải sau giờ bắt đầu');
+    if (problem) return fe.fail(new ApiError(problem));
+    if (endsAt && endsAt <= startsAt) return fe.fail(new ApiError('Giờ kết thúc phải sau giờ bắt đầu.', 'endsAt'));
     const data: EventInput = { title, kind, location, startsAt, lateMinutes: Number(lateMinutes), audience, endsAt: endsAt || null, ...lead };
     try {
       const saved = await save.mutateAsync({ id: event?.id ?? null, data });
@@ -39,28 +43,24 @@ export function EventEditor({ event, onClose, onSaved }: { event: ClubEvent | nu
       onSaved?.(saved);
       onClose();
     } catch (e) {
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
+      if (!handleAuthError(e)) fe.fail(e);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-end justify-center sm:items-center sm:p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
-      <div
-        ref={dialogRef} role="dialog" aria-modal="true"
-        aria-label={event ? `Sửa ${event.title}` : 'Tạo sự kiện'}
-        className="modal-in relative flex max-h-[90dvh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-navy-800"
-      >
-        <div className="flex items-center justify-between border-b border-slate-100 p-5 pb-4 dark:border-navy-700">
+    <Modal open onClose={onClose} size="form" closedBy="closerequest" label={event ? `Sửa ${event.title}` : 'Tạo sự kiện'}>
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 p-5 pb-4 dark:border-navy-700">
           <p className="font-bold text-slate-800 dark:text-slate-100">{event ? 'Sửa sự kiện' : 'Tạo sự kiện'}</p>
           <button onClick={onClose} aria-label="Đóng" className="rounded-lg p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-700">
             <X size={18} />
           </button>
         </div>
-        <div className="space-y-4 overflow-y-auto p-5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+          <FormError id={fe.formErrorId} message={fe.formError} />
           <div>
             <label htmlFor="ev-title" className={LABEL}>Tên sự kiện</label>
-            <input id="ev-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="Họp toàn CLB" className={FIELD} />
+            <input {...fe.props('title')} value={title} onChange={(e) => { setTitle(e.target.value); fe.touch('title'); }} maxLength={120} placeholder="Họp toàn CLB" className={FIELD} />
+            <FieldError {...fe.slot('title')} />
           </div>
           <div>
             <p className={LABEL}>Loại</p>
@@ -84,26 +84,30 @@ export function EventEditor({ event, onClose, onSaved }: { event: ClubEvent | nu
           </div>
           <div>
             <label htmlFor="ev-location" className={LABEL}>Địa điểm</label>
-            <input id="ev-location" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={120} placeholder="D9-201" className={FIELD} />
+            <input {...fe.props('location')} value={location} onChange={(e) => { setLocation(e.target.value); fe.touch('location'); }} maxLength={120} placeholder="D9-201" className={FIELD} />
+            <FieldError {...fe.slot('location')} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="ev-start" className={LABEL}>Bắt đầu (giờ VN)</label>
-              <input id="ev-start" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} className={FIELD} />
+              <input {...fe.props('startsAt')} type="datetime-local" value={startsAt} onChange={(e) => { setStartsAt(e.target.value); fe.touch('startsAt'); }} className={FIELD} />
+              <FieldError {...fe.slot('startsAt')} />
             </div>
             <div>
               <label htmlFor="ev-end" className={LABEL}>Kết thúc (không bắt buộc)</label>
-              <input id="ev-end" type="datetime-local" value={endsAt} min={startsAt} onChange={(e) => setEndsAt(e.target.value)} className={FIELD} />
+              <input {...fe.props('endsAt')} type="datetime-local" value={endsAt} min={startsAt} onChange={(e) => { setEndsAt(e.target.value); fe.touch('endsAt'); }} className={FIELD} />
+              <FieldError {...fe.slot('endsAt')} />
             </div>
             <div>
               <label htmlFor="ev-late" className={LABEL}>Muộn sau (phút)</label>
-              <input id="ev-late" type="number" inputMode="numeric" min={0} max={240} value={lateMinutes} onChange={(e) => setLateMinutes(e.target.value)} className={FIELD} />
+              <input {...fe.props('lateMinutes')} type="number" inputMode="numeric" min={0} max={240} value={lateMinutes} onChange={(e) => { setLateMinutes(e.target.value); fe.touch('lateMinutes'); }} className={FIELD} />
+              <FieldError {...fe.slot('lateMinutes')} />
             </div>
           </div>
           <AudiencePicker label="Ai phải có mặt" value={audience} onChange={setAudience} />
           <TeamLeadPicker idPrefix="ev" value={lead} onChange={setLead} />
         </div>
-        <div className="grid grid-cols-2 gap-2 border-t border-slate-100 p-5 pt-4 dark:border-navy-700">
+        <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 p-5 pt-4 pb-safe dark:border-navy-700">
           <button onClick={onClose} className="rounded-xl bg-slate-100 min-h-11 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200">
             Huỷ
           </button>
@@ -115,7 +119,6 @@ export function EventEditor({ event, onClose, onSaved }: { event: ClubEvent | nu
             {save.isPending && <Loader2 size={16} className="animate-spin" />} {event ? 'Lưu' : 'Tạo'}
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

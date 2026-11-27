@@ -2,6 +2,7 @@ import { buildExport } from './domain/export';
 import { loadConfig, getConfigValue } from './db/config';
 import { logEvent } from './db/log';
 import { drainBillMails, queueReminder } from './domain/bill-mail';
+import { drainOutbox } from './domain/outbox';
 import { pushBillChanged } from './live/bill-push';
 import { HOURLY_CRON, MAIL_CRON, jobsDue, remindGapHours, vnHour } from './domain/schedule';
 import { CRON_ROUND, drainQueue, purgeOldRecipients, releaseDueCampaigns } from './domain/campaigns';
@@ -184,8 +185,9 @@ export async function mailTick(env: Env): Promise<void> {
     if (r.sent || r.failed) await logEvent(env.DB, r.failed ? 'WARN' : 'INFO', 'MAIL_QUEUE', `sent=${r.sent} failed=${r.failed}${r.paused ? ' paused' : ''}`);
     // A bill's mail a screen did not send (closed tab) and failed mail to retry (Plan BM). Rows
     // younger than a minute are left to the screen that queued them.
-    const b = await drainBillMails(env, { limit: CRON_ROUND, minAgeSeconds: 60 });
-    for (const billId of b.bills) await pushBillChanged(env, billId);
+    // Since Plan CL 3 every system mail (a khoản's notice and reminders, notifications) is in the one outbox.
+    const b = await drainOutbox(env, { limit: CRON_ROUND, minAgeSeconds: 60 });
+    for (const t of b.touched) if (t.kind !== 'notification') await pushBillChanged(env, t.refId);
   } catch (e) {
     console.warn('mail queue failed:', e);
   }

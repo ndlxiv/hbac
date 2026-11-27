@@ -1,4 +1,6 @@
+import type { ReportRange } from '@hbac/contract';
 import type { CampaignInput, CampaignSummary, MailFormInput, MailStyle, MailTemplate, MailTemplateInput, RecipientsQuery } from '@hbac/contract';
+import { roundDone, roundStalled, STALLED_WAIT_MS } from '../lib/campaign-pump';
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getApi } from '../api';
@@ -14,13 +16,14 @@ const api = () => getApi();
 
 export function useCampaigns() {
   const { can } = useAuth();
-  return useQuery({ queryKey: qk.campaigns, queryFn: () => api().listCampaigns(), enabled: can('mail.campaigns') });
+  // An approver who only reviews reads the list too: the server gives them the campaigns waiting for approval.
+  return useQuery({ queryKey: qk.campaigns, queryFn: () => api().listCampaigns(), enabled: can('mail.campaigns') || can('mail.approve') });
 }
 
 /** The rolling day's sending budget, over the campaign list (Plan BF). Moves with every send, so read again each minute. */
-export function useMailBudget() {
+export function useMailBudget(history?: ReportRange) {
   const { can } = useAuth();
-  return useQuery({ queryKey: [...qk.campaigns, 'budget'], queryFn: () => api().getMailBudget(), enabled: can('mail.campaigns'), staleTime: 60_000 });
+  return useQuery({ queryKey: [...qk.campaigns, 'budget', history], queryFn: () => api().getMailBudget(history), enabled: can('mail.campaigns'), staleTime: 60_000 });
 }
 
 /**
@@ -29,12 +32,13 @@ export function useMailBudget() {
  * paused one is looked at every minute, since a quota pause lasts an hour, and
  * so is one waiting for its hour.
  */
-export function useCampaign(id: number, fast = false) {
+export function useCampaign(id: string | number, fast = false) {
   const { can } = useAuth();
   return useQuery({
     queryKey: qk.campaign(id),
     queryFn: () => api().getCampaign(id),
-    enabled: can('mail.campaigns') && id > 0,
+    // An approver who only reviews opens what waits for them too (Plan CL 5); the server refuses the rest.
+    enabled: (can('mail.campaigns') || can('mail.approve')) && Boolean(id),
     refetchInterval: (q) => {
       const status = q.state.data?.status;
       if (status === 'sending') return spreadFor(fast ? 3_000 : 15_000, q.state.dataUpdatedAt);
@@ -97,7 +101,12 @@ export function useCampaignAction() {
   const invalidate = useInvalidateCampaign();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (v: { id: number; action: 'test' | 'send' | 'retry' | 'pause' | 'duplicate' | 'rest' | 'schedule' | 'unschedule' | 'delete'; recipientId?: number | null; recipientIds?: number[]; at?: string }) => {
+    mutationFn: async (v: { id: number; action: 'test' | 'send' | 'retry' | 'pause' | 'duplicate' | 'rest' | 'schedule' | 'unschedule' | 'delete' | 'request' | 'withdraw' | 'approve' | 'reject'; recipientId?: number | null; recipientIds?: number[]; at?: string; note?: string }) => {
+      // Plan CL 5: ask for approval, take it back, and an approver's decision.
+      if (v.action === 'request') return api().requestCampaignApproval(v.id);
+      if (v.action === 'withdraw') return api().withdrawCampaignApproval(v.id);
+      if (v.action === 'approve') return api().decideCampaign(v.id, true, '');
+      if (v.action === 'reject') return api().decideCampaign(v.id, false, v.note ?? '');
       if (v.action === 'test') return api().sendCampaignTest(v.id, v.recipientId ?? null);
       if (v.action === 'send') return api().sendCampaign(v.id);
       if (v.action === 'retry') return api().retryCampaign(v.id, v.recipientIds);
@@ -241,9 +250,9 @@ export function useConvertMailToHtml() {
 const threadsKey = [...qk.campaigns, 'threads'] as const;
 
 /** The conversations, read again every minute while the mail screen is open. */
-export function useMailThreads() {
+export function useMailThreads(archived = false) {
   const { can } = useAuth();
-  return useQuery({ queryKey: threadsKey, queryFn: () => api().listMailThreads(), enabled: can('mail.campaigns'), refetchInterval: 60_000 });
+  return useQuery({ queryKey: [...threadsKey, { archived }], queryFn: () => api().listMailThreads(archived || undefined), enabled: can('mail.campaigns'), refetchInterval: 60_000 });
 }
 
 export function useMailThread(id: number | null) {
@@ -258,11 +267,19 @@ export function useReadMailThread() {
 export function useReplyMailThread() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { id: number; text: string }) => api().replyMailThread(v.id, v.text),
+    mutationFn: (v: { id: number; text: string; account?: number | null }) => api().replyMailThread(v.id, v.text, v.account),
     onSuccess: (thread, v) => {
       qc.setQueryData([...threadsKey, v.id], thread);
-      return qc.invalidateQueries({ queryKey: threadsKey, exact: true });
+      return qc.invalidateQueries({ queryKey: threadsKey });
     },
+  });
+}
+
+export function useArchiveMailThread() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, archived }: { id: number; archived: boolean }) => api().archiveMailThread(id, archived),
+    onSuccess: () => qc.invalidateQueries({ queryKey: threadsKey }),
   });
 }
 
@@ -289,15 +306,18 @@ export function useCampaignPump(id: number | null, active: boolean): void {
   useEffect(() => {
     if (!active || id === null) return;
     let stopped = false;
+    let lastDone: number | null = null;
     void (async () => {
       while (!stopped) {
         try {
-          const before = qc.getQueryData<{ sent?: number; failed?: number }>(qk.campaign(id));
           const r = await api().sendCampaignRound(id);
-          await Promise.all([qc.invalidateQueries({ queryKey: qk.campaigns }), qc.invalidateQueries({ queryKey: qk.campaign(id) })]);
+          // Every campaign key starts with qk.campaigns, so this reads again the page's copy whatever ref keys it.
+          await qc.invalidateQueries({ queryKey: qk.campaigns });
           if (r.status !== 'sending' || r.pending === 0) return;
           // Nothing moved (another round or the job holds the rest): a short wait, never a loop of empty calls.
-          if (before && r.sent + r.failed <= (before.sent ?? 0) + (before.failed ?? 0)) await new Promise((done) => setTimeout(done, 3_000));
+          const stalled = roundStalled(lastDone, r);
+          lastDone = roundDone(r);
+          if (stalled) await new Promise((done) => setTimeout(done, STALLED_WAIT_MS));
         } catch {
           await new Promise((done) => setTimeout(done, 5_000));
         }

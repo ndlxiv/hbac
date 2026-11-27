@@ -23,6 +23,8 @@ export const ERROR_MESSAGES = {
   ACCOUNT_INACTIVE: 'Tài khoản đã ngừng hoạt động, vui lòng liên hệ quản trị viên.',
   MAIL_SEND_FAILED: 'Không gửi được email. Vui lòng thử lại hoặc báo quản trị viên.',
   DUPLICATE_BILL: 'Bạn vừa tạo một khoản giống hệt (cùng số tiền và nội dung) trong 5 phút qua.',
+  /** A link (?bill=, ?task=, ?project=) that names nothing this member may open: gone, or never theirs (Plan CK). */
+  LINK_NOT_FOUND: 'Không tìm thấy. Có thể đã bị xoá hoặc bạn không có quyền xem.',
   BOT_CHECK_FAILED: 'Xác minh chống bot không thành công. Tải lại trang rồi thử lại.',
 } as const;
 
@@ -44,3 +46,17 @@ export function friendlyError(e: unknown): string {
 
 export const isEmail = (s: unknown): boolean =>
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s ?? '').trim());
+
+/** An answer carrying `field` is thrown by the transport as this: the message is as before, `field` names the input it is about (Plan CN 3). */
+export class ApiError extends Error {
+  constructor(message: string, readonly field?: string, readonly status?: number) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+/** The input a thrown error names, if the server named one. */
+export function fieldOf(e: unknown): string | null {
+  const f = (e as { field?: unknown } | null | undefined)?.field;
+  return typeof f === 'string' && f !== '' ? f : null;
+}

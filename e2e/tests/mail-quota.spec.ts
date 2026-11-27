@@ -12,10 +12,10 @@ test('the quota card says what is left out of 500, on a computer and on a phone'
   await page.setViewportSize({ width: 1440, height: 810 });
   await page.goto('/mail');
   const total = page.getByTestId('mail-quota-total');
-  await expect(total).toContainText(/Còn \d+ lượt/);
+  await expect(total).toContainText(/Còn \d+(\/\d+)? lượt/);
   const budget = (await call<{ budget: number; left: number; accounts: Array<{ budget: number }> }>('GET', '/mail/budget')).data;
   expect(budget.accounts[0]!.budget).toBe(500);
-  await expect(total).toContainText(`Còn ${budget.left} lượt`);
+  await expect(total).toContainText(`Còn ${budget.left}/${budget.budget} lượt`);
   await expect(page.getByTestId('account-budgets')).toContainText('/500');
   const card = page.getByRole('region', { name: 'Hạn mức gửi mail' });
   expect((await card.boundingBox())!.height).toBeLessThan(110);

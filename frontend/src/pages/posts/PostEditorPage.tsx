@@ -1,4 +1,4 @@
-import { POST_CATEGORY_LABELS, friendlyError, type AdminPost, type PostCategory, type PostInput } from '@hbac/contract';
+import { ApiError, POST_CATEGORY_LABELS, friendlyError, type AdminPost, type PostCategory, type PostInput } from '@hbac/contract';
 import { MarkdownToolbar, ToolButton, ToolDivider, markdownShortcut, useMarkdownApply } from '../../components/MarkdownToolbar';
 import { AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowLeft, CalendarClock, Eye, ImagePlus, Images, Link2, CheckCircle2, Copy, ExternalLink, Loader2, MessageSquareText, Pencil, Scaling, Send, Trash2, X } from 'lucide-react';
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
@@ -26,6 +26,8 @@ import { useImageUploader } from './use-image-uploader';
 import { Spinner } from '../../components/ui/Spinner';
 import { Tabs } from '../../components/ui/Tabs';
 import { useModal } from '../../hooks/use-modal';
+import { useFieldErrors } from '../../hooks/use-field-errors';
+import { FieldError, FormError } from '../../components/ui/FieldError';
 
 const CATEGORIES: PostCategory[] = ['tin-tuc', 'thong-bao', 'su-kien'];
 const EXCERPT_MAX = 400;
@@ -248,9 +250,12 @@ function Editor({ post }: { post: AdminPost | null }) {
     );
   };
 
+  // The server names the input a refusal is about (Plan CN 3).
+  const fe = useFieldErrors({ ids: { title: 'post-title', slug: 'post-slug', coverUrl: 'post-cover', body: 'post-body' } });
   const input = (): PostInput | null => {
-    if (!draft.title.trim()) return toast.error('Nhập tiêu đề.'), null;
-    if (!draft.body.trim()) return toast.error('Nhập nội dung.'), null;
+    fe.clear();
+    if (!draft.title.trim()) return fe.fail(new ApiError('Nhập tiêu đề.', 'title')), null;
+    if (!draft.body.trim()) return fe.fail(new ApiError('Nhập nội dung.', 'body')), null;
     return {
       title: draft.title.trim(),
       slug: draft.slug.trim() || slugify(draft.title),
@@ -262,21 +267,20 @@ function Editor({ post }: { post: AdminPost | null }) {
   };
 
   /** Saves to the server; returns the post's id and settled address, or null when refused. */
-  const saveAs = async (): Promise<{ id: number; slug: string } | null> => {
+  const saveAs = async (): Promise<{ id: number; publicId: string; slug: string } | null> => {
     const data = input();
     if (!data) return null;
     try {
       const saved = postId ? await update.mutateAsync({ postId, data }) : await create.mutateAsync(data);
-      const id = saved.id;
       clearDraft(storage(), postId);
       dropServer.mutate(postKey);
       setBase(draft);
       setKeptAt(null);
       setServerAt(null);
-      if (!postId) navigate(`/posts/${id}/edit`, { replace: true });
+      if (!postId) navigate(`/posts/${saved.publicId}/edit`, { replace: true });
       return saved;
     } catch (e) {
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
+      if (!handleAuthError(e)) fe.fail(e);
       return null;
     }
   };
@@ -295,7 +299,7 @@ function Editor({ post }: { post: AdminPost | null }) {
       // Plan AM: say so, and offer the article itself, rather than leaving for the list at once.
       // Through the address's state: a new article has just moved from /posts/new to its own
       // edit address, which mounts this page afresh (and a reload must not show it again).
-      navigate(`/posts/${saved.id}/edit`, { replace: true, state: { published: { slug: saved.slug, title: draft.title.trim() } } });
+      navigate(`/posts/${saved.publicId}/edit`, { replace: true, state: { published: { slug: saved.slug, title: draft.title.trim() } } });
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
     }
@@ -343,6 +347,7 @@ function Editor({ post }: { post: AdminPost | null }) {
 
   return (
     <div className={`${ui.page.work} space-y-4`} data-testid="post-editor">
+      <FormError id={fe.formErrorId} message={fe.formError} />
       {/* Title bar: where you are, what state the article is in, and the two actions. It stays on top
           while a long article scrolls, so saving never means scrolling back up. */}
       <div className="sticky top-0 z-10 -mx-4 -mt-4 flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-4 py-3 dark:border-navy-700 dark:bg-navy-800 md:-mx-8 md:-mt-6 md:px-6">
@@ -411,7 +416,8 @@ function Editor({ post }: { post: AdminPost | null }) {
           <section className={`${ui.card} space-y-4`}>
             <div>
               <label htmlFor="post-title" className={ui.label}>Tiêu đề</label>
-              <input id="post-title" value={draft.title} onChange={(e) => onTitle(e.target.value)} placeholder="Tiêu đề bài viết" className={`${ui.field} !text-lg font-bold`} />
+              <input {...fe.props('title')} value={draft.title} onChange={(e) => { onTitle(e.target.value); fe.touch('title'); }} placeholder="Tiêu đề bài viết" className={`${ui.field} !text-lg font-bold`} />
+              <FieldError {...fe.slot('title')} />
             </div>
             <div className="grid gap-3 sm:grid-cols-[11rem_minmax(0,1fr)]">
               <div>
@@ -422,10 +428,11 @@ function Editor({ post }: { post: AdminPost | null }) {
               </div>
               <div>
                 <label htmlFor="post-slug" className={ui.label}>Đường dẫn</label>
-                <div className="flex items-center rounded-xl border border-slate-200 bg-white pl-3 focus-within:ring-2 focus-within:ring-brand-600 dark:focus-within:ring-brand-400 dark:border-navy-600 dark:bg-navy-900">
+                <div className="flex items-center rounded-xl border border-slate-200 bg-white pl-3 focus-within:ring-2 focus-within:ring-brand-600 has-[[aria-invalid=true]]:border-rose-600 dark:focus-within:ring-brand-400 dark:border-navy-600 dark:bg-navy-900 dark:has-[[aria-invalid=true]]:border-rose-400">
                   <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">/news/</span>
-                  <input id="post-slug" value={draft.slug} onChange={(e) => { set({ slug: e.target.value }); setSlugTouched(true); }} className="min-h-[42px] w-full min-w-0 bg-transparent px-1 font-mono text-xs text-slate-700 outline-none dark:text-slate-200" />
+                  <input {...fe.props('slug')} value={draft.slug} onChange={(e) => { set({ slug: e.target.value }); setSlugTouched(true); fe.touch('slug'); }} className="min-h-[42px] w-full min-w-0 bg-transparent px-1 font-mono text-xs text-slate-700 outline-none dark:text-slate-200" />
                 </div>
+                <FieldError {...fe.slot('slug')} />
               </div>
             </div>
           </section>
@@ -458,7 +465,8 @@ function Editor({ post }: { post: AdminPost | null }) {
             )}
             <div>
               <label htmlFor="post-cover" className={ui.label}>Hoặc dán liên kết ảnh (liên kết Google Drive được tự chuyển)</label>
-              <input id="post-cover" type="url" inputMode="url" value={draft.coverUrl} onChange={(e) => set({ coverUrl: e.target.value })} placeholder="https://…" className={ui.field} />
+              <input {...fe.props('coverUrl')} type="url" inputMode="url" value={draft.coverUrl} onChange={(e) => { set({ coverUrl: e.target.value }); fe.touch('coverUrl'); }} placeholder="https://…" className={ui.field} />
+              <FieldError {...fe.slot('coverUrl')} />
             </div>
           </section>
 
@@ -506,10 +514,10 @@ function Editor({ post }: { post: AdminPost | null }) {
               <input ref={bodyFile} type="file" accept="image/*" multiple className="hidden" data-testid="body-file-input" onChange={(e) => void uploadIntoBody(Array.from(e.target.files ?? []))} />
             </MarkdownToolbar>
             <textarea
-              id="post-body"
+              {...fe.props('body')}
               ref={bodyArea}
               value={draft.body}
-              onChange={(e) => set({ body: e.target.value })}
+              onChange={(e) => { set({ body: e.target.value }); fe.touch('body'); }}
               onKeyDown={(e) => {
                 markdownShortcut(e, apply);
               }}
@@ -537,6 +545,7 @@ function Editor({ post }: { post: AdminPost | null }) {
               placeholder="Viết nội dung ở đây, hoặc dán từ Google Docs, Word (giữ định dạng). Dán hoặc kéo thả ảnh vào để chèn."
               className={`${ui.field} font-mono text-sm leading-relaxed`}
             />
+            <FieldError {...fe.slot('body')} />
           </section>
         </div>
 
@@ -636,9 +645,12 @@ function ScheduleDialog({ busy, onClose, onSubmit }: { busy: boolean; onClose: (
 /** /posts/new and /posts/:postId/edit (Plan X5). */
 export function PostEditorPage() {
   const { postId } = useParams<{ postId: string }>();
-  const id = postId ? Number(postId) : null;
-  const { data, isPending, isError } = usePostForEdit(id);
-  if (id === null) return <Editor key="new" post={null} />;
+  const navigate = useNavigate();
+  const { data, isPending, isError } = usePostForEdit(postId ?? null);
+  useEffect(() => {
+    if (data?.publicId && postId !== data.publicId) navigate(`/posts/${data.publicId}/edit${window.location.search}`, { replace: true });
+  }, [data?.publicId, navigate, postId]);
+  if (!postId) return <Editor key="new" post={null} />;
   if (isPending) return <Spinner area="page" />;
   if (isError || !data) return <p className="py-16 text-center text-sm text-slate-500 dark:text-slate-400">Không tìm thấy bài viết.</p>;
   return <Editor key={data.id} post={data} />;

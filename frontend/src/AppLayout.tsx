@@ -51,9 +51,10 @@ export function AppLayout() {
   /** Screens with their own bottom action bar (Tạo bill): no mobile menu under it, no padding for one. */
   // Screens with their own action bar at the bottom: Tạo bill, a mail campaign (Plan AW), and writing a document
   // (Plan CE D: the phone's bar took the room of the words).
-  const actionScreen = location.pathname === paths.create || /^\/mail\/\d+$/.test(location.pathname) || /^\/docs\/(new|[^/]+\/edit)$/.test(location.pathname);
+  const actionScreen = location.pathname === paths.create || /^\/mail\/[^/]+$/.test(location.pathname) || /^\/docs\/(new|[^/]+\/edit)$/.test(location.pathname);
   // The task board takes every pixel of a wide screen (Plan AQ 1b); other pages keep a readable width.
-  const fullWidth = location.pathname === paths.tasks;
+  // The task board and Tài liệu (28/11/2026: read like a docs site, its tree and outline at the screen's edges) go edge to edge.
+  const fullWidth = location.pathname === paths.tasks || location.pathname === '/docs' || location.pathname.startsWith('/docs/');
 
   // Narrow or full by screen width and page (routes/sidebar-state.ts); a click wins where it was made.
   const { collapsed, toggle: toggleSidebar } = useSidebarState(location.pathname);
@@ -183,7 +184,9 @@ export function AppLayout() {
    */
   const badgeFor = (key: NavItem['key']) => {
     if (!counts) return 0;
-    if (key === 'notifications') return counts.unreadNotifications;
+    if (key === 'notifications') return counts.acknowledgements ?? 0;
+    if (key === 'portal') return counts.unpaidForMe ?? 0;
+    if (key === 'mail') return counts.campaignsToApprove ?? 0;
     if (key === 'tasks') return counts.tasksForMe;
     if (key !== 'approvals') return 0;
     // The reimbursements to pay back come counted for holders of fund.pay only (Plan AR).
@@ -266,12 +269,12 @@ export function AppLayout() {
                         {({ isActive: here }) => { const isActive = lit(item, here); return (
                           <>
                             {/* Folded, a dot on the icon; open, the count at the end of the row (canvas, 17/10/2026). */}
-                            <NavIcon icon={item.icon} size={18} strokeWidth={isActive ? 2.4 : 2} badge={narrow || item.key === 'approvals' ? badgeFor(item.key) : 0} />
+                            <NavIcon icon={item.icon} size={18} strokeWidth={isActive ? 2.4 : 2} badge={narrow ? badgeFor(item.key) : 0} />
                             <span className={`min-w-0 flex-1 whitespace-nowrap transition-opacity duration-200 ${narrow ? 'opacity-0' : 'opacity-100'}`}>
                               {item.label}
                               {item.key === 'approvals' && badgeFor(item.key) > 0 && <span className="sr-only"> cần xử lý</span>}
                             </span>
-                            {item.key !== 'approvals' && badgeFor(item.key) > 0 && (
+                            {badgeFor(item.key) > 0 && (
                               <span aria-hidden={narrow} className={`flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-rose-600 px-1.5 text-xs font-bold tabular-nums leading-none text-white transition-opacity duration-200 ${narrow ? 'opacity-0' : 'opacity-100'}`}>
                                 {badgeFor(item.key) > 99 ? '99+' : badgeFor(item.key)}
                                 <span className="sr-only"> cần xem</span>
@@ -500,7 +503,7 @@ const NAV_GROUP: Record<NavItem['key'], 'daily' | 'content' | 'admin'> = {
 
 /** Screens outside the menu, named all the same (a member's profile had "HBAC" as its title). */
 const EXTRA_TITLES: Array<[RegExp, string]> = [
-  [/^\/members\/\d+/, 'Hồ sơ thành viên'],
+  [/^\/members\/[^/]+/, 'Hồ sơ thành viên'],
   [/^\/generations\/new/, 'Chuyển gen'],
   [/^\/checkin/, 'Điểm danh'],
   [/^\/create-bill/, 'Tạo khoản'],

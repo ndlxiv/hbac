@@ -1,3 +1,4 @@
+import type { DashboardFilter } from '@hbac/contract';
 import { VN_OFFSET_MS, dueOf, vnIso } from '@hbac/contract';
 import type { AgingBucket, DashboardData, DebtItem, Me, MemberDebts, MonthlyPoint, PendingCounts, PendingPayment, UnpaidDebtSummaryRow, UnsettledShare } from '@hbac/contract';
 import { tasksForMeStatement } from '../db/tasks';
@@ -123,7 +124,13 @@ const AGING_LABELS: Record<AgingBucket['key'], string> = {
   d30_plus: 'Quá > 30 ngày',
 };
 
-export async function getDashboardData(env: Env): Promise<DashboardData> {
+export async function getDashboardData(env: Env, raw?: unknown): Promise<DashboardData> {
+  const input = raw as Partial<DashboardFilter> | null | undefined;
+  const date = /^\d{4}-\d{2}-\d{2}$/;
+  const filter = typeof input?.from === 'string' && typeof input.to === 'string'
+    && date.test(input.from) && date.test(input.to) && input.from <= input.to
+    ? { from: input.from, to: input.to, group: input.group === 'day' || input.group === 'week' ? input.group : 'month' as const }
+    : undefined;
   const threshold = Number(await getConfigValue(env.DB, 'REMINDER_DAYS_THRESHOLD', '2'));
   // The first of this month in Vietnam, not in UTC (which lags 7 hours).
   const monthStartStr = `${vnDate(Date.now()).slice(0, 8)}01`;
@@ -144,7 +151,7 @@ export async function getDashboardData(env: Env): Promise<DashboardData> {
     env.DB.prepare(`
       SELECT COALESCE(SUM(amount), 0) AS paid, COUNT(*) AS n
       FROM splits
-      WHERE paid_status = 'PAID' AND paid_date >= ?`).bind(monthStartStr),
+      WHERE paid_status = 'PAID' AND paid_date >= ? AND paid_date < date(?, '+1 day')`).bind(filter?.from ?? monthStartStr, filter?.to ?? vnDate(Date.now())),
     // Overdue lines for the "needs chasing" panel.
     env.DB.prepare(`
       SELECT s.bill_id, m.full_name, s.amount, b.description, ${OWED_FROM} AS bill_date
@@ -182,7 +189,7 @@ export async function getDashboardData(env: Env): Promise<DashboardData> {
     .slice(0, 20);
 
   const [monthly, aging, [owedR, paidR, tagRows]] = await Promise.all([
-    getMonthlyTrend(env, threshold),
+    getMonthlyTrend(env, filter),
     getAging(env, threshold),
     env.DB.batch<any>([
       env.DB.prepare("SELECT COALESCE(SUM(total_amount), 0) AS total, COUNT(*) AS n FROM bills WHERE kind = 'reimburse' AND status = 'OPEN'"),
@@ -237,30 +244,35 @@ export async function getDashboardData(env: Env): Promise<DashboardData> {
  * Months with no activity are filled with zeroes so the axis stays continuous —
  * a gap in the series would read as missing data rather than a quiet month.
  */
-async function getMonthlyTrend(env: Env, _threshold: number): Promise<MonthlyPoint[]> {
+async function getMonthlyTrend(env: Env, filter?: DashboardFilter): Promise<MonthlyPoint[]> {
   const months = recentMonths(6);
-  const from = `${months[0]}-01`;
+  const from = filter?.from ?? `${months[0]}-01`;
+  const to = filter?.to ?? vnDate(Date.now());
+  const bucket = (column: string) => filter?.group === 'day' ? `date(${column})`
+    : filter?.group === 'week' ? `date(${column}, '-6 days', 'weekday 1')`
+    : `substr(${column}, 1, 7)`;
 
   const [billedRows, collectedRows] = await env.DB.batch<any>([
     env.DB.prepare(`
-      SELECT substr(b.bill_date, 1, 7) AS month, SUM(s.amount) AS total
+      SELECT ${bucket('b.bill_date')} AS month, SUM(s.amount) AS total
       FROM splits s
       JOIN bills b ON b.id = s.bill_id
-      WHERE b.status IN ('OPEN', 'DONE') AND b.bill_date >= ?
-      GROUP BY month`).bind(from),
+      WHERE b.status IN ('OPEN', 'DONE') AND b.bill_date >= ? AND b.bill_date < date(?, '+1 day')
+      GROUP BY month`).bind(from, to),
     env.DB.prepare(`
-      SELECT substr(s.paid_date, 1, 7) AS month, SUM(s.amount) AS total
+      SELECT ${bucket('s.paid_date')} AS month, SUM(s.amount) AS total
       FROM splits s
       JOIN bills b ON b.id = s.bill_id
       WHERE s.paid_status = 'PAID' AND s.paid_date IS NOT NULL
-        AND b.status IN ('OPEN', 'DONE') AND s.paid_date >= ?
-      GROUP BY month`).bind(from),
+        AND b.status IN ('OPEN', 'DONE') AND s.paid_date >= ? AND s.paid_date < date(?, '+1 day')
+      GROUP BY month`).bind(from, to),
   ]);
 
   const billed = new Map(rows<any>(billedRows).map((r) => [r.month as string, Number(r.total)]));
   const collected = new Map(rows<any>(collectedRows).map((r) => [r.month as string, Number(r.total)]));
 
-  return months.map((month) => ({
+  const periods = filter ? [...new Set([...billed.keys(), ...collected.keys()])].sort() : months;
+  return periods.map((month) => ({
     month,
     billed: billed.get(month) ?? 0,
     collected: collected.get(month) ?? 0,
@@ -387,10 +399,13 @@ export async function getPendingCounts(env: Env, member: Me): Promise<PendingCou
   // them; everyone else's batch is three statements instead of six. Alumni have no board.
   const mine = [
     env.DB.prepare(
-      `SELECT COUNT(*) AS n FROM splits s JOIN bills b ON b.id = s.bill_id
-       WHERE s.paid_status = 'PENDING' AND b.status IN ('OPEN','DONE') AND b.paid_by_member_id = ?`,
+      `SELECT
+        (SELECT COUNT(*) FROM splits s JOIN bills b ON b.id = s.bill_id
+         WHERE s.paid_status = 'PENDING' AND b.status IN ('OPEN','DONE') AND b.paid_by_member_id = ?1) AS n,
+        (SELECT COUNT(*) FROM splits s JOIN bills b ON b.id = s.bill_id
+         WHERE s.member_id = ?1 AND s.paid_status = 'UNPAID' AND b.status = 'OPEN' AND b.paid_by_member_id != ?1) AS unpaid`,
     ).bind(me),
-    env.DB.prepare('SELECT COUNT(*) AS n FROM notifications WHERE member_id = ? AND read_at IS NULL').bind(me),
+    env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(requires_ack), 0) AS acknowledgements FROM notifications WHERE member_id = ? AND read_at IS NULL').bind(me),
     ...(member.status === 'active' ? [tasksForMeStatement(env.DB, me)] : []),
   ];
   // Their own reimbursement waits for somebody else (ownReimbursementProblem), so it is not their to-do.
@@ -406,7 +421,10 @@ export async function getPendingCounts(env: Env, member: Me): Promise<PendingCou
       ]
     : [];
   const fund = funder ? [env.DB.prepare(`SELECT COUNT(*) AS n FROM bills WHERE kind = 'reimburse' AND status = 'OPEN'${own}`).bind(...ownBinds)] : [];
-  const results = await env.DB.batch<{ n: number }>([...mine, ...club, ...fund]);
+  const mail = member.status === 'active' && can(member, 'mail.approve')
+    ? [env.DB.prepare("SELECT COUNT(*) AS n FROM mail_campaigns WHERE approval_state = 'requested'")]
+    : [];
+  const results = await env.DB.batch<{ n: number; unpaid?: number; acknowledgements?: number }>([...mine, ...club, ...fund, ...mail]);
   const [owner, unread] = results;
   const tasks = member.status === 'active' ? results[2] : undefined;
   const [bills, all] = approver ? results.slice(mine.length, mine.length + club.length) : [];
@@ -414,6 +432,9 @@ export async function getPendingCounts(env: Env, member: Me): Promise<PendingCou
 
   return {
     ownerPending: count(owner),
+    unpaidForMe: Number(owner?.results[0]?.unpaid ?? 0),
+    acknowledgements: Number(unread?.results[0]?.acknowledgements ?? 0),
+    campaignsToApprove: mail.length ? count(results[mine.length + club.length + fund.length]) : 0,
     // A member must not learn the club-wide queue depth.
     pendingBills: approver ? count(bills) : 0,
     adminPending: approver ? count(all) : 0,

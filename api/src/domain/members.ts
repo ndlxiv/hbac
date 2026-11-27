@@ -1,15 +1,53 @@
 import { IMPORT_MAX_ROWS, isEmail, type Bank, type GenRef, type ImportMembersResult, type Me, type Member, type NewMemberInput } from '@hbac/contract';
-import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
-import { getMemberById, listMembers, toMember } from '../db/members';
+import { getMemberById, listMembers } from '../db/members';
 import { joinGensStatement, setMemberGensStatements } from '../db/member-gens';
 import { batchKeepingAnAdmin, otherActiveAdministrators } from '../db/roles';
 import { listTeams } from '../db/teams';
 import type { Env } from '../env';
 import { can } from './rbac';
 import { assertMayManageMember } from './roles';
-import { badRequest, notFound } from '../lib/errors';
+import { badRequest, notFound, fieldError } from '../lib/errors';
 import { kickFromTasks } from '../live/task-push';
+import { getConfigValue } from '../db/config';
+import { clubName, sendMail } from '../mail/send';
+import { templates } from '../mail/templates';
+
+/**
+ * Plan CN 2: a change to someone's account is told by MAIL, since a locked member cannot open the app to read an
+ * in-app notice. Sent after the change commits and never failing it: a refusal or an error is logged and that is all.
+ */
+export async function mailAccountChange(
+  env: Env,
+  to: { fullName: string; email: string },
+  what: 'locked' | 'unlocked' | 'emailChanged',
+  extra: { oldEmail?: string; newEmail?: string } = {},
+): Promise<void> {
+  // In the background where there is one: locking (one person or a selection) never waits on Gmail.
+  const run = sendAccountChange(env, to, what, extra);
+  if (env.defer) env.defer(run);
+  else await run;
+}
+
+async function sendAccountChange(
+  env: Env,
+  to: { fullName: string; email: string },
+  what: 'locked' | 'unlocked' | 'emailChanged',
+  extra: { oldEmail?: string; newEmail?: string },
+): Promise<void> {
+  try {
+    const [club, appUrl] = await Promise.all([clubName(env), getConfigValue(env.DB, 'PUBLIC_APP_URL', '')]);
+    const { subject, html } = templates.accountChange({ fullName: to.fullName, what, appUrl, ...extra }, club);
+    const out = await sendMail(env, { to: to.email, subject, html });
+    if (!out.ok) await logEvent(env.DB, 'WARN', 'ACCOUNT_MAIL_FAILED', `${what} ${to.email}: ${String(out.error ?? 'không rõ').slice(0, 160)}`);
+  } catch (e) {
+    try {
+      await logEvent(env.DB, 'WARN', 'ACCOUNT_MAIL_FAILED', `${what} ${to.email}: ${String(e).slice(0, 160)}`);
+    } catch {
+      // Logging is best-effort too.
+    }
+  }
+}
 
 export async function listBanks(db: D1Database): Promise<Bank[]> {
   const { results } = await db.prepare('SELECT code, name FROM banks ORDER BY name').all<Bank>();
@@ -41,8 +79,8 @@ export async function addMember(env: Env, actor: Member, info: NewMemberInput): 
   const fullName = String(info?.fullName ?? '').trim();
   const email = String(info?.email ?? '').trim();
 
-  if (!fullName) throw badRequest('Thiếu họ tên.');
-  if (!isEmail(email)) throw badRequest('Email không hợp lệ.');
+  if (!fullName) throw fieldError('fullName', 'Thiếu họ tên.');
+  if (!isEmail(email)) throw fieldError('email', 'Email không hợp lệ.');
 
   let result: D1Result;
   try {
@@ -58,7 +96,7 @@ export async function addMember(env: Env, actor: Member, info: NewMemberInput): 
   } catch (e) {
     // The UNIQUE index is the real guard, so a duplicate surfaces here rather
     // than in a pre-check that could race another insert.
-    if (String(e).includes('UNIQUE')) throw badRequest('Email đã được dùng bởi thành viên khác.');
+    if (String(e).includes('UNIQUE')) throw fieldError('email', 'Email đã được dùng bởi thành viên khác.');
     throw e;
   }
 
@@ -90,6 +128,7 @@ export async function setMemberActive(
     }
   }
 
+  const person = await env.DB.prepare('SELECT full_name, email, active FROM members WHERE id = ?').bind(Number(memberId)).first<{ full_name: string; email: string; active: number }>();
   // Locking is checked again inside the batch (Plan BU): the pre-check above names the reason, this one cannot be raced.
   await batchKeepingAnAdmin(env.DB, [
     env.DB.prepare('UPDATE members SET active = ?, token_version = token_version + 1 WHERE id = ?').bind(active ? 1 : 0, Number(memberId)),
@@ -98,6 +137,10 @@ export async function setMemberActive(
   if (!active) await kickFromTasks(env, [Number(memberId)]);
 
   await logEvent(env.DB, 'INFO', active ? 'ACTIVATE_MEMBER' : 'DEACTIVATE_MEMBER', memberId, actor.fullName);
+  // Told only when the state really changed, and never the one acting on themselves.
+  if (person && Boolean(person.active) !== active && memberId !== actor.memberId) {
+    await mailAccountChange(env, { fullName: person.full_name, email: person.email }, active ? 'unlocked' : 'locked');
+  }
   return { success: true };
 }
 
@@ -112,24 +155,31 @@ export async function updateMemberInfo(
   await assertMayManageMember(env, actor, Number(memberId));
   const name = String(fullName ?? '').trim();
   const mail = String(email ?? '').trim();
-  if (!name) throw badRequest('Thiếu họ tên.');
-  if (!isEmail(mail)) throw badRequest('Email không hợp lệ.');
+  if (!name) throw fieldError('fullName', 'Thiếu họ tên.');
+  if (!isEmail(mail)) throw fieldError('email', 'Email không hợp lệ.');
   // The gens they were in, corrected by hand (Plan CD): what was there before the table could only be guessed.
   // Absent: left as it is. Only gens that exist are kept.
   const gens = genIds === undefined || genIds === null ? null : Array.isArray(genIds) ? [...new Set(genIds.map(Number).filter((n) => Number.isInteger(n) && n > 0))] : null;
   if (genIds !== undefined && genIds !== null && gens === null) throw badRequest('Danh sách gen không hợp lệ.');
 
+  const before = await env.DB.prepare('SELECT email FROM members WHERE id = ?').bind(Number(memberId)).first<{ email: string }>();
   try {
     await env.DB.batch([
       env.DB.prepare('UPDATE members SET full_name = ?, email = ? WHERE id = ?').bind(name, mail, Number(memberId)),
       ...(gens ? setMemberGensStatements(env.DB, Number(memberId), gens) : []),
     ]);
   } catch (e) {
-    if (String(e).includes('UNIQUE')) throw badRequest('Email đã được dùng bởi thành viên khác.');
+    if (String(e).includes('UNIQUE')) throw fieldError('email', 'Email đã được dùng bởi thành viên khác.');
     throw e;
   }
 
   await logEvent(env.DB, 'INFO', 'UPDATE_MEMBER', `${memberId}: ${name} <${mail}>${gens ? `, gen ${gens.join(', ') || 'không có'}` : ''}`, actor.fullName);
+  // The old address learns it was changed, the new one that it is the sign-in now; never the one editing themselves.
+  if (before && before.email.toLowerCase() !== mail.toLowerCase() && memberId !== actor.memberId) {
+    const extra = { oldEmail: before.email, newEmail: mail };
+    await mailAccountChange(env, { fullName: name, email: before.email }, 'emailChanged', extra);
+    await mailAccountChange(env, { fullName: name, email: mail }, 'emailChanged', extra);
+  }
   return { success: true };
 }
 
@@ -248,5 +298,3 @@ export function forCaller(m: Member, callerId: string, emails: boolean): Member 
 export function withoutOthersBank(m: Member, callerId: string): Member {
   return m.memberId === callerId ? m : { ...m, bankCode: '', bankNumber: '', bankOwner: '' };
 }
-
-export { listMembers, toMember, getConfigValue };

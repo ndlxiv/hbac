@@ -3,6 +3,7 @@ import { logEvent } from '../db/log';
 import { nameTaken } from '../db/names';
 import { deleteTeamRow, getTeamRow, insertTeam, listTeams, moveToTeamStatements, setTeamArchived, updateTeamRow } from '../db/teams';
 import type { Env } from '../env';
+import { teamMoved } from './events';
 import { badRequest, notFound } from '../lib/errors';
 
 /**
@@ -111,7 +112,17 @@ export async function setMembersTeam(env: Env, me: Me, memberIdsRaw: unknown, te
   const skipped = ids
     .filter((id) => !movable.includes(id))
     .map((id) => (found.has(id) ? `${found.get(id)!.full_name} (cựu thành viên)` : `#${id} (không tồn tại)`));
+  // Who is really moving: not those already in the Ban asked for, nor out of any when taken out.
+  const current = movable.length
+    ? (await env.DB
+        .prepare('SELECT member_id, team_id FROM team_members WHERE left_at IS NULL AND member_id IN (SELECT value FROM json_each(?))')
+        .bind(JSON.stringify(movable))
+        .all<{ member_id: number; team_id: number }>()).results
+    : [];
+  const was = new Map(current.map((r) => [r.member_id, r.team_id]));
+  const changed = movable.filter((id) => (teamId === null ? was.has(id) : was.get(id) !== teamId));
   if (movable.length) await env.DB.batch(moveToTeamStatements(env.DB, movable, teamId, Number(me.memberId)));
   await logEvent(env.DB, 'INFO', 'MOVE_TO_TEAM', `${movable.length} người → ${teamId === null ? 'không ban' : `"${teamName}"`}`, me.fullName);
+  if (changed.length) await teamMoved(env, changed, teamId === null ? null : teamName, me.memberId);
   return { moved: movable.length, skipped };
 }

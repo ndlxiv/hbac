@@ -51,14 +51,17 @@ export function sendEstimate(total: number): string {
 /** People a campaign has still to send to, held or queued. */
 export const leftToSend = (c: Pick<CampaignSummary, 'total' | 'sent' | 'failed'>): number => Math.max(0, c.total - c.sent - c.failed);
 
-export type CampaignTone = 'draft' | 'scheduled' | 'sending' | 'paused' | 'done' | 'partial' | 'failed';
+export type CampaignTone = 'draft' | 'approval' | 'scheduled' | 'sending' | 'paused' | 'done' | 'partial' | 'failed';
 
 /**
  * A campaign's badge, read from its counts (Plan CA): one that failed for everyone used to say a
  * green "Đã gửi xong". The database has no such states: a campaign is done once nobody is left.
  */
-export function campaignBadge(c: Pick<CampaignSummary, 'status' | 'sent' | 'failed' | 'scheduledAt'>): { label: string; tone: CampaignTone } {
+export function campaignBadge(c: Pick<CampaignSummary, 'status' | 'sent' | 'failed' | 'scheduledAt' | 'approval'>): { label: string; tone: CampaignTone } {
+  // Plan CL 5: waiting for an approver, or refused, says so before anything else a draft can be.
+  if (c.status === 'draft' && c.approval?.state === 'requested') return { label: 'Chờ duyệt', tone: 'approval' };
   if (isScheduled(c)) return { label: 'Hẹn giờ', tone: 'scheduled' };
+  if (c.status === 'draft' && c.approval?.state === 'rejected') return { label: 'Bị từ chối', tone: 'failed' };
   if (c.status === 'draft') return { label: 'Nháp', tone: 'draft' };
   if (c.status === 'sending') return { label: 'Đang gửi', tone: 'sending' };
   if (c.status === 'paused') return { label: 'Tạm dừng', tone: 'paused' };
@@ -75,7 +78,10 @@ export function retriedMessage(after: Pick<CampaignSummary, 'status' | 'pending'
 }
 
 /** The campaign list's filter (Plan AW): every status, one, or those with failures whatever their status (Plan CA). */
-export type CampaignFilter = CampaignStatus | 'all' | 'failed' | 'scheduled';
+export type CampaignFilter = CampaignStatus | 'all' | 'failed' | 'scheduled' | 'approval';
+
+/** Plan CL 5: a draft waiting for an approver. */
+export const awaitingApproval = (c: Pick<CampaignSummary, 'status' | 'approval'>): boolean => c.status === 'draft' && c.approval?.state === 'requested';
 
 export function filterCampaigns(list: readonly CampaignSummary[], status: CampaignFilter, q: string): CampaignSummary[] {
   const needle = foldText(q.trim());
@@ -83,16 +89,17 @@ export function filterCampaigns(list: readonly CampaignSummary[], status: Campai
     if (status === 'all') return true;
     if (status === 'failed') return c.failed > 0;
     if (status === 'scheduled') return isScheduled(c);
-    // A draft waiting for its hour is under Hẹn giờ, not among those still being written.
-    return c.status === status && !isScheduled(c);
+    if (status === 'approval') return awaitingApproval(c);
+    // A draft waiting for its hour (or for an approver) is under Hẹn giờ (Chờ duyệt), not among those still being written.
+    return c.status === status && !isScheduled(c) && !awaitingApproval(c);
   };
   return list.filter((c) => matches(c) && (!needle || foldText(`${c.name} ${c.subject} ${c.createdByName}`).includes(needle)));
 }
 
 export function statusCounts(list: readonly CampaignSummary[]): Record<CampaignFilter, number> {
-  const out: Record<CampaignFilter, number> = { all: list.length, draft: 0, scheduled: 0, sending: 0, paused: 0, done: 0, failed: 0 };
+  const out: Record<CampaignFilter, number> = { all: list.length, draft: 0, approval: 0, scheduled: 0, sending: 0, paused: 0, done: 0, failed: 0 };
   for (const c of list) {
-    out[isScheduled(c) ? 'scheduled' : c.status] += 1;
+    out[awaitingApproval(c) ? 'approval' : isScheduled(c) ? 'scheduled' : c.status] += 1;
     if (c.failed > 0) out.failed += 1;
   }
   return out;

@@ -1,9 +1,13 @@
+import type { DashboardFilter, ReportRange } from '@hbac/contract';
 import type {
+  MailGroup,
   GenRef,
   ActivityPeriod, AnnouncementInput, AppData, BillDraftData, AppNotification, Me, NotificationPage, PendingCounts, TaskHistoryPage, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TeamInput, UploadBytes, MediaItem, TaskMove, GenerationInput, HandoverPlan, LogFilter, MyApprovalsQuery, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
   UpdateBillInput, UploadAttachmentInput, UploadImageInput, BillDetail, BillMailKind, BillMailRound,
 } from '@hbac/contract';
-import { friendlyError } from '@hbac/contract';
+import { linkRetry } from '../lib/public-link';
+import { sessionLostCode } from '../lib/session-lost';
+import { errorCodeOf, friendlyError } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { getApi } from '../api';
@@ -123,20 +127,63 @@ export function useMyDebts() {
   });
 }
 
+/**
+ * Resolve a UUID link (or an old numeric one) to the internal key used by existing task and bill actions.
+ * `enabled` false: the screen already found it in what it holds (Plan CK), so nothing is asked.
+ * `gone`: the server says the link names nothing this member may open, which the screen tells them.
+ * `failed`: anything else went wrong (a network blip, a 5xx), after one more try; the screen says so and offers
+ * to try again (`refetch`). A lost session is neither: `session-lost` signs the member out.
+ */
+export function usePublicLink(table: 'projects' | 'tasks' | 'bills', ref: string | null, enabled = true) {
+  const { token, member } = useAuth();
+  const query = useQuery({
+    queryKey: ['public-link', member?.memberId, table, ref],
+    queryFn: () => api().resolvePublicLink(table, ref!),
+    enabled: Boolean(token && ref && enabled),
+    staleTime: Infinity,
+    // "No such link" is an answer, asked again it says the same; anything else gets the app's one more try.
+    retry: (failures, e) => linkRetry(failures, e),
+  });
+  const asked = Boolean(ref && enabled) && query.isError;
+  const gone = asked && errorCodeOf(query.error) === 'LINK_NOT_FOUND';
+  const failed = asked && !gone && !sessionLostCode(query.error);
+  return { ...query, gone, failed };
+}
+
 export function useMyCreatedBills() {
   const { token } = useAuth();
   return useQuery({ queryKey: qk.myCreatedBills, queryFn: () => api().getMyCreatedBills(), enabled: Boolean(token) });
 }
 
-export function useDashboard() {
+export function useDashboard(filter?: DashboardFilter) {
   const { can } = useAuth();
-  return useQuery({ queryKey: qk.dashboard, queryFn: () => api().getDashboardData(), enabled: can('reports.view') });
+  return useQuery({ queryKey: filter ? [...qk.dashboard, filter] : qk.dashboard, queryFn: () => api().getDashboardData(filter), enabled: can('reports.view') });
 }
 
 /** When each automatic job last ran (Plan X1); Cài đặt → Hệ thống. */
 export function useScheduleRuns() {
   const { can } = useAuth();
   return useQuery({ queryKey: qk.scheduleRuns, queryFn: () => api().getScheduleRuns(), enabled: can('settings.manage') });
+}
+
+/** Việc của bạn (Plan CN 1): read again with the money and the tasks, and when the tab is looked at. */
+export function useMyActions() {
+  const { token } = useAuth();
+  return useQuery({ queryKey: ['me', 'actions'], queryFn: () => api().getMyActions(), enabled: Boolean(token), refetchOnWindowFocus: true });
+}
+
+/** The groups of notifications the member does not want by mail (Plan CL 3). */
+export function useMyMailPrefs() {
+  const { token } = useAuth();
+  return useQuery({ queryKey: ['me', 'mail-prefs'], queryFn: () => api().getMyMailPrefs(), enabled: Boolean(token) });
+}
+
+export function useSetMyMailPrefs() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (off: MailGroup[]) => api().setMyMailPrefs(off),
+    onSuccess: (r) => qc.setQueryData(['me', 'mail-prefs'], r),
+  });
 }
 
 /** Saves settings keys (club name, the automatic jobs…) and refreshes what depends on them. */
@@ -517,7 +564,21 @@ export function useInvalidateAppData() {
 // --- Email configuration -------------------------------------------------
 
 /** One sending account's settings (Plan CG 3): 1 the main one, 2 the backup. */
-export function useMailSettings(account: 1 | 2 = 1) {
+/** Every sending account in the club's order, and the next free number (Plan CL 1). */
+export function useMailAccounts() {
+  const { can } = useAuth();
+  return useQuery({ queryKey: [...qk.mailSettings, 'accounts'], queryFn: () => api().listMailAccounts(), enabled: can('settings.manage') });
+}
+
+export function useSetMailAccountOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (order: number[]) => api().setMailAccountOrder(order),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: qk.mailSettings }), qc.invalidateQueries({ queryKey: [...qk.campaigns, 'budget'] })]),
+  });
+}
+
+export function useMailSettings(account = 1) {
   const { can } = useAuth();
   return useQuery({ queryKey: [...qk.mailSettings, account], queryFn: () => api().getMailSettings(account), enabled: can('settings.manage') });
 }
@@ -525,7 +586,7 @@ export function useMailSettings(account: 1 | 2 = 1) {
 export function useRemoveMailAccount() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => api().removeMailAccount(2),
+    mutationFn: (account: number) => api().removeMailAccount(account),
     onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: qk.mailSettings }), qc.invalidateQueries({ queryKey: [...qk.campaigns, 'budget'] })]),
   });
 }
@@ -539,7 +600,7 @@ export function useUpdateMailSettings() {
 }
 
 /** Deliberately not a query: a test must only fire when someone asks for it. */
-export function useSendTestEmail(account: 1 | 2 = 1) {
+export function useSendTestEmail(account = 1) {
   return useMutation({ mutationFn: () => api().sendTestEmail(account) });
 }
 
@@ -688,27 +749,27 @@ export function useUndoReimbursed() {
 }
 
 /** A member's activity (yourself, or anyone for managers). Cheap to compute, fine to refetch on focus. */
-export function useMemberActivity(memberId: string | undefined, period: ActivityPeriod, enabled = true) {
+export function useMemberActivity(memberId: string | undefined, period: ActivityPeriod, enabled = true, range?: ReportRange) {
   return useQuery({
-    queryKey: qk.memberActivity(memberId ?? '', period),
-    queryFn: () => api().getMemberActivity(memberId!, period),
+    queryKey: range ? [...qk.memberActivity(memberId ?? '', period), range] : qk.memberActivity(memberId ?? '', period),
+    queryFn: () => api().getMemberActivity(memberId!, range ? { period, range } : period),
     enabled: Boolean(memberId) && enabled,
     staleTime: 60_000,
   });
 }
 
-export function useClubActivity(period: ActivityPeriod, enabled = true) {
-  return useQuery({ queryKey: qk.clubActivity(period), queryFn: () => api().getClubActivity(period), enabled, staleTime: 60_000 });
+export function useClubActivity(period: ActivityPeriod, enabled = true, range?: ReportRange) {
+  return useQuery({ queryKey: range ? [...qk.clubActivity(period), range] : qk.clubActivity(period), queryFn: () => api().getClubActivity(range ? { period, range } : period), enabled, staleTime: 60_000 });
 }
 
 /** The figures above the club table that its rows cannot give (Plan BF). */
-export function useActivityOverview(period: ActivityPeriod, team: string, enabled = true) {
-  return useQuery({ queryKey: qk.activityOverview(period, team), queryFn: () => api().getActivityOverview(period, team), enabled, staleTime: 60_000 });
+export function useActivityOverview(period: ActivityPeriod, team: string, enabled = true, range?: ReportRange) {
+  return useQuery({ queryKey: range ? [...qk.activityOverview(period, team), range] : qk.activityOverview(period, team), queryFn: () => api().getActivityOverview(period, range ? { team, range } : team), enabled, staleTime: 60_000 });
 }
 
 /** The caller's own Ban (reports.team, Plan AL). */
-export function useTeamActivity(period: ActivityPeriod, enabled = true) {
-  return useQuery({ queryKey: qk.teamActivity(period), queryFn: () => api().getTeamActivity(period), enabled, staleTime: 60_000 });
+export function useTeamActivity(period: ActivityPeriod, enabled = true, range?: ReportRange) {
+  return useQuery({ queryKey: range ? [...qk.teamActivity(period), range] : qk.teamActivity(period), queryFn: () => api().getTeamActivity(range ? { period, range } : period), enabled, staleTime: 60_000 });
 }
 
 export function useCancelBill() {
@@ -883,9 +944,9 @@ function useInvalidatePosts() {
 }
 
 /** One article with its body, for the editor (Plan X5). */
-export function usePostForEdit(postId: number | null) {
+export function usePostForEdit(postId: string | null) {
   const { can } = useAuth();
-  return useQuery({ queryKey: qk.postEdit(postId ?? 0), queryFn: () => api().getPostForEdit(postId!), enabled: postId !== null && can('posts.manage') });
+  return useQuery({ queryKey: qk.postEdit(postId ?? ''), queryFn: () => api().getPostForEdit(postId!), enabled: postId !== null && can('posts.manage') });
 }
 
 /** Publish a draft on the hour, or cancel that (at = null), Plan Z. */
@@ -963,7 +1024,7 @@ export function useEvents() {
  * Puts a change pushed on the live channel into the cached report (Plan AE 4.2).
  * `apply` returns null when the change cannot be placed; false tells the page to read the report again.
  */
-export function useEventPush(id: number) {
+export function useEventPush(id: string | number) {
   const qc = useQueryClient();
   return (apply: (detail: EventDetail) => EventDetail | null): boolean => {
     const current = qc.getQueryData<EventDetail>(qk.event(id));
@@ -977,8 +1038,8 @@ export function useEventPush(id: number) {
  * The report. Polled every 5 s while its page is open, or every 30 s while the
  * page hears check-ins on the live channel (Plan AE 4.2); false: not polled.
  */
-export function useEvent(id: number, pollMs: number | false = 5000) {
-  return useQuery({ queryKey: qk.event(id), queryFn: () => api().getEvent(id), refetchInterval: pollMs ? every(pollMs) : false });
+export function useEvent(id: string | number, pollMs: number | false = 5000) {
+  return useQuery({ queryKey: qk.event(id), queryFn: () => api().getEvent(id), enabled: Boolean(id), refetchInterval: pollMs ? every(pollMs) : false });
 }
 
 export function useSaveEvent() {
@@ -986,7 +1047,7 @@ export function useSaveEvent() {
   return useMutation({
     mutationFn: ({ id, data }: { id: number | null; data: EventInput }) =>
       id === null ? api().createEvent(data) : api().updateEvent(id, data),
-    onSuccess: (e) => Promise.all([qc.invalidateQueries({ queryKey: qk.events }), qc.invalidateQueries({ queryKey: qk.event(e.id) })]),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.events }),
   });
 }
 
@@ -999,14 +1060,14 @@ export function useSetAttendance(eventId: number) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ memberId, present }: { memberId: string; present: boolean }) => api().setAttendance(eventId, memberId, present),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.event(eventId) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.events }),
   });
 }
 
 export function useCheckIn() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ eventId, code }: { eventId: number; code: string }) => api().checkIn(eventId, code),
+    mutationFn: ({ eventId, code }: { eventId: string | number; code: string }) => api().checkIn(eventId, code),
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.myAttendance }),
   });
 }

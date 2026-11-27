@@ -1,8 +1,7 @@
 import { LEGACY_ANCHORS } from '@hbac/contract';
-import { Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { About } from './sections/About';
-import { Activities } from './sections/Activities';
 import { Hero } from './sections/Hero';
 import { LatestNews } from './sections/LatestNews';
 import { SITE_TITLE, useDocumentTitle } from '../hooks/use-document-title';
@@ -10,6 +9,7 @@ import { lazyOptional } from '../lib/lazy-optional';
 
 // HBAAC on the home page (Plan AO) comes with its own code and font, fetched
 // right after the page, so the first download does not grow.
+const Activities = lazy(() => import('./sections/Activities').then((m) => ({ default: m.Activities })));
 const HbaacSection = lazyOptional(() => import('./sections/HbaacSection'));
 
 /**
@@ -50,7 +50,9 @@ export function LandingPage() {
     <>
       <Hero />
       <About />
-      <Activities />
+      <Suspense fallback={<div aria-hidden className="min-h-[640px]" />}>
+        <Activities />
+      </Suspense>
       <Suspense fallback={<div aria-hidden className="min-h-[640px] bg-navy-900" />}>
         <HbaacSection />
       </Suspense>

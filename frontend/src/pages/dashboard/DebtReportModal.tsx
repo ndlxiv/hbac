@@ -2,6 +2,7 @@ import type { UnpaidDebtSummaryRow } from '@hbac/contract';
 import { FileText, Save, X } from 'lucide-react';
 import { downloadDebtCsv } from './debt-csv';
 import { formatCurrency } from '../../lib/format';
+import { Modal } from '../../components/ui/Modal';
 
 interface Props {
   rows: UnpaidDebtSummaryRow[];
@@ -13,12 +14,10 @@ export function DebtReportModal({ rows, onClose, onDownloaded }: Props) {
   const total = rows.reduce((s, r) => s + (Number(r.totalDebt) || 0), 0);
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/50 backdrop-blur-sm" onClick={onClose} />
-      <div className="modal-in relative flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
-        <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
+    <Modal open onClose={onClose} size="form" labelledBy="debt-report-title">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
           <div>
-            <h2 className="flex items-center gap-2 text-base font-bold text-slate-800 dark:text-slate-100">
+            <h2 id="debt-report-title" className="flex items-center gap-2 text-base font-bold text-slate-800 dark:text-slate-100">
               <FileText size={18} className="text-brand-700 dark:text-brand-400" /> Báo cáo Thu/Chi
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -60,7 +59,7 @@ export function DebtReportModal({ rows, onClose, onDownloaded }: Props) {
           )}
         </div>
 
-        <div className="border-t border-slate-100 px-5 py-4 dark:border-navy-700">
+        <div className="shrink-0 border-t border-slate-100 px-5 py-4 pb-safe dark:border-navy-700">
           <button
             onClick={() => {
               downloadDebtCsv(rows);
@@ -72,7 +71,6 @@ export function DebtReportModal({ rows, onClose, onDownloaded }: Props) {
             <Save size={16} /> Tải về CSV
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

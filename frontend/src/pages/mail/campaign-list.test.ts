@@ -4,7 +4,7 @@ import { excerpt, filterCampaigns, statusCounts } from './campaign-list';
 import { campaignBadge, campaignLine, defaultSchedule, leftToSend, mailExcerpt, retriedMessage, scheduleLabel, sendEstimate } from './campaign-list';
 
 const c = (id: number, status: CampaignSummary['status'], name: string, subject = ''): CampaignSummary =>
-  ({ id, name, subject, status, total: 10, sent: 0, failed: 0, pending: 0, createdAt: '2026-10-01T10:00:00+07:00', createdByName: 'An', updatedAt: '2026-10-01T10:00:00+07:00', lastSentAt: null, templateName: null });
+  ({ id, publicId: String(id), name, subject, status, total: 10, sent: 0, failed: 0, pending: 0, createdAt: '2026-10-01T10:00:00+07:00', createdByName: 'An', updatedAt: '2026-10-01T10:00:00+07:00', lastSentAt: null, templateName: null });
 const list = [c(1, 'draft', 'Mời workshop'), c(2, 'sending', 'Xác nhận HBAAC', 'Đăng ký thành công'), c(3, 'done', 'Tuyển thành viên')];
 
 describe('campaign list (Plan AW)', () => {
@@ -15,7 +15,7 @@ describe('campaign list (Plan AW)', () => {
     expect(filterCampaigns(list, 'draft', 'hbaac')).toEqual([]);
   });
   it('counts each status', () => {
-    expect(statusCounts(list)).toEqual({ all: 3, draft: 1, scheduled: 0, sending: 1, paused: 0, done: 1, failed: 0 });
+    expect(statusCounts(list)).toEqual({ all: 3, draft: 1, approval: 0, scheduled: 0, sending: 1, paused: 0, done: 1, failed: 0 });
   });
   it('finds those with failures whatever their status', () => {
     const mixed = [{ ...c(1, 'done', 'A'), failed: 2 }, { ...c(2, 'paused', 'B'), failed: 1 }, c(3, 'done', 'C')];
@@ -106,3 +106,12 @@ describe('how long a list takes (Plan CA)', () => {
     expect(sendEstimate(300)).toBe('Xong trong khoảng 5 phút nếu để màn hình này mở, khoảng 15 phút nếu đóng.');
   });
 });
+
+describe('a campaign waiting for approval (Plan CL 5)', () => {
+  const waitingOne = { status: 'draft' as const, sent: 0, failed: 0, scheduledAt: null, approval: { state: 'requested' as const, requestedByName: 'Bình', decidedByName: null, decidedAt: null, note: '' } };
+  it('reads Chờ duyệt, or Bị từ chối, before Nháp', () => {
+    expect(campaignBadge(waitingOne)).toEqual({ label: 'Chờ duyệt', tone: 'approval' });
+    expect(campaignBadge({ ...waitingOne, approval: { ...waitingOne.approval, state: 'rejected' } })).toEqual({ label: 'Bị từ chối', tone: 'failed' });
+  });
+});
+

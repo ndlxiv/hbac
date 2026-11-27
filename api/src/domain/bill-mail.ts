@@ -1,34 +1,31 @@
 import { dueOf, vnDaysSince, vnIso, type BillMailKind, type BillMailRound } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { OWED_FROM } from '../db/owed';
-import { logEvent } from '../db/log';
 import type { Env } from '../env';
-import { vietQrUrl } from '../lib/qr';
 import { forbidden, notFound } from '../lib/errors';
-import { openMailSession } from '../mail/send';
-import { templates } from '../mail/templates';
 import { MAIL_PAUSE_KEY } from './campaigns';
-import { billMailFailed, debtReminded } from './events';
+import { debtReminded } from './events';
+import { drainOutbox, enqueueStatements, MAX_ATTEMPTS } from './outbox';
+import type { OutboxKind } from './outbox-kinds';
 
 /**
- * Every mail about a bill, one row per member and kind (Plan BM, 24/10/2026).
+ * Every mail about a bill, one row per member and kind (Plan BM, 24/10/2026), kept in the system's one outbox since
+ * Plan CL 3 (part 2, 27/11/2026): kinds `bill_notice` and `bill_remind`, `ref_id` the bill.
  *
- * Bill #18 lost its notice because sending it was left to the creator's tab, which closed first.
- * Now the rows are written with the bill (or with the approval, the resend, the reminder), so what
- * is owed is known whatever happens to a browser: the screen that asked sends them in rounds and
- * shows the progress, the 5-minute job sends whatever is left a minute later and retries what
- * failed, and the bill shows who got it.
+ * Bill #18 lost its notice because sending it was left to the creator's tab, which closed first. The rows are written
+ * with the bill (or with the approval, the resend, the reminder), so what is owed is known whatever happens to a
+ * browser: the screen that asked sends them in rounds and shows the progress, the minute job sends whatever is left a
+ * minute later and retries what failed, and the bill shows who got it. What each mail says, and when it is skipped,
+ * is in outbox-kinds.ts; claiming, retrying and the quota hold in outbox.ts.
  */
 
-/** A run holding a row this long has died (a Worker cut off mid-send): the row is taken again. */
-const STALE_CLAIM = '-3 minutes';
-/** A failed mail is tried again after this long, up to MAX_ATTEMPTS in all. */
-const RETRY_AFTER = '-5 minutes';
-export const MAX_ATTEMPTS = 3;
+export { MAX_ATTEMPTS };
 /** One round from a screen: short enough to answer in a few seconds, so the progress moves. */
 export const SCREEN_ROUND = 8;
 
 const NOW = "datetime('now', '+7 hours')";
+const BILL_KINDS: OutboxKind[] = ['bill_notice', 'bill_remind'];
+const KIND_OF: Record<OutboxKind, BillMailKind | null> = { bill_notice: 'notice', bill_remind: 'remind', notification: null };
 
 /**
  * The statement that queues a bill's notice for everyone who owes on it (the payer owes nothing).
@@ -37,9 +34,9 @@ const NOW = "datetime('now', '+7 hours')";
 export function queueNoticeStatement(db: D1Database, billId: number): D1PreparedStatement {
   return db
     .prepare(
-      `INSERT INTO bill_mails (bill_id, member_id, kind)
-       SELECT ?, s.member_id, 'notice' FROM splits s WHERE s.bill_id = ? AND s.paid_status = 'UNPAID'
-       ON CONFLICT (bill_id, member_id, kind) DO UPDATE SET
+      `INSERT INTO mail_outbox (kind, ref_id, member_id)
+       SELECT 'bill_notice', ?, s.member_id FROM splits s WHERE s.bill_id = ? AND s.paid_status = 'UNPAID'
+       ON CONFLICT (kind, ref_id, member_id) DO UPDATE SET
          status = 'pending', attempts = 0, error = NULL, claimed_at = NULL, sent_at = NULL, queued_at = ${NOW}`,
     )
     .bind(billId, billId);
@@ -48,7 +45,7 @@ export function queueNoticeStatement(db: D1Database, billId: number): D1Prepared
 /** Queues the notice again for everyone still owing (approval, Gửi lại thông báo); returns how many. */
 export async function queueNotice(env: Env, billId: number): Promise<number> {
   await queueNoticeStatement(env.DB, billId).run();
-  const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM bill_mails WHERE bill_id = ? AND kind = 'notice' AND status = 'pending'")
+  const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM mail_outbox WHERE kind = 'bill_notice' AND ref_id = ? AND status = 'pending'")
     .bind(billId)
     .first<{ n: number }>();
   return Number(row?.n ?? 0);
@@ -82,11 +79,7 @@ export async function queueReminder(env: Env, billId: number, opts: { respectMax
   if (due.length === 0) return 0;
 
   await env.DB.batch([
-    env.DB.prepare(
-      `INSERT INTO bill_mails (bill_id, member_id, kind) VALUES ${due.map(() => "(?, ?, 'remind')").join(', ')}
-       ON CONFLICT (bill_id, member_id, kind) DO UPDATE SET
-         status = 'pending', attempts = 0, error = NULL, claimed_at = NULL, sent_at = NULL, queued_at = ${NOW}`,
-    ).bind(...due.flatMap((r) => [billId, r.member_id])),
+    ...enqueueStatements(env.DB, due.map((r) => ({ kind: 'bill_remind' as const, refId: billId, memberId: r.member_id }))),
     env.DB.prepare(`UPDATE bills SET reminder_sent_at = ${NOW} WHERE id = ?`).bind(billId),
   ]);
   // "Quá hạn N ngày" counts from the due date, as Cá nhân says it (Plan CE A4).
@@ -97,47 +90,14 @@ export async function queueReminder(env: Env, billId: number, opts: { respectMax
 /** Puts a bill's failed mails back in the queue (Gửi lại cho người lỗi); returns how many. */
 export async function requeueFailed(env: Env, billId: number): Promise<number> {
   const res = await env.DB.prepare(
-    "UPDATE bill_mails SET status = 'pending', attempts = 0, error = NULL, claimed_at = NULL WHERE bill_id = ? AND status = 'failed'",
+    "UPDATE mail_outbox SET status = 'pending', attempts = 0, error = NULL, claimed_at = NULL WHERE kind IN ('bill_notice', 'bill_remind') AND ref_id = ? AND status = 'failed'",
   )
     .bind(billId)
     .run();
   return res.meta.changes ?? 0;
 }
 
-interface ClaimedRow {
-  id: number;
-  bill_id: number;
-  member_id: number;
-  kind: BillMailKind;
-  attempts: number;
-}
-
-interface MailFacts {
-  id: number;
-  email: string | null;
-  full_name: string;
-  active: number;
-  amount: number | null;
-  transfer_content: string | null;
-  paid_status: string | null;
-  bill_status: string;
-  description: string;
-  bill_date: string;
-  payer_name: string;
-  payer_bank_code: string;
-  payer_bank_number: string;
-  payer_bank_owner: string;
-}
-
-/** Why a row has nothing to say any more, or null when it is still owed. */
-export function skipReason(f: Pick<MailFacts, 'bill_status' | 'paid_status' | 'active' | 'email'>): string | null {
-  if (f.bill_status !== 'OPEN') return 'Khoản không còn mở.';
-  if (f.paid_status === null) return 'Không còn trên khoản.';
-  if (f.paid_status !== 'UNPAID') return 'Đã trả hoặc đã báo chuyển khoản.';
-  if (!f.active) return 'Tài khoản đang bị khoá.';
-  if (!f.email) return 'Chưa có email.';
-  return null;
-}
+export { billMailSkip as skipReason } from './outbox-kinds';
 
 export interface DrainResult {
   sent: number;
@@ -150,126 +110,13 @@ export interface DrainResult {
 }
 
 /**
- * Sends up to `limit` queued bill mails: one bill's (a screen's round) or anyone's (the 5-minute
- * job, which leaves rows younger than `minAgeSeconds` to the screen that queued them). Each row is
- * claimed by one UPDATE … RETURNING, so a screen and the job running together never mail anyone
- * twice. Every row is written as soon as its mail has gone or failed.
+ * Sends up to `limit` queued bill mails: one bill's (a screen's round) or anyone's (the minute job, which leaves rows
+ * younger than `minAgeSeconds` to the screen that queued them). Claimed once, so a screen and the job never mail
+ * anyone twice.
  */
 export async function drainBillMails(env: Env, opts: { billId?: number; limit: number; minAgeSeconds?: number }): Promise<DrainResult> {
-  const out: DrainResult = { sent: 0, failed: 0, skipped: 0, paused: false, bills: [] };
-  if (Number((await env.CACHE.get(MAIL_PAUSE_KEY)) ?? 0) > Date.now()) return { ...out, paused: true };
-
-  const filters: string[] = [];
-  const binds: unknown[] = [];
-  if (opts.billId) {
-    filters.push('AND bill_id = ?');
-    binds.push(opts.billId);
-  }
-  if (opts.minAgeSeconds) filters.push(`AND queued_at <= datetime('now', '+7 hours', '-${Math.floor(opts.minAgeSeconds)} seconds')`);
-  const { results: rows } = await env.DB.prepare(
-    `UPDATE bill_mails SET claimed_at = ${NOW}, attempts = attempts + 1
-     WHERE id IN (
-       SELECT id FROM bill_mails
-       WHERE ((status = 'pending' AND (claimed_at IS NULL OR claimed_at <= datetime('now', '+7 hours', '${STALE_CLAIM}')))
-           OR (status = 'failed' AND attempts < ${MAX_ATTEMPTS} AND claimed_at <= datetime('now', '+7 hours', '${RETRY_AFTER}')))
-         ${filters.join(' ')}
-       ORDER BY id LIMIT ?)
-     RETURNING id, bill_id, member_id, kind, attempts`,
-  )
-    .bind(...binds, Math.max(1, Math.floor(opts.limit)))
-    .all<ClaimedRow>();
-  if (rows.length === 0) return out;
-  rows.sort((a, b) => a.id - b.id);
-  out.bills = [...new Set(rows.map((r) => r.bill_id))];
-
-  const { results: factRows } = await env.DB.prepare(
-    `SELECT q.id, m.email, m.full_name, m.active, s.amount, s.transfer_content, s.paid_status,
-            b.status AS bill_status, b.description, ${OWED_FROM} AS bill_date,
-            p.full_name AS payer_name, p.bank_code AS payer_bank_code, p.bank_number AS payer_bank_number, p.bank_owner AS payer_bank_owner
-     FROM bill_mails q
-     JOIN bills b ON b.id = q.bill_id
-     JOIN members m ON m.id = q.member_id
-     JOIN members p ON p.id = b.paid_by_member_id
-     LEFT JOIN splits s ON s.bill_id = q.bill_id AND s.member_id = q.member_id
-     WHERE q.id IN (${rows.map(() => '?').join(',')})`,
-  )
-    .bind(...rows.map((r) => r.id))
-    .all<MailFacts>();
-  const factsOf = new Map(factRows.map((f) => [f.id, f]));
-
-  const [club, appUrl, threshold] = await Promise.all([
-    getConfigValue(env.DB, 'CLUB_NAME', 'HBAC'),
-    getConfigValue(env.DB, 'PUBLIC_APP_URL', ''),
-    getConfigValue(env.DB, 'REMINDER_DAYS_THRESHOLD', '2').then(Number),
-  ]);
-  const finalFailures = new Map<number, number>();
-  const session = await openMailSession(env);
-  try {
-    for (let i = 0; i < rows.length; i++) {
-      const row = rows[i]!;
-      const f = factsOf.get(row.id);
-      const skip = f ? skipReason(f) : 'Khoản không còn.';
-      if (skip || !f) {
-        await env.DB.prepare("UPDATE bill_mails SET status = 'skipped', error = ?, claimed_at = NULL WHERE id = ?").bind(skip, row.id).run();
-        out.skipped += 1;
-        continue;
-      }
-      const vars = {
-        memberName: f.full_name,
-        billId: row.bill_id,
-        description: f.description,
-        amount: Number(f.amount),
-        payerName: f.payer_name,
-        transferContent: f.transfer_content ?? '',
-        qrUrl: vietQrUrl({ bankCode: f.payer_bank_code, bankNumber: f.payer_bank_number, bankOwner: f.payer_bank_owner }, Number(f.amount), f.transfer_content ?? ''),
-        appUrl,
-      };
-      const { subject, html } =
-        row.kind === 'remind' ? templates.reminder({ ...vars, daysOverdue: dueOf(f.bill_date, threshold).daysPastDue }, club) : templates.billNotice(vars, club);
-      const outcome = await session.send({ to: f.email!, subject, html });
-
-      if (outcome.ok) {
-        await env.DB.batch([
-          env.DB.prepare(`UPDATE bill_mails SET status = 'sent', error = NULL, claimed_at = NULL, sent_at = ${NOW} WHERE id = ?`).bind(row.id),
-          ...(row.kind === 'remind'
-            ? [env.DB.prepare('UPDATE splits SET reminder_count = reminder_count + 1 WHERE bill_id = ? AND member_id = ?').bind(row.bill_id, row.member_id)]
-            : []),
-        ]);
-        out.sent += 1;
-        continue;
-      }
-      if (outcome.quotaExceeded) {
-        // The account's limit, not this address: this row and the rest of the run go back untouched.
-        const back = rows.slice(i).map((r) => r.id);
-        await env.DB.prepare(
-          `UPDATE bill_mails SET claimed_at = NULL, attempts = MAX(0, attempts - 1) WHERE id IN (${back.map(() => '?').join(',')})`,
-        )
-          .bind(...back)
-          .run();
-        await env.CACHE.put(MAIL_PAUSE_KEY, String(Date.now() + 3600_000), { expirationTtl: 7200 });
-        out.paused = true;
-        break;
-      }
-      // Failed: tried again by the 5-minute job, claimed_at being when it failed.
-      await env.DB.prepare(`UPDATE bill_mails SET status = 'failed', error = ?, claimed_at = ${NOW} WHERE id = ?`)
-        .bind(String(outcome.error ?? 'Lỗi không rõ').slice(0, 300), row.id)
-        .run();
-      out.failed += 1;
-      if (row.attempts >= MAX_ATTEMPTS) finalFailures.set(row.bill_id, (finalFailures.get(row.bill_id) ?? 0) + 1);
-    }
-  } finally {
-    await session.close();
-  }
-
-  await logEvent(
-    env.DB,
-    out.failed || out.paused ? 'WARN' : 'INFO',
-    'BILL_MAIL',
-    `${out.bills.map((b) => `#${b}`).join(' ')} sent=${out.sent} failed=${out.failed}${out.skipped ? ` skipped=${out.skipped}` : ''}${out.paused ? ' (quota)' : ''}`,
-  );
-  // A mail that failed for the last time: the bill's creator is told in the app (it also shows on the bill).
-  for (const [billId, n] of finalFailures) await billMailFailed(env, billId, n);
-  return out;
+  const r = await drainOutbox(env, { kinds: BILL_KINDS, ...(opts.billId !== undefined ? { refId: opts.billId } : {}), limit: opts.limit, ...(opts.minAgeSeconds ? { minAgeSeconds: opts.minAgeSeconds } : {}) });
+  return { sent: r.sent, failed: r.failed, skipped: r.skipped, paused: r.paused, bills: [...new Set(r.touched.filter((t) => KIND_OF[t.kind]).map((t) => t.refId))] };
 }
 
 interface StatusRow {
@@ -317,8 +164,8 @@ export function summariseRounds(rows: StatusRow[], pausedUntil = 0, nowMs = Date
 export async function billMailStatus(env: Env, billId: number): Promise<BillMailRound[]> {
   const [{ results }, pause] = await Promise.all([
     env.DB.prepare(
-      `SELECT q.kind, q.status, q.attempts, q.error, q.sent_at, q.claimed_at, q.member_id, m.full_name
-       FROM bill_mails q JOIN members m ON m.id = q.member_id WHERE q.bill_id = ? ORDER BY m.full_name`,
+      `SELECT CASE q.kind WHEN 'bill_notice' THEN 'notice' ELSE 'remind' END AS kind, q.status, q.attempts, q.error, q.sent_at, q.claimed_at, q.member_id, m.full_name
+       FROM mail_outbox q JOIN members m ON m.id = q.member_id WHERE q.kind IN ('bill_notice', 'bill_remind') AND q.ref_id = ? ORDER BY m.full_name`,
     )
       .bind(billId)
       .all<StatusRow>(),
@@ -330,8 +177,8 @@ export async function billMailStatus(env: Env, billId: number): Promise<BillMail
 /** A creator's bills with mail that failed for good: how many each (Bill tôi tạo marks them). */
 export async function failedMailCounts(env: Env, creatorId: number): Promise<Map<number, number>> {
   const { results } = await env.DB.prepare(
-    `SELECT q.bill_id, COUNT(*) AS n FROM bill_mails q JOIN bills b ON b.id = q.bill_id
-     WHERE b.created_by = ? AND q.status = 'failed' AND q.attempts >= ${MAX_ATTEMPTS} GROUP BY q.bill_id`,
+    `SELECT q.ref_id AS bill_id, COUNT(*) AS n FROM mail_outbox q JOIN bills b ON b.id = q.ref_id
+     WHERE q.kind IN ('bill_notice', 'bill_remind') AND b.created_by = ? AND q.status = 'failed' AND q.attempts >= ${MAX_ATTEMPTS} GROUP BY q.ref_id`,
   )
     .bind(creatorId)
     .all<{ bill_id: number; n: number }>();

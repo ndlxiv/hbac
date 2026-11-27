@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { signIn } from '../support/harness';
+import { call, signIn } from '../support/harness';
 
 // Writing a document (Plan CB): the preview beside what is written, nothing lost by leaving, saving always in reach.
 
@@ -37,7 +37,7 @@ test('leaving with changes not saved asks first; saving does not', async ({ page
   await page.getByRole('button', { name: 'Tạo tài liệu' }).click();
   await expect(page.getByTestId('doc-page')).toBeVisible();
 
-  await page.getByRole('link', { name: 'Sửa' }).click();
+  await page.getByRole('link', { name: 'Sửa', exact: true }).click();
   await expect(page.getByTestId('doc-editor-bar')).toContainText('Chưa thay đổi gì');
   await expect(page.getByTestId('doc-editor-bar').getByRole('button', { name: 'Lưu' })).toBeDisabled();
   await page.locator('#doc-body').fill('## Một\n\nNội dung đã sửa.');
@@ -61,7 +61,7 @@ test('deleting is in the ⋯ menu, never beside saving', async ({ page }) => {
   await page.locator('#doc-title').fill('Tài liệu sẽ xoá');
   await page.getByTestId('doc-next').click();
   await page.getByRole('button', { name: 'Tạo tài liệu' }).click();
-  await page.getByRole('link', { name: 'Sửa' }).click();
+  await page.getByRole('link', { name: 'Sửa', exact: true }).click();
   await expect(page.getByTestId('doc-editor-bar').getByRole('button', { name: /Xoá/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Thao tác với tài liệu' }).click();
   await page.getByRole('menuitem', { name: 'Xoá tài liệu' }).click();
@@ -96,7 +96,8 @@ test("the document editor has the article editor's tools: bold, headings, Ctrl+B
   await page.keyboard.press('Control+b');
   await expect(body).toHaveValue('## Bước một\n**chữ đậm**');
   await expect(page.getByTestId('doc-preview').locator('strong')).toHaveText('chữ đậm');
-  await page.keyboard.press('Control+z');
+  // The browser's own undo: Ctrl+Z, or Cmd+Z on a Mac, where Ctrl+Z does nothing (this failed on every Mac run).
+  await page.keyboard.press('ControlOrMeta+z');
   await expect(body).toHaveValue('## Bước một\n');
 });
 
@@ -122,7 +123,7 @@ test('an existing document opens on its words, its information one tab away', as
   await page.locator('#doc-title').fill('Tài liệu hai phần');
   await page.getByTestId('doc-next').click();
   await page.getByRole('button', { name: 'Tạo tài liệu' }).click();
-  await page.getByRole('link', { name: 'Sửa' }).click();
+  await page.getByRole('link', { name: 'Sửa', exact: true }).click();
   await expect(page.locator('#doc-body')).toBeVisible();
   await page.getByRole('tab', { name: 'Thông tin và quyền' }).click();
   await page.locator('#doc-summary').fill('Tóm tắt mới');
@@ -159,4 +160,27 @@ test('a phone writes without the bottom bar in the way', async ({ page }) => {
   await page.goto('/docs/new');
   await expect(page.locator('#doc-body')).toBeVisible();
   await expect(page.getByRole('navigation').filter({ hasText: 'Cá nhân' }).last()).toBeHidden();
+});
+
+test('a phone can open the document tree and read a linked section with code and a callout', async ({ page }) => {
+  const created = await call<{ slug: string }>('POST', '/docs', {
+    data: {
+      title: 'Hướng dẫn CM', category: 'guide', summary: '', links: [], readerRoleIds: [], editorRoleIds: [],
+      body: '## Mục cần đọc\n\n:::note\nLưu lại bản sao.\n:::\n\n```js\nconst count = 42;\n```',
+    },
+  });
+  expect(created.ok).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/docs/${created.data.slug}#muc-can-doc`);
+  await expect(page.locator('#muc-can-doc')).toBeInViewport();
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: 'Sao chép liên kết mục Mục cần đọc' }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(page.url());
+  await expect(page.getByLabel('Ghi chú', { exact: true })).toContainText('Lưu lại bản sao.');
+  await expect(page.locator('pre code .text-violet-300').first()).toHaveText('const');
+  await page.getByRole('button', { name: 'Danh sách tài liệu', exact: true }).click();
+  const tree = page.getByRole('dialog', { name: 'Danh sách tài liệu' });
+  await expect(tree.getByRole('link', { name: 'Hướng dẫn CM' })).toHaveAttribute('aria-current', 'page');
+  await tree.getByRole('button', { name: 'Đóng danh sách' }).click();
+  await expect(tree).toBeHidden();
 });

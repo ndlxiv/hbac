@@ -1,3 +1,4 @@
+import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
 import { POST_CATEGORY_LABELS, friendlyError, type AdminPost, type PostCategory, type PostInput } from '@hbac/contract';
 import { CalendarDays, ExternalLink, Eye, EyeOff, FileText, Images, Megaphone, Newspaper, Pencil, Search, Trash2, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -27,7 +28,7 @@ import { PageBar } from '../../components/ui/PageBar';
 import { usePaged } from '../../hooks/use-paged';
 
 export function PostsAdmin() {
-  const { data: posts, isPending } = useAllPosts();
+  const { data: posts, isPending, isError, refetch } = useAllPosts();
   const wide = useMediaQuery('(min-width: 640px)');
   const setStatus = useSetPostStatus();
   const remove = useDeletePost();
@@ -183,10 +184,11 @@ export function PostsAdmin() {
             <div key={i} className="h-20 animate-pulse rounded-2xl bg-slate-200 dark:bg-navy-800" />
           ))}
         </div>
+      ) : isError && !posts ? (
+        <ErrorState detail="Chưa tải được danh sách bài viết." retry={() => void refetch()} />
       ) : list.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-slate-200 py-12 text-center text-sm text-slate-500 dark:text-slate-400 dark:border-navy-700">
-          Chưa có bài viết nào.
-        </p>
+        <EmptyState title="Chưa có bài viết nào." detail="Soạn bản nháp để lưu nội dung trước khi đăng lên trang tin."
+          action={<button type="button" className={ui.button.primary} onClick={() => navigate(paths.postNew)}>Viết bài đầu tiên</button>} />
       ) : shown.length === 0 ? (
         <div className={`${ui.card} !p-0 overflow-hidden`}>
           {/* The state pills and the search in the list's head (as drawn, Plan BD). */}
@@ -276,7 +278,7 @@ export function PostsAdmin() {
                     {selection.active ? (
                       <span className="mt-1 block min-h-6 max-w-full text-left text-sm font-bold text-slate-800 line-clamp-2 sm:truncate dark:text-slate-100">{p.title}</span>
                     ) : (
-                      <button type="button" onClick={() => navigate(`/posts/${p.id}/edit`)} className="mt-1 block min-h-6 max-w-full text-left text-sm font-bold text-slate-800 line-clamp-2 hover:text-brand-700 sm:truncate dark:text-slate-100 dark:hover:text-brand-300">
+                      <button type="button" onClick={() => navigate(`/posts/${p.publicId}/edit`)} className="mt-1 block min-h-6 max-w-full text-left text-sm font-bold text-slate-800 line-clamp-2 hover:text-brand-700 sm:truncate dark:text-slate-100 dark:hover:text-brand-300">
                         {p.title}
                       </button>
                     )}
@@ -288,13 +290,13 @@ export function PostsAdmin() {
                   {!selection.active && (
                   <div className="flex shrink-0 items-center gap-1.5">
                     {/* A phone keeps the title's room: publishing and editing are in the ⋯ menu there. */}
-                    <button type="button" onClick={() => navigate(`/posts/${p.id}/edit`)} title="Sửa" aria-label="Sửa" className={`${ui.iconButton} hidden sm:grid`}>
+                    <button type="button" onClick={() => navigate(`/posts/${p.publicId}/edit`)} title="Sửa" aria-label="Sửa" className={`${ui.iconButton} hidden sm:grid`}>
                       <Pencil size={16} />
                     </button>
                     <MoreMenu
                       label={`Thao tác với bài "${p.title}"`}
                       items={[
-                        ...(wide ? [] : [{ label: 'Sửa', icon: Pencil, onClick: () => navigate(`/posts/${p.id}/edit`) }]),
+                        ...(wide ? [] : [{ label: 'Sửa', icon: Pencil, onClick: () => navigate(`/posts/${p.publicId}/edit`) }]),
                         { label: published ? 'Gỡ xuống nháp' : 'Đăng bài', icon: published ? EyeOff : Eye, disabled: busy, onClick: () => void togglePublish(p) },
                         ...(published ? [{ label: 'Xem bài', icon: ExternalLink, onClick: () => window.open(`/news/${p.slug}`, '_blank', 'noopener') }] : []),
                         ...POST_CATEGORIES.filter((c) => c !== p.category).map((c) => ({
