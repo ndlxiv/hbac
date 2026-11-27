@@ -38,3 +38,16 @@ describe('Gửi từ (Plan CN 7)', () => {
     expect(senderProblem([acc(1), acc(2, { left: 0 })], 2)).toBe('Tài khoản dự phòng hết lượt. Chọn Tự động để gửi từ tài khoản khác.');
   });
 });
+
+describe('more than two accounts (Plan CL 1)', () => {
+  it('each account is offered by its own number, so picking the third saves the third', () => {
+    const three = [acc(1), acc(2), { ...acc(2), account: 3, address: 'ba@gmail.com' }];
+    expect(senderOptions(three, 3).map((o) => [o.value, o.label])).toEqual([
+      ['', 'Tự động: tài khoản chính trước, hết lượt thì sang dự phòng (còn 1500 lượt)'],
+      ['1', 'Tài khoản chính: clb@gmail.com (còn 500 lượt)'],
+      ['2', 'Tài khoản dự phòng 1: sukien@gmail.com (còn 500 lượt)'],
+      ['3', 'Tài khoản dự phòng 2: ba@gmail.com (còn 500 lượt)'],
+    ]);
+  });
+});
+

@@ -1,4 +1,4 @@
-import { MAIL_SENDER_LIMITS, mailAccountName, type MailAccountBudget, type MailSender } from '@hbac/contract';
+import { isMailAccountNo, MAIL_SENDER_LIMITS, mailAccountName, type MailAccountBudget, type MailSender } from '@hbac/contract';
 import { useId } from 'react';
 import * as ui from '../../components/ui/styles';
 import { senderOptions, senderProblem } from './sender-options';
@@ -31,7 +31,8 @@ export function SenderCard({ value, onChange, accounts, club, disabled = false }
             disabled={disabled}
             aria-invalid={problem ? true : undefined}
             aria-describedby={problem ? `${id}-account-problem` : undefined}
-            onChange={(e) => set({ account: e.target.value === '2' ? 2 : e.target.value === '1' ? 1 : null })}
+            // Any account set up, up to six (Plan CL 1); '' is Tự động.
+            onChange={(e) => set({ account: isMailAccountNo(Number(e.target.value)) && e.target.value !== '' ? Number(e.target.value) : null })}
             className={`${ui.field} ${problem ? 'border-rose-600 dark:border-rose-400' : ''}`}
             data-testid="sender-account"
           >

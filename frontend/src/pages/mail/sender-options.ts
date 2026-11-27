@@ -6,7 +6,7 @@ import { mailAccountName, type MailAccountBudget, type MailAccountNo } from '@hb
  */
 export interface SenderOption {
   /** '' for Tự động. */
-  value: '' | '1' | '2';
+  value: string;
   label: string;
   disabled: boolean;
 }
@@ -34,9 +34,9 @@ export function senderOptions(accounts: readonly MailAccountBudget[], chosen: Ma
     label: accounts.length > 1 ? `Tự động: tài khoản chính trước, hết lượt thì sang dự phòng (còn ${left} lượt)` : `Tài khoản gửi của CLB (còn ${left} lượt)`,
     disabled: false,
   };
-  const set = accounts.map((a): SenderOption => ({ value: String(a.account) as '1' | '2', label: `${nameOf(accounts, a.account)}: ${a.address} (${accountState(a)})`, disabled: false }));
+  const set = accounts.map((a): SenderOption => ({ value: String(a.account), label: `${nameOf(accounts, a.account)}: ${a.address} (${accountState(a)})`, disabled: false }));
   // An account the campaign names that is not set up stays shown, so the choice on screen is the one that is saved.
-  const missing = chosen && !accounts.some((a) => a.account === chosen) ? [{ value: String(chosen) as '1' | '2', label: `${nameOf(accounts, chosen)}: chưa cài`, disabled: true }] : [];
+  const missing = chosen && !accounts.some((a) => a.account === chosen) ? [{ value: String(chosen), label: `${nameOf(accounts, chosen)}: chưa cài`, disabled: true }] : [];
   return [auto, ...set, ...missing];
 }
 
