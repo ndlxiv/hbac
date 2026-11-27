@@ -61,7 +61,17 @@ describe('getActivityOverview', () => {
     const range = { from: '2026-09-10', to: '2026-09-10', group: 'day' };
     expect(await getActivityOverview(e, me(['reports.view']), 'gen', 'all', NOW, range)).toEqual({
       from: range.from, genName: null, meetingsHeld: 1, previousRate: null,
+      attendanceTrend: [{ period: '2026-09-10', attended: 0, invited: 2 }],
     });
+  });
+
+  it('groups the same attendance by Vietnam calendar week or month', async () => {
+    const { e } = env();
+    const span = { from: '2026-05-09', to: '2026-05-10' };
+    const weekly = await getActivityOverview(e, me(['reports.view']), 'gen', 'all', NOW, { ...span, group: 'week' });
+    const monthly = await getActivityOverview(e, me(['reports.view']), 'gen', 'all', NOW, { ...span, group: 'month' });
+    expect(weekly.attendanceTrend).toEqual([{ period: '2026-05-04', attended: 1, invited: 2 }]);
+    expect(monthly.attendanceTrend).toEqual([{ period: '2026-05', attended: 1, invited: 2 }]);
   });
 
   it('rejects impossible days in a custom range', async () => {

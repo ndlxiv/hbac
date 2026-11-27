@@ -1,4 +1,4 @@
-import { vnTime, type ActivityMonth, type ActivityOverview, type ActivityPeriod, type AttendanceStats, type Audience, type ClubActivityRow, type Me, type MemberActivity, type TaskStats, vnMs } from '@hbac/contract';
+import { vnTime, type ActivityMonth, type ActivityOverview, type ActivityPeriod, type AttendanceStats, type Audience, type ClubActivityRow, type Me, type MemberActivity, type ReportGroup, type TaskStats, vnMs } from '@hbac/contract';
 import { resolveRecordId } from '../db/public-ids';
 import { resolveAudience } from '../db/notification-delivery';
 import type { Env } from '../env';
@@ -28,6 +28,17 @@ export interface CheckinFacts {
   member_id: number;
   /** UTC 'YYYY-MM-DD HH:MM:SS', as D1 stores it. */
   checked_in_at: string;
+}
+
+/** The input day is already in Vietnam time. Weeks start on Monday. */
+function activityBucket(day: string, group: ReportGroup = 'month') {
+  if (group === 'day') return day;
+  if (group === 'week') {
+    const utc = new Date(day);
+    utc.setUTCDate(utc.getUTCDate() - (utc.getUTCDay() + 6) % 7);
+    return utc.toISOString().slice(0, 10);
+  }
+  return day.slice(0, 7);
 }
 
 const empty = (): AttendanceStats => ({ invited: 0, present: 0, late: 0, absent: 0, rate: null });
@@ -95,14 +106,14 @@ async function periodStart(env: Env, period: ActivityPeriod, nowMs: number): Pro
   return gen?.started_at?.slice(0, 10) ?? vnDate(nowMs, -365);
 }
 
-function activityRange(raw: unknown) {
+function activityRange(raw: unknown): { from: string; to: string; group: ReportGroup } | null {
   if (raw == null) return null;
   const { from, to, group } = raw as { from?: unknown; to?: unknown; group?: unknown };
   const valid = (value: unknown): value is string => typeof value === 'string'
     && /^\d{4}-\d{2}-\d{2}$/.test(value)
     && new Date(value).toJSON()?.slice(0, 10) === value;
   if (!valid(from) || !valid(to) || from > to) throw badRequest('Khoảng ngày không hợp lệ.');
-  return { from, to, group: group === 'day' || group === 'week' ? group : 'month' as const };
+  return { from, to, group: group === 'day' || group === 'week' ? group : 'month' };
 }
 
 /** Past events since `from`, who was expected at each, and every check-in. */
@@ -200,18 +211,9 @@ export async function getMemberActivity(env: Env, me: Me, memberIdRaw: string, p
 
   const taskRows = (tasks?.results ?? []) as Array<TaskFacts & { created_at: string }>;
   const m = ((money?.results ?? [])[0] ?? {}) as Record<string, number | null>;
-  const bucket = (day: string) => {
-    if (range?.group === 'day') return day;
-    if (range?.group === 'week') {
-      const utc = new Date(day);
-      utc.setUTCDate(utc.getUTCDate() - (utc.getUTCDay() + 6) % 7);
-      return utc.toISOString().slice(0, 10);
-    }
-    return day.slice(0, 7);
-  };
   const eventBuckets = new Map<string, typeof events>();
   for (const event of events) {
-    const key = bucket(event.starts_at.slice(0, 10));
+    const key = activityBucket(event.starts_at.slice(0, 10), range?.group);
     const group = eventBuckets.get(key) ?? [];
     group.push(event);
     eventBuckets.set(key, group);
@@ -221,7 +223,7 @@ export async function getMemberActivity(env: Env, me: Me, memberIdRaw: string, p
     if (task.status !== 'done' || !task.done_at) continue;
     const day = vnDate(vnMs(task.done_at));
     if (range && (day < from || day > to)) continue;
-    const key = bucket(day);
+    const key = activityBucket(day, range?.group);
     completed.set(key, (completed.get(key) ?? 0) + 1);
   }
   const periods = range
@@ -333,6 +335,37 @@ async function previousStart(env: Env, period: ActivityPeriod, from: string): Pr
   return prev?.started_at?.slice(0, 10) ?? null;
 }
 
+/** Count attendance opportunities over the same active members as the table. */
+function attendanceTrend(
+  members: readonly { id: number }[],
+  events: readonly EventFacts[],
+  expected: ReadonlyMap<number, ReadonlySet<number>>,
+  checkins: readonly CheckinFacts[],
+  group: ReportGroup,
+) {
+  const people = new Set(members.map((m) => m.id));
+  const checkedIn = new Map<number, Set<number>>();
+  for (const c of checkins) {
+    if (!people.has(c.member_id)) continue;
+    const list = checkedIn.get(c.event_id) ?? new Set<number>();
+    list.add(c.member_id);
+    checkedIn.set(c.event_id, list);
+  }
+  const points = new Map<string, { period: string; attended: number; invited: number }>();
+  for (const event of events) {
+    const period = activityBucket(event.starts_at.slice(0, 10), group);
+    const point = points.get(period) ?? { period, attended: 0, invited: 0 };
+    const present = checkedIn.get(event.id) ?? new Set<number>();
+    point.attended += present.size;
+    point.invited += present.size;
+    for (const memberId of expected.get(event.id) ?? []) {
+      if (people.has(memberId) && !present.has(memberId)) point.invited += 1;
+    }
+    points.set(period, point);
+  }
+  return [...points.values()].sort((a, b) => a.period.localeCompare(b.period));
+}
+
 /**
  * The figures above the club table (Plan BF): meetings held in the period and attendance in the
  * period before, over the same people as the table: the club, one Ban ('none': no Ban), or, for
@@ -371,5 +404,6 @@ export async function getActivityOverview(env: Env, me: Me, periodRaw: unknown, 
     genName: !range && period === 'gen' ? (gen?.name ?? null) : null,
     meetingsHeld: inPeriod.filter((e) => e.kind === 'meeting').length,
     previousRate: prevFrom !== null && invited > 0 ? came / invited : null,
+    ...(range && { attendanceTrend: attendanceTrend(members.results, inPeriod, expected, checkins, range.group) }),
   };
 }

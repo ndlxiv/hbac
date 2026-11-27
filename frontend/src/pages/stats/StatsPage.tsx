@@ -82,13 +82,13 @@ export function StatsPage() {
         </div>
       ) : null}
 
-      {tab === 'members' && <RangeFilter grouping={!table} defaultLabel="Kỳ có sẵn" />}
+      {tab === 'members' && <RangeFilter grouping defaultLabel="Kỳ có sẵn" />}
       {tab === 'fund' ? (
         <Suspense fallback={<Spinner />}>
           <Dashboard embedded />
         </Suspense>
       ) : club ? (
-        <ClubActivity period={period} team={ban} range={range} />
+        <ClubActivity period={period} team={ban} range={range} onClearTeam={() => setBan('all')} />
       ) : team ? (
         <ClubActivity scope="team" period={period} team="all" range={range} />
       ) : member ? (

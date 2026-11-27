@@ -4,6 +4,7 @@ import { useState } from 'react';
 import * as ui from '../../components/ui/styles';
 import { useMemberActivity } from '../../services/queries';
 import { monthLabel, onTimeRate, pct, rateTone, vnd } from './activity-format';
+import { ErrorState } from '../../components/ui/StatePanel';
 import { Spinner } from '../../components/ui/Spinner';
 
 const PERIODS = Object.keys(ACTIVITY_PERIOD_LABEL) as ActivityPeriod[];
@@ -117,13 +118,13 @@ export function ActivityPanel({ memberId, period: given, onPeriod, range }: {
   const [own, setOwn] = useState<ActivityPeriod>('gen');
   const period = given ?? own;
   const setPeriod = onPeriod ?? setOwn;
-  const { data: a, isPending, isError } = useMemberActivity(memberId, period, true, range);
+  const { data: a, isPending, isError, refetch } = useMemberActivity(memberId, period, true, range);
 
   return (
     <div className="space-y-4" data-testid="activity-panel">
-      {!onPeriod && <PeriodPicker value={period} onChange={setPeriod} />}
+      {!range && !onPeriod && <PeriodPicker value={period} onChange={setPeriod} />}
       {isPending && <Spinner />}
-      {isError && <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">Không tải được số liệu</p>}
+      {isError && <ErrorState detail="Chưa tải được hoạt động của thành viên." retry={() => void refetch()} />}
       {a && (
         <>
           <div className="grid gap-4 md:grid-cols-3">

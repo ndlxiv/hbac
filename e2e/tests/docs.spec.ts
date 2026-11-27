@@ -173,6 +173,9 @@ test('a phone can open the document tree and read a linked section with code and
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/docs/${created.data.slug}#muc-can-doc`);
   await expect(page.locator('#muc-can-doc')).toBeInViewport();
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: 'Sao chép liên kết mục Mục cần đọc' }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(page.url());
   await expect(page.getByLabel('Ghi chú', { exact: true })).toContainText('Lưu lại bản sao.');
   await expect(page.locator('pre code .text-violet-300').first()).toHaveText('const');
   await page.getByRole('button', { name: 'Danh sách tài liệu', exact: true }).click();

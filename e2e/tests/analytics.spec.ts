@@ -88,6 +88,11 @@ for (const width of [390, 1280]) {
       await page.reload();
       await expect(page.getByLabel('Nhóm theo')).toHaveValue('day');
       await expect(collected).toContainText('123.400');
+
+      await page.getByRole('tab', { name: 'Thành viên' }).click();
+      await expect(page.getByRole('heading', { name: 'Tỉ lệ có mặt theo ngày' })).toBeVisible();
+      await page.getByLabel('Nhóm theo').selectOption('week');
+      await expect(page.getByRole('heading', { name: 'Tỉ lệ có mặt theo tuần' })).toBeVisible();
     } finally {
       sql(`UPDATE splits SET paid_date = NULL, paid_status = 'UNPAID' WHERE bill_id = ${id} AND member_id = ${Number(participant.id)}`);
     }
