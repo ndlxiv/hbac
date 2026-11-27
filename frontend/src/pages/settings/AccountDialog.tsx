@@ -22,6 +22,7 @@ import { GenChips } from '../../components/ui/MemberBadges';
 import { ACCOUNT_SECTIONS, MENU, SETTINGS_PARAM, accountView, withAccountDialog, type AccountSection, type AccountSectionKey, type SettingsEntry } from './account-dialog';
 import { AvatarEditor } from './AvatarEditor';
 import { SectionHead } from './settings-actions';
+import { SaveBar, SettingsCard, SettingsRow } from './settings-ui';
 import { visibleGroups, type SettingsKey } from './settings-sections';
 
 const ICONS: Record<AccountSectionKey | SettingsKey, LucideIcon> = {
@@ -283,37 +284,19 @@ function SectionBody({ section }: { section: AccountSection }) {
   const { data: appData } = useAppData();
   if (section.key === 'bank') return <BankSection banks={appData?.banks ?? []} />;
   return (
-    // Rows fill the panel whatever its width (Plan CN 7): capped at 48 rem, an administrator's wider dialog left a
-    // band of white at the right of Hồ sơ, Mật khẩu and Giao diện.
-    <div className="flex-1 overflow-y-auto px-5 pb-8 pt-1 lg:px-10 lg:pt-2">
-      {section.key === 'profile' && <ProfileSection />}
-      {section.key === 'notifications' && <MailPrefsSection />}
-      {section.key === 'password' && <PasswordSection />}
-      {section.key === 'appearance' && <AppearanceSection />}
-    </div>
-  );
-}
-
-/** One setting: its name and a line at the left, its value or field at the right (stacked on a phone). */
-function Row({ label, hint, htmlFor, align = 'center', children }: { label: string; hint?: string; htmlFor?: string; align?: 'center' | 'start'; children: ReactNode }) {
-  return (
-    // Name and line at the left (2 parts), the value or field at the right (3 parts): fields get the room, not white space.
-    <div className={`grid gap-2.5 border-b border-slate-100 py-5 last:border-b-0 lg:grid-cols-[minmax(12rem,2fr)_minmax(0,3fr)] lg:gap-8 lg:py-[1.375rem] dark:border-navy-700 ${align === 'start' ? 'lg:items-start' : 'lg:items-center'}`}>
-      <div>
-        {htmlFor ? (
-          <label htmlFor={htmlFor} className="text-sm font-semibold text-slate-900 dark:text-slate-100">{label}</label>
-        ) : (
-          <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{label}</p>
-        )}
-        {hint && <p className="mt-1 text-[13px] leading-5 text-slate-500 dark:text-slate-400">{hint}</p>}
+    // The club sections' scroller and cards (Plan CN 7, 28/11/2026): every section's names and fields stand on the
+    // same two lines, where the account sections had rows of their own, 88 px further left and with no card.
+    <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 lg:px-8">
+      <div className="space-y-4 pt-4 lg:pt-5">
+        {section.key === 'profile' && <ProfileSection />}
+        {section.key === 'notifications' && <MailPrefsSection />}
+        {section.key === 'password' && <PasswordSection />}
+        {section.key === 'appearance' && <AppearanceSection />}
       </div>
-      <div className="min-w-0">{children}</div>
     </div>
   );
 }
 
-// Values start where the fields of the other sections start, at the left of the second column (Plan CN 7): pushed to
-// the right edge, they sat a long way from their names and did not line up with Ngân hàng's fields.
 const value = 'text-sm text-slate-900 dark:text-slate-100';
 
 function ProfileSection() {
@@ -341,7 +324,8 @@ function ProfileSection() {
 
   return (
     <>
-      <Row label="Ảnh đại diện" hint="Hiện ở khoản, công việc và thông báo. Trang công khai không hiện.">
+      <SettingsCard label="Hồ sơ">
+      <SettingsRow label="Ảnh đại diện" hint="Hiện ở khoản, công việc và thông báo. Trang công khai không hiện.">
         <div className="flex flex-wrap items-center gap-3" data-testid="account-avatar">
           <Avatar name={member.fullName} url={member.avatarUrl} className="h-14 w-14 text-[22px]" />
           <button type="button" onClick={() => setEditing(true)} className={`${ui.button.secondarySm} border border-slate-200 bg-white dark:border-navy-600 dark:bg-navy-800`}>
@@ -353,15 +337,15 @@ function ProfileSection() {
             </button>
           )}
         </div>
-      </Row>
+      </SettingsRow>
       {editing && <AvatarEditor onClose={() => setEditing(false)} />}
-      <Row label="Họ và tên">
+      <SettingsRow label="Họ và tên">
         <p className={value}>{member.fullName}</p>
-      </Row>
-      <Row label="Email đăng nhập" hint="Mail của CLB và lời nhắc gửi về đây.">
+      </SettingsRow>
+      <SettingsRow label="Email đăng nhập" hint="Mail của CLB và lời nhắc gửi về đây.">
         <p className={`${value} break-all`}>{member.email}</p>
-      </Row>
-      <Row label="Vai trò">
+      </SettingsRow>
+      <SettingsRow label="Vai trò">
         <div className="flex flex-wrap gap-2">
           {(roles.length ? roles : ['Thành viên']).map((r) => (
             <span key={r} className="inline-flex h-7 items-center rounded-full bg-slate-100 px-3 text-[13px] font-semibold text-slate-700 dark:bg-navy-700 dark:text-slate-200">
@@ -369,14 +353,15 @@ function ProfileSection() {
             </span>
           ))}
         </div>
-      </Row>
-      <Row label="Ban">
+      </SettingsRow>
+      <SettingsRow label="Ban">
         <p className={value}>{team ?? 'Chưa vào ban nào'}</p>
-      </Row>
-      <Row label="Gen">
+      </SettingsRow>
+      <SettingsRow label="Gen">
         {genLabels.ofIds(member.genIds ?? []).length ? <GenChips chips={genLabels.ofIds(member.genIds ?? [])} className="h-7" /> : <p className={value}>Chưa có</p>}
-      </Row>
-      <Link to={`/members/${member.publicId}`} className="mt-5 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand-700 hover:text-brand-800 hover:underline dark:text-brand-300">
+      </SettingsRow>
+      </SettingsCard>
+      <Link to={`/members/${member.publicId}`} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand-700 hover:text-brand-800 hover:underline dark:text-brand-300">
         Xem trang hồ sơ của bạn <ChevronRight size={16} aria-hidden />
       </Link>
     </>
@@ -429,17 +414,19 @@ function BankSection({ banks }: { banks: Bank[] }) {
 
   return (
     <>
-      {/* The same width and top as the other sections (Plan CN 7): its fields line up with Hồ sơ's values. */}
-      <div className="flex-1 overflow-y-auto px-5 pb-6 pt-1 lg:px-10 lg:pt-2">
-        <p className="mb-1.5 mt-4 rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-3 text-[13px] leading-5 text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200">
+      {/* The other sections' scroller and card; Lưu at the card's foot as in theirs (Plan CN 7, 28/11/2026). */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 lg:px-8">
+        <div className="space-y-4 pt-4 lg:pt-5">
+        <p className="rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-3 text-[13px] leading-5 text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200">
           Cần đủ ba ô trước khi tạo khoản. Số tài khoản dùng để tạo mã QR khi người khác trả tiền cho bạn; chỉ người duyệt khoản thấy nó.
         </p>
-        <div className="mt-3"><FormError id={fe.formErrorId} message={fe.formError} /></div>
-        <Row label="Chủ tài khoản" hint="Viết như trên thẻ, không dấu." htmlFor="acc-owner">
+        <FormError id={fe.formErrorId} message={fe.formError} />
+        <SettingsCard label="Ngân hàng nhận tiền" footer={<SaveBar dirty={dirty} saving={saving} onSave={() => void save()} onReset={reset} testId="bank-save" />}>
+        <SettingsRow label="Chủ tài khoản" hint="Viết như trên thẻ, không dấu." htmlFor="acc-owner">
           <input {...fe.props('bankOwner')} value={owner} onChange={(e) => { setOwner(e.target.value); fe.touch('bankOwner'); }} placeholder="VD: NGUYEN VAN AN" className={ui.field} />
           <FieldError {...fe.slot('bankOwner')} />
-        </Row>
-        <Row label="Ngân hàng" htmlFor="acc-bank">
+        </SettingsRow>
+        <SettingsRow label="Ngân hàng" htmlFor="acc-bank">
           {banks.length > 0 ? (
             <select {...fe.props('bankCode')} value={code} onChange={(e) => { setCode(e.target.value); fe.touch('bankCode'); }} className={`${ui.field} pr-9`}>
               <option value="">Chọn ngân hàng</option>
@@ -453,13 +440,13 @@ function BankSection({ banks }: { banks: Bank[] }) {
             <input {...fe.props('bankCode')} value={code} onChange={(e) => { setCode(e.target.value); fe.touch('bankCode'); }} placeholder="Mã ngân hàng (VD: 970423)" className={ui.field} />
           )}
           <FieldError {...fe.slot('bankCode')} />
-        </Row>
-        <Row label="Số tài khoản" htmlFor="acc-number">
+        </SettingsRow>
+        <SettingsRow label="Số tài khoản" htmlFor="acc-number">
           <input {...fe.props('bankNumber')} value={number} onChange={(e) => { setNumber(e.target.value); fe.touch('bankNumber'); }} inputMode="numeric" placeholder="Số tài khoản" className={ui.field} />
           <FieldError {...fe.slot('bankNumber')} />
-        </Row>
+        </SettingsRow>
         {sampleQr && (
-          <Row label="Mã QR mẫu" hint="Quét thử bằng app ngân hàng để chắc số tài khoản đúng.">
+          <SettingsRow label="Mã QR mẫu" hint="Quét thử bằng app ngân hàng để chắc số tài khoản đúng.">
             <div className="w-fit rounded-2xl border border-slate-200 bg-white p-2.5 dark:border-navy-600">
               <img
                 src={sampleQr}
@@ -473,19 +460,10 @@ function BankSection({ banks }: { banks: Bank[] }) {
                 }}
               />
             </div>
-          </Row>
+          </SettingsRow>
         )}
-      </div>
-      <div className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-200 bg-white px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:h-[4.5rem] lg:pb-3 lg:pl-10 lg:pr-6 dark:border-navy-700 dark:bg-navy-800">
-        <span className="hidden text-[13px] text-slate-500 lg:block dark:text-slate-400">{dirty ? 'Có thay đổi chưa lưu' : ''}</span>
-        <span className="flex flex-1 gap-2.5 lg:flex-none">
-          <button type="button" onClick={reset} disabled={!dirty || saving} className={`${ui.button.secondary} hidden lg:inline-flex`}>
-            Huỷ
-          </button>
-          <button type="button" onClick={() => void save()} disabled={!dirty || saving} className={`${ui.button.primary} w-full lg:w-auto`} data-testid="bank-save">
-            {saving && <Loader2 size={16} className="animate-spin" aria-hidden />} Lưu thay đổi
-          </button>
-        </span>
+        </SettingsCard>
+        </div>
       </div>
     </>
   );
@@ -529,7 +507,8 @@ function PasswordSection() {
 
   return (
     <>
-      <Row label="Đổi mật khẩu" hint="Ít nhất 8 ký tự. Đổi xong, các máy khác đang đăng nhập phải đăng nhập lại." align="start">
+      <SettingsCard label="Đổi mật khẩu">
+      <SettingsRow label="Đổi mật khẩu" hint="Ít nhất 8 ký tự. Đổi xong, các máy khác đang đăng nhập phải đăng nhập lại." align="start">
         <form
           noValidate
           className="flex flex-col gap-3.5"
@@ -565,14 +544,15 @@ function PasswordSection() {
             </button>
           </div>
         </form>
-      </Row>
-      <Row label="Đăng xuất" hint="Thoát khỏi HBAC Hub trên máy này.">
-        <div>
+      </SettingsRow>
+      </SettingsCard>
+      <SettingsCard label="Đăng xuất">
+        <SettingsRow label="Đăng xuất" hint="Thoát khỏi HBAC Hub trên máy này." end>
           <button type="button" onClick={logout} className={ui.button.dangerSoft}>
             Đăng xuất
           </button>
-        </div>
-      </Row>
+        </SettingsRow>
+      </SettingsCard>
     </>
   );
 }
@@ -607,14 +587,16 @@ function MailPrefsSection() {
   }
   return (
     <>
-      <p className="mt-4 rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-3 text-[13px] leading-5 text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200">
+      <p className="rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-3 text-[13px] leading-5 text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200">
         Mail gửi tới {member?.email || 'email của bạn'}. Tắt một nhóm thì không nhận mail nhóm đó, thông báo trong app vẫn đến như thường.
       </p>
-      {MAIL_GROUPS.map((g) => (
-        <Row key={g} label={MAIL_GROUP_LABEL[g].title} hint={MAIL_GROUP_LABEL[g].about}>
-          <Switch on={!off.includes(g)} label={`Mail ${MAIL_GROUP_LABEL[g].title}`} disabled={prefs.isPending || save.isPending} onChange={(v) => void toggle(g, v)} />
-        </Row>
-      ))}
+      <SettingsCard label="Nhóm mail">
+        {MAIL_GROUPS.map((g) => (
+          <SettingsRow key={g} label={MAIL_GROUP_LABEL[g].title} hint={MAIL_GROUP_LABEL[g].about} end>
+            <Switch on={!off.includes(g)} label={`Mail ${MAIL_GROUP_LABEL[g].title}`} disabled={prefs.isPending || save.isPending} onChange={(v) => void toggle(g, v)} />
+          </SettingsRow>
+        ))}
+      </SettingsCard>
     </>
   );
 }
@@ -661,7 +643,8 @@ function AppearanceSection() {
     },
   ];
   return (
-    <fieldset className="py-5 lg:py-[1.375rem]">
+    <SettingsCard label="Chế độ màu">
+    <fieldset className="px-4 py-4 sm:px-6 sm:py-5">
       <legend className="float-left w-full text-sm font-semibold text-slate-900 dark:text-slate-100">Chế độ màu</legend>
       <p className="clear-both pt-1 text-[13px] leading-5 text-slate-500 dark:text-slate-400">Chỉ đổi trên máy này.</p>
       <div className="mt-4 grid grid-cols-3 gap-3 lg:gap-4">
@@ -685,5 +668,6 @@ function AppearanceSection() {
         })}
       </div>
     </fieldset>
+    </SettingsCard>
   );
 }
