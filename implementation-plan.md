@@ -265,6 +265,7 @@ Yêu cầu: "Các tính năng và màn hình đều cần phải driven user beh
   - **vai trò:** `ROLE_GRANTED`, `ROLE_REVOKED`;
   - **thanh toán:** `PAYMENT_APPROVED`, `PAYMENT_REJECTED`, `PAYMENT_SETTLED`, `PAYMENT_UNSETTLED`, và `PAYMENT_CLAIMED` cho người ứng;
   - **hoàn tiền:** `REIMBURSE_TO_PAY`, `REIMBURSED`.
+  - **khoản chờ duyệt:** `BILL_PENDING_APPROVAL`, gửi cho mọi người có `bills.approve` trừ người tạo (thêm 27/11/2026: trước đó người duyệt chỉ được báo trong app, không mở app thì không biết có khoản đang chờ).
 
   Các loại khác chỉ báo trong app; quản trị bật thêm ở Thông báo → Tự động, thành viên tắt theo nhóm ở Cài đặt → Thông báo.
 - Hòm thư có cần thêm địa chỉ khác (ví dụ `lienhe@hbac.io.vn`) ngoài địa chỉ phản hồi không?
