@@ -227,3 +227,34 @@ describe('several sending accounts in the club order', () => {
   });
 });
 
+
+// Plan CL 2: the system's own mail (codes, notifications, a khoản's mail) has an account and a name of its own.
+describe("the system's own sender", () => {
+  function setupSys(users: Record<number, string>, extra: Record<string, string> = {}) {
+    sentFrom.length = 0;
+    const db = sqliteD1();
+    const set = (k: string, v: string) => db.raw.prepare('INSERT INTO system_config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(k, v);
+    for (const [n, user] of Object.entries(users)) {
+      const sfx = n === '1' ? '' : `_${n}`;
+      for (const [k, v] of [['MAIL_PROVIDER', 'smtp'], ['MAIL_FROM_ADDRESS', user], ['MAIL_FROM_NAME', `HBAC ${n}`], ['SMTP_HOST', 'smtp.gmail.com'], ['SMTP_PORT', '465'], ['SMTP_USER', user]]) set(`${k}${sfx}`, v);
+    }
+    for (const [k, v] of Object.entries(extra)) set(k, v);
+    return { DB: db, CACHE: memoryKv(), ENVIRONMENT: 'production' } as unknown as Env;
+  }
+
+  it('goes from the account chosen for it, with the name chosen for it; a campaign keeps the club order', async () => {
+    const env = setupSys({ 1: 'one@hbac.vn', 2: 'two@hbac.vn' }, { MAIL_SYSTEM_ACCOUNT: '2', MAIL_SYSTEM_FROM_NAME: 'HBAC Hub' });
+    const session = await openMailSession(env);
+    expect(await session.send(message('a@x.vn'), { system: true })).toMatchObject({ ok: true, account: 2 });
+    expect(await session.send(message('b@x.vn'))).toMatchObject({ ok: true, account: 1 });
+    await session.close();
+    expect(sentFrom.map((x) => [x.user, x.fromName])).toEqual([['two@hbac.vn', 'HBAC Hub'], ['one@hbac.vn', 'HBAC 1']]);
+  });
+
+  it('moves on to the others when its account is out: system mail is never stopped by one account', async () => {
+    const env = setupSys({ 1: 'one@hbac.vn', 2: 'full@two.vn' }, { MAIL_SYSTEM_ACCOUNT: '2' });
+    const session = await openMailSession(env);
+    expect(await session.send(message('a@x.vn'), { system: true })).toMatchObject({ ok: true, account: 1 });
+    await session.close();
+  });
+});

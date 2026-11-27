@@ -176,7 +176,7 @@ export async function drainOutbox(env: Env, opts: OutboxScope & { limit: number;
         out.skipped += 1;
         continue;
       }
-      const outcome = await session.send({ to: mail.to, subject: mail.subject, html: mail.html, ...(mail.text ? { text: mail.text } : {}) });
+      const outcome = await session.send({ to: mail.to, subject: mail.subject, html: mail.html, ...(mail.text ? { text: mail.text } : {}) }, { system: true });
       if (outcome.ok) {
         await env.DB.batch([
           env.DB.prepare(`UPDATE mail_outbox SET status = 'sent', error = NULL, claimed_at = NULL, sent_at = ${NOW} WHERE id = ?`).bind(row.id),

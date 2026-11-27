@@ -14,6 +14,8 @@ export const EDITABLE_SETTINGS = [
   'TASK_REMINDER_ENABLED', 'TASK_REMINDER_TIME', 'TASK_REMINDER_DAYS_BEFORE',
   // Which notifications also go by mail (Plan CL 3): kinds joined by commas, 'none', or '' for the defaults.
   'MAIL_NOTIFY_KINDS',
+  // The system's own sender (Plan CL 2): an account number ('' for the club's order) and the name readers see.
+  'MAIL_SYSTEM_ACCOUNT', 'MAIL_SYSTEM_FROM_NAME',
 ] as const;
 export type EditableSetting = (typeof EDITABLE_SETTINGS)[number];
 
@@ -61,6 +63,18 @@ export function sanitizeSettings(input: unknown): Array<[EditableSetting, string
       case 'REMINDER_REPEAT_DAYS':
         out.push([key, int(value, 'Nhắc lại sau (ngày)', 1, 30)]);
         break;
+      case 'MAIL_SYSTEM_ACCOUNT': {
+        const s = String(value ?? '').trim();
+        if (s !== '' && !(Number.isInteger(Number(s)) && Number(s) >= 1 && Number(s) <= 6)) throw badRequest('Tài khoản gửi thư hệ thống không hợp lệ.');
+        out.push([key, s]);
+        break;
+      }
+      case 'MAIL_SYSTEM_FROM_NAME': {
+        const s = String(value ?? '').replace(/[\r\n<>"]+/g, ' ').replace(/\s+/g, ' ').trim();
+        if (s.length > 80) throw badRequest('Tên hiển thị tối đa 80 ký tự.');
+        out.push([key, s]);
+        break;
+      }
       case 'MAIL_NOTIFY_KINDS': {
         const list = Array.isArray(value) ? value.map(String) : String(value ?? '').split(',');
         out.push([key, storeMailedKinds(list.map((k) => k.trim()).filter(Boolean))]);

@@ -22,7 +22,8 @@ test('a backup account is saved on its own tab, with its own daily budget, and s
   await page.getByLabel('Gmail gửi').fill('du-phong@e2e.test');
   await page.getByLabel('Tên người gửi').fill('HBAC dự phòng');
   await page.getByLabel('Hạn mức mỗi ngày').fill('300');
-  await page.getByRole('button', { name: /Lưu/ }).first().click();
+  // The account's own form; Thư hệ thống above it has a Lưu of its own (Plan CL 2).
+  await page.getByRole('button', { name: /Lưu/ }).last().click();
   await expect(page.getByText('Đã lưu cấu hình email')).toBeVisible();
 
   const two = (await call<{ configured: boolean; fromAddress: string; dailyBudget: number }>('GET', '/settings/mail', undefined, [2])).data;
@@ -102,3 +103,17 @@ test('a third account is added, made the main one, and taken away again', async 
   sql("DELETE FROM system_config WHERE key = 'MAIL_ACCOUNTS'");
 });
 
+
+// Plan CL 2: the system's own mail has a sender of its own, chosen in Cài đặt → Email.
+test('Thư hệ thống: an account and a name are chosen and saved', async ({ page }) => {
+  await page.goto('/portal?settings=email');
+  await page.getByTestId('system-account').selectOption({ index: 1 });
+  await page.getByLabel('Tên hiển thị', { exact: true }).first().fill('HBAC Hub');
+  await page.getByRole('button', { name: 'Lưu thay đổi' }).first().click();
+  await expect(page.getByText('Đã lưu người gửi thư hệ thống')).toBeVisible();
+  expect(sql<{ key: string; value: string }>("SELECT key, value FROM system_config WHERE key IN ('MAIL_SYSTEM_ACCOUNT', 'MAIL_SYSTEM_FROM_NAME') ORDER BY key")).toEqual([
+    { key: 'MAIL_SYSTEM_ACCOUNT', value: '1' },
+    { key: 'MAIL_SYSTEM_FROM_NAME', value: 'HBAC Hub' },
+  ]);
+  sql("DELETE FROM system_config WHERE key IN ('MAIL_SYSTEM_ACCOUNT', 'MAIL_SYSTEM_FROM_NAME')");
+});

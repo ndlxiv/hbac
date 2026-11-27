@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useMailAccounts, useMailSettings, useRemoveMailAccount, useSendTestEmail, useSetMailAccountOrder, useUpdateMailSettings } from '../../services/queries';
+import { useAppData, useMailAccounts, useMailSettings, useRemoveMailAccount, useSendTestEmail, useSetMailAccountOrder, useUpdateMailSettings, useUpdateSettings } from '../../services/queries';
 import { Tabs } from '../../components/ui/Tabs';
 import { useConfirm } from '../../contexts/confirm';
 import * as ui from '../../components/ui/styles';
@@ -55,9 +55,55 @@ export function MailSettingsPanel() {
   const position = accounts.findIndex((a) => a.account === account);
   return (
     <>
+      {list.data && <SystemSenderCard accounts={accounts} />}
       <Tabs label="Tài khoản gửi" value={String(account)} onChange={(k) => setPicked(Number(k))} items={items} />
       <MailAccountForm key={account} account={account} position={position} order={accounts.map((a) => a.account)} onRemoved={() => setPicked(accounts[0]?.account ?? 1)} />
     </>
+  );
+}
+
+/**
+ * The system's own mail (Plan CL 2): codes, notifications, a khoản's mail. It goes first from the account chosen here,
+ * with the name chosen here, and on from the others if that one is out, so it is never stopped by one account's limit.
+ */
+function SystemSenderCard({ accounts }: { accounts: Array<{ account: number; fromAddress: string }> }) {
+  const { data: appData } = useAppData();
+  const save = useUpdateSettings();
+  const toast = useToast();
+  const handleAuthError = useAuthGuard();
+  const stored = (k: string) => String(appData?.settings.configs.find((c) => c.key === k)?.value ?? '');
+  const savedAccount = stored('MAIL_SYSTEM_ACCOUNT');
+  const savedName = stored('MAIL_SYSTEM_FROM_NAME');
+  const [account, setAccount] = useState(savedAccount);
+  const [name, setName] = useState(savedName);
+  useEffect(() => setAccount(savedAccount), [savedAccount]);
+  useEffect(() => setName(savedName), [savedName]);
+  const dirty = account !== savedAccount || name.trim() !== savedName;
+  // An account chosen then taken away: the order decides again, and the field says so.
+  const gone = savedAccount !== '' && !accounts.some((a) => String(a.account) === savedAccount);
+  const submit = async () => {
+    try {
+      await save.mutateAsync({ MAIL_SYSTEM_ACCOUNT: account, MAIL_SYSTEM_FROM_NAME: name.trim() });
+      toast.success('Đã lưu người gửi thư hệ thống');
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    }
+  };
+  return (
+    <SettingsCard label="Thư hệ thống" footer={<SaveBar dirty={dirty} saving={save.isPending} onSave={() => void submit()} onReset={() => { setAccount(savedAccount); setName(savedName); }} />}>
+      <SettingsRow label="Gửi từ" hint="Mã đăng nhập, thông báo, mail khoản. Tài khoản này hết lượt thì gửi tiếp từ tài khoản khác." htmlFor="system-account">
+        <select id="system-account" value={account} onChange={(e) => setAccount(e.target.value)} className={`${ui.field} pr-9`} data-testid="system-account">
+          <option value="">Theo thứ tự tài khoản (tài khoản chính trước)</option>
+          {accounts.map((a, i) => (
+            <option key={a.account} value={String(a.account)}>{`${mailAccountName(i, accounts.length)}: ${a.fromAddress || 'chưa cài'}`}</option>
+          ))}
+        </select>
+        {gone && <p role="alert" className="mt-1.5 text-[13px] text-amber-700 dark:text-amber-300">Tài khoản đã chọn trước đây không còn; thư hệ thống đang gửi theo thứ tự.</p>}
+      </SettingsRow>
+      <SettingsRow label="Tên hiển thị" hint="Người nhận thấy tên này. Để trống thì dùng tên của tài khoản gửi." htmlFor="system-name">
+        <input id="system-name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="VD: HBAC Hub" className={ui.field} />
+      </SettingsRow>
+    </SettingsCard>
   );
 }
 

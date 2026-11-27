@@ -88,7 +88,17 @@ export async function sentPerAccount(env: Env): Promise<Record<MailAccountNo, nu
 /** How a message is to go: from one account, or (null) the first with room. */
 export interface SendChoice {
   account?: MailAccountNo | null;
+  /**
+   * The system's own mail (notifications, a khoản's mail, codes; Plan CL 2): it goes first from the account chosen for
+   * it (MAIL_SYSTEM_ACCOUNT) with its name (MAIL_SYSTEM_FROM_NAME), and on from the others if that one is out, so it is
+   * never stopped by one account's limit.
+   */
+  system?: boolean;
 }
+
+/** The keys of the system's own sender (Plan CL 2), set in Cài đặt → Email. */
+export const SYSTEM_ACCOUNT_KEY = 'MAIL_SYSTEM_ACCOUNT';
+export const SYSTEM_NAME_KEY = 'MAIL_SYSTEM_FROM_NAME';
 
 /** Several mails over the accounts: configuration read once, one SMTP connection per account used (Plan AD). */
 export interface MailSession {
@@ -108,7 +118,7 @@ export interface MailSession {
  */
 export async function openMailSession(env: Env, opts: { queue?: boolean } = {}): Promise<MailSession> {
   const providerName = await getConfigValue(env.DB, 'MAIL_PROVIDER', 'smtp');
-  type Ready = { accounts: ResolvedMailConfig[]; sent: Record<MailAccountNo, number>; held: Set<MailAccountNo> } | { error: string };
+  type Ready = { accounts: ResolvedMailConfig[]; sent: Record<MailAccountNo, number>; held: Set<MailAccountNo>; systemAccount: MailAccountNo | null; systemName: string } | { error: string };
   let ready: Promise<Ready> | null = null;
   const providers = new Map<MailAccountNo, MailProvider>();
   const uncounted = new Map<MailAccountNo, number>();
@@ -123,11 +133,17 @@ export async function openMailSession(env: Env, opts: { queue?: boolean } = {}):
   const setup = () =>
     (ready ??= (async (): Promise<Ready> => {
       try {
-        const [accounts, sent] = await Promise.all([sendingAccounts(env), sentPerAccount(env)]);
+        const [accounts, sent, systemRaw, systemName] = await Promise.all([
+          sendingAccounts(env),
+          sentPerAccount(env),
+          getConfigValue(env.DB, SYSTEM_ACCOUNT_KEY, ''),
+          getConfigValue(env.DB, SYSTEM_NAME_KEY, ''),
+        ]);
+        const systemAccount = accounts.some((a) => a.account === Number(systemRaw)) ? Number(systemRaw) : null;
         // Each account set up may be resting an hour after its provider answered with a limit.
         const pauses = await Promise.all(accounts.map((a) => env.CACHE.get(accountPauseKey(a.account))));
         const held = new Set<MailAccountNo>(accounts.filter((_, i) => Number(pauses[i] ?? 0) > Date.now()).map((a) => a.account));
-        return { accounts, sent, held };
+        return { accounts, sent, held, systemAccount, systemName: systemName.trim() };
       } catch (e) {
         const error = e instanceof Error ? e.message : String(e);
         await logEvent(env.DB, 'ERROR', 'MAIL_CONFIG', error);
@@ -148,11 +164,13 @@ export async function openMailSession(env: Env, opts: { queue?: boolean } = {}):
   const order = (r: Exclude<Ready, { error: string }>, choice?: SendChoice): ResolvedMailConfig[] => {
     const named = choice?.account ? r.accounts.find((a) => a.account === choice.account) : undefined;
     if (choice?.account) return named && !r.held.has(named.account) && (!opts.queue || room(r, named)) ? [named] : [];
-    const free = r.accounts.filter((a) => !r.held.has(a.account) && room(r, a));
+    // The system's own mail tries its chosen account first, then the club's order.
+    const ordered = choice?.system && r.systemAccount ? [...r.accounts.filter((a) => a.account === r.systemAccount), ...r.accounts.filter((a) => a.account !== r.systemAccount)] : r.accounts;
+    const free = ordered.filter((a) => !r.held.has(a.account) && room(r, a));
     if (opts.queue) return free;
-    const rest = r.accounts.filter((a) => !r.held.has(a.account) && !free.includes(a));
+    const rest = ordered.filter((a) => !r.held.has(a.account) && !free.includes(a));
     const out = [...free, ...rest];
-    return out.length ? out : r.accounts.slice(0, 1);
+    return out.length ? out : ordered.slice(0, 1);
   };
 
   return {
@@ -200,7 +218,7 @@ export async function openMailSession(env: Env, opts: { queue?: boolean } = {}):
           continue;
         }
         try {
-          await provider.send({ ...message, fromName: message.fromName || cfg.fromName });
+          await provider.send({ ...message, fromName: message.fromName || (choice?.system && r.systemName) || cfg.fromName });
           await counted(cfg.account);
           return { ok: true, provider: provider.name, account: cfg.account };
         } catch (e) {
@@ -242,7 +260,8 @@ export async function openMailSession(env: Env, opts: { queue?: boolean } = {}):
 export async function sendMail(env: Env, message: MailMessage): Promise<SendOutcome> {
   const session = await openMailSession(env);
   try {
-    return await session.send(message);
+    // One mail at a time is the system's own (a code, an invite, a reset link): its sender and name.
+    return await session.send(message, { system: true });
   } finally {
     await session.close();
   }
