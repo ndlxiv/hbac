@@ -14,7 +14,8 @@ test('a khoản a member creates mails the approvers at once, with no screen sen
   expect(made.ok, made.error).toBe(true);
   // The administrator holds bills.approve: told in the app and by mail, the mail sent by the outbox itself.
   await until('mail cho người duyệt', async () => mailed('admin@e2e.test', '[HBAC] Khoản chờ duyệt: Khoản outbox CL') === 1);
-  const row = sql<{ status: string }>("SELECT o.status FROM mail_outbox o JOIN notifications n ON n.id = o.ref_id WHERE o.kind = 'notification' AND n.title = 'Khoản chờ duyệt: Khoản outbox CL'");
+  // The administrator's row; other approvers made by earlier tests get their own.
+  const row = sql<{ status: string }>("SELECT o.status FROM mail_outbox o JOIN notifications n ON n.id = o.ref_id JOIN members m ON m.id = o.member_id WHERE o.kind = 'notification' AND n.title = 'Khoản chờ duyệt: Khoản outbox CL' AND m.email = 'admin@e2e.test'");
   expect(row.map((r) => r.status)).toEqual(['sent']);
 });
 
