@@ -15,7 +15,7 @@ describe('campaign list (Plan AW)', () => {
     expect(filterCampaigns(list, 'draft', 'hbaac')).toEqual([]);
   });
   it('counts each status', () => {
-    expect(statusCounts(list)).toEqual({ all: 3, draft: 1, scheduled: 0, sending: 1, paused: 0, done: 1, failed: 0 });
+    expect(statusCounts(list)).toEqual({ all: 3, draft: 1, approval: 0, scheduled: 0, sending: 1, paused: 0, done: 1, failed: 0 });
   });
   it('finds those with failures whatever their status', () => {
     const mixed = [{ ...c(1, 'done', 'A'), failed: 2 }, { ...c(2, 'paused', 'B'), failed: 1 }, c(3, 'done', 'C')];
