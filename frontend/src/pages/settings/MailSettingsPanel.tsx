@@ -3,6 +3,8 @@ import { AlertTriangle, CheckCircle2, Loader2, Send } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
+import { useFieldErrors } from '../../hooks/use-field-errors';
+import { FieldError, FormError } from '../../components/ui/FieldError';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAppData, useMailAccounts, useMailSettings, useRemoveMailAccount, useSendTestEmail, useSetMailAccountOrder, useUpdateMailSettings, useUpdateSettings } from '../../services/queries';
 import { Tabs } from '../../components/ui/Tabs';
@@ -130,6 +132,8 @@ function MailAccountForm({ account, position, order, onRemoved }: { account: num
   const [password, setPassword] = useState('');
   const [resendApiKey, setResendApiKey] = useState('');
   const [lastTest, setLastTest] = useState<{ ok: boolean; text: string } | null>(null);
+  // The server names the input a refusal is about (Plan CN 3).
+  const fe = useFieldErrors({ ids: { fromAddress: 'mail-from', fromName: 'mail-from-name', dailyBudget: 'mail-budget', smtpHost: 'smtp-host', smtpPort: 'smtp-port' } });
 
   // Seed once (and again after a save); a background refetch must not overwrite what is being typed.
   useEffect(() => {
@@ -150,6 +154,7 @@ function MailAccountForm({ account, position, order, onRemoved }: { account: num
     // Only send a secret that was typed: omitted means "keep the stored one".
     if (payload.provider === 'smtp' && password) payload.smtpPassword = password;
     if (payload.provider === 'resend' && resendApiKey) payload.resendApiKey = resendApiKey;
+    fe.clear();
     try {
       // Resolves once the settings were read again, so the form is seeded from what was stored.
       await save.mutateAsync(payload);
@@ -159,7 +164,7 @@ function MailAccountForm({ account, position, order, onRemoved }: { account: num
       setForm(null);
       toast.success('Đã lưu cấu hình email');
     } catch (e) {
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
+      if (!handleAuthError(e)) fe.fail(e);
     }
   };
 
@@ -300,19 +305,23 @@ function MailAccountForm({ account, position, order, onRemoved }: { account: num
         </p>
       )}
 
+      <FormError id={fe.formErrorId} message={fe.formError} />
       <SettingsCard label="Tài khoản gửi mail" footer={<SaveBar dirty={dirty} saving={save.isPending} onSave={() => void handleSave()} onReset={reset} />}>
         <SettingsRow label={<span id="mail-channel-label">Kênh gửi</span>} hint="Gmail cho tài khoản Google; SMTP hoặc Resend cho dịch vụ khác.">
           <ChannelPicker value={form.channel} onChange={(channel) => set({ channel })} />
         </SettingsRow>
 
         <SettingsRow label={form.channel === 'gmail' ? 'Gmail gửi' : 'Địa chỉ gửi'} htmlFor="mail-from">
-          <input id="mail-from" type="email" value={form.fromAddress} onChange={(e) => set({ fromAddress: e.target.value })} placeholder="ten-clb@gmail.com" className={ui.field} />
+          <input {...fe.props('fromAddress')} type="email" value={form.fromAddress} onChange={(e) => { set({ fromAddress: e.target.value }); fe.touch('fromAddress'); }} placeholder="ten-clb@gmail.com" className={ui.field} />
+          <FieldError {...fe.slot('fromAddress')} />
         </SettingsRow>
         <SettingsRow label="Tên người gửi" htmlFor="mail-from-name">
-          <input id="mail-from-name" value={form.fromName} onChange={(e) => set({ fromName: e.target.value })} placeholder="HBAC" className={ui.field} />
+          <input {...fe.props('fromName')} value={form.fromName} onChange={(e) => { set({ fromName: e.target.value }); fe.touch('fromName'); }} placeholder="HBAC" className={ui.field} />
+          <FieldError {...fe.slot('fromName')} />
         </SettingsRow>
         <SettingsRow label="Hạn mức mỗi ngày" hint="Gmail cho 500 mail trong 24 giờ, Google Workspace 2.000. Chỉ đếm mail gửi từ web." htmlFor="mail-budget">
-          <input id="mail-budget" type="number" min={1} value={form.dailyBudget} onChange={(e) => set({ dailyBudget: e.target.value })} className={`${ui.fieldBox} w-32`} />
+          <input {...fe.props('dailyBudget')} type="number" min={1} value={form.dailyBudget} onChange={(e) => { set({ dailyBudget: e.target.value }); fe.touch('dailyBudget'); }} className={`${ui.fieldBox} w-32`} />
+          <FieldError {...fe.slot('dailyBudget')} />
         </SettingsRow>
 
         {form.channel === 'gmail' && (
@@ -346,10 +355,12 @@ function MailAccountForm({ account, position, order, onRemoved }: { account: num
         {form.channel === 'smtp' && (
           <>
             <SettingsRow label="Máy chủ SMTP" htmlFor="smtp-host">
-              <input id="smtp-host" value={form.smtpHost} onChange={(e) => set({ smtpHost: e.target.value })} placeholder="smtp.example.com" className={ui.field} />
+              <input {...fe.props('smtpHost')} value={form.smtpHost} onChange={(e) => { set({ smtpHost: e.target.value }); fe.touch('smtpHost'); }} placeholder="smtp.example.com" className={ui.field} />
+              <FieldError {...fe.slot('smtpHost')} />
             </SettingsRow>
             <SettingsRow label="Cổng" htmlFor="smtp-port" align="start">
-              <input id="smtp-port" type="number" value={form.smtpPort} onChange={(e) => set({ smtpPort: e.target.value })} className={`${ui.fieldBox} w-32`} />
+              <input {...fe.props('smtpPort')} type="number" value={form.smtpPort} onChange={(e) => { set({ smtpPort: e.target.value }); fe.touch('smtpPort'); }} className={`${ui.fieldBox} w-32`} />
+              <FieldError {...fe.slot('smtpPort')} />
               {Number(form.smtpPort) === 587 && (
                 <p className="mt-2 flex gap-2 rounded-xl bg-amber-50 p-3 text-[13px] text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
                   <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden /> Cổng 587 chưa ổn định trên Cloudflare Workers, nên dùng 465.
