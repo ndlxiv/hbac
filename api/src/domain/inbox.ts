@@ -277,5 +277,5 @@ export async function emailAnnouncement(env: Env, me: Me, id: number): Promise<E
   if (run.sent || run.failed) {
     await logEvent(env.DB, 'INFO', 'EMAIL_ANNOUNCEMENT', `#${id} sent=${run.sent} failed=${run.failed}`, me.fullName);
   }
-  return { ...(await emailCounts(env.DB, id)), stopped };
+  return { ...counts, stopped };
 }

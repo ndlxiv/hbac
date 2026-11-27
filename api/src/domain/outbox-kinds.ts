@@ -60,14 +60,20 @@ const ACTION: Partial<Record<NotificationKind, string>> = {
 const notification: KindHandler = {
   async compose(env, rows) {
     const out = new Map<number, Composed>();
+    type Row = { id: number; kind: NotificationKind; title: string; body: string; link: string | null; announcement_id: number | null; email: string | null; full_name: string; active: number; status: string; mail_off: string };
+    // 90 ids a statement: D1 binds at most 100 parameters, and the minute job takes up to 200 rows.
     const ids = rows.map((r) => r.ref_id);
-    const { results } = await env.DB.prepare(
-      `SELECT n.id, n.kind, n.title, n.body, n.link, n.announcement_id, m.email, m.full_name, m.active, m.status, m.mail_off
-       FROM notifications n JOIN members m ON m.id = n.member_id WHERE n.id IN (${ids.map(() => '?').join(',')})`,
-    )
-      .bind(...ids)
-      .all<{ id: number; kind: NotificationKind; title: string; body: string; link: string | null; announcement_id: number | null; email: string | null; full_name: string; active: number; status: string; mail_off: string }>();
-    const byId = new Map(results.map((r) => [r.id, r]));
+    const byId = new Map<number, Row>();
+    for (let i = 0; i < ids.length; i += 90) {
+      const part = ids.slice(i, i + 90);
+      const { results } = await env.DB.prepare(
+        `SELECT n.id, n.kind, n.title, n.body, n.link, n.announcement_id, m.email, m.full_name, m.active, m.status, m.mail_off
+         FROM notifications n JOIN members m ON m.id = n.member_id WHERE n.id IN (${part.map(() => '?').join(',')})`,
+      )
+        .bind(...part)
+        .all<Row>();
+      for (const r of results) byId.set(r.id, r);
+    }
     const [club, appUrl] = await Promise.all([getConfigValue(env.DB, 'CLUB_NAME', 'HBAC'), getConfigValue(env.DB, 'PUBLIC_APP_URL', '')]);
     for (const row of rows) {
       const n = byId.get(row.ref_id);

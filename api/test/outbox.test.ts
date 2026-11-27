@@ -204,3 +204,41 @@ describe('which notifications go by mail, and who turned them off (Plan CL 3, pa
     expect(sent[0]!.html).toContain('Mở việc');
   });
 });
+
+// Ultrareview of Plan CL (27/11/2026).
+describe('the outbox under load and limits', () => {
+  it('a run of more than 100 rows is read in parts (D1 binds 100 parameters) and sends every one', async () => {
+    const { env, db } = setup();
+    const insert = db.raw.prepare("INSERT INTO notifications (member_id, kind, title, body, link) VALUES (10, 'BILL_PENDING_APPROVAL', 'Khoản chờ duyệt: X', '', '/approvals') RETURNING id");
+    const items = Array.from({ length: 150 }, () => ({ kind: 'notification' as const, refId: (insert.get() as { id: number }).id, memberId: 10 }));
+    await enqueue(env, items);
+    expect((await drainOutbox(env, { limit: 200 })).sent).toBe(150);
+  });
+
+  it('a retried mail put back by a limit keeps its time, so the job tries it again', async () => {
+    const { env, db, rows } = setup(['quota@x.vn']);
+    db.raw.exec("INSERT INTO notifications (id, member_id, kind, title, body, link) VALUES (300, 10, 'BILL_PENDING_APPROVAL', 'X', '', '/approvals')");
+    await enqueue(env, [{ kind: 'notification', refId: 300, memberId: 10 }]);
+    db.raw.exec("UPDATE mail_outbox SET status = 'failed', attempts = 1, claimed_at = datetime('now', '+7 hours', '-6 minutes')");
+    await drainOutbox(env, { limit: 50 });
+    expect(rows()[0]).toMatchObject({ status: 'failed', attempts: 1 });
+    expect((db.raw.prepare('SELECT claimed_at FROM mail_outbox').get() as { claimed_at: string | null }).claimed_at).not.toBeNull();
+  });
+});
+
+describe('migration 0059 gives announcement mail still waiting its outbox row', () => {
+  it('queues every pending announcement mail once, and nothing already sent', async () => {
+    const { readdirSync, readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const { DatabaseSync } = (process as unknown as { getBuiltinModule(id: string): typeof import('node:sqlite') }).getBuiltinModule('node:sqlite');
+    const db = new DatabaseSync(':memory:');
+    db.exec('PRAGMA foreign_keys = OFF');
+    const dir = join(__dirname, '..', 'migrations');
+    for (const f of readdirSync(dir).filter((n) => n.endsWith('.sql') && n < '0059').sort()) db.exec(readFileSync(join(dir, f), 'utf8'));
+    db.exec(`INSERT INTO notifications (id, member_id, kind, title, body, announcement_id, email_status) VALUES
+      (1, 5, 'ANNOUNCEMENT', 'A', '', 9, 'pending'), (2, 6, 'ANNOUNCEMENT', 'A', '', 9, 'sent'), (3, 7, 'TASK_DUE', 'T', '', NULL, NULL)`);
+    db.exec(readFileSync(join(dir, '0059_announcement_mail_to_outbox.sql'), 'utf8'));
+    db.exec(readFileSync(join(dir, '0059_announcement_mail_to_outbox.sql'), 'utf8'));
+    expect(db.prepare('SELECT kind, ref_id, member_id, status FROM mail_outbox').all()).toEqual([{ kind: 'notification', ref_id: 1, member_id: 5, status: 'pending' }]);
+  });
+});

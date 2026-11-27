@@ -22,6 +22,8 @@ export const NOW = "datetime('now', '+7 hours')";
 const STALE_CLAIM = '-3 minutes';
 /** A failed mail is tried again this long after it failed. */
 const RETRY_AFTER = '-5 minutes';
+/** A run stops sending after this long and hands the rest back (inside waitUntil it has about 30 s). */
+const RUN_MS = 20_000;
 /** Rows per INSERT: D1 binds at most 100 parameters, a row binds 3. */
 const ROWS_PER_INSERT = 30;
 
@@ -165,9 +167,27 @@ export async function drainOutbox(env: Env, opts: OutboxScope & { limit: number;
   const skippedRows: OutboxRow[] = [];
   const failedRows: OutboxRow[] = [];
   const finalFailures: OutboxRow[] = [];
+  // Rows not reached before the time is up, or after a limit, go back to the queue as they were (below).
+  const putBack = async (from: number) => {
+    const back = rows.slice(from).map((r) => r.id);
+    for (let k = 0; k < back.length; k += 90) {
+      const part = back.slice(k, k + 90);
+      // A retried row ('failed') keeps a time, so the job tries it again in 5 minutes; NULL would never match.
+      await env.DB.prepare(
+        `UPDATE mail_outbox SET claimed_at = CASE WHEN status = 'failed' THEN ${NOW} ELSE NULL END, attempts = MAX(0, attempts - 1) WHERE id IN (${part.map(() => '?').join(',')})`,
+      ).bind(...part).run();
+    }
+  };
+  const startedAt = Date.now();
   const session = await openMailSession(env);
   try {
     for (let i = 0; i < rows.length; i++) {
+      // Inside waitUntil the platform stops a run about 30 s after the answer: stop sending first and hand the rest
+      // back, so a mail is never sent and left unmarked (it would go twice) and the session closes.
+      if (Date.now() - startedAt > RUN_MS) {
+        await putBack(i);
+        break;
+      }
       const row = rows[i]!;
       const mail = composed.get(row.id) ?? { skip: 'Không còn gì để báo.' };
       if ('skip' in mail) {
@@ -188,10 +208,7 @@ export async function drainOutbox(env: Env, opts: OutboxScope & { limit: number;
       }
       if (outcome.quotaExceeded) {
         // The account's limit, not this address: this row and the rest of the run go back untouched.
-        const back = rows.slice(i).map((r) => r.id);
-        await env.DB.prepare(`UPDATE mail_outbox SET claimed_at = NULL, attempts = MAX(0, attempts - 1) WHERE id IN (${back.map(() => '?').join(',')})`)
-          .bind(...back)
-          .run();
+        await putBack(i);
         await env.CACHE.put(MAIL_PAUSE_KEY, String(Date.now() + 3600_000), { expirationTtl: 7200 });
         out.paused = true;
         break;
