@@ -22,7 +22,7 @@ import { approveBill, confirmMyPayment, rejectBill, reviewPayment, revokePayment
 import { deleteBillAttachment, getBillAttachment, listBillTags, markReimbursed, undoReimbursed, uploadBillAttachment } from '../domain/reimburse';
 import { getActivityOverview, getClubActivity, getMemberActivity, getTeamActivity } from '../domain/activity';
 import { createDoc, deleteDoc, getDoc, listDocs, updateDoc } from '../domain/docs';
-import { cancelBill, getBillDetail, updateBill } from '../domain/bill-edit';
+import { canReadBill, cancelBill, getBillDetail, updateBill } from '../domain/bill-edit';
 import { deleteBill } from '../domain/bill-delete';
 import { createBill, getMyCreatedBills, triggerBillAction } from '../domain/bills';
 import { sendBillMailRound } from '../domain/bill-mail';
@@ -82,15 +82,8 @@ export const handlers: Record<ActionName, Handler> = {
     if (table !== 'projects' && table !== 'tasks' && table !== 'bills') throw gone();
     const record = await resolvePublicLink(env.DB, table as PublicLinkTable, String(ref));
     if (!record) throw gone();
-    // Bill existence is private; use the same access check as its detail screen.
-    if (table === 'bills') {
-      try {
-        await getBillDetail(env, must(m), record.id);
-      } catch (e) {
-        if (e instanceof AppError && (e.status === 403 || e.status === 404)) throw gone();
-        throw e;
-      }
-    }
+    // Bill existence is private: the same rule as its dialog, without reading the whole detail it reads next.
+    if (table === 'bills' && !(await canReadBill(env, must(m), record.id))) throw gone();
     return record;
   },
   // --- Public site: articles. No member is resolved for these. ---
