@@ -49,6 +49,23 @@ export const HSTS = 'max-age=31536000; includeSubDomains';
  * The response with HSTS added, when it went out over https. A WebSocket
  * upgrade (101) is left exactly as it is: copying it would drop the socket.
  */
+/**
+ * Headers every answer carries (28/11/2026). The page's CSP is a <meta> tag, and a browser ignores frame-ancestors
+ * there, so any site could frame the member area and have a signed-in member press Duyệt or Xoá through it
+ * (clickjacking): only this site frames itself now (the editors' previews are same-origin). An answer with a CSP of
+ * its own (a picture's sandbox) keeps it. nosniff stops a file being read as another type; the referrer leaves this
+ * site as its origin only, so no member path (a khoản's address) goes to YouTube or a bank's app.
+ */
+export function withSecurityHeaders(res: Response): Response {
+  if (res.status === 101) return res;
+  const out = new Response(res.body, res);
+  out.headers.set('X-Content-Type-Options', 'nosniff');
+  out.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (!out.headers.has('Content-Security-Policy')) out.headers.set('Content-Security-Policy', "frame-ancestors 'self'");
+  out.headers.set('X-Frame-Options', 'SAMEORIGIN');
+  return out;
+}
+
 export function withHsts(res: Response, url: URL): Response {
   if (url.protocol !== 'https:' || res.status === 101 || isLocal(url.hostname)) return res;
   if (res.headers.get('Strict-Transport-Security') === HSTS) return res;

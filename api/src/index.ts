@@ -17,7 +17,7 @@ import { serveAvatar, serveMedia } from './media-serve';
 import { needsMeta, renderShellWithMeta } from './seo';
 import { robotsTxt, sitemapXml } from './sitemap';
 import { withCacheControl } from './cache';
-import { hostRedirect, withHsts } from './host';
+import { hostRedirect, withHsts, withSecurityHeaders } from './host';
 import { verifyLiveTicket, verifyTasksTicket } from './lib/crypto';
 import { liveEnabled, liveStub } from './live/push';
 import { openTaskSocket, tasksLiveOn } from './live/task-push';
@@ -53,12 +53,17 @@ function deferOn(c: { executionCtx: { waitUntil(p: Promise<unknown>): void } }, 
 app.use('*', async (c, next) => {
   // Local development only is left alone: wrangler dev presents requests as http://<first route>.
   // Staging too gets https (it served plain http before) and HSTS.
-  if (c.env.ENVIRONMENT === 'development') return next();
+  // Its security headers it gets all the same, so the end-to-end runs try every frame of the app under them.
+  if (c.env.ENVIRONMENT === 'development') {
+    await next();
+    c.res = withSecurityHeaders(c.res);
+    return;
+  }
   const url = new URL(c.req.url);
   const to = hostRedirect(url, c.req.method, c.env.ENVIRONMENT === 'production' ? c.env.CANONICAL_ORIGIN : undefined);
   if (to) return c.redirect(to, 301);
   await next();
-  c.res = withHsts(c.res, url);
+  c.res = withSecurityHeaders(withHsts(c.res, url));
 });
 
 /**
