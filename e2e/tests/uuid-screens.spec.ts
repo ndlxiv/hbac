@@ -29,3 +29,22 @@ test('a campaign at its UUID address keeps its own bar on a phone, with no menu 
   await expect(page.getByTestId('campaign-bar')).toBeVisible();
   await expect(page.locator('nav.fixed.bottom-0')).toBeHidden();
 });
+
+test('the projector heals by itself when the event cannot be read at first: it says why, then shows the code', async ({ page }) => {
+  const made = await call<{ id: number; publicId: string }>('POST', '/events', {
+    data: { title: 'Chiếu QR tự hồi phục', kind: 'meeting', location: '', startsAt: '2031-01-01T19:00', lateMinutes: 15, audience: { kind: 'all' } },
+  });
+  expect(made.ok, made.error).toBe(true);
+  // The first reads of the event fail as a dropped network or a 5xx would; the page's own retry included.
+  let failures = 3;
+  await page.route(`**/api/events/${made.data.publicId}`, (route) => {
+    if (route.request().method() !== 'GET' || failures <= 0) return route.continue();
+    failures -= 1;
+    return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ success: false, error: 'Máy chủ đang bận.' }) });
+  });
+  await page.goto(`/events/${made.data.publicId}/present`);
+  await expect(page.getByTestId('present-error')).toContainText('Máy chủ đang bận.');
+  await expect(page.getByRole('img', { name: 'Mã QR điểm danh' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('present-error')).toBeHidden();
+  expect(failures).toBe(0);
+});

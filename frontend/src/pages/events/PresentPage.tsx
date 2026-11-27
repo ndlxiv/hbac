@@ -116,8 +116,9 @@ function Qr({ text }: { text: string }) {
 export function PresentPage() {
   const ref = useParams().eventId ?? '';
   const navigate = useNavigate();
-  // The title only; the refresh below already brings the live numbers.
-  const { data: detail } = useEvent(ref, false);
+  // The title, and the event's number the code is made with; the refresh below already brings the live numbers.
+  const eventRead = useEvent(ref, false);
+  const detail = eventRead.data;
   const id = detail?.event.id ?? 0;
   const present = usePresentEvent(id);
   const [state, setState] = useState<PresentState | null>(null);
@@ -131,6 +132,18 @@ export function PresentPage() {
   }, [detail?.event.publicId, navigate, ref]);
 
   const [live, setLive] = useState(false);
+
+  // The screen heals by itself (Plan CK): until the event is read, a failed read says why and is tried again every
+  // POLL_MS, as a failed refresh of the code is. Before UUIDs the loop started from the address and did this itself;
+  // now it waits for the event's number, so a projector opened during a network blip would otherwise pulse forever.
+  const loadFailed = !detail && eventRead.isError;
+  const refetchEvent = eventRead.refetch;
+  useEffect(() => {
+    if (!loadFailed) return;
+    const t = window.setTimeout(() => void refetchEvent(), POLL_MS);
+    return () => window.clearTimeout(t);
+  }, [loadFailed, refetchEvent, eventRead.errorUpdatedAt]);
+  const shownError = error ?? (loadFailed ? friendlyError(eventRead.error) : null);
 
   useEffect(() => {
     if (!id) return;
@@ -321,7 +334,7 @@ export function PresentPage() {
             </div>
           </div>
 
-          {error && <p className="rounded-xl bg-rose-500/20 px-4 py-3 text-sm font-semibold text-rose-100">{error}</p>}
+          {shownError && <p className="rounded-xl bg-rose-500/20 px-4 py-3 text-sm font-semibold text-rose-100" data-testid="present-error">{shownError}</p>}
         </div>
 
         <div className="min-h-0 lg:h-full lg:py-2">
