@@ -8,7 +8,7 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useCreateRole, useDeleteRole, useRoles, useUpdateRole } from '../../services/queries';
 import { grantBlockedReason, permissionGroups } from './role-grant';
 import * as ui from '../../components/ui/styles';
-import { useModal } from '../../hooks/use-modal';
+import { Modal } from '../../components/ui/Modal';
 import { MoreMenu } from '../../components/ui/MoreMenu';
 import { SettingsCard } from './settings-ui';
 import { SettingsActions } from './settings-actions';
@@ -151,7 +151,6 @@ export function RolesPanel() {
 }
 
 function RoleEditor({ role, mine, onClose }: { role: RoleSummary | null; mine: readonly Permission[]; onClose: () => void }) {
-  const dialogRef = useModal<HTMLDivElement>(onClose);
   const toast = useToast();
   const handleAuthError = useAuthGuard();
   const create = useCreateRole();
@@ -185,18 +184,12 @@ function RoleEditor({ role, mine, onClose }: { role: RoleSummary | null; mine: r
   };
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
-      <div
-        ref={dialogRef} role="dialog" aria-modal="true"
-        aria-label={role ? `Sửa vai trò ${role.name}` : 'Tạo vai trò'}
-        className="modal-in relative flex max-h-[90vh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl"
-      >
-        <div className="border-b border-slate-100 px-5 py-4 dark:border-navy-700">
+    <Modal open onClose={onClose} size="form" closedBy="closerequest" label={role ? `Sửa vai trò ${role.name}` : 'Tạo vai trò'}>
+        <div className="shrink-0 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
           <p className="font-bold text-slate-800 dark:text-slate-100">{role ? 'Sửa vai trò' : 'Tạo vai trò'}</p>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto p-5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
           <div>
             <label htmlFor="role-name" className={ui.label}>
               Tên vai trò
@@ -255,7 +248,7 @@ function RoleEditor({ role, mine, onClose }: { role: RoleSummary | null; mine: r
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 border-t border-slate-100 p-4 dark:border-navy-700">
+        <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 p-4 pb-safe dark:border-navy-700">
           <button
             onClick={onClose}
             className="rounded-xl bg-slate-100 min-h-11 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
@@ -270,7 +263,6 @@ function RoleEditor({ role, mine, onClose }: { role: RoleSummary | null; mine: r
             {busy && <Loader2 size={16} className="animate-spin" />} {role ? 'Lưu' : 'Tạo vai trò'}
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
