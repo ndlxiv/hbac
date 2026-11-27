@@ -555,7 +555,7 @@ export interface ApiSignatures {
 
   getMailSettings: [[account?: number], MailSettings];
   removeMailAccount: [[account: number], Ok];
-  listMailAccounts: [[], { accounts: Array<{ account: number; fromAddress: string; configured: boolean }>; next: number | null }];
+  listMailAccounts: [[], { accounts: Array<{ account: number; fromAddress: string; configured: boolean; enabled: boolean }>; next: number | null }];
   setMailAccountOrder: [[order: number[]], Ok];
   getGoogleSettings: [[], GoogleSettings];
   saveGoogleKey: [[key: string], GoogleSettings];

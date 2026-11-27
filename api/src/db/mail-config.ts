@@ -1,4 +1,4 @@
-import { isMailAccountNo, MAX_MAIL_ACCOUNTS, vnStamp, type MailAccountNo, type MailProviderName, type MailSettings, type MailSettingsInput } from '@hbac/contract';
+import { isMailAccountNo, vnStamp, type MailAccountNo, type MailProviderName, type MailSettings, type MailSettingsInput } from '@hbac/contract';
 import type { Env } from '../env';
 import { normaliseSmtpPassword } from '../domain/settings';
 import { badRequest, fieldError } from '../lib/errors';
@@ -32,7 +32,7 @@ export const MAIL_KEYS = {
 export const DEFAULT_DAILY_BUDGET = 500;
 
 /**
- * Account n keeps the same keys with "_n" at the end (the second one since Plan CG 3, any up to MAX_MAIL_ACCOUNTS since
+ * Account n keeps the same keys with "_n" at the end (the second one since Plan CG 3, additional legacy accounts since
  * Plan CL 1); the daily budget is MAIL_DAILY_BUDGET, MAIL_DAILY_BUDGET_2, … Only account 1 falls back to the deployment
  * secrets. Legacy keys also support installations before their first account save.
  */
@@ -126,21 +126,27 @@ export function parseOrder(stored: string, configured: readonly MailAccountNo[])
 export async function sendingAccounts(env: Env, includeDisabled = false): Promise<ResolvedMailConfig[]> {
   const [cfg, table] = await Promise.all([loadConfig(env.DB), env.DB.prepare('SELECT * FROM mail_accounts').all<AccountRow>()]);
   const rows = new Map(table.results.map((r) => [r.id, r]));
-  const all = await Promise.all(Array.from({ length: MAX_MAIL_ACCOUNTS }, (_, i) => resolveAccount(env, i + 1, cfg, rows.get(i + 1))));
+  const ids = new Set([1, ...rows.keys()]);
+  for (const key of cfg.keys()) {
+    const legacy = /^MAIL_FROM_ADDRESS_(\d+)$/.exec(key);
+    if (legacy && isMailAccountNo(Number(legacy[1]))) ids.add(Number(legacy[1]));
+  }
+  const all = await Promise.all([...ids].map((id) => resolveAccount(env, id, cfg, rows.get(id))));
   const set = all.filter((a) => (a.configured || a.account === 1) && (includeDisabled || a.enabled));
   const order = parseOrder(cfg.get(ORDER_KEY) ?? '', set.map((a) => a.account));
   return order.map((n) => set.find((a) => a.account === n)!);
 }
 
-/** A number as an account: one of 1..MAX_MAIL_ACCOUNTS, else the first. */
+/** Resolve an account ID from a route parameter, defaulting to account 1. */
 export const accountNo = (raw: unknown): MailAccountNo => (isMailAccountNo(Number(raw)) ? Number(raw) : 1);
 
 /** The accounts as Cài đặt → Email lists them (Plan CL 1): in order, with the next free number for "Thêm tài khoản". */
-export async function listMailAccounts(env: Env): Promise<{ accounts: Array<{ account: MailAccountNo; fromAddress: string; configured: boolean }>; next: MailAccountNo | null }> {
+export async function listMailAccounts(env: Env): Promise<{ accounts: Array<{ account: MailAccountNo; fromAddress: string; configured: boolean; enabled: boolean }>; next: MailAccountNo | null }> {
   const accounts = await sendingAccounts(env, true);
   const used = new Set(accounts.map((a) => a.account));
-  const next = Array.from({ length: MAX_MAIL_ACCOUNTS }, (_, i) => i + 1).find((n) => !used.has(n)) ?? null;
-  return { accounts: accounts.map((a) => ({ account: a.account, fromAddress: a.fromAddress, configured: a.configured })), next };
+  let next = 2;
+  while (used.has(next)) next += 1;
+  return { accounts: accounts.map((a) => ({ account: a.account, fromAddress: a.fromAddress, configured: a.configured, enabled: a.enabled })), next };
 }
 
 /** The club's order of its accounts: every account set up, once each; the first is the main one. */

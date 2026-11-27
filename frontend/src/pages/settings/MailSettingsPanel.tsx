@@ -44,8 +44,11 @@ const sameForm = (a: Form, b: Form) => (Object.keys(a) as (keyof Form)[]).every(
  * the other two channels.
  */
 export function MailSettingsPanel() {
-  // Up to six accounts in the club's order (Plan CL 1): each sends on when the ones before it have used their day.
+  // Accounts in the club's order (Plan CL 1): each sends on when the ones before it have used their day.
   const list = useMailAccounts();
+  const reorder = useSetMailAccountOrder();
+  const handleAuthError = useAuthGuard();
+  const toast = useToast();
   const [picked, setPicked] = useState<number>(1);
   const accounts = list.data?.accounts ?? [{ account: 1, fromAddress: '', configured: false }];
   const next = list.data?.next ?? null;
@@ -54,12 +57,27 @@ export function MailSettingsPanel() {
     ...(next !== null ? [{ key: String(next), label: '+ Thêm tài khoản', short: '+ Thêm' }] : []),
   ];
   const account = items.some((t) => t.key === String(picked)) ? picked : (accounts[0]?.account ?? 1);
-  const position = accounts.findIndex((a) => a.account === account);
+  const order = accounts.map((a) => a.account);
+  const position = order.indexOf(account);
+  const moveAccount = async (source: number, destination: number) => {
+    const from = order.indexOf(source);
+    const to = order.indexOf(destination);
+    if (from < 0 || to < 0 || from === to || reorder.isPending) return;
+    const next = order.filter((id) => id !== source);
+    next.splice(to, 0, source);
+    try {
+      await reorder.mutateAsync(next);
+      const address = accounts.find((a) => a.account === source)?.fromAddress;
+      toast.success(to === 0 ? `${address || 'Tài khoản này'} giờ là tài khoản chính` : 'Đã đổi thứ tự gửi');
+    } catch (error) {
+      if (!handleAuthError(error)) toast.error(friendlyError(error));
+    }
+  };
   return (
     <>
       {list.data && <SystemSenderCard accounts={accounts} />}
-      <Tabs label="Tài khoản gửi" value={String(account)} onChange={(k) => setPicked(Number(k))} items={items} />
-      <MailAccountForm key={account} account={account} position={position} order={accounts.map((a) => a.account)} onRemoved={() => setPicked(accounts[0]?.account ?? 1)} />
+      <Tabs label="Tài khoản gửi" value={String(account)} onChange={(k) => setPicked(Number(k))} items={items} canReorder={(key) => order.includes(Number(key))} onReorder={(source, target) => void moveAccount(Number(source), Number(target))} />
+      <MailAccountForm key={account} account={account} position={position} order={order} moveAccount={moveAccount} reordering={reorder.isPending} onRemoved={() => setPicked(accounts[0]?.account ?? 1)} />
     </>
   );
 }
@@ -68,8 +86,9 @@ export function MailSettingsPanel() {
  * The system's own mail (Plan CL 2): codes, notifications, a khoản's mail. It goes first from the account chosen here,
  * with the name chosen here, and on from the others if that one is out, so it is never stopped by one account's limit.
  */
-function SystemSenderCard({ accounts }: { accounts: Array<{ account: number; fromAddress: string }> }) {
+function SystemSenderCard({ accounts }: { accounts: Array<{ account: number; fromAddress: string; configured: boolean; enabled?: boolean }> }) {
   const { data: appData } = useAppData();
+  const { data: budget } = useMailBudget();
   const save = useUpdateSettings();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
@@ -96,9 +115,15 @@ function SystemSenderCard({ accounts }: { accounts: Array<{ account: number; fro
       <SettingsRow label="Gửi từ" hint="Mã đăng nhập, thông báo, mail khoản. Tài khoản này hết lượt thì gửi tiếp từ tài khoản khác." htmlFor="system-account">
         <select id="system-account" value={account} onChange={(e) => setAccount(e.target.value)} className={`${ui.field} pr-9`} data-testid="system-account">
           <option value="">Theo thứ tự tài khoản (tài khoản chính trước)</option>
-          {accounts.map((a, i) => (
-            <option key={a.account} value={String(a.account)}>{`${mailAccountName(i, accounts.length)}: ${a.fromAddress || 'chưa cài'}`}</option>
-          ))}
+          {accounts.map((a, i) => {
+            const remaining = budget?.accounts?.find((item) => item.account === a.account)?.left;
+            const status = !a.configured ? 'chưa cài' : a.enabled === false ? 'đang tắt' : remaining === undefined ? '' : `còn ${remaining} mail hôm nay`;
+            return (
+              <option key={a.account} value={String(a.account)} disabled={!a.configured || a.enabled === false}>
+                {`${mailAccountName(i, accounts.length)}${a.fromAddress ? `: ${a.fromAddress}` : ''}${status ? ` (${status})` : ''}`}
+              </option>
+            );
+          })}
         </select>
         {gone && <p role="alert" className="mt-1.5 text-[13px] text-amber-700 dark:text-amber-300">Tài khoản đã chọn trước đây không còn; thư hệ thống đang gửi theo thứ tự.</p>}
       </SettingsRow>
@@ -113,11 +138,10 @@ function SystemSenderCard({ accounts }: { accounts: Array<{ account: number; fro
  * One account. `position` is its place in the club's order (-1: a new one being added); `order` the whole order, for
  * moving this one up or down. The first is the main one; the ones after it send when those before are out.
  */
-function MailAccountForm({ account, position, order, onRemoved }: { account: number; position: number; order: number[]; onRemoved: () => void }) {
+function MailAccountForm({ account, position, order, moveAccount, reordering, onRemoved }: { account: number; position: number; order: number[]; moveAccount: (source: number, destination: number) => Promise<void>; reordering: boolean; onRemoved: () => void }) {
   const { member } = useAuth();
   const confirm = useConfirm();
   const remove = useRemoveMailAccount();
-  const reorder = useSetMailAccountOrder();
   const isNew = position < 0;
   const name = isNew ? 'Tài khoản mới' : mailAccountName(position, order.length);
   // The day's sending, in the status card (Plan BF); read only by those who send campaigns.
@@ -194,30 +218,15 @@ function MailAccountForm({ account, position, order, onRemoved }: { account: num
     }
   };
 
-  /** Moves this account one place up or down the club's order: the first is the one mail goes from first. */
-  const move = async (by: -1 | 1) => {
-    const next = [...order];
-    const at = next.indexOf(account);
-    const to = at + by;
-    if (at < 0 || to < 0 || to >= next.length) return;
-    [next[at], next[to]] = [next[to]!, next[at]!];
-    try {
-      await reorder.mutateAsync(next);
-      toast.success(to === 0 ? `${settings?.fromAddress ?? 'Tài khoản này'} giờ là tài khoản chính` : 'Đã đổi thứ tự gửi');
-    } catch (e) {
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
-    }
-  };
-
   const testButton = (
     <SettingsActions>
       {!isNew && position > 0 && (
-        <button type="button" onClick={() => void move(-1)} disabled={reorder.isPending} className={ui.button.secondarySm}>
+        <button type="button" onClick={() => void moveAccount(account, order[position - 1]!)} disabled={reordering} className={ui.button.secondarySm}>
           {position === 1 ? 'Dùng làm tài khoản chính' : 'Gửi trước'}
         </button>
       )}
       {!isNew && position < order.length - 1 && order.length > 1 && (
-        <button type="button" onClick={() => void move(1)} disabled={reorder.isPending} className={ui.button.secondarySm}>Gửi sau</button>
+        <button type="button" onClick={() => void moveAccount(account, order[position + 1]!)} disabled={reordering} className={ui.button.secondarySm}>Gửi sau</button>
       )}
       {account !== 1 && settings?.configured && (
         <button type="button" onClick={() => void handleRemove()} disabled={remove.isPending} className={ui.button.dangerSoft}>Bỏ tài khoản này</button>

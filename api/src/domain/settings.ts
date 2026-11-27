@@ -1,4 +1,4 @@
-import { storeMailedKinds } from '@hbac/contract';
+import { isMailAccountNo, storeMailedKinds } from '@hbac/contract';
 import { badRequest } from '../lib/errors';
 
 /**
@@ -68,7 +68,7 @@ export function sanitizeSettings(input: unknown): Array<[EditableSetting, string
         break;
       case 'MAIL_SYSTEM_ACCOUNT': {
         const s = String(value ?? '').trim();
-        if (s !== '' && !(Number.isInteger(Number(s)) && Number(s) >= 1 && Number(s) <= 6)) throw badRequest('Tài khoản gửi thư hệ thống không hợp lệ.');
+        if (s !== '' && !isMailAccountNo(Number(s))) throw badRequest('Tài khoản gửi thư hệ thống không hợp lệ.');
         out.push([key, s]);
         break;
       }

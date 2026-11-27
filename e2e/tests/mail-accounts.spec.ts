@@ -17,7 +17,7 @@ test.afterAll(() => {
 
 test('a backup account is saved on its own tab, with its own daily budget, and shows on the mail screen', async ({ page }) => {
   await page.goto('/portal?settings=email');
-  // Plan CL 1: accounts are added from a tab of their own, up to six.
+  // Plan CL 1: accounts are added from a tab of their own.
   await page.getByRole('tab', { name: '+ Thêm tài khoản' }).click();
   await expect(page.getByText('Thêm một tài khoản gửi')).toBeVisible();
   await page.getByLabel('Gmail gửi').fill('du-phong@e2e.test');
@@ -92,8 +92,9 @@ test('a third account is added, made the main one, and taken away again', async 
   const tabs = page.getByRole('tablist', { name: 'Tài khoản gửi' });
   const names = async () => tabs.getByRole('tab').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? (e as HTMLElement).innerText.trim()));
   await expect.poll(names).toEqual(['Tài khoản chính', 'Tài khoản dự phòng 1', 'Tài khoản dự phòng 2', '+ Thêm tài khoản']);
-  await tabs.getByRole('tab', { name: 'Tài khoản dự phòng 2' }).click();
-  await page.getByRole('button', { name: 'Gửi trước' }).click();
+  await tabs.getByRole('tab', { name: 'Tài khoản dự phòng 2' }).dragTo(tabs.getByRole('tab', { name: 'Tài khoản dự phòng 1' }));
+  await expect.poll(() => sql<{ value: string }>("SELECT value FROM system_config WHERE key = 'MAIL_ACCOUNTS'")[0]?.value).toBe('1,3,2');
+  await tabs.getByRole('tab', { name: 'Tài khoản dự phòng 1' }).click();
   await expect(page.getByText('Đã đổi thứ tự gửi')).toBeVisible();
   await page.getByRole('button', { name: 'Dùng làm tài khoản chính' }).click();
   await expect(page.getByText('ba@e2e.test giờ là tài khoản chính')).toBeVisible();
@@ -171,4 +172,25 @@ test('an account can be switched off without removing its settings or spending i
   await page.getByRole('button', { name: 'Lưu thay đổi' }).last().click();
   await expect.poll(async () => (await read()).enabled).toBe(true);
   expect(await budget()).toBe(before);
+});
+
+test('account IDs beyond the legacy six can send and accrue hourly usage', async () => {
+  const id = 7;
+  const address = 'tai-khoan-bay@e2e.test';
+  try {
+    const saved = await call('PATCH', '/settings/mail', {
+      settings: { account: id, provider: 'smtp', fromAddress: address, fromName: 'HBAC phụ',
+        smtpHost: 'smtp.gmail.com', smtpPort: 465, smtpUser: address, dailyBudget: 200 },
+    });
+    expect(saved.ok, saved.error).toBe(true);
+    const budget = async () => (await call<{ accounts: Array<{ account: number; sent24h: number; left: number }> }>('GET', '/mail/budget')).data.accounts.find((account) => account.account === id);
+    expect(await budget()).toMatchObject({ sent24h: 0, left: 200 });
+    const sent = await call<{ ok: boolean; error?: string }>('POST', '/settings/mail/test', { account: id });
+    expect(sent.ok, sent.error).toBe(true);
+    expect(sent.data.ok, sent.data.error).toBe(true);
+    expect(await budget()).toMatchObject({ sent24h: 1, left: 199 });
+  } finally {
+    await call('DELETE', '/settings/mail/accounts/7');
+    sql('DELETE FROM mail_account_hours WHERE account = 7');
+  }
 });

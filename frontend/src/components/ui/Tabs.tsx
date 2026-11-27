@@ -23,16 +23,19 @@ export interface TabItem<K extends string> {
  * first and last. A bar wider than the screen fades at the side that has more, so
  * nobody takes the visible tabs for all of them.
  */
-export function Tabs<K extends string>({ items, value, onChange, label, stretch = false, className = '' }: {
+export function Tabs<K extends string>({ items, value, onChange, label, stretch = false, onReorder, canReorder, className = '' }: {
   items: ReadonlyArray<TabItem<K>>;
   value: K;
   onChange: (key: K) => void;
   label: string;
   /** Tabs share the whole width at every size (a choice inside a card), not only on phones. */
   stretch?: boolean;
+  onReorder?: (source: K, target: K) => void;
+  canReorder?: (key: K) => boolean;
   className?: string;
 }) {
   const bar = useRef<HTMLDivElement>(null);
+  const dragged = useRef<K | null>(null);
   // A bar that scrolls sideways (many tabs on a phone) brings the chosen tab into
   // view, so a link straight to the last tab does not open on a hidden one.
   useEffect(() => {
@@ -61,6 +64,7 @@ export function Tabs<K extends string>({ items, value, onChange, label, stretch 
     <div ref={bar} role="tablist" aria-label={label} onKeyDown={onKey} className={`${fade} no-scrollbar flex w-full gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-navy-800 ${stretch ? '' : 'sm:inline-flex sm:w-auto sm:max-w-full'} ${className}`}>
       {items.map(({ key, label: text, short, count, alert }) => {
         const on = value === key;
+        const sortable = !!onReorder && (canReorder?.(key) ?? true);
         return (
           <button
             key={key}
@@ -70,6 +74,24 @@ export function Tabs<K extends string>({ items, value, onChange, label, stretch 
             tabIndex={on ? 0 : -1}
             data-tab={key}
             onClick={() => onChange(key)}
+            draggable={sortable}
+            onDragStart={sortable ? (e) => {
+              dragged.current = key;
+              e.dataTransfer.setData('text/plain', key);
+              e.dataTransfer.effectAllowed = 'move';
+            } : undefined}
+            onDragEnd={sortable ? () => { dragged.current = null; } : undefined}
+            onDragOver={sortable ? (e) => {
+              if (dragged.current === null) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+            } : undefined}
+            onDrop={sortable ? (e) => {
+              e.preventDefault();
+              const source = dragged.current;
+              dragged.current = null;
+              if (source !== null && source !== key) onReorder?.(source, key);
+            } : undefined}
             className={`relative flex min-h-9 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 sm:px-4 ${stretch ? '' : 'sm:flex-none'} ${
               on ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100'
             }`}

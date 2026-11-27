@@ -22,9 +22,7 @@ const SOURCE = { db: 'hbac', bucket: 'hbac-media' };
 const TARGET = { db: 'hbac-staging', bucket: 'hbac-media-staging', env: 'staging', url: 'https://staging.hbac.io.vn' };
 // Staging has its own sending accounts. Never carry production credentials or account order across.
 const ACCOUNT_KEYS = ['MAIL_PROVIDER', 'MAIL_FROM_ADDRESS', 'MAIL_FROM_NAME', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASSWORD_ENC', 'RESEND_API_KEY_ENC', 'MAIL_DAILY_BUDGET'];
-const KEEP_KEYS = ['MAIL_ACCOUNTS', 'MAIL_SYSTEM_ACCOUNT', 'MAIL_SYSTEM_FROM_NAME', ...Array.from({ length: 6 }, (_, i) => [
-  ...ACCOUNT_KEYS.map((key) => i === 0 ? key : `${key}_${i + 1}`), `MAIL_ACCOUNT_ENABLED_${i + 1}`,
-]).flat()];
+const KEEP_KEYS = ['MAIL_ACCOUNTS', 'MAIL_SYSTEM_ACCOUNT', 'MAIL_SYSTEM_FROM_NAME', 'MAIL_REPLY_INBOX', 'MAIL_REPLY_FORWARD_TO', ...ACCOUNT_KEYS];
 const ACCOUNT_COLUMNS = ['provider', 'from_address', 'from_name', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_password_enc', 'resend_api_key_enc', 'daily_budget'];
 
 if (TARGET.db === SOURCE.db || !TARGET.db.endsWith('-staging')) throw new Error(`Từ chối: đích ${TARGET.db} không phải staging.`);
@@ -32,6 +30,10 @@ if (TARGET.db === SOURCE.db || !TARGET.db.endsWith('-staging')) throw new Error(
 const wrangler = (args) => execFileSync('npx', ['wrangler', ...args], { cwd: API, stdio: ['ignore', 'pipe', 'inherit'] }).toString();
 const staging = (sql) => JSON.parse(wrangler(['d1', 'execute', TARGET.db, '--remote', '--env', TARGET.env, '--json', '--command', sql]))[0].results;
 const q = (v) => (v === null || v === undefined ? 'NULL' : `'${String(v).replace(/'/g, "''")}'`);
+const MAIL_CONFIG_FILTER = [
+  `key IN (${KEEP_KEYS.map(q).join(', ')})`,
+  ...[...ACCOUNT_KEYS, 'MAIL_ACCOUNT_ENABLED'].map((key) => `key GLOB ${q(`${key}_[0-9]*`)}`),
+].join(' OR ');
 
 const dir = mkdtempSync(join(tmpdir(), 'hbac-staging-'));
 try {
@@ -41,7 +43,7 @@ try {
 
   console.log('2/5 Giữ cấu hình mail của staging');
   const kept = staging(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'system_config'`).length
-    ? staging(`SELECT key, value FROM system_config WHERE key IN (${KEEP_KEYS.map(q).join(', ')})`)
+    ? staging(`SELECT key, value FROM system_config WHERE ${MAIL_CONFIG_FILTER}`)
     : [];
 
   const accounts = staging("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'mail_accounts'").length
@@ -50,8 +52,10 @@ try {
   const exported = readFileSync(dump, 'utf8');
   const hasAccountTable = /CREATE TABLE(?: IF NOT EXISTS)? ["`]?mail_accounts["`]?\s*\(/i.test(exported);
   const configRows = new Map(kept.map(({ key, value }) => [key, value]));
-  if (!hasAccountTable) {
-    for (const row of accounts) {
+  const legacyCapacity = !hasAccountTable || /id BETWEEN 1 AND 6/i.test(exported);
+  const tableRows = accounts.filter((row) => hasAccountTable && (!legacyCapacity || row.id <= 6));
+  for (const row of accounts) {
+    if (!tableRows.includes(row)) {
       ACCOUNT_KEYS.forEach((key, index) => configRows.set(row.id === 1 ? key : `${key}_${row.id}`, row[ACCOUNT_COLUMNS[index]]));
       configRows.set(`MAIL_ACCOUNT_ENABLED_${row.id}`, String(row.enabled));
     }
@@ -70,11 +74,11 @@ try {
   console.log(`4/5 Nạp bản của production vào ${TARGET.db}`);
   const load = join(dir, 'load.sql');
   const restore = [
-    `DELETE FROM system_config WHERE key IN (${KEEP_KEYS.map(q).join(', ')});`,
+    `DELETE FROM system_config WHERE ${MAIL_CONFIG_FILTER};`,
     ...[...configRows].map(([key, value]) => `INSERT INTO system_config (key, value) VALUES (${q(key)}, ${q(value)});`),
     ...(hasAccountTable ? [
       'DELETE FROM mail_accounts;',
-      ...accounts.map((row) => `INSERT INTO mail_accounts (id, enabled, ${ACCOUNT_COLUMNS.join(', ')})
+      ...tableRows.map((row) => `INSERT INTO mail_accounts (id, enabled, ${ACCOUNT_COLUMNS.join(', ')})
         VALUES (${[row.id, row.enabled, ...ACCOUNT_COLUMNS.map((column) => row[column])].map(q).join(', ')});`),
     ] : []),
     `INSERT INTO system_config (key, value) VALUES ('PUBLIC_APP_URL', ${q(TARGET.url)}) ON CONFLICT(key) DO UPDATE SET value = excluded.value;`,

@@ -130,9 +130,9 @@ describe('how a mail ends', () => {
 
   it('keeps a sender to what can be sent: a real account, an address for Reply-To, no header breaks', () => {
     // Plan CL 1: any account 1 to 6 is one; outside that, or not a whole number, it is "either".
-    expect(sanitizeMailSender({ account: 3 }).account).toBe(3);
+    expect(sanitizeMailSender({ account: 7 }).account).toBe(7);
     expect(sanitizeMailSender({ account: 1.5 }).account).toBeNull();
-    expect(sanitizeMailSender({ account: 7, replyTo: 'not an address', fromName: 'A\r\nBcc: x@y.vn <z>' })).toEqual({
+    expect(sanitizeMailSender({ account: 0, replyTo: 'not an address', fromName: 'A\r\nBcc: x@y.vn <z>' })).toEqual({
       account: null, fromName: 'A Bcc: x@y.vn z', replyTo: '', signature: '', reasonEnabled: true, reasonLine: '',
     });
     expect(sanitizeMailSender({ account: 2, replyTo: 'ban@hbac.vn' })).toMatchObject({ account: 2, replyTo: 'ban@hbac.vn' });
@@ -211,9 +211,9 @@ describe('several sending accounts in the club order', () => {
     const { env } = setupN({ 1: 'one@hbac.vn', 2: 'two@hbac.vn', 4: 'four@hbac.vn' });
     expect(await listMailAccounts(env)).toEqual({
       accounts: [
-        { account: 1, fromAddress: 'one@hbac.vn', configured: true },
-        { account: 2, fromAddress: 'two@hbac.vn', configured: true },
-        { account: 4, fromAddress: 'four@hbac.vn', configured: true },
+        { account: 1, fromAddress: 'one@hbac.vn', configured: true, enabled: true },
+        { account: 2, fromAddress: 'two@hbac.vn', configured: true, enabled: true },
+        { account: 4, fromAddress: 'four@hbac.vn', configured: true, enabled: true },
       ],
       next: 3,
     });

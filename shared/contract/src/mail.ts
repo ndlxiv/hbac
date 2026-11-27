@@ -45,15 +45,10 @@ export interface CampaignApproval {
 /** The system_config switch (Plan CL 5): 'false' lets anyone with mail.campaigns send without approval. */
 export const MAIL_APPROVAL_KEY = 'MAIL_APPROVAL_REQUIRED';
 
-/** The rolling day's sending budget (MAIL_DAILY_BUDGET), shared by every mail the system sends from the queue. */
-/**
- * A sending account (Plan CG 3; up to MAX_MAIL_ACCOUNTS since Plan CL 1, 27/11/2026). 1 is the first one set up (its
- * keys have no suffix and the deployment secrets stand in for it); n keeps the same keys ending in `_n`. Which goes
- * first is the club's order (MAIL_ACCOUNTS), not the number.
- */
+/** A stable sending account ID. The club configures sending order independently of this number. */
 export type MailAccountNo = number;
-export const MAX_MAIL_ACCOUNTS = 6;
-export const isMailAccountNo = (v: unknown): v is MailAccountNo => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= MAX_MAIL_ACCOUNTS;
+export const isMailAccountNo = (v: unknown): v is MailAccountNo =>
+  typeof v === 'number' && Number.isSafeInteger(v) && v >= 1;
 
 /** How a screen names an account: by its place in the club's order, the first being the main one; numbered only past two. */
 export function mailAccountName(position: number, total = 3): string {
