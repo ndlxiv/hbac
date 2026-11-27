@@ -12,7 +12,7 @@ import { compileHtmlBody, fillHtmlMail, htmlToText, markdownMailAsHtml, senderNo
 import { MAIL_APPROVAL_KEY, sanitizeMailSender, vnMs, type MailAccountBudget, type MailSender } from '@hbac/contract';
 import { accountNo, accountPauseKey, dayStart, sendingAccounts } from '../db/mail-config';
 import { readSheet } from '../lib/google';
-import { campaignDecided, campaignDone, campaignNotStarted, campaignPaused, campaignPending, campaignSelfSent } from './events';
+import { campaignDecided, campaignDone, campaignNotStarted, campaignPaused, campaignPending, campaignSelfSent, mailFormIssues } from './events';
 import { can } from './rbac';
 
 /**
@@ -921,8 +921,12 @@ export async function drainQueue(
       ),
     );
   };
-  const fail = (id: number, error: string) =>
-    env.DB.prepare("UPDATE mail_recipients SET status = 'failed', error = ?, claimed_at = NULL WHERE id = ?").bind(error.slice(0, 300), id).run();
+  const failedForms = new Map<number, number>();
+  const fail = async (item: (typeof results)[number], error: string) => {
+    await env.DB.prepare("UPDATE mail_recipients SET status = 'failed', error = ?, claimed_at = NULL WHERE id = ?")
+      .bind(error.slice(0, 300), item.id).run();
+    if (item.form_id !== null) failedForms.set(item.form_id, (failedForms.get(item.form_id) ?? 0) + 1);
+  };
 
   try {
     for (let i = 0; i < results.length && !stopped; i += CHUNK) {
@@ -953,7 +957,7 @@ export async function drainQueue(
             mail = campaigns.get(q.campaign_id)?.compose(JSON.parse(q.fields) as Record<string, string>) ?? null;
           } else if (composeForm) mail = await composeForm(q, ctx);
         } catch (e) {
-          await fail(q.id, `Không dựng được mail: ${String(e).slice(0, 200)}`);
+          await fail(q, `Không dựng được mail: ${String(e).slice(0, 200)}`);
           failed++;
           continue;
         }
@@ -985,7 +989,7 @@ export async function drainQueue(
           failed++;
           inARow++;
           lastError = String(out.error);
-          await fail(q.id, lastError);
+          await fail(q, lastError);
           if (inARow >= MAX_FAILS_IN_A_ROW) {
             stopped = 'fails';
             break;
@@ -1002,6 +1006,7 @@ export async function drainQueue(
       .catch(() => undefined);
   }
 
+  if (failedForms.size) await mailFormIssues(env, failedForms, 'delivery');
   if (stopped === 'quota') return { sent, failed, paused: true };
   if (stopped === 'fails') {
     // Many failures in a row mean the account or the template is wrong, not the addresses.

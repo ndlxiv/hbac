@@ -441,6 +441,26 @@ export function postPublished(env: Env, p: { title: string; slug: string; author
   });
 }
 
+/** Report new issues once per form and processing round, excluding addresses from the notice. */
+export function mailFormIssues(env: Env, counts: ReadonlyMap<number, number>, issue: 'address' | 'delivery'): Promise<void> {
+  return safely(env, 'mailFormIssues', async () => {
+    if (counts.size === 0) return;
+    const { results } = await env.DB.prepare(
+      `SELECT f.id, f.name, f.created_by FROM mail_forms f JOIN members m ON m.id = f.created_by
+       WHERE f.id IN (SELECT value FROM json_each(?)) AND m.active = 1 AND m.status = 'active'`,
+    ).bind(JSON.stringify([...counts.keys()])).all<{ id: number; name: string; created_by: number }>();
+    await deliverEach(env, results.map((f) => ({
+      memberId: f.created_by,
+      kind: 'MAIL_FORM_ISSUE',
+      title: `Form cần kiểm tra: ${f.name}`,
+      body: issue === 'address'
+        ? `${counts.get(f.id)} câu trả lời mới có email không hợp lệ. Kiểm tra cột email trong Sheet.`
+        : `${counts.get(f.id)} thư gửi lỗi. Mở form để xem lý do và gửi lại.`,
+      link: `/mail?tab=forms&form=${f.id}${issue === 'delivery' ? '&failures=1' : ''}`,
+    })));
+  });
+}
+
 interface CampaignFacts { publicId: string; name: string; createdBy: number }
 
 /** A campaign has nobody left to mail. */

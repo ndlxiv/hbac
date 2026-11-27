@@ -1,3 +1,4 @@
+import { mailFormIssues } from './events';
 import {
   detectEmailColumn, isEmailAddress, mailFormat, tableFromRows, vnIso,
   type GoogleStatus, type MailForm, type MailFormFailure, type MailFormInput, type Me, type SheetCheck,
@@ -268,9 +269,10 @@ async function checkOne(env: Env, f: FormRow): Promise<number> {
     // Those waiting from an earlier day go first, as far as today's cap allows.
     const release = f.confirm_enabled === 1 ? Math.min(f.held, Math.max(0, f.daily_cap - f.sent_today)) : 0;
     const mails = newAnswerMails(f, read.fresh, f.sent_today + release, f.held - release);
+    const invalid = badAddressCount(f, read.fresh);
     const statements = [
       env.DB.prepare("UPDATE mail_forms SET last_row = ?, last_pos = ?, last_hash = ?, bad_addresses = bad_addresses + ?, last_checked_at = datetime('now', '+7 hours'), last_error = NULL WHERE id = ?")
-        .bind(read.cursor.lastRow, read.cursor.lastPos, read.cursor.lastHash, badAddressCount(f, read.fresh), f.id),
+        .bind(read.cursor.lastRow, read.cursor.lastPos, read.cursor.lastHash, invalid, f.id),
     ];
     if (release > 0) {
       statements.push(
@@ -287,6 +289,7 @@ async function checkOne(env: Env, f: FormRow): Promise<number> {
       );
     }
     await env.DB.batch(statements);
+    if (invalid) await mailFormIssues(env, new Map([[f.id, invalid]]), 'address');
     return mails.length;
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
