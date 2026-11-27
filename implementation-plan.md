@@ -2,6 +2,7 @@
 
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
+- **Plan CO:** Rà soát kỹ toàn hệ thống: từng chi tiết giao diện, hiệu năng, bảo mật (yêu cầu 28/11/2026, CHỜ DUYỆT phần 2; phần 1 đã làm trên nhánh feat/plans-cl-cm-cn; chi tiết ở mục "Plan CO" ngay dưới)
 - **Plan CN:** Mỗi màn hình dẫn người dùng: "Việc của bạn" gom mọi việc chờ mình, thông báo đủ cho mọi thao tác chạm tới người khác, lỗi chỉ đúng ô, hộp thoại và màn hình đủ khổ (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026, ĐÃ LÀM 28/11/2026 trên nhánh feat/plans-cl-cm-cn (chưa lên staging); chi tiết ở mục "Plan CN" ngay dưới)
 - **Plan CL:** Mail cho HBAC: danh sách nhiều tài khoản gửi tự chuyển khi hết hạn mức, chọn tài khoản bằng dropdown, thông báo qua mail, hòm thư trên web, duyệt đợt gửi trước khi gửi (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026, ĐÃ LÀM 28/11/2026 trên nhánh feat/plans-cl-cm-cn (chưa lên staging); chi tiết ở mục "Plan CL" ngay dưới)
 - **Plan CM:** Bộ lọc thời gian tuỳ chỉnh (7 ngày, 30 ngày, Tuỳ chọn, Nhóm theo) và trang Tài liệu kiểu trang docs (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026, ĐÃ LÀM 28/11/2026 trên nhánh feat/plans-cl-cm-cn (chưa lên staging); chi tiết ở mục "Plan CM" ngay dưới)
@@ -97,6 +98,42 @@
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
 
 ---
+
+# Plan CO: Rà soát kỹ toàn hệ thống: giao diện, hiệu năng, bảo mật (yêu cầu 28/11/2026)
+
+Yêu cầu: "Soi từng phần UI nhỏ để hoàn thiện hệ thống hơn 1 cách kỹ lưỡng", "Đảm bảo về hiệu năng xử lý, bảo mật cũng
+như tối ưu hệ thống", "Xử lý các phần UI hiển thị danh sách thành viên hợp lý hơn (và phần role)", "UI của màn hình
+trong setting cần căn chỉnh" (28/11/2026).
+
+## Phần 1: đã đo và đã sửa (lỗi rõ ràng, nhỏ; mỗi việc một commit)
+
+Đo trên staging bằng tài khoản QA và trên máy bằng e2e.
+
+| Thấy gì | Sửa |
+|---|---|
+| Cài đặt: các mục tài khoản không có thẻ, cột phải lệch 88 px so với các mục CLB; công tắc, nút Đăng xuất trôi giữa | Mọi mục dùng `SettingsCard`/`SettingsRow`; một nút nhỏ nằm sát mép phải, cạnh tên cả trên điện thoại |
+| Thành viên: cột tên chiếm nửa bảng; ô Vai trò trống trông như lỗi; ô tìm rơi xuống dòng riêng | Cột cố định, tên lấy phần còn lại (⋯ luôn ở mép phải); "Thành viên" chữ nhạt; ô tìm giãn cạnh bộ lọc |
+| Vai trò: mô tả lặp, "N quyền" thừa, "1 người" không biết là ai, menu ⋯ chỉ một mục | Một dòng mô tả; ảnh người giữ, bấm mở Thành viên lọc theo vai trò; vai trò hệ thống có nút sửa |
+| `npm audit`: hono 4.13.9 có 6 lỗ hổng công bố (không chạm quyền: quyền kiểm trong từng route) | hono 4.13.23, audit 0 |
+| Gọi mọi action GET không tham số trên staging: 53 trả lời, 10 từ chối đúng, 1 lỗi 500 (`getMyApprovals`) | Thiếu tham số đọc như danh sách cần xử lý; test |
+| CSP chỉ ở thẻ `<meta>`, nơi trình duyệt bỏ qua `frame-ancestors`: trang khác nhúng được khu thành viên (clickjacking) | Mọi trả lời có `frame-ancestors 'self'`, `X-Frame-Options`, `nosniff`, `Referrer-Policy`; dev cũng có để e2e thử |
+| File không tồn tại (`/assets/…js`) trả 200 với HTML: tab mở qua lần deploy lỗi "MIME type text/html" | 404 `no-store` cho đường dẫn là file |
+
+Đo được, không cần sửa: API nén brotli (bảng việc 146 KB còn 15,8 KB khi truyền); bundle trong ngân sách (vào trang
+144,9/146 KB gz); 63 trên 64 action GET dưới 250 ms phía Worker.
+
+## Phần 2: đề xuất, chờ duyệt
+
+1. **Khoản mở chậm nhất** (`getBillDetail` 297 ms phía Worker, các action khác 80 đến 160): đếm số lượt đọc D1 của nó,
+   gộp vào một `batch` như việc đã làm cho công việc (Plan AJ). Mục tiêu dưới 150 ms.
+2. **Rà từng màn ở 390 và 1280 px, sáng và tối, có dữ liệu thật và không có dữ liệu**: chụp toàn bộ, liệt kê từng chỗ
+   lệch (khoảng cách, cỡ chữ, nút, nhãn trống, chữ bị cắt), sửa theo nhóm màn, mỗi nhóm một commit. Bộ rà soát
+   (`sweep.spec.ts`) đã bắt tràn ngang, trợ năng và CSP; phần này là những gì máy không thấy.
+3. **Bảo mật, phần còn lại**: rà mọi action `session` (không gắn quyền) xem handler có kiểm quyền theo bản ghi đúng
+   không, như vừa làm cho Gửi mail; giới hạn số lần gọi cho các action ghi tốn kém (gửi thử mail, dựng lại dữ liệu
+   phân tích); thử nhúng trang và gọi API sai quyền trên staging.
+4. **Hiệu năng trình duyệt**: đo LCP, INP và CLS các màn chính trên staging với CPU chậm 4 lần (như Plan AU), sửa màn
+   nào vượt ngưỡng.
 
 # Plan CN: Mỗi màn hình dẫn người dùng: việc cần làm, thông báo đủ, lỗi chỉ đúng chỗ, hộp thoại và màn hình đủ khổ (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026, ĐÃ LÀM 28/11/2026 trên nhánh feat/plans-cl-cm-cn (chưa lên staging), làm mục 7 trước trên nhánh fix/ux-cn7)
 
