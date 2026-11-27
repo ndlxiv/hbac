@@ -16,6 +16,7 @@ import { badRequest, notFound } from '../lib/errors';
 import { signLiveTicket } from '../lib/crypto';
 import { liveEnabled, pushLive } from '../live/push';
 import { attendanceStatus, codeIsLive, inAudience, newPresentCode, sanitizeEvent } from './checkin';
+import { attendanceSet, eventCancelled, eventChanged, eventCreated } from './events';
 import { audienceLabel } from './inbox';
 import { checkTeamLead, idList } from './team-lead';
 
@@ -110,6 +111,8 @@ export async function createEvent(env: Env, me: Me, raw: unknown): Promise<ClubE
   await checkTeamLead(env.DB, input);
   const id = await insertEvent(env.DB, { ...input, createdBy: Number(me.memberId) });
   await logEvent(env.DB, 'INFO', 'CREATE_EVENT', `"${input.title}" ${input.startsAt}`, me.fullName);
+  // Plan CN 2: the people invited hear of it (after the commit, never failing the create).
+  await eventCreated(env, { title: input.title, startsAt: input.startsAt, location: input.location ?? null }, await invitedNow(env, input.audience), me.memberId);
   return one(env, id);
 }
 
@@ -120,13 +123,29 @@ export async function updateEvent(env: Env, me: Me, id: number, raw: unknown): P
   const audienceChanged = before.audience !== JSON.stringify(input.audience);
   if (!(await updateEventRow(env.DB, id, input, audienceChanged))) throw notFound('Không tìm thấy sự kiện.');
   await logEvent(env.DB, 'INFO', 'UPDATE_EVENT', `#${id} "${input.title}"`, me.fullName);
+  if (before.starts_at !== input.startsAt || (before.location ?? '') !== (input.location ?? '')) {
+    await eventChanged(env, { title: input.title, startsAt: input.startsAt, location: input.location ?? null }, await invitedNow(env, input.audience), me.memberId);
+  }
   return one(env, id);
 }
 
+/** Who an event reaches by an audience now (alumni are never in one). A failure here must not fail the write. */
+async function invitedNow(env: Env, audience: Audience): Promise<number[]> {
+  try {
+    return await resolveAudience(env.DB, audience);
+  } catch {
+    return [];
+  }
+}
+
 export async function deleteEvent(env: Env, me: Me, id: number): Promise<Ok> {
+  // Read before the delete: afterwards neither the row nor its list is there.
+  const before = await getEventRow(env.DB, id);
+  const invited = before ? (before.invitees_taken_at ? await listInvitees(env.DB, id) : await invitedNow(env, JSON.parse(before.audience) as Audience)) : [];
   const row = await deleteEventRow(env.DB, id, Number(me.memberId));
   if (!row) throw notFound('Không tìm thấy sự kiện.');
   await logEvent(env.DB, 'INFO', 'DELETE_EVENT', `"${row.title}"`, me.fullName);
+  if (before) await eventCancelled(env, { title: before.title, startsAt: before.starts_at, location: before.location }, invited, me.memberId);
   return { success: true };
 }
 
@@ -257,11 +276,16 @@ export async function setAttendance(env: Env, me: Me, id: number, memberIdRaw: u
     }
     const fresh = await insertCheckin(env.DB, id, memberId, 'manual', Number(me.memberId));
     await logEvent(env.DB, 'INFO', 'CHECKIN_MANUAL', `#${id} member ${memberId}`, me.fullName);
-    if (fresh) await pushCheckin(env, id, memberId, row);
+    if (fresh) {
+      await pushCheckin(env, id, memberId, row);
+      await attendanceSet(env, { title: row.title, startsAt: row.starts_at, location: row.location }, memberId, true, me.memberId);
+    }
   } else {
+    const had = await env.DB.prepare('SELECT 1 FROM event_checkins WHERE event_id = ? AND member_id = ?').bind(id, memberId).first();
     await deleteCheckin(env.DB, id, memberId, Number(me.memberId));
     await logEvent(env.DB, 'INFO', 'CHECKIN_UNDO', `#${id} member ${memberId}`, me.fullName);
     pushLive(env, id, { type: 'undo', memberId: String(memberId) });
+    if (had) await attendanceSet(env, { title: row.title, startsAt: row.starts_at, location: row.location }, memberId, false, me.memberId);
   }
   return { success: true };
 }

@@ -12,7 +12,7 @@ import { compileHtmlBody, fillHtmlMail, htmlToText, markdownMailAsHtml, senderNo
 import { sanitizeMailSender, vnMs, type MailAccountBudget, type MailSender } from '@hbac/contract';
 import { accountNo, accountPauseKey, dayStart, sendingAccounts } from '../db/mail-config';
 import { readSheet } from '../lib/google';
-import { campaignNotStarted } from './events';
+import { campaignDone, campaignNotStarted, campaignPaused } from './events';
 
 /**
  * Mail to a list (Plan AB, part 1; Plan AD). A campaign is a draft (subject,
@@ -702,18 +702,23 @@ async function claim(env: Env, limit: number, campaignId?: number): Promise<Queu
   return results.sort((x, y) => x.id - y.id);
 }
 
-/** Campaigns with nobody left queued or held are done, however they got there. */
-const settleCampaigns = (env: Env) =>
-  env.DB.prepare(
-    "UPDATE mail_campaigns SET status = 'done', paused_reason = NULL WHERE status IN ('sending', 'paused') AND NOT EXISTS (SELECT 1 FROM mail_recipients r WHERE r.campaign_id = mail_campaigns.id AND r.status IN ('pending', 'held'))",
-  );
+/** Campaigns with nobody left queued or held are done, however they got there; their creators are told (Plan CN 2). */
+async function settleCampaigns(env: Env): Promise<void> {
+  const { results } = await env.DB.prepare(
+    `UPDATE mail_campaigns SET status = 'done', paused_reason = NULL WHERE status IN ('sending', 'paused') AND NOT EXISTS (SELECT 1 FROM mail_recipients r WHERE r.campaign_id = mail_campaigns.id AND r.status IN ('pending', 'held'))
+     RETURNING id, public_id, name, created_by, (SELECT COUNT(*) FROM mail_recipients r WHERE r.campaign_id = mail_campaigns.id AND r.status = 'failed') AS failed`,
+  ).all<{ id: number; public_id: string; name: string; created_by: number; failed: number }>();
+  for (const c of results) await campaignDone(env, { publicId: c.public_id, name: c.name, createdBy: c.created_by }, c.failed);
+}
 
 const budgetReason = (budget: number) => `Đã gửi ${budget} mail trong 24 giờ qua (hạn mức của tài khoản gửi). Hệ thống tự gửi tiếp khi có hạn mức.`;
 
-const pauseAll = (env: Env, reason: string, campaignId?: number) =>
-  campaignId
-    ? env.DB.prepare("UPDATE mail_campaigns SET status = 'paused', paused_reason = ? WHERE id = ? AND status = 'sending'").bind(reason, campaignId).run()
-    : env.DB.prepare("UPDATE mail_campaigns SET status = 'paused', paused_reason = ? WHERE status = 'sending'").bind(reason).run();
+/** Pauses what is sending (one campaign, or all) and tells each creator why (Plan CN 2). Only those that were sending, so a pause is told once. */
+async function pauseAll(env: Env, reason: string, campaignId?: number): Promise<void> {
+  const stmt = env.DB.prepare(`UPDATE mail_campaigns SET status = 'paused', paused_reason = ? WHERE status = 'sending'${campaignId ? ' AND id = ?' : ''} RETURNING id, public_id, name, created_by`);
+  const { results } = await (campaignId ? stmt.bind(reason, campaignId) : stmt.bind(reason)).all<{ id: number; public_id: string; name: string; created_by: number }>();
+  for (const c of results) await campaignPaused(env, { publicId: c.public_id, name: c.name, createdBy: c.created_by }, reason);
+}
 
 /**
  * Sends up to `limit` queued mails. Stops on a quota answer and holds the
@@ -740,7 +745,7 @@ export async function drainQueue(
     .bind(...(campaignId ? [campaignId] : [])).first();
   if (!any) {
     // A campaign can be left "Đang gửi" or "Tạm dừng" with nobody left (older data, a run that died): it is finished.
-    await settleCampaigns(env).run();
+    await settleCampaigns(env);
     return { sent: 0, failed: 0, paused: false };
   }
 
@@ -866,10 +871,13 @@ export async function drainQueue(
     const ids = [...new Set(results.map((q) => q.campaign_id).filter((c): c is number => c !== null))];
     const reason = `${MAX_FAILS_IN_A_ROW} mail liên tiếp gửi lỗi (${lastError.slice(0, 120)}). Kiểm tra Cài đặt → Email rồi bấm "Gửi tiếp".`;
     if (ids.length) {
+      const { results: was } = await env.DB.prepare(`SELECT id, public_id, name, created_by FROM mail_campaigns WHERE status = 'sending' AND id IN (${ids.map(() => '?').join(',')})`)
+        .bind(...ids).all<{ id: number; public_id: string; name: string; created_by: number }>();
       await env.DB.batch([
         env.DB.prepare(`UPDATE mail_recipients SET status = 'held', claimed_at = NULL WHERE status = 'pending' AND campaign_id IN (${ids.map(() => '?').join(',')})`).bind(...ids),
         env.DB.prepare(`UPDATE mail_campaigns SET status = 'paused', paused_reason = ? WHERE status IN ('sending', 'paused') AND id IN (${ids.map(() => '?').join(',')})`).bind(reason, ...ids),
       ]);
+      for (const c of was) await campaignPaused(env, { publicId: c.public_id, name: c.name, createdBy: c.created_by }, reason);
     }
     await logEvent(env.DB, 'WARN', 'CAMPAIGN_FAILING', `sent=${sent} failed=${failed}: ${lastError.slice(0, 200)}`);
     return { sent, failed, paused: true };
@@ -878,14 +886,13 @@ export async function drainQueue(
   // rest are paused now, with why; otherwise ones paused by the quota or the budget resume. One
   // paused by a person holds its rest as 'held', so it stays paused.
   const exhausted = sent >= left;
-  await env.DB.batch([
-    settleCampaigns(env),
-    exhausted
-      ? env.DB.prepare("UPDATE mail_campaigns SET status = 'paused', paused_reason = ? WHERE status = 'sending'").bind(budgetReason(budget))
-      : env.DB.prepare(
-        "UPDATE mail_campaigns SET status = 'sending', paused_reason = NULL WHERE status = 'paused' AND EXISTS (SELECT 1 FROM mail_recipients r WHERE r.campaign_id = mail_campaigns.id AND r.status = 'pending')",
-      ),
-  ]);
+  await settleCampaigns(env);
+  if (exhausted) await pauseAll(env, budgetReason(budget));
+  else {
+    await env.DB.prepare(
+      "UPDATE mail_campaigns SET status = 'sending', paused_reason = NULL WHERE status = 'paused' AND EXISTS (SELECT 1 FROM mail_recipients r WHERE r.campaign_id = mail_campaigns.id AND r.status = 'pending')",
+    ).run();
+  }
   return { sent, failed, paused: exhausted };
 }
 

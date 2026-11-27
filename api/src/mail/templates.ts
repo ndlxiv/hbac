@@ -154,6 +154,48 @@ export const templates = {
     };
   },
 
+  /**
+   * Plan CN 2: a change an administrator made to someone's account. A member who is locked cannot open the app, so
+   * this goes by mail, not in-app. `what` picks the wording.
+   */
+  accountChange(v: { fullName: string; what: 'locked' | 'unlocked' | 'emailChanged'; oldEmail?: string; newEmail?: string; appUrl: string }, clubName: string) {
+    const login = appLink(v.appUrl, '/login');
+    const copy = {
+      locked: {
+        subject: `[${clubName}] Tài khoản của bạn đã bị khoá`,
+        heading: 'TÀI KHOẢN BỊ KHOÁ',
+        text: `<p>Quản trị viên đã khoá tài khoản của bạn tại ${escapeHtml(clubName)}. Bạn chưa thể đăng nhập cho đến khi tài khoản được mở lại.</p>
+               <p>Nếu bạn nghĩ đây là nhầm lẫn, hãy liên hệ ban quản trị CLB để được mở lại.</p>`,
+        button: '',
+      },
+      unlocked: {
+        subject: `[${clubName}] Tài khoản của bạn đã được mở lại`,
+        heading: 'TÀI KHOẢN ĐÃ MỞ LẠI',
+        text: `<p>Quản trị viên đã mở lại tài khoản của bạn tại ${escapeHtml(clubName)}. Bạn có thể đăng nhập bình thường.</p>`,
+        button: 'Đăng nhập',
+      },
+      emailChanged: {
+        subject: `[${clubName}] Email đăng nhập của bạn đã đổi`,
+        heading: 'EMAIL ĐĂNG NHẬP ĐÃ ĐỔI',
+        text: `<p>Quản trị viên đã đổi email của tài khoản bạn tại ${escapeHtml(clubName)}${v.oldEmail ? ` từ <strong>${escapeHtml(v.oldEmail)}</strong>` : ''}${v.newEmail ? ` sang <strong>${escapeHtml(v.newEmail)}</strong>` : ''}.</p>
+               <p>Từ nay hãy dùng email mới để đăng nhập. Nếu bạn không biết về thay đổi này, hãy liên hệ ban quản trị CLB ngay.</p>`,
+        button: 'Đăng nhập',
+      },
+    }[v.what];
+    return {
+      subject: copy.subject,
+      html: layout(
+        v.what === 'locked' ? DANGER : BRAND,
+        copy.heading,
+        `<p>Xin chào <strong>${escapeHtml(v.fullName)}</strong>,</p>${copy.text}${
+          copy.button
+            ? `<p style="text-align:center; margin:24px 0;"><a href="${escapeHtml(login)}" style="background-color:${BRAND}; color:white; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:bold;">${copy.button}</a></p>`
+            : ''
+        }`,
+      ),
+    };
+  },
+
   billNotice(v: BillNoticeVars, clubName: string) {
     return {
       subject: `[${clubName}] Khoản cần thanh toán #${v.billId}`,
