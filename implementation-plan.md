@@ -269,8 +269,14 @@ Yêu cầu: "Các tính năng và màn hình đều cần phải driven user beh
   - **Gửi ngay** (anh chốt 27/11/2026, "cần gửi ngay khi bill được tạo"):
     - Mail đi ngay sau khi thao tác được lưu, chạy nền (`env.defer`), không chờ cron và không làm chậm hay làm hỏng việc tạo khoản.
     - Cron mỗi phút chỉ gửi lại thư lỗi, tối đa 3 lần.
-    - Hàng đợi là bảng mới `notification_mails`, tránh dựng lại `bill_mails`.
-    - `BILL_PENDING_APPROVAL` làm trước, trên nhánh `feat/approver-mail`; các loại còn lại dùng chung đường này.
+    - **Một hộp thư đi chung `mail_outbox`** (anh chốt phương án A, 27/11/2026, sau câu hỏi "có đang phân mảnh quá module gửi mail không"). Trước đó có 3 hàng đợi (`mail_recipients`, `bill_mails`, `notifications.email_status`), mỗi cái tự viết lại cách lấy hàng, thử lại và dừng khi hết hạn mức, và chúng chạy khác nhau: mail của Thông báo CLB không tự thử lại.
+    - Mỗi hàng của `mail_outbox` ghi loại mail và bản ghi liên quan (khoản, thông báo). Một bộ gửi duy nhất: lấy hàng bằng một `UPDATE … RETURNING`, gửi ngay ở nền, cron mỗi phút dọn phần còn lại và thử lại tối đa 3 lần, gặp hạn mức thì giữ mọi hàng đợi một giờ.
+    - Thứ tự làm:
+      1. `BILL_PENDING_APPROVAL` dùng `mail_outbox` đầu tiên (nhánh `feat/approver-mail`).
+      2. Chuyển `bill_mails` sang (hộp khoản vẫn hiện trạng thái mail).
+      3. Chuyển mail của Thông báo CLB sang, nhờ vậy có thêm tự thử lại.
+      4. Các loại thông báo còn lại.
+    - Đợt gửi (`mail_recipients`) giữ riêng, vì có luật riêng: dừng cả đợt, chia lượt theo hạn mức ngày, bảng người nhận.
 
   Các loại khác chỉ báo trong app; quản trị bật thêm ở Thông báo → Tự động, thành viên tắt theo nhóm ở Cài đặt → Thông báo.
 - Hòm thư có cần thêm địa chỉ khác (ví dụ `lienhe@hbac.io.vn`) ngoài địa chỉ phản hồi không?

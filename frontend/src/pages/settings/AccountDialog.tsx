@@ -279,7 +279,9 @@ function SectionBody({ section }: { section: AccountSection }) {
   const { data: appData } = useAppData();
   if (section.key === 'bank') return <BankSection banks={appData?.banks ?? []} />;
   return (
-    <div className="flex-1 overflow-y-auto px-5 pb-8 pt-1 lg:px-10 lg:pt-2 [&>*]:max-w-3xl">
+    // Rows fill the panel whatever its width (Plan CN 7): capped at 48 rem, an administrator's wider dialog left a
+    // band of white at the right of Hồ sơ, Mật khẩu and Giao diện.
+    <div className="flex-1 overflow-y-auto px-5 pb-8 pt-1 lg:px-10 lg:pt-2">
       {section.key === 'profile' && <ProfileSection />}
       {section.key === 'password' && <PasswordSection />}
       {section.key === 'appearance' && <AppearanceSection />}
@@ -290,7 +292,8 @@ function SectionBody({ section }: { section: AccountSection }) {
 /** One setting: its name and a line at the left, its value or field at the right (stacked on a phone). */
 function Row({ label, hint, htmlFor, align = 'center', children }: { label: string; hint?: string; htmlFor?: string; align?: 'center' | 'start'; children: ReactNode }) {
   return (
-    <div className={`grid gap-2.5 border-b border-slate-100 py-5 last:border-b-0 lg:grid-cols-2 lg:gap-6 lg:py-[1.375rem] dark:border-navy-700 ${align === 'start' ? 'lg:items-start' : 'lg:items-center'}`}>
+    // Name and line at the left (2 parts), the value or field at the right (3 parts): fields get the room, not white space.
+    <div className={`grid gap-2.5 border-b border-slate-100 py-5 last:border-b-0 lg:grid-cols-[minmax(12rem,2fr)_minmax(0,3fr)] lg:gap-8 lg:py-[1.375rem] dark:border-navy-700 ${align === 'start' ? 'lg:items-start' : 'lg:items-center'}`}>
       <div>
         {htmlFor ? (
           <label htmlFor={htmlFor} className="text-sm font-semibold text-slate-900 dark:text-slate-100">{label}</label>
@@ -419,7 +422,7 @@ function BankSection({ banks }: { banks: Bank[] }) {
   return (
     <>
       {/* The same width and top as the other sections (Plan CN 7): its fields line up with Hồ sơ's values. */}
-      <div className="flex-1 overflow-y-auto px-5 pb-6 pt-1 lg:px-10 lg:pt-2 [&>*]:max-w-3xl">
+      <div className="flex-1 overflow-y-auto px-5 pb-6 pt-1 lg:px-10 lg:pt-2">
         <p className="mb-1.5 mt-4 rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-3 text-[13px] leading-5 text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200">
           Cần đủ ba ô trước khi tạo khoản. Số tài khoản dùng để tạo mã QR khi người khác trả tiền cho bạn; chỉ người duyệt khoản thấy nó.
         </p>
