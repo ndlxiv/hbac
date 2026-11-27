@@ -92,6 +92,7 @@ function SystemSenderCard({ accounts }: { accounts: Array<{ account: number; fro
   const save = useUpdateSettings();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
+  const errors = useFieldErrors({ ids: { MAIL_SYSTEM_ACCOUNT: 'system-account', MAIL_SYSTEM_FROM_NAME: 'system-name' } });
   const stored = (k: string) => String(appData?.settings.configs.find((c) => c.key === k)?.value ?? '');
   const savedAccount = stored('MAIL_SYSTEM_ACCOUNT');
   const savedName = stored('MAIL_SYSTEM_FROM_NAME');
@@ -103,17 +104,19 @@ function SystemSenderCard({ accounts }: { accounts: Array<{ account: number; fro
   // An account chosen then taken away: the order decides again, and the field says so.
   const gone = savedAccount !== '' && !accounts.some((a) => String(a.account) === savedAccount);
   const submit = async () => {
+    errors.clear();
     try {
       await save.mutateAsync({ MAIL_SYSTEM_ACCOUNT: account, MAIL_SYSTEM_FROM_NAME: name.trim() });
       toast.success('Đã lưu người gửi thư hệ thống');
     } catch (e) {
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
+      if (!handleAuthError(e)) errors.fail(e);
     }
   };
   return (
-    <SettingsCard label="Thư hệ thống" footer={<SaveBar dirty={dirty} saving={save.isPending} onSave={() => void submit()} onReset={() => { setAccount(savedAccount); setName(savedName); }} />}>
+    <SettingsCard label="Thư hệ thống" footer={<SaveBar dirty={dirty} saving={save.isPending} onSave={() => void submit()} onReset={() => { setAccount(savedAccount); setName(savedName); errors.clear(); }} />}>
+      <FormError id={errors.formErrorId} message={errors.formError} />
       <SettingsRow label="Gửi từ" hint="Mã đăng nhập, thông báo, mail khoản. Tài khoản này hết lượt thì gửi tiếp từ tài khoản khác." htmlFor="system-account">
-        <select id="system-account" value={account} onChange={(e) => setAccount(e.target.value)} className={`${ui.field} pr-9`} data-testid="system-account">
+        <select {...errors.props('MAIL_SYSTEM_ACCOUNT')} value={account} onChange={(e) => { setAccount(e.target.value); errors.touch('MAIL_SYSTEM_ACCOUNT'); }} className={`${ui.field} pr-9`} data-testid="system-account">
           <option value="">Theo thứ tự tài khoản (tài khoản chính trước)</option>
           {accounts.map((a, i) => {
             const remaining = budget?.accounts?.find((item) => item.account === a.account)?.left;
@@ -125,10 +128,12 @@ function SystemSenderCard({ accounts }: { accounts: Array<{ account: number; fro
             );
           })}
         </select>
+        <FieldError {...errors.slot('MAIL_SYSTEM_ACCOUNT')} />
         {gone && <p role="alert" className="mt-1.5 text-[13px] text-amber-700 dark:text-amber-300">Tài khoản đã chọn trước đây không còn; thư hệ thống đang gửi theo thứ tự.</p>}
       </SettingsRow>
       <SettingsRow label="Tên hiển thị" hint="Người nhận thấy tên này. Để trống thì dùng tên của tài khoản gửi." htmlFor="system-name">
-        <input id="system-name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="VD: HBAC Hub" className={ui.field} />
+        <input {...errors.props('MAIL_SYSTEM_FROM_NAME')} value={name} maxLength={80} onChange={(e) => { setName(e.target.value); errors.touch('MAIL_SYSTEM_FROM_NAME'); }} placeholder="VD: HBAC Hub" className={ui.field} />
+        <FieldError {...errors.slot('MAIL_SYSTEM_FROM_NAME')} />
       </SettingsRow>
     </SettingsCard>
   );

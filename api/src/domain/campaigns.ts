@@ -639,12 +639,16 @@ export async function releaseDueCampaigns(env: Env, nowMs: number = Date.now()):
 export async function pauseCampaign(env: Env, actor: Me, id: number): Promise<CampaignSummary> {
   const r = await row(env, id);
   if (r.status !== 'sending' && r.status !== 'paused') throw badRequest('Đợt gửi không ở trạng thái đang gửi.');
+  const reason = `${actor.fullName} đã tạm dừng đợt gửi.`;
   await env.DB.batch([
     env.DB.prepare("UPDATE mail_recipients SET status = 'held', claimed_at = NULL WHERE campaign_id = ? AND status = 'pending'").bind(id),
     env.DB.prepare("UPDATE mail_campaigns SET status = 'paused', paused_reason = ?, updated_at = datetime('now', '+7 hours') WHERE id = ?")
-      .bind(`${actor.fullName} đã tạm dừng. Bấm "Gửi tiếp" để gửi phần còn lại.`, id),
+      .bind(`${reason} Bấm "Gửi tiếp" để gửi phần còn lại.`, id),
   ]);
   await logEvent(env.DB, 'INFO', 'PAUSE_CAMPAIGN', `#${id} ${r.name}`, actor.fullName);
+  if (r.status === 'sending' && r.created_by !== Number(actor.memberId)) {
+    await campaignPaused(env, { publicId: r.public_id, name: r.name, createdBy: r.created_by }, reason);
+  }
   return toSummary(await row(env, id));
 }
 

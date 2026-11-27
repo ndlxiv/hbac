@@ -1,5 +1,5 @@
 import { isMailAccountNo, storeMailedKinds } from '@hbac/contract';
-import { badRequest } from '../lib/errors';
+import { badRequest, fieldError } from '../lib/errors';
 
 /**
  * System settings an admin may edit from the Settings screen, and how to
@@ -42,7 +42,7 @@ export function sanitizeSettings(input: unknown): Array<[EditableSetting, string
     switch (key) {
       case 'CLUB_NAME': {
         const s = String(value ?? '').trim().replace(/\s+/g, ' ');
-        if (!s || s.length > 50) throw badRequest('Tên CLB phải từ 1 đến 50 ký tự.');
+        if (!s || s.length > 50) throw fieldError(key, 'Tên CLB phải từ 1 đến 50 ký tự.');
         out.push([key, s]);
         break;
       }
@@ -68,13 +68,13 @@ export function sanitizeSettings(input: unknown): Array<[EditableSetting, string
         break;
       case 'MAIL_SYSTEM_ACCOUNT': {
         const s = String(value ?? '').trim();
-        if (s !== '' && !isMailAccountNo(Number(s))) throw badRequest('Tài khoản gửi thư hệ thống không hợp lệ.');
+        if (s !== '' && !isMailAccountNo(Number(s))) throw fieldError(key, 'Tài khoản gửi thư hệ thống không hợp lệ.');
         out.push([key, s]);
         break;
       }
       case 'MAIL_SYSTEM_FROM_NAME': {
         const s = String(value ?? '').replace(/[\r\n<>"]+/g, ' ').replace(/\s+/g, ' ').trim();
-        if (s.length > 80) throw badRequest('Tên hiển thị tối đa 80 ký tự.');
+        if (s.length > 80) throw fieldError(key, 'Tên hiển thị tối đa 80 ký tự.');
         out.push([key, s]);
         break;
       }
@@ -92,9 +92,9 @@ export function sanitizeSettings(input: unknown): Array<[EditableSetting, string
         try {
           u = new URL(s);
         } catch {
-          throw badRequest('Địa chỉ website không hợp lệ.');
+          throw fieldError(key, 'Địa chỉ website không hợp lệ.');
         }
-        if (u.protocol !== 'https:') throw badRequest('Địa chỉ website phải bắt đầu bằng https://');
+        if (u.protocol !== 'https:') throw fieldError(key, 'Địa chỉ website phải bắt đầu bằng https://');
         // Emails join paths onto it, so store the bare origin.
         out.push([key, u.origin]);
         break;

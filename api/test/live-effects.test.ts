@@ -15,6 +15,89 @@ describe('the table of live effects', () => {
     expect(Object.keys(LIVE_EFFECTS).sort()).toEqual([...writes].sort());
   });
 
+  it('declares who receives a notification or why every write is quiet', () => {
+    // User-facing notifications and emails, independent of the live invalidations above.
+    const recipients = {
+      requestPasswordCode: 'The owner of the address requesting a code',
+      confirmMyPayment: 'Member who fronted the bill',
+      reviewPayment: 'Member whose payment was reviewed',
+      settleOnBehalf: 'Member whose payment was recorded on their behalf',
+      settlePayment: 'Member whose payment was recorded',
+      revokePayment: 'Member whose payment was reversed',
+      approveBill: 'Bill creator and participants when the bill opens',
+      rejectBill: 'Bill creator, with the reason for rejection',
+      createBill: 'Approvers or participants, depending on approval and how the bill opens',
+      updateBill: 'Participants affected by a change to an open bill',
+      cancelBill: 'Participants affected by the cancellation',
+      deleteBill: 'Participants and the member who fronted the deleted bill',
+      markReimbursed: 'Member who fronted the reimbursement',
+      undoReimbursed: 'Member who fronted the reimbursement when it is reopened',
+      triggerBillAction: 'Members currently owing, for a reminder',
+      sendBillMail: 'The selected bill recipients',
+      setMemberRoles: 'Members gaining or losing roles',
+      setMemberActive: 'Member whose account is locked or unlocked, by email',
+      updateMemberInfo: 'Old and new addresses if the sign-in email changes',
+      sendPasswordResetLinks: 'Members selected to receive password reset links',
+      startNewGeneration: 'Members affected by handover and role changes',
+      sendAnnouncement: 'The announcement audience',
+      emailAnnouncement: 'The announcement audience, by email',
+      createEvent: 'Invited members',
+      updateEvent: 'Invited members when the time or place changes',
+      deleteEvent: 'Members invited to the cancelled event',
+      setAttendance: 'Member whose attendance was recorded or corrected by someone else',
+      setMembersTeam: 'Members who joined or left a team',
+      createProject: 'Members added to the project',
+      updateProject: 'Members newly added to the project',
+      createTask: 'Members assigned to the task',
+      updateTask: 'New assignees, or the people waiting on a status change',
+      moveTask: 'The assignees or reviewers affected by the new status',
+      commentTask: 'Assignees and participants in the discussion, excluding the author',
+      createDoc: 'Eligible readers if pinned or explicitly announced',
+      updateDoc: 'Eligible readers if pinned or explicitly announced',
+      sendTestEmail: 'The caller, with a configuration test email',
+      replyMailThread: 'The sender of the message being answered',
+      sendCampaignTest: 'The caller, with a sample campaign email',
+      sendCampaign: 'Selected addresses, the creator on completion, and other approvers if self-approved',
+      pauseCampaign: 'The creator if someone else pauses a send in progress',
+      sendCampaignRound: 'Addresses in this round and the creator on completion or automatic pause',
+      retryCampaign: 'Selected failed recipients when their mail is tried again',
+      requestCampaignApproval: 'Eligible campaign approvers',
+      decideCampaign: 'The campaign creator',
+      checkMailFormNow: 'Form recipients and the creator if there are delivery issues',
+      retryMailForm: 'Failed form recipients and the creator if there are delivery issues',
+    };
+
+    const quiet = [
+      {
+        reason: 'Private session, preference, draft or read state. The caller sees the result.',
+        actions: 'login changePassword updateMyBank setPasswordWithCode resetPasswordWithLink setMyMailPrefs markNotificationsRead saveBillDraft deleteBillDraft readMailThread savePostDraft deletePostDraft',
+      },
+      {
+        reason: 'Updates shared records or configuration. The refreshed view carries the change.',
+        actions: 'setMyAvatar removeMyAvatar uploadBillAttachment deleteBillAttachment addMember addMembers deleteMember setMemberStatus updateGeneration createRole updateRole deleteRole deleteAnnouncement presentEvent checkIn createTeam updateTeam archiveTeam deleteTeam createPeriod updatePeriod deletePeriod createExportKey revokeExportKey buildExportNow deleteProject archiveProject deleteTask deleteDoc updateSettings toggleReminderTrigger createBank updateBank deleteBank saveGoogleKey removeGoogleKey updateMailSettings removeMailAccount setMailAccountOrder createPost updatePost setPostStatus deletePost uploadImage deleteMedia',
+      },
+      {
+        reason: 'Previews and validates input without delivering anything.',
+        actions: 'previewHandover testGoogleSheet checkSheet checkMailHtml convertMailToHtml',
+      },
+      {
+        reason: 'Edits drafts, recipient preparation or queue controls. The mail screen shows the current state.',
+        actions: 'createCampaign saveCampaign deleteCampaign setCampaignRecipients duplicateCampaign moveCampaignRest unscheduleCampaign withdrawCampaignApproval setCampaignRecipientsFromSheet createMailTemplate updateMailTemplate deleteMailTemplate createMailForm updateMailForm deleteMailForm',
+      },
+      {
+        reason: 'Scheduling updates the date now. The author is notified when the scheduled post publishes.',
+        actions: 'schedulePost',
+      },
+      {
+        reason: 'Scheduling updates the queue now. The creator is notified when sending finishes or is automatically paused.',
+        actions: 'scheduleCampaign',
+      },
+    ];
+
+    const decisions = [...Object.keys(recipients), ...quiet.flatMap(({ actions }) => actions.split(' '))];
+    expect(decisions.sort()).toEqual([...writes].sort());
+  });
+
   it('sends every write under /bills through the bill push, and nothing else there', () => {
     for (const [name, spec] of Object.entries(ACTIONS)) {
       if (spec.method === 'GET') continue;
