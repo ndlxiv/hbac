@@ -151,7 +151,7 @@ export async function getDashboardData(env: Env, raw?: unknown): Promise<Dashboa
     env.DB.prepare(`
       SELECT COALESCE(SUM(amount), 0) AS paid, COUNT(*) AS n
       FROM splits
-      WHERE paid_status = 'PAID' AND paid_date >= ? AND paid_date < date(?, '+1 day')`).bind(filter?.from ?? monthStartStr, filter?.to ?? vnDate()),
+      WHERE paid_status = 'PAID' AND paid_date >= ? AND paid_date < date(?, '+1 day')`).bind(filter?.from ?? monthStartStr, filter?.to ?? vnDate(Date.now())),
     // Overdue lines for the "needs chasing" panel.
     env.DB.prepare(`
       SELECT s.bill_id, m.full_name, s.amount, b.description, ${OWED_FROM} AS bill_date
@@ -247,7 +247,7 @@ export async function getDashboardData(env: Env, raw?: unknown): Promise<Dashboa
 async function getMonthlyTrend(env: Env, filter?: DashboardFilter): Promise<MonthlyPoint[]> {
   const months = recentMonths(6);
   const from = filter?.from ?? `${months[0]}-01`;
-  const to = filter?.to ?? vnDate();
+  const to = filter?.to ?? vnDate(Date.now());
   const bucket = (column: string) => filter?.group === 'day' ? `date(${column})`
     : filter?.group === 'week' ? `date(${column}, '-6 days', 'weekday 1')`
     : `substr(${column}, 1, 7)`;

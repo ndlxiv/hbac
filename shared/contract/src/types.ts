@@ -124,9 +124,13 @@ export interface MemberDebts {
 /** One month of billing activity, for the trend chart. */
 export type ReportGroup = 'day' | 'week' | 'month';
 
-export interface DashboardFilter {
+export interface ReportRange {
   from: string;
   to: string;
+  group?: ReportGroup;
+}
+
+export interface DashboardFilter extends ReportRange {
   group: ReportGroup;
 }
 

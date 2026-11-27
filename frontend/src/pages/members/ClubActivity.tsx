@@ -1,3 +1,4 @@
+import type { ReportRange } from '@hbac/contract';
 import { foldText, type ActivityPeriod } from '@hbac/contract';
 import { ArrowDown, ArrowUp, Download, Search } from 'lucide-react';
 import { useMemo, useState, type MutableRefObject } from 'react';
@@ -39,12 +40,12 @@ const SORTS = COLUMNS.filter((c): c is { key: SortKey; label: string } => c.key 
  * reports.view, narrowed by the Ban chosen above. `team`: the caller's own Ban, for reports.team
  * (Plan AL): the permission is a role's, the team only narrows the rows.
  */
-export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' | 'team'; period: ActivityPeriod; team: string }) {
+export function ClubActivity({ scope = 'club', period, team, range }: { scope?: 'club' | 'team'; period: ActivityPeriod; team: string; range?: ReportRange }) {
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'attendance', desc: true });
   const [q, setQ] = useState('');
-  const club = useClubActivity(period, scope === 'club');
-  const own = useTeamActivity(period, scope === 'team');
-  const overview = useActivityOverview(period, scope === 'club' ? team : 'all');
+  const club = useClubActivity(period, scope === 'club', range);
+  const own = useTeamActivity(period, scope === 'team', range);
+  const overview = useActivityOverview(period, scope === 'club' ? team : 'all', true, range);
   const { data, isPending } = scope === 'club' ? club : own;
   const appData = useAppData().data;
   const teamList = appData?.teams;
@@ -65,7 +66,7 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
   // The rows in pages (Plan BK), one set for the phone's cards and the table, each with its
   // own row estimate. A new search, order, Ban or period starts at the first page; the export takes them all.
   const wide = useMediaQuery('(min-width: 640px)');
-  const paged = usePaged(rows, { id: 'club-activity', prefix: 'act', rowEstimate: wide ? 49 : 148, resetKey: `${q.trim()}|${sort.key}|${sort.desc}|${team}|${period}|${scope}` });
+  const paged = usePaged(rows, { id: 'club-activity', prefix: 'act', rowEstimate: wide ? 49 : 148, resetKey: `${q.trim()}|${sort.key}|${sort.desc}|${team}|${period}|${scope}|${range?.from}|${range?.to}` });
   const tallest = useTallest(paged.pages > 1 && !wide, `${paged.per}|${q.trim()}|${sort.key}|${sort.desc}|${team}|${period}`);
   const cardsRef = (el: HTMLUListElement | null) => {
     tallest.ref.current = el;
@@ -74,7 +75,7 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
   const cardsMin = Math.max(paged.minHeight ?? 0, tallest.minHeight ?? 0) || undefined;
   const o = overview.data;
   const versus = compareLine(summary.attendance, o?.previousRate ?? null, period);
-  const since = o ? (period === 'all' ? 'từ trước đến nay' : `${o.genName ? `${o.genName}, ` : ''}từ ${dayVN(o.from)}`) : '…';
+  const since = range ? `${dayVN(range.from)} đến ${dayVN(range.to)}` : o ? (period === 'all' ? 'từ trước đến nay' : `${o.genName ? `${o.genName}, ` : ''}từ ${dayVN(o.from)}`) : '…';
 
   const exportCsv = () =>
     downloadCsv(`hoat-dong-${period}-${dateStamp()}.csv`, [
