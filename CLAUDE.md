@@ -1028,7 +1028,9 @@ keeps a campaign's content as one.
   `email()` handler (`domain/mail-replies.ts`, `postal-mime`), which files them in `mail_threads` /
   `mail_messages` (migration 0050), files in R2 `inbox/`, tells the campaign's creator (`MAIL_REPLY`) and forwards
   the original to `MAIL_REPLY_FORWARD_TO`. Gửi mail → Phản hồi reads them (pictures off until asked) and answers in
-  plain text from the campaign's account, threaded. Kept 90 days. Setup in `docs/mail-replies.md`; locally, POST a raw
+  plain text from the campaign's account, threaded. Since Plan CL 4 (27/11/2026) mail sent straight to the inbox address is filed too, as
+  Thư đến (`mail_threads.source = 'direct'`, one conversation per sender, the readers of `mail.campaigns` told), answered
+  with the inbox address as Reply-To. Kept 90 days. Setup in `docs/mail-replies.md`; locally, POST a raw
   mail to `/cdn-cgi/handler/email`.
 - **Limits it keeps by itself** (after listmonk and useSend): never more than
   `MAIL_DAILY_BUDGET` (default 500, Gmail's own limit since Plan CH, 27/11/2026; only mail sent from the web is

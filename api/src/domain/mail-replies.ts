@@ -8,18 +8,22 @@ import { replyToken, verifyReplyToken } from '../lib/crypto';
 import { escapeHtml } from '../mail/templates';
 import { htmlToText, sanitizeIncomingHtml } from '../mail/render-html';
 import { openMailSession } from '../mail/send';
-import { mailReplied } from './events';
+import { mailArrived, mailReplied } from './events';
 import { senderOf } from './campaigns';
 
 /**
- * Replies to a campaign, read and answered on the web (Plan CG 7, decided 26/11/2026). Cloudflare Email Routing
- * hands every mail to the inbox address (MAIL_REPLY_INBOX, e.g. phanhoi@hbac.io.vn) to the Worker's email()
- * handler. A campaign mail's Reply-To is that address with "+" and a signed token naming its recipient
- * (lib/crypto replyToken), so a reply is filed under its campaign and person; anything else is only forwarded.
+ * The club's inbox, read and answered on the web (Plan CG 7, decided 26/11/2026; every mail since Plan CL 4,
+ * 27/11/2026). Cloudflare Email Routing hands every mail to the inbox address (MAIL_REPLY_INBOX, e.g.
+ * phanhoi@hbac.io.vn) to the Worker's email() handler.
  *
- * This is a way in that needs no account: it writes only mail_threads, mail_messages and R2 under inbox/, only
- * for a valid token, everything made safe and size-limited; the original is also forwarded to a verified
- * address. Kept 90 days.
+ * - A campaign mail's Reply-To is that address with "+" and a signed token naming its recipient (lib/crypto
+ *   replyToken): a reply is filed under its campaign and person (Phản hồi).
+ * - Mail sent to the inbox address itself is filed as Thư đến, one conversation per sender's address.
+ * - Anything else (a "+" with a bad token, another address) is only forwarded.
+ *
+ * This is a way in that needs no account: it writes only mail_threads, mail_messages and R2 under inbox/, for
+ * those two cases only, a mail failing SPF with no DKIM pass is dropped, everything is made safe and size-limited,
+ * and the original is also forwarded to a verified address. Kept 90 days.
  */
 
 export const REPLY_KEYS = { inbox: 'MAIL_REPLY_INBOX', forward: 'MAIL_REPLY_FORWARD_TO' } as const;
@@ -97,9 +101,12 @@ export async function receiveReply(env: Env, message: Incoming): Promise<'filed'
   };
   try {
     const inbox = await replyInbox(env);
-    const token = /^[^+@]+\+([^@]+)@/.exec(message.to.toLowerCase())?.[1] ?? '';
-    const recipientId = inbox ? await verifyReplyToken(env.AUTH_SECRET, token) : null;
-    if (!recipientId || message.rawSize > 25 * 1024 * 1024) {
+    const to = message.to.toLowerCase();
+    const token = /^[^+@]+\+([^@]+)@/.exec(to)?.[1] ?? '';
+    const recipientId = inbox && token ? await verifyReplyToken(env.AUTH_SECRET, token) : null;
+    // Straight to the inbox address itself (no "+"): Thư đến (Plan CL 4).
+    const direct = Boolean(inbox) && to === `${inbox!.local}@${inbox!.domain}`;
+    if ((!recipientId && !direct) || message.rawSize > 25 * 1024 * 1024) {
       await forward();
       return 'forwarded';
     }
@@ -107,11 +114,13 @@ export async function receiveReply(env: Env, message: Incoming): Promise<'filed'
       await logEvent(env.DB, 'WARN', 'MAIL_REPLY_DROPPED', `${message.from}: SPF không đạt, DKIM không đạt`);
       return 'dropped';
     }
-    const rec = await env.DB.prepare(
-      `SELECT r.id, r.email, r.campaign_id, c.name AS campaign_name, c.created_by
-       FROM mail_recipients r LEFT JOIN mail_campaigns c ON c.id = r.campaign_id WHERE r.id = ?`,
-    ).bind(recipientId).first<{ id: number; email: string; campaign_id: number | null; campaign_name: string | null; created_by: number | null }>();
-    if (!rec) {
+    const rec = recipientId
+      ? await env.DB.prepare(
+          `SELECT r.id, r.email, r.campaign_id, c.name AS campaign_name, c.created_by
+           FROM mail_recipients r LEFT JOIN mail_campaigns c ON c.id = r.campaign_id WHERE r.id = ?`,
+        ).bind(recipientId).first<{ id: number; email: string; campaign_id: number | null; campaign_name: string | null; created_by: number | null }>()
+      : null;
+    if (recipientId && !rec) {
       await forward();
       return 'forwarded';
     }
@@ -134,16 +143,27 @@ export async function receiveReply(env: Env, message: Incoming): Promise<'filed'
       files.push({ key, name: String(a.filename || `tep.${ext}`).slice(0, 200), type, size: content.byteLength });
     }
 
-    const thread = await env.DB.prepare(
-      `INSERT INTO mail_threads (campaign_id, recipient_id, email, name, subject, unread) VALUES (?, ?, ?, ?, ?, 1)
-       ON CONFLICT(recipient_id) DO UPDATE SET unread = unread + 1, last_at = datetime('now', '+7 hours'), name = CASE WHEN excluded.name != '' THEN excluded.name ELSE name END
-       RETURNING id`,
-    ).bind(rec.campaign_id, rec.id, rec.email, String(parsed.from?.name ?? '').slice(0, 120), subject).first<{ id: number }>();
+    const name = String(parsed.from?.name ?? '').slice(0, 120);
+    const thread = rec
+      ? await env.DB.prepare(
+          `INSERT INTO mail_threads (campaign_id, recipient_id, email, name, subject, unread) VALUES (?, ?, ?, ?, ?, 1)
+           ON CONFLICT(recipient_id) DO UPDATE SET unread = unread + 1, last_at = datetime('now', '+7 hours'), name = CASE WHEN excluded.name != '' THEN excluded.name ELSE name END
+           RETURNING id`,
+        ).bind(rec.campaign_id, rec.id, rec.email, name, subject).first<{ id: number }>()
+      : // One conversation per sender's address; its subject the latest one.
+        await env.DB.prepare(
+          `INSERT INTO mail_threads (source, email, name, subject, unread) VALUES ('direct', ?, ?, ?, 1)
+           ON CONFLICT(email) WHERE source = 'direct' DO UPDATE SET unread = unread + 1, last_at = datetime('now', '+7 hours'), subject = excluded.subject,
+             name = CASE WHEN excluded.name != '' THEN excluded.name ELSE name END
+           RETURNING id`,
+        ).bind(fromAddr.toLowerCase().slice(0, 254), name, subject).first<{ id: number }>();
     await env.DB.prepare(
       'INSERT INTO mail_messages (thread_id, direction, from_addr, subject, html, text, message_id, files) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     ).bind(thread!.id, 'in', fromAddr.slice(0, 254), subject, html, text, String(parsed.messageId ?? '').slice(0, 300) || null, JSON.stringify(files)).run();
 
-    if (rec.created_by) await mailReplied(env, { threadId: thread!.id, campaignName: rec.campaign_name ?? 'Đợt gửi', from: parsed.from?.name || fromAddr, to: rec.created_by });
+    if (rec?.created_by) await mailReplied(env, { threadId: thread!.id, campaignName: rec.campaign_name ?? 'Đợt gửi', from: parsed.from?.name || fromAddr, to: rec.created_by });
+    // Thư đến concerns whoever reads the club's mail: everyone holding mail.campaigns (Plan CL 4).
+    if (!rec) await mailArrived(env, { threadId: thread!.id, from: parsed.from?.name || fromAddr, subject });
     await forward();
     return 'filed';
   } catch (e) {
@@ -156,6 +176,7 @@ export async function receiveReply(env: Env, message: Incoming): Promise<'filed'
 
 interface ThreadRow {
   id: number;
+  source: 'reply' | 'direct' | null;
   campaign_id: number | null;
   campaign_name: string | null;
   email: string;
@@ -167,7 +188,7 @@ interface ThreadRow {
 }
 
 const toSummary = (r: ThreadRow): MailThreadSummary => ({
-  id: r.id, campaignId: r.campaign_id, campaignName: r.campaign_name, email: r.email, name: r.name, subject: r.subject,
+  id: r.id, source: r.source === 'direct' ? 'direct' : 'reply', campaignId: r.campaign_id, campaignName: r.campaign_name, email: r.email, name: r.name, subject: r.subject,
   unread: r.unread, lastAt: vnIso(r.last_at)!, lastText: String(r.last_text ?? '').replace(/\s+/g, ' ').trim().slice(0, 140),
 });
 const THREAD_SELECT = `SELECT t.*, c.name AS campaign_name,
@@ -228,7 +249,9 @@ export async function replyMailThread(env: Env, actor: Me, threadId: number, raw
   const html = `<!doctype html><html><body><div style="font-family:Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#0f172a">${
     text.split(/\n{2,}/).map((p) => `<p>${escapeHtml(p).replace(/\n/g, '<br>')}</p>`).join('')
   }${sender.signature ? `<p style="color:#334155">${escapeHtml(sender.signature).replace(/\n/g, '<br>')}</p>` : ''}</div></body></html>`;
-  const replyTo = t.recipient_id ? await replyAddressFor(env, t.recipient_id, inbox) : null;
+  // A campaign reply answers with the same token; mail sent straight to the inbox with the inbox address (Plan CL 4),
+  // so either way the talk goes on here.
+  const replyTo = t.recipient_id ? await replyAddressFor(env, t.recipient_id, inbox) : inbox ? `${inbox.local}@${inbox.domain}` : null;
 
   const session = await openMailSession(env);
   try {

@@ -13,7 +13,7 @@ vi.mock('../src/mail/send', () => ({
   }),
 }));
 const notified: unknown[] = [];
-vi.mock('../src/domain/events', () => ({ mailReplied: async (_e: unknown, r: unknown) => void notified.push(r) }));
+vi.mock('../src/domain/events', () => ({ mailReplied: async (_e: unknown, r: unknown) => void notified.push(r), mailArrived: async (_e: unknown, r: unknown) => void notified.push({ arrived: r }) }));
 
 import { replyToken, verifyReplyToken } from '../src/lib/crypto';
 import { failsAuthentication, getMailThread, listMailThreads, purgeOldThreads, receiveReply, replyAddressFor, replyMailThread } from '../src/domain/mail-replies';
@@ -177,3 +177,42 @@ describe('answering from the web', () => {
     expect(stored.size).toBe(0);
   });
 });
+
+// Plan CL 4: mail sent straight to the inbox address is filed too, as Thư đến, one conversation per sender.
+describe('mail sent straight to the inbox', () => {
+  it('is filed as Thư đến, made safe, the club told, and forwarded; a second one joins the same conversation', async () => {
+    const { env, count } = setup();
+    const first = incoming('phanhoi@hbac.io.vn', rawMail({ from: 'Công ty X <doitac@x.vn>', subject: 'Hợp tác tài trợ' }));
+    expect(await receiveReply(env, first.message)).toBe('filed');
+    expect(first.forwarded).toEqual(['clb@gmail.com']);
+    const list = await listMailThreads(env);
+    expect(list.threads).toHaveLength(1);
+    expect(list.threads[0]).toMatchObject({ source: 'direct', email: 'doitac@x.vn', name: 'Công ty X', subject: 'Hợp tác tài trợ', campaignId: null, unread: 1 });
+    expect(notified).toEqual([{ arrived: { threadId: list.threads[0]!.id, from: 'Công ty X', subject: 'Hợp tác tài trợ' } }]);
+    const thread = await getMailThread(env, list.threads[0]!.id);
+    expect(thread.messages[0]!.html).not.toContain('<script');
+
+    const again = incoming('PhanHoi@hbac.io.vn', rawMail({ from: 'Công ty X <doitac@x.vn>', subject: 'Re: Hợp tác tài trợ', messageId: '<m2@x.vn>' }));
+    expect(await receiveReply(env, again.message)).toBe('filed');
+    expect(count('SELECT COUNT(*) AS n FROM mail_threads')).toBe(1);
+    expect(count('SELECT COUNT(*) AS n FROM mail_messages')).toBe(2);
+  });
+
+  it('one failing SPF and DKIM is dropped; one to another address is only forwarded', async () => {
+    const { env, count } = setup();
+    const spoofed = incoming('phanhoi@hbac.io.vn', rawMail({}), { 'arc-authentication-results': 'dkim=fail; spf=fail' });
+    expect(await receiveReply(env, spoofed.message)).toBe('dropped');
+    const elsewhere = incoming('lienhe@hbac.io.vn', rawMail({}));
+    expect(await receiveReply(env, elsewhere.message)).toBe('forwarded');
+    expect(count('SELECT COUNT(*) AS n FROM mail_threads')).toBe(0);
+  });
+
+  it('is answered from the web with the inbox address as Reply-To, so the talk goes on here', async () => {
+    const { env } = setup();
+    await receiveReply(env, incoming('phanhoi@hbac.io.vn', rawMail({ from: 'Ứng viên <ungvien@x.vn>', subject: 'Hỏi lịch phỏng vấn' })).message);
+    const id = (await listMailThreads(env)).threads[0]!.id;
+    await replyMailThread(env, admin, id, 'Chào bạn, lịch phỏng vấn là thứ Bảy.');
+    expect(sent.at(-1)).toMatchObject({ to: 'ungvien@x.vn', subject: 'Re: Hỏi lịch phỏng vấn', replyTo: 'phanhoi@hbac.io.vn' });
+  });
+});
+

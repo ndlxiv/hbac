@@ -298,6 +298,18 @@ export function mailReplied(env: Env, r: { threadId: number; campaignName: strin
   });
 }
 
+/** Mail sent straight to the club's inbox (Plan CL 4): whoever reads the club's mail hears of it. */
+export function mailArrived(env: Env, m: { threadId: number; from: string; subject: string }): Promise<void> {
+  return safely(env, `mailArrived #${m.threadId}`, async () => {
+    await deliver(env, await activeHoldersOf(env.DB, 'mail.campaigns'), {
+      kind: 'MAIL_REPLY',
+      title: `Thư mới từ ${m.from}`,
+      body: m.subject ? `${m.subject}. Mở để đọc và trả lời ngay trên web.` : 'Mở để đọc và trả lời ngay trên web.',
+      link: `/mail?tab=replies&box=direct&thread=${m.threadId}`,
+    });
+  });
+}
+
 /** A campaign set to go out could not (Plan CA): its creator is told, it does not just sit there. */
 export function campaignNotStarted(env: Env, c: { id: number; publicId: string; name: string; createdBy: number }, why: string): Promise<void> {
   return safely(env, `campaignNotStarted #${c.id}`, async () => {

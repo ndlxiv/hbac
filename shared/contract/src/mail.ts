@@ -105,6 +105,8 @@ export function sanitizeMailSender(raw: unknown): MailSender {
 /** A conversation with one campaign recipient, made by their first reply (Plan CG 7). */
 export interface MailThreadSummary {
   id: number;
+  /** Plan CL 4: 'reply' a reply to a campaign (Phản hồi), 'direct' mail sent straight to the inbox (Thư đến). */
+  source: 'reply' | 'direct';
   campaignId: number | null;
   campaignName: string | null;
   email: string;

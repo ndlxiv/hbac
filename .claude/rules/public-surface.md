@@ -93,10 +93,12 @@ invariant in this codebase.
     (`export/…`) match neither `MEDIA_KEY_PATTERN` nor `AVATAR_KEY_PATTERN`, and no column carries an email, phone,
     bank detail or password. `api/test/export.test.ts` holds all of it.
 
-12. **Replies by mail are the one write that comes in without an account** (Plan CG 7, decided 26/11/2026). The
-    Worker's `email()` handler (`domain/mail-replies.ts`, fed by Cloudflare Email Routing) writes `mail_threads`,
-    `mail_messages` and R2 under `inbox/` and nothing else, and only for an address carrying a token this system
-    signed (`replyToken`, HMAC over `reply.` and the recipient row). Everything is size-limited and sanitized like
+12. **Mail to the club's inbox is the one write that comes in without an account** (Plan CG 7, decided 26/11/2026;
+    widened by Plan CL 4, decided 27/11/2026). The Worker's `email()` handler (`domain/mail-replies.ts`, fed by
+    Cloudflare Email Routing) writes `mail_threads`, `mail_messages` and R2 under `inbox/` and nothing else, and only
+    for two addresses: the inbox address with a token this system signed (`replyToken`, HMAC over `reply.` and the
+    recipient row: a reply to a campaign), or the inbox address itself (`MAIL_REPLY_INBOX`: Thư đến, one conversation
+    per sender). A "+" with a bad token, or any other address, is only forwarded. Everything is size-limited and sanitized like
     outgoing mail; a mail failing SPF with no DKIM pass is dropped; it never throws, so nothing bounces. Files are
     read back only through `getMailThreadFile` (`mail.campaigns`); `inbox/` never matches `MEDIA_KEY_PATTERN`.
     `api/test/mail-replies.test.ts` holds it.

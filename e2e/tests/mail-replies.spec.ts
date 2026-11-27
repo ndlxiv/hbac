@@ -59,3 +59,36 @@ test('a reply is filed under its campaign, read with its pictures held back, and
   await expect(thread.getByTestId('reply-message')).toHaveCount(2);
   expect(sql(`SELECT direction FROM mail_messages ORDER BY id`).map((m) => m.direction)).toEqual(['in', 'out']);
 });
+
+// Plan CL 4: mail sent straight to the inbox address is Thư đến, read and answered the same way.
+test('mail sent straight to the inbox is filed under Thư đến and answered from the web', async ({ page }) => {
+  sql("INSERT INTO system_config (key, value) VALUES ('MAIL_REPLY_INBOX', 'phanhoi@hbac.io.vn') ON CONFLICT(key) DO UPDATE SET value = excluded.value");
+  const raw = [
+    'From: Công ty Đối Tác <doitac@e2e.test>',
+    'To: phanhoi@hbac.io.vn',
+    'Subject: Hợp tác tài trợ HBAAC',
+    'Message-ID: <direct-1@e2e.test>',
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset=utf-8',
+    '',
+    'Chúng tôi muốn tài trợ cuộc thi.',
+    '',
+  ].join('\r\n');
+  const r = await fetch(`${BASE}/cdn-cgi/handler/email?from=doitac@e2e.test&to=phanhoi@hbac.io.vn`, { method: 'POST', body: raw });
+  expect(r.ok).toBe(true);
+
+  await page.goto('/mail?tab=replies');
+  await page.getByRole('tab', { name: /Thư đến/ }).click();
+  await expect(page).toHaveURL(/box=direct/);
+  const list = page.getByTestId('reply-threads');
+  await expect(list).toContainText('Công ty Đối Tác');
+  await expect(list).toContainText('Hợp tác tài trợ HBAAC');
+  await list.getByRole('button', { name: /Công ty Đối Tác/ }).click();
+  const thread = page.getByTestId('reply-thread');
+  await thread.getByLabel('Trả lời doitac@e2e.test').fill('Cảm ơn anh chị, CLB sẽ liên hệ lại.');
+  await thread.getByRole('button', { name: 'Gửi trả lời' }).click();
+  await expect(page.getByText('Đã gửi trả lời tới doitac@e2e.test')).toBeVisible();
+  // The empty other box says so instead of showing nothing.
+  await page.getByRole('tab', { name: /Trả lời đợt gửi/ }).click();
+  await expect(page.getByTestId('reply-threads')).toContainText(/Chưa có ai trả lời đợt gửi nào|Phản hồi CG/);
+});
