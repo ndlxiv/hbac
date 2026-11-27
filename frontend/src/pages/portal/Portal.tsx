@@ -1,6 +1,7 @@
 import { friendlyError, vnDate } from '@hbac/contract';
 import type { DebtItem } from '@hbac/contract';
 import { PayGroups } from './PayGroups';
+import { MyActions } from './MyActions';
 import { debtSummary, groupQrUrl, groupTransferContent, payGroups, type PayGroup } from './pay-groups';
 import { ChevronRight, GraduationCap, Landmark, Plus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -269,6 +270,8 @@ export function Portal() {
   return (
     <div className={`${ui.page.manage} space-y-4 md:space-y-5`}>
       {hero}
+
+      <MyActions />
 
       {member?.status === 'alumni' && (
         <div data-testid="alumni-banner" className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">

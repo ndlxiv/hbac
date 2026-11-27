@@ -165,6 +165,12 @@ export function useScheduleRuns() {
   return useQuery({ queryKey: qk.scheduleRuns, queryFn: () => api().getScheduleRuns(), enabled: can('settings.manage') });
 }
 
+/** Việc của bạn (Plan CN 1): read again with the money and the tasks, and when the tab is looked at. */
+export function useMyActions() {
+  const { token } = useAuth();
+  return useQuery({ queryKey: ['me', 'actions'], queryFn: () => api().getMyActions(), enabled: Boolean(token), refetchOnWindowFocus: true });
+}
+
 /** The groups of notifications the member does not want by mail (Plan CL 3). */
 export function useMyMailPrefs() {
   const { token } = useAuth();

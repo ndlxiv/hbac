@@ -17,6 +17,7 @@
 
 import type { MemberDeletion, AppData, Bank, BankAdminRow, BankInput, BankUpdate, BillAction, BillActionResult, BillDetail, BillMailRound, CreateBillInput, CreateBillResult, DashboardData, LogFilter, LogsResult, MailSettings, MailSettingsInput, MailTestResult, ImportMembersResult, Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok, PasswordResetRound, AdminPost, MyApprovals, MyApprovalsQuery, PasswordChanged, PendingCounts, PendingPayment, PostCategory, BillDraftData, Me, PostDraftData, PostInput, PostListResult, PublicPostDetail, ServerBillDraft, ServerPostDraft, Session, Settings, UnpaidDebtSummaryRow, UnsettledShare, UpdateBillInput, AttachmentFile, BillAttachment, BillTag, UploadAttachmentInput } from './types.js';
 import type { Permission, RoleInput, RoleSummary } from './permissions.js';
+import type { MyAction } from './my-actions.js';
 import type { Announcement, AnnouncementInput, AnnouncementReceipts, EmailRound, MailGroup, NotificationFilter, NotificationPage } from './notifications.js';
 import type { CheckInResult, ClubEvent, EventDetail, EventInput, MyAttendanceRow, MyUpcoming, PresentState } from './events.js';
 import type { MediaItem, UploadImageInput } from './media.js';
@@ -83,6 +84,8 @@ export const ACTIONS = {
   removeMyAvatar:       { method: 'DELETE', path: '/me/avatar',          args: [],                                  auth: 'session' },
   confirmMyPayment:     { method: 'POST',  path: '/bills/:billId/confirm-payment', args: ['billId'],                auth: 'session' },
   getMyCreatedBills:    { method: 'GET',   path: '/me/bills',            args: [],                                  auth: 'session' },
+  /** Việc của bạn (Plan CN 1): everything waiting on the caller, most pressing first. */
+  getMyActions:         { method: 'GET',   path: '/me/actions',          args: [],                                  auth: 'session' },
   resolvePublicLink:    { method: 'GET',   path: '/links/:table/:ref',   args: ['table', 'ref'],                    auth: 'session' },
 
   // --- Session: approvals the caller is entitled to (bill owner, checked in-handler) ---
@@ -416,6 +419,7 @@ export interface ApiSignatures {
   removeMyAvatar: [[], Me];
   confirmMyPayment: [[billId: number], Ok];
   getMyCreatedBills: [[], MyCreatedBill[]];
+  getMyActions: [[], MyAction[]];
   resolvePublicLink: [[table: 'projects' | 'tasks' | 'bills', ref: string], { id: number; publicId: string }];
 
   getPendingCounts: [[], PendingCounts];
