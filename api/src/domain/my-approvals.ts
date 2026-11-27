@@ -108,7 +108,9 @@ export function shapeApprovals(view: 'todo' | 'done', rows: MyApprovalRow[], q: 
   return { rows: ordered.slice((page - 1) * size, page * size), total: ordered.length, counts, all: rows.length };
 }
 
-export async function getMyApprovals(env: Env, me: Me, q: MyApprovalsQuery): Promise<MyApprovals> {
+export async function getMyApprovals(env: Env, me: Me, query: MyApprovalsQuery | undefined): Promise<MyApprovals> {
+  // No query, or not an object, reads as no filter: a call without it was a 500 (found probing staging, 28/11/2026).
+  const q: MyApprovalsQuery = query && typeof query === 'object' ? query : { view: 'todo' };
   const view = q.view === 'done' ? 'done' : 'todo';
   const rows = view === 'done' ? await doneRows(env, me) : await todoRows(env, me);
   return shapeApprovals(view, rows, q);

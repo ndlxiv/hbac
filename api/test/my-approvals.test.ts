@@ -36,6 +36,14 @@ describe('getMyApprovals, to do', () => {
     expect(r.rows[1]).toMatchObject({ amount: 300, payerName: 'An', kind: 'reimburse' });
   });
 
+  it('a call without a query reads the to-do list, never a 500 (found probing staging, 28/11/2026)', async () => {
+    const { env, bill } = setup();
+    bill(10, { status: 'PENDING_APPROVAL' });
+    const me = who('5', ['bills.approve']);
+    expect(brief(await getMyApprovals(env, me, undefined))).toEqual(['approve:10']);
+    expect(brief(await getMyApprovals(env, me, 'nonsense' as never))).toEqual(['approve:10']);
+  });
+
   it('a member without bills.approve sees none of that', async () => {
     const { env, bill } = setup();
     bill(10, { status: 'PENDING_APPROVAL' });
