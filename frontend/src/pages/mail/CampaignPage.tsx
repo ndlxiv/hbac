@@ -17,6 +17,8 @@ import * as ui from '../../components/ui/styles';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
+import { useFieldErrors } from '../../hooks/use-field-errors';
+import { FieldError, FormError } from '../../components/ui/FieldError';
 import { useCampaign, useCampaignAction, useCampaignPreview, useCampaignPump, useSaveCampaign, useSaveMailTemplate } from '../../services/mail-queries';
 import { SenderCard } from './SenderCard';
 import { TONE_CLASS } from './MailPage';
@@ -70,9 +72,12 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
 
   // Saved a moment after each change while it is a draft.
   const changed = name !== c.name || subject !== c.subject || body !== c.body || format !== c.format || JSON.stringify(style) !== JSON.stringify(c.style) || JSON.stringify(sender) !== JSON.stringify(c.sender);
-  const onError = (e: unknown) => { if (!handleAuthError(e)) toast.error(friendlyError(e)); };
+  // The save that follows each edit names the input it refused (Plan CN 3); it stays until the next edit.
+  const fe = useFieldErrors({ ids: { name: 'campaign-name-edit', subject: 'campaign-subject' } });
+  const onError = (e: unknown) => { if (!handleAuthError(e)) fe.fail(e); };
   useEffect(() => {
     if (!draft || !changed) return;
+    fe.clear();
     const t = window.setTimeout(() => save.mutate({ id: c.id, data: { name, subject, body, style, format, sender } }, { onError }), 1000);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -343,6 +348,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
         </div>
       )}
 
+      <FormError id={fe.formErrorId} message={fe.formError} />
       {/* ---- A draft: the step on screen ---- */}
       {draft && step === 1 && (
         <section className="mx-auto w-full max-w-3xl">
@@ -350,7 +356,8 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
           <div className={`${ui.card} space-y-4`}>
             <div>
               <label htmlFor="campaign-name-edit" className={ui.label}>Tên đợt gửi</label>
-              <input id="campaign-name-edit" value={name} onChange={(e) => setName(e.target.value)} aria-label="Tên đợt gửi" className={ui.field} />
+              <input {...fe.props('name')} value={name} onChange={(e) => setName(e.target.value)} aria-label="Tên đợt gửi" className={ui.field} />
+              <FieldError {...fe.slot('name')} />
             </div>
             <div>
               <p className={ui.label}>Mẫu</p>
@@ -373,7 +380,8 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
           <div id="step-content" className={`${ui.card} space-y-3`}>
             <div>
               <label htmlFor="campaign-subject" className={ui.label}>Tiêu đề mail</label>
-              <input id="campaign-subject" ref={subjectRef} value={subject} onChange={(e) => setSubject(e.target.value)} onFocus={() => (lastField.current = 'subject')} className={ui.field} />
+              <input {...fe.props('subject')} ref={subjectRef} value={subject} onChange={(e) => setSubject(e.target.value)} onFocus={() => (lastField.current = 'subject')} className={ui.field} />
+              <FieldError {...fe.slot('subject')} />
             </div>
             {(c.columns.length > 0 || missing.length > 0) && (
               <div className="flex flex-wrap items-center gap-1.5">
