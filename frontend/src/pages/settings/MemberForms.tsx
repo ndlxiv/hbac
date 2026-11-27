@@ -1,6 +1,6 @@
-import { friendlyError, type Member } from '@hbac/contract';
+import { fieldOf, friendlyError, type Member } from '@hbac/contract';
 import { AlertCircle, Loader2, User, X } from 'lucide-react';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { getApi } from '../../api';
 import { Modal } from '../../components/ui/Modal';
 import * as ui from '../../components/ui/styles';
@@ -15,7 +15,7 @@ import { useGenChipsOf } from '../../services/queries';
  * event would mark the field as left), then the message stands under the field in words with an
  * icon, is read with it (`aria-describedby`, only while it is wrong) and goes as soon as it is right.
  */
-function Field({ label, value, onChange, type = 'text', required = true, message, autoFocus = false, touched, onTouch }: {
+function Field({ label, value, onChange, type = 'text', required = true, message, autoFocus = false, touched, onTouch, refusal = '' }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
@@ -26,14 +26,21 @@ function Field({ label, value, onChange, type = 'text', required = true, message
   autoFocus?: boolean;
   touched: boolean;
   onTouch: () => void;
+  /** What the server refused this field for (Plan CN 3): outlined, written under it, focused. */
+  refusal?: string;
 }) {
   const id = useId();
   const [valid, setValid] = useState(true);
-  const wrong = touched && !valid;
+  const input = useRef<HTMLInputElement>(null);
+  const wrong = (touched && !valid) || refusal !== '';
+  useEffect(() => {
+    if (refusal) input.current?.focus();
+  }, [refusal]);
   return (
     <div>
       <label htmlFor={id} className={ui.label}>{label}</label>
       <input
+        ref={input}
         id={id}
         type={type}
         value={value}
@@ -58,7 +65,7 @@ function Field({ label, value, onChange, type = 'text', required = true, message
       />
       {wrong && (
         <p id={`${id}-error`} className="mt-1 flex items-center gap-1 text-[13px] font-medium text-rose-700 dark:text-rose-300">
-          <AlertCircle size={14} aria-label="Lỗi" className="shrink-0" /> {message}
+          <AlertCircle size={14} aria-label="Lỗi" className="shrink-0" /> {refusal || message}
         </p>
       )}
     </div>
@@ -88,13 +95,13 @@ export function AddMemberForm({ onAdded }: { onAdded: () => void }) {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
-  const [refused, setRefused] = useState('');
+  const [refused, setRefused] = useState<{ field: string | null; message: string } | null>(null);
   const fields = useTouched<'name' | 'email'>();
   const form = useRef<HTMLFormElement>(null);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    setRefused('');
+    setRefused(null);
     if (!form.current?.checkValidity()) {
       fields.touch('name');
       fields.touch('email');
@@ -110,7 +117,7 @@ export function AddMemberForm({ onAdded }: { onAdded: () => void }) {
       fields.reset();
       onAdded();
     } catch (err) {
-      if (!handleAuthError(err)) setRefused(friendlyError(err));
+      if (!handleAuthError(err)) setRefused({ field: fieldOf(err), message: friendlyError(err) });
     } finally {
       setBusy(false);
     }
@@ -125,13 +132,13 @@ export function AddMemberForm({ onAdded }: { onAdded: () => void }) {
       className="grid gap-3 rounded-t-2xl border-b border-slate-100 bg-slate-50 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-start dark:border-navy-700 dark:bg-navy-900/60"
       data-testid="member-add-form"
     >
-      <Field label="Họ tên" value={fullName} onChange={setFullName} message={NAME_MESSAGE} autoFocus touched={fields.touched('name')} onTouch={() => fields.touch('name')} />
-      <Field label="Email" type="email" value={email} onChange={setEmail} message={EMAIL_MESSAGE} touched={fields.touched('email')} onTouch={() => fields.touch('email')} />
+      <Field label="Họ tên" value={fullName} onChange={(v) => { setFullName(v); setRefused((r) => (r?.field === 'fullName' ? null : r)); }} refusal={refused?.field === 'fullName' ? refused.message : ''} message={NAME_MESSAGE} autoFocus touched={fields.touched('name')} onTouch={() => fields.touch('name')} />
+      <Field label="Email" type="email" value={email} onChange={(v) => { setEmail(v); setRefused((r) => (r?.field === 'email' ? null : r)); }} refusal={refused?.field === 'email' ? refused.message : ''} message={EMAIL_MESSAGE} touched={fields.touched('email')} onTouch={() => fields.touch('email')} />
       <button type="submit" disabled={busy} className={`${ui.button.primary} sm:mt-[18px]`}>
         {busy ? <Loader2 size={16} className="animate-spin" /> : <User size={16} aria-hidden />} Thêm
       </button>
-      {refused && (
-        <p role="alert" className="text-sm font-medium text-rose-700 sm:col-span-3 dark:text-rose-300">{refused}</p>
+      {refused && refused.field !== 'fullName' && refused.field !== 'email' && (
+        <p role="alert" className="text-sm font-medium text-rose-700 sm:col-span-3 dark:text-rose-300">{refused.message}</p>
       )}
     </form>
   );
@@ -150,7 +157,7 @@ export function EditMemberDialog({ member, onClose, onSaved }: { member: Member;
   const gens = useGenChipsOf().gens;
   const [genIds, setGenIds] = useState<string[]>(member.genIds ?? []);
   const [busy, setBusy] = useState(false);
-  const [refused, setRefused] = useState('');
+  const [refused, setRefused] = useState<{ field: string | null; message: string } | null>(null);
   const fields = useTouched<'name' | 'email'>();
   const form = useRef<HTMLFormElement>(null);
   const gensChanged = [...genIds].sort().join(',') !== [...(member.genIds ?? [])].sort().join(',');
@@ -158,7 +165,7 @@ export function EditMemberDialog({ member, onClose, onSaved }: { member: Member;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    setRefused('');
+    setRefused(null);
     if (!form.current?.checkValidity()) {
       fields.touch('name');
       fields.touch('email');
@@ -172,7 +179,7 @@ export function EditMemberDialog({ member, onClose, onSaved }: { member: Member;
       onSaved();
       onClose();
     } catch (err) {
-      if (!handleAuthError(err)) setRefused(friendlyError(err));
+      if (!handleAuthError(err)) setRefused({ field: fieldOf(err), message: friendlyError(err) });
     } finally {
       setBusy(false);
     }
@@ -188,8 +195,8 @@ export function EditMemberDialog({ member, onClose, onSaved }: { member: Member;
             <X size={18} aria-hidden />
           </button>
         </div>
-        <Field label="Họ tên" value={fullName} onChange={setFullName} message={NAME_MESSAGE} autoFocus touched={fields.touched('name')} onTouch={() => fields.touch('name')} />
-        <Field label="Email" type="email" value={email} onChange={setEmail} message={EMAIL_MESSAGE} touched={fields.touched('email')} onTouch={() => fields.touch('email')} />
+        <Field label="Họ tên" value={fullName} onChange={(v) => { setFullName(v); setRefused((r) => (r?.field === 'fullName' ? null : r)); }} refusal={refused?.field === 'fullName' ? refused.message : ''} message={NAME_MESSAGE} autoFocus touched={fields.touched('name')} onTouch={() => fields.touch('name')} />
+        <Field label="Email" type="email" value={email} onChange={(v) => { setEmail(v); setRefused((r) => (r?.field === 'email' ? null : r)); }} refusal={refused?.field === 'email' ? refused.message : ''} message={EMAIL_MESSAGE} touched={fields.touched('email')} onTouch={() => fields.touch('email')} />
         {gens.length > 0 && (
           <fieldset data-testid="member-edit-gens">
             <legend className={ui.label}>Đã ở các gen</legend>
@@ -203,7 +210,7 @@ export function EditMemberDialog({ member, onClose, onSaved }: { member: Member;
             </div>
           </fieldset>
         )}
-        {refused && <p role="alert" className="text-sm font-medium text-rose-700 dark:text-rose-300">{refused}</p>}
+        {refused && refused.field !== 'fullName' && refused.field !== 'email' && <p role="alert" className="text-sm font-medium text-rose-700 dark:text-rose-300">{refused.message}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className={ui.button.secondary}>Huỷ</button>
           <button type="submit" disabled={busy || !changed} className={ui.button.primary}>

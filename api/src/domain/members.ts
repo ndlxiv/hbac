@@ -7,7 +7,7 @@ import { listTeams } from '../db/teams';
 import type { Env } from '../env';
 import { can } from './rbac';
 import { assertMayManageMember } from './roles';
-import { badRequest, notFound } from '../lib/errors';
+import { badRequest, notFound, fieldError } from '../lib/errors';
 import { kickFromTasks } from '../live/task-push';
 import { getConfigValue } from '../db/config';
 import { clubName, sendMail } from '../mail/send';
@@ -79,8 +79,8 @@ export async function addMember(env: Env, actor: Member, info: NewMemberInput): 
   const fullName = String(info?.fullName ?? '').trim();
   const email = String(info?.email ?? '').trim();
 
-  if (!fullName) throw badRequest('Thiếu họ tên.');
-  if (!isEmail(email)) throw badRequest('Email không hợp lệ.');
+  if (!fullName) throw fieldError('fullName', 'Thiếu họ tên.');
+  if (!isEmail(email)) throw fieldError('email', 'Email không hợp lệ.');
 
   let result: D1Result;
   try {
@@ -96,7 +96,7 @@ export async function addMember(env: Env, actor: Member, info: NewMemberInput): 
   } catch (e) {
     // The UNIQUE index is the real guard, so a duplicate surfaces here rather
     // than in a pre-check that could race another insert.
-    if (String(e).includes('UNIQUE')) throw badRequest('Email đã được dùng bởi thành viên khác.');
+    if (String(e).includes('UNIQUE')) throw fieldError('email', 'Email đã được dùng bởi thành viên khác.');
     throw e;
   }
 
@@ -155,8 +155,8 @@ export async function updateMemberInfo(
   await assertMayManageMember(env, actor, Number(memberId));
   const name = String(fullName ?? '').trim();
   const mail = String(email ?? '').trim();
-  if (!name) throw badRequest('Thiếu họ tên.');
-  if (!isEmail(mail)) throw badRequest('Email không hợp lệ.');
+  if (!name) throw fieldError('fullName', 'Thiếu họ tên.');
+  if (!isEmail(mail)) throw fieldError('email', 'Email không hợp lệ.');
   // The gens they were in, corrected by hand (Plan CD): what was there before the table could only be guessed.
   // Absent: left as it is. Only gens that exist are kept.
   const gens = genIds === undefined || genIds === null ? null : Array.isArray(genIds) ? [...new Set(genIds.map(Number).filter((n) => Number.isInteger(n) && n > 0))] : null;
@@ -169,7 +169,7 @@ export async function updateMemberInfo(
       ...(gens ? setMemberGensStatements(env.DB, Number(memberId), gens) : []),
     ]);
   } catch (e) {
-    if (String(e).includes('UNIQUE')) throw badRequest('Email đã được dùng bởi thành viên khác.');
+    if (String(e).includes('UNIQUE')) throw fieldError('email', 'Email đã được dùng bởi thành viên khác.');
     throw e;
   }
 
