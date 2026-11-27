@@ -2,10 +2,10 @@
 
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
-- **Plan CN:** Mỗi màn hình dẫn người dùng: "Việc của bạn" gom mọi việc chờ mình, thông báo đủ cho mọi thao tác chạm tới người khác, lỗi chỉ đúng ô, hộp thoại và màn hình đủ khổ (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026; chi tiết ở mục "Plan CN" ngay dưới)
-- **Plan CL:** Mail cho HBAC: danh sách nhiều tài khoản gửi tự chuyển khi hết hạn mức, chọn tài khoản bằng dropdown, thông báo qua mail, hòm thư trên web, duyệt đợt gửi trước khi gửi (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026; chi tiết ở mục "Plan CL" ngay dưới)
-- **Plan CM:** Bộ lọc thời gian tuỳ chỉnh (7 ngày, 30 ngày, Tuỳ chọn, Nhóm theo) và trang Tài liệu kiểu trang docs (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026; chi tiết ở mục "Plan CM" ngay dưới)
-- **Plan CK:** Hoàn thiện PR #44 (link UUID): link tới khoản hay việc đã xoá vẫn báo rõ, mở việc từ bảng không phải chờ server (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026; chi tiết ở mục "Plan CK" ngay dưới)
+- **Plan CN:** Mỗi màn hình dẫn người dùng: "Việc của bạn" gom mọi việc chờ mình, thông báo đủ cho mọi thao tác chạm tới người khác, lỗi chỉ đúng ô, hộp thoại và màn hình đủ khổ (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026, ĐÃ LÀM 28/11/2026 trên nhánh feat/plans-cl-cm-cn (chưa lên staging); chi tiết ở mục "Plan CN" ngay dưới)
+- **Plan CL:** Mail cho HBAC: danh sách nhiều tài khoản gửi tự chuyển khi hết hạn mức, chọn tài khoản bằng dropdown, thông báo qua mail, hòm thư trên web, duyệt đợt gửi trước khi gửi (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026, ĐÃ LÀM 28/11/2026 trên nhánh feat/plans-cl-cm-cn (chưa lên staging); chi tiết ở mục "Plan CL" ngay dưới)
+- **Plan CM:** Bộ lọc thời gian tuỳ chỉnh (7 ngày, 30 ngày, Tuỳ chọn, Nhóm theo) và trang Tài liệu kiểu trang docs (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026, ĐÃ LÀM 28/11/2026 trên nhánh feat/plans-cl-cm-cn (chưa lên staging); chi tiết ở mục "Plan CM" ngay dưới)
+- **Plan CK:** Hoàn thiện PR #44 (link UUID): link tới khoản hay việc đã xoá vẫn báo rõ, mở việc từ bảng không phải chờ server (yêu cầu 27/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 27/11/2026, lên staging 27/11/2026; chi tiết ở mục "Plan CK" ngay dưới)
 - **Plan CJ:** Bỏ Cài đặt → Nội dung trang và quyền site.manage; nội dung trang công khai viết cố định trong mã, bảng site_content xoá (yêu cầu 27/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 27/11/2026; chi tiết ở mục "Plan CJ" ngay dưới)
 - **Plan CI:** Gửi mail nhanh hơn: màn hình đang mở thì gửi liên tục, cron 1 phút thay vì 5 (yêu cầu 27/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 27/11/2026; chi tiết ở mục "Plan CI" ngay dưới)
 - **Plan CH:** Hạn mức mail còn lại đúng số thật (mặc định 500 như Gmail, chỉ đếm mail gửi từ web) và hiện tổng hai tài khoản; xoá đợt gửi chưa đến ai (yêu cầu 27/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 27/11/2026; chi tiết ở mục "Plan CH" ngay dưới)
@@ -98,7 +98,7 @@
 
 ---
 
-# Plan CN: Mỗi màn hình dẫn người dùng: việc cần làm, thông báo đủ, lỗi chỉ đúng chỗ, hộp thoại và màn hình đủ khổ (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026, làm mục 7 trước trên nhánh fix/ux-cn7)
+# Plan CN: Mỗi màn hình dẫn người dùng: việc cần làm, thông báo đủ, lỗi chỉ đúng chỗ, hộp thoại và màn hình đủ khổ (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026, ĐÃ LÀM 28/11/2026 trên nhánh feat/plans-cl-cm-cn (chưa lên staging), làm mục 7 trước trên nhánh fix/ux-cn7)
 
 Yêu cầu: "Các tính năng và màn hình đều cần phải driven user behaviour, cần đầy đủ noti và chỉ rõ người dùng cần làm gì, lỗi ở đâu; chỉnh thêm một vài màn hình chưa full màn hoặc full modal."
 
@@ -209,7 +209,7 @@ Yêu cầu: "Các tính năng và màn hình đều cần phải driven user beh
   - "Việc của bạn" có đúng việc sau khi tạo khoản, giao việc, mời sự kiện.
   - axe ở 390 và 1280 px, sáng và tối.
 
-# Plan CL: Mail cho HBAC: nhiều tài khoản gửi, thông báo qua mail, hòm thư trên web, duyệt đợt gửi (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026)
+# Plan CL: Mail cho HBAC: nhiều tài khoản gửi, thông báo qua mail, hòm thư trên web, duyệt đợt gửi (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026, ĐÃ LÀM 28/11/2026 trên nhánh feat/plans-cl-cm-cn (chưa lên staging))
 
 ## Hiện có (Plan CG, CH) và còn thiếu
 
@@ -293,7 +293,7 @@ Yêu cầu: "Các tính năng và màn hình đều cần phải driven user beh
   - Thư đến hiện trong Hòm thư.
   - Thông báo giao việc tạo một mail trong hàng đợi.
 
-# Plan CM: Bộ lọc thời gian tuỳ chỉnh và trang Tài liệu kiểu trang docs (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026)
+# Plan CM: Bộ lọc thời gian tuỳ chỉnh và trang Tài liệu kiểu trang docs (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026, ĐÃ LÀM 28/11/2026 trên nhánh feat/plans-cl-cm-cn (chưa lên staging))
 
 ## 1. Bộ lọc thời gian (theo ảnh: `7D | 1M | Custom` và `Group by: Day ▾`)
 - Một widget chung `RangeFilter` (`components/ui`):
