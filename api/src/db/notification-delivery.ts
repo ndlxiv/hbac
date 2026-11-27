@@ -41,7 +41,7 @@ function insertRows(db: D1Database, rows: Row[]): D1PreparedStatement[] {
     const chunk = rows.slice(i, i + ROWS_PER_INSERT);
     out.push(
       db
-        .prepare(`INSERT INTO notifications ${COLUMNS} VALUES ${chunk.map(() => '(?, ?, ?, ?, ?, ?, ?, ?)').join(', ')}`)
+        .prepare(`INSERT INTO notifications ${COLUMNS} VALUES ${chunk.map(() => '(?, ?, ?, ?, ?, ?, ?, ?)').join(', ')} RETURNING id, member_id`)
         .bind(...chunk.flat()),
     );
   }
@@ -49,19 +49,23 @@ function insertRows(db: D1Database, rows: Row[]): D1PreparedStatement[] {
 }
 
 /** One row per recipient, in a single atomic batch. */
-export async function insertNotifications(db: D1Database, memberIds: number[], n: NewNotification): Promise<void> {
+/** The rows written: which inbox row is whose (a mail sent with it names the row, Plan CL 3). */
+export type InsertedNotification = { id: number; member_id: number };
+const written = (results: D1Result[]): InsertedNotification[] => results.flatMap((r) => (r.results ?? []) as InsertedNotification[]);
+
+export async function insertNotifications(db: D1Database, memberIds: number[], n: NewNotification): Promise<InsertedNotification[]> {
   const unique = [...new Set(memberIds)];
-  if (unique.length === 0) return;
-  await db.batch(insertRows(db, unique.map((id) => row(id, n))));
+  if (unique.length === 0) return [];
+  return written(await db.batch(insertRows(db, unique.map((id) => row(id, n)))));
 }
 
 /** Different content per recipient (e.g. each member's own amount), one batch. */
 export async function insertNotificationsEach(
   db: D1Database,
   items: Array<{ memberId: number } & NewNotification>,
-): Promise<void> {
-  if (items.length === 0) return;
-  await db.batch(insertRows(db, items.map((n) => row(n.memberId, n))));
+): Promise<InsertedNotification[]> {
+  if (items.length === 0) return [];
+  return written(await db.batch(insertRows(db, items.map((n) => row(n.memberId, n)))));
 }
 
 /** Active members who hold `permission` through any role, the system role included. */

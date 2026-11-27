@@ -93,6 +93,30 @@ export const templates = {
     };
   },
 
+  /**
+   * A notification's mail (Plan CL 3): what the bell says, and one button to where the reader acts on it. The text is
+   * the notification's own, escaped; the link is the app's own path (safeInternalLink), joined to the app's address.
+   */
+  notification(v: { fullName: string; title: string; body: string; link: string; action?: string; appUrl: string }, clubName: string) {
+    const target = appLink(v.appUrl, v.link || '/notifications');
+    const body = escapeHtml(v.body).replace(/\r?\n/g, '<br>');
+    const text = [`Xin chào ${v.fullName},`, '', v.title, ...(v.body ? [v.body] : []), '', `${v.action ?? 'Mở trên HBAC Hub'}: ${target}`].join('\n');
+    return {
+      subject: `[${clubName}] ${v.title}`,
+      html: layout(
+        BRAND,
+        'CẦN BẠN XỬ LÝ',
+        `<p>Xin chào <strong>${escapeHtml(v.fullName)}</strong>,</p>
+         <p style="font-size:17px; font-weight:bold; margin:16px 0 8px;">${escapeHtml(v.title)}</p>
+         ${body ? `<p>${body}</p>` : ''}
+         <p style="text-align:center; margin:24px 0;">
+           <a href="${escapeHtml(target)}" style="background-color:${BRAND}; color:white; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:bold;">${escapeHtml(v.action ?? 'Mở trên HBAC Hub')}</a>
+         </p>`,
+      ),
+      text,
+    };
+  },
+
   /** A link that sets a new password (Plan AG), sent by an administrator. The link is the credential: it lives 15 minutes. */
   passwordReset(v: { fullName: string; email: string; link: string; minutes: number; appUrl: string }, clubName: string) {
     const login = appLink(v.appUrl, '/login');

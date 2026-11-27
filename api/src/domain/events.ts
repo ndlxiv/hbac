@@ -98,7 +98,8 @@ export function billPendingApproval(env: Env, billId: number): Promise<void> {
         bill.kind === 'reimburse'
           ? `${bill.creator_name} đề nghị quỹ CLB hoàn ${vnd(bill.total_amount)} cho ${bill.payer_name}.`
           : `${bill.creator_name} tạo khoản ${vnd(bill.total_amount)}, cần duyệt trước khi chia tiền.`,
-      link: '/approvals',
+      // The khoản itself on Duyệt (Plan CL 3): the mail's button and the bell open where it is approved.
+      link: `/approvals?bill=${bill.public_id}`,
     });
   });
 }

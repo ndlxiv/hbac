@@ -1,7 +1,9 @@
 import { noteActivity } from '../db/archive';
+import { MAILED_KINDS } from './outbox-kinds';
+import { enqueue, sendNow } from './outbox';
 import {
   safeInternalLink, type Announcement, type AnnouncementInput, type AnnouncementReceipts, type Audience, type EmailRound, type Me, type NotificationFilter,
-  type NotificationPage, type Ok, type RoleSummary, type LiveNotification } from '@hbac/contract';
+  type NotificationKind, type NotificationPage, type Ok, type RoleSummary, type LiveNotification } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import {
   announcementSender, deleteAnnouncementRow, emailCounts, getAnnouncementText, insertAnnouncement, insertNotifications, insertNotificationsEach, listAnnouncementRows,
@@ -73,10 +75,11 @@ export async function markNotificationsRead(env: Env, me: Me, raw: unknown): Pro
 export async function deliver(env: Env, memberIds: number[], n: NewNotification): Promise<void> {
   try {
     const link = safeInternalLink(n.link);
-    await insertNotifications(env.DB, memberIds, { ...n, link });
+    const rows = await insertNotifications(env.DB, memberIds, { ...n, link });
     // Plan AM: each recipient sees it at once (a pop-up, the bell), not at the next poll.
     const msg = liveOf({ ...n, link });
     await notifyLive(env, [...new Set(memberIds)].map((id) => [id, msg]));
+    await mailToo(env, n.kind, rows);
   } catch (e) {
     try {
       await logEvent(env.DB, 'WARN', 'NOTIFY_INAPP_FAILED', `${n.kind} → ${memberIds.length} người: ${String(e)}`);
@@ -86,6 +89,16 @@ export async function deliver(env: Env, memberIds: number[], n: NewNotification)
   }
 }
 
+/**
+ * Plan CL 3: the kinds that also go by mail are queued in the outbox, one row per inbox row, and sent at once in the
+ * background. The mail fails on its own: the notification is already delivered.
+ */
+async function mailToo(env: Env, kind: NotificationKind, rows: Array<{ id: number; member_id: number }>): Promise<void> {
+  if (!MAILED_KINDS.has(kind) || rows.length === 0) return;
+  await enqueue(env, rows.map((r) => ({ kind: 'notification' as const, refId: r.id, memberId: r.member_id })));
+  await sendNow(env, { kind: 'notification', refIds: rows.map((r) => r.id) }, rows.length);
+}
+
 /** What the live channel carries for one notification: nothing its recipient would not read in their inbox. */
 const liveOf = (n: NewNotification): LiveNotification => ({ kind: 'notification', notificationKind: n.kind, title: n.title, body: n.body, link: n.link });
 
@@ -93,8 +106,9 @@ const liveOf = (n: NewNotification): LiveNotification => ({ kind: 'notification'
 export async function deliverEach(env: Env, items: Array<{ memberId: number } & NewNotification>): Promise<void> {
   try {
     const clean = items.map((n) => ({ ...n, link: safeInternalLink(n.link) }));
-    await insertNotificationsEach(env.DB, clean);
+    const rows = await insertNotificationsEach(env.DB, clean);
     await notifyLive(env, clean.map((n) => [n.memberId, liveOf(n)]));
+    if (items[0]) await mailToo(env, items[0].kind, rows);
   } catch (e) {
     try {
       await logEvent(env.DB, 'WARN', 'NOTIFY_INAPP_FAILED', `${items[0]?.kind ?? '?'} → ${items.length} người: ${String(e)}`);

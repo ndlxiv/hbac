@@ -1,0 +1,117 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { memoryKv, sqliteD1 } from './support/sqlite-d1';
+
+// The SMTP server stands in: an address with "fail" refuses the mail, one with "quota" answers with Gmail's limit.
+const sent: Array<{ to: string; subject: string; html: string }> = [];
+vi.mock('../src/mail/smtp', () => ({
+  readSmtpConfig: (e: Record<string, string>) => ({ user: e.SMTP_USER, from: e.MAIL_FROM }),
+  SmtpProvider: class {
+    readonly name = 'smtp';
+    async send(m: { to: string; subject: string; html: string }) {
+      if (m.to.includes('quota')) throw new Error('550 5.4.5 Daily user sending limit exceeded');
+      if (m.to.includes('fail')) throw new Error('550 mailbox unavailable');
+      sent.push({ to: m.to, subject: m.subject, html: m.html });
+    }
+  },
+}));
+
+import { deliver } from '../src/domain/inbox';
+import { billPendingApproval } from '../src/domain/events';
+import { drainOutbox, enqueue } from '../src/domain/outbox';
+import { MAIL_PAUSE_KEY } from '../src/domain/campaigns';
+import type { Env } from '../src/env';
+
+/** Plan CL 3: one outbox for the system's own mail, sent at once, retried, never twice. */
+function setup(approvers: string[] = ['duyet1@x.vn', 'duyet2@x.vn']) {
+  sent.length = 0;
+  const db = sqliteD1();
+  const set = (k: string, v: string) => db.raw.prepare('INSERT INTO system_config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(k, v);
+  for (const [k, v] of [['MAIL_PROVIDER', 'smtp'], ['MAIL_FROM_ADDRESS', 'clb@x.vn'], ['SMTP_HOST', 'smtp.gmail.com'], ['SMTP_PORT', '465'], ['SMTP_USER', 'clb@x.vn'], ['PUBLIC_APP_URL', 'https://hbac.io.vn'], ['CLUB_NAME', 'HBAC']]) set(k, v);
+  db.raw.exec("INSERT INTO members (id, full_name, email) VALUES (1, 'Người Tạo', 'tao@x.vn')");
+  const role = Number(db.raw.prepare("INSERT INTO roles (name) VALUES ('Duyệt khoản')").run().lastInsertRowid);
+  db.raw.prepare("INSERT INTO role_permissions (role_id, permission) VALUES (?, 'bills.approve')").run(role);
+  approvers.forEach((email, i) => {
+    db.raw.prepare('INSERT INTO members (id, full_name, email) VALUES (?, ?, ?)').run(10 + i, `Người Duyệt ${i + 1}`, email);
+    db.raw.prepare('INSERT INTO member_roles (member_id, role_id) VALUES (?, ?)').run(10 + i, role);
+  });
+  db.raw.exec("INSERT INTO bills (id, description, total_amount, paid_by_member_id, split_type, bill_date, status, created_by, kind) VALUES (7, 'Nước họp ban', 120000, 1, 1, '2026-11-27', 'PENDING_APPROVAL', 1, 'split')");
+  const env = { DB: db, CACHE: memoryKv(), ENVIRONMENT: 'production' } as unknown as Env;
+  const rows = () => db.raw.prepare('SELECT kind, member_id, status, attempts, error FROM mail_outbox ORDER BY id').all() as Array<{ kind: string; member_id: number; status: string; attempts: number; error: string | null }>;
+  return { env, db, rows };
+}
+
+beforeEach(() => vi.useRealTimers());
+
+describe('a khoản waiting for approval mails its approvers at once', () => {
+  it('each approver, not its creator, gets one mail whose button opens that khoản', async () => {
+    const { env, db, rows } = setup();
+    await billPendingApproval(env, 7);
+    expect(sent.map((m) => m.to).sort()).toEqual(['duyet1@x.vn', 'duyet2@x.vn']);
+    const publicId = (db.raw.prepare('SELECT public_id FROM bills WHERE id = 7').get() as { public_id: string }).public_id;
+    expect(sent[0]!.subject).toBe('[HBAC] Khoản chờ duyệt: Nước họp ban');
+    expect(sent[0]!.html).toContain(`https://hbac.io.vn/approvals?bill=${publicId}`);
+    expect(sent[0]!.html).toContain('Xem và duyệt khoản');
+    expect(rows().map((r) => r.status)).toEqual(['sent', 'sent']);
+    // Nothing is left for the minute job, and a second run sends nothing again.
+    expect((await drainOutbox(env, { limit: 50 })).sent).toBe(0);
+    expect(sent).toHaveLength(2);
+  });
+
+  it('a notification kind not mailed queues nothing', async () => {
+    const { env, rows } = setup();
+    await deliver(env, [10], { kind: 'TASK_COMMENT', title: 'Bình luận', body: '', link: '/tasks' });
+    expect(rows()).toEqual([]);
+    expect(sent).toEqual([]);
+  });
+
+  it('a locked approver is skipped with the reason, the others mailed', async () => {
+    const { env, db, rows } = setup();
+    db.raw.exec('UPDATE members SET active = 0 WHERE id = 11');
+    await deliver(env, [10, 11], { kind: 'BILL_PENDING_APPROVAL', title: 'Khoản chờ duyệt: X', body: '', link: '/approvals' });
+    expect(sent.map((m) => m.to)).toEqual(['duyet1@x.vn']);
+    expect(rows().map((r) => [r.member_id, r.status, r.error])).toEqual([[10, 'sent', null], [11, 'skipped', 'Tài khoản đã khoá.']]);
+  });
+});
+
+describe('the outbox sends once, retries, and stops at a limit', () => {
+  it('a refused address is tried again by the minute job, three times in all, then left failed', async () => {
+    const { env, db, rows } = setup(['fail@x.vn']);
+    await billPendingApproval(env, 7);
+    expect(rows()[0]).toMatchObject({ status: 'failed', attempts: 1 });
+    // Too soon: not before 5 minutes.
+    expect((await drainOutbox(env, { limit: 50 })).failed).toBe(0);
+    for (const tries of [2, 3]) {
+      db.raw.exec("UPDATE mail_outbox SET claimed_at = datetime('now', '+7 hours', '-6 minutes')");
+      await drainOutbox(env, { limit: 50 });
+      expect(rows()[0]).toMatchObject({ status: 'failed', attempts: tries });
+    }
+    db.raw.exec("UPDATE mail_outbox SET claimed_at = datetime('now', '+7 hours', '-6 minutes')");
+    expect((await drainOutbox(env, { limit: 50 })).failed).toBe(0);
+    expect(rows()[0]!.attempts).toBe(3);
+  });
+
+  it("the account's limit puts the run back untouched and holds every queue an hour", async () => {
+    const { env, rows } = setup(['quota@x.vn', 'duyet2@x.vn']);
+    await billPendingApproval(env, 7);
+    expect(rows().map((r) => [r.status, r.attempts])).toEqual([['pending', 0], ['pending', 0]]);
+    expect(Number(await env.CACHE.get(MAIL_PAUSE_KEY))).toBeGreaterThan(Date.now());
+    expect((await drainOutbox(env, { limit: 50 })).paused).toBe(true);
+  });
+
+  it('two runs at once never mail anyone twice', async () => {
+    const { env, db } = setup();
+    db.raw.exec("INSERT INTO notifications (id, member_id, kind, title, body, link) VALUES (100, 10, 'BILL_PENDING_APPROVAL', 'Khoản chờ duyệt: X', '', '/approvals'), (101, 11, 'BILL_PENDING_APPROVAL', 'Khoản chờ duyệt: X', '', '/approvals')");
+    await enqueue(env, [{ kind: 'notification', refId: 100, memberId: 10 }, { kind: 'notification', refId: 101, memberId: 11 }]);
+    const [a, b] = await Promise.all([drainOutbox(env, { limit: 50 }), drainOutbox(env, { limit: 50 })]);
+    expect(a.sent + b.sent).toBe(2);
+    expect(sent).toHaveLength(2);
+  });
+
+  it('queuing the same mail again puts it back to pending, counted from zero', async () => {
+    const { env, db, rows } = setup(['fail@x.vn']);
+    await billPendingApproval(env, 7);
+    const ref = (db.raw.prepare('SELECT ref_id FROM mail_outbox').get() as { ref_id: number }).ref_id;
+    await enqueue(env, [{ kind: 'notification', refId: ref, memberId: 10 }]);
+    expect(rows()).toEqual([{ kind: 'notification', member_id: 10, status: 'pending', attempts: 0, error: null }]);
+  });
+});

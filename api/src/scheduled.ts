@@ -2,6 +2,7 @@ import { buildExport } from './domain/export';
 import { loadConfig, getConfigValue } from './db/config';
 import { logEvent } from './db/log';
 import { drainBillMails, queueReminder } from './domain/bill-mail';
+import { drainOutbox } from './domain/outbox';
 import { pushBillChanged } from './live/bill-push';
 import { HOURLY_CRON, MAIL_CRON, jobsDue, remindGapHours, vnHour } from './domain/schedule';
 import { CRON_ROUND, drainQueue, purgeOldRecipients, releaseDueCampaigns } from './domain/campaigns';
@@ -186,6 +187,8 @@ export async function mailTick(env: Env): Promise<void> {
     // younger than a minute are left to the screen that queued them.
     const b = await drainBillMails(env, { limit: CRON_ROUND, minAgeSeconds: 60 });
     for (const billId of b.bills) await pushBillChanged(env, billId);
+    // The outbox (Plan CL 3): what a run left behind, and failed mail due another try.
+    await drainOutbox(env, { limit: CRON_ROUND, minAgeSeconds: 60 });
   } catch (e) {
     console.warn('mail queue failed:', e);
   }
