@@ -1,4 +1,5 @@
 import { canCreateTask, canManageProject, TASK_STATUSES, TASK_STATUS_LABEL, type TaskCard, type TaskStatus } from '@hbac/contract';
+import { friendlyError } from '@hbac/contract';
 import { Archive, ArchiveRestore, Eye, Filter, History, Loader2, MessageSquare, Paperclip, Plus, Search, Users, SquareKanban, List } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -490,7 +491,9 @@ export function TasksPage() {
         </>
       )}
 
-      {(openId !== null || taskLink.gone) && <TaskDialog id={openId} onClose={close} />}
+      {(openId !== null || taskLink.gone || taskLink.failed) && (
+        <TaskDialog id={openId} failure={taskLink.failed ? { message: friendlyError(taskLink.error), retry: () => void taskLink.refetch() } : null} onClose={close} />
+      )}
       {creating && (
         <TaskEditor
           project={project}

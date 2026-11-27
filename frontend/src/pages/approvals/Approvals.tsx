@@ -1,6 +1,6 @@
 import type { ApprovalDone, MyApprovalRow, MyApprovalsQuery } from '@hbac/contract';
 import { Check, HandCoins, Search, ThumbsUp, XCircle } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { FilterPills } from '../../components/ui/FilterPills';
 import { SelectBox } from '../../components/ui/SelectBox';
@@ -13,7 +13,8 @@ import { useSelection } from '../../hooks/use-selection';
 import { dayVN } from '../../lib/format';
 import { allIn, lockedKind, pickable, someIn } from '../../lib/selection';
 import { paths } from '../../routes/paths';
-import { useMyApprovals, usePublicLink } from '../../services/queries';
+import { useMyApprovals } from '../../services/queries';
+import { useBillLink } from '../bills/use-bill-link';
 import { KIND_LABEL, stageBadge } from '../bills/bill-stage';
 import { BillDetailModal } from '../bills/BillDetailModal';
 import { bulkKind, bulkWhy } from './approval-bulk';
@@ -41,25 +42,12 @@ export function Approvals() {
   const askedChip = params.get('chip');
   const chip = tab === 'done' && isDoneChip(askedChip) ? askedChip : undefined;
   const q = params.get('q') ?? '';
-  const billRef = params.get('bill');
-  const billLink = usePublicLink('bills', billRef);
-  const [openId, setOpenId] = useState<number | null>(null);
+  // A link from a notification carries ?bill=<uuid>: open that khoản, or say why it cannot be (Plan CK).
+  const { openId, setOpenId, gone: billGone, failure: billFailure, close: closeBill } = useBillLink();
   // Chọn (Plan BW): several khoản of the first tab at once, all of one kind.
   const selection = useSelection<number>();
   const bulk = useBulkApprovals();
 
-  // A link from a notification carries ?bill=12: open that khoản (again if the address changes).
-  useEffect(() => {
-    // A link to a khoản gone or not theirs replaces whatever was open: the dialog then says so (Plan CK).
-    if (billLink.gone) setOpenId(null);
-    if (!billLink.data) return;
-    setOpenId(billLink.data.id);
-    if (billRef !== billLink.data.publicId) {
-      const next = new URLSearchParams(params);
-      next.set('bill', billLink.data.publicId);
-      setParams(next, { replace: true });
-    }
-  }, [billRef, billLink.data, billLink.gone, params, setParams]);
   // The old names of a tab in mail already sent: the work waiting on the viewer is the first tab.
   useEffect(() => {
     if (!legacy || 'bills' in legacy) return;
@@ -80,10 +68,6 @@ export function Approvals() {
     for (const key of ['bill', 'chip', 'q', 'page']) next.delete(key);
     selection.exit();
     setParams(next, { replace: true });
-  };
-  const closeBill = () => {
-    setOpenId(null);
-    if (params.has('bill')) setParam('bill', '');
   };
 
   // No pages here (Plan BX): few khoản wait on anyone. The server answers at most SHOWN at once; past
@@ -204,7 +188,7 @@ export function Approvals() {
         )}
       </div>
 
-      {(openId !== null || billLink.gone) && <BillDetailModal billId={openId} onClose={closeBill} />}
+      {(openId !== null || billGone || billFailure) && <BillDetailModal billId={openId} failure={billFailure} onClose={closeBill} />}
     </div>
   );
 }

@@ -21,7 +21,8 @@ import { pagingKeys, parseSize, writePaging } from '../../lib/paging';
 import { PageBar } from '../../components/ui/PageBar';
 import { Avatar } from '../../components/ui/Avatar';
 import { BillDetailModal } from '../bills/BillDetailModal';
-import { useAvatarOf, useConfirmPayment, useMemberActivity, useMyDebts, useMyUpcoming, usePublicLink, useUnsettledShares } from '../../services/queries';
+import { useAvatarOf, useConfirmPayment, useMemberActivity, useMyDebts, useMyUpcoming, useUnsettledShares } from '../../services/queries';
+import { useBillLink } from '../bills/use-bill-link';
 import { BankAppActions } from '../../components/BankAppActions';
 import { CopyValue } from '../../components/CopyValue';
 import * as ui from '../../components/ui/styles';
@@ -60,16 +61,10 @@ export function Portal() {
    * user changes view, and resets when a new id arrives (a notification
    * clicked while already on this screen).
    */
-  const [searchParams, setSearchParams] = useSearchParams();
-  const billRef = searchParams.get('bill');
-  const billLink = usePublicLink('bills', billRef);
-  const dlBill = billLink.data?.id ?? null;
-  useEffect(() => {
-    if (!billRef || !billLink.data || billRef === billLink.data.publicId) return;
-    const next = new URLSearchParams(searchParams);
-    next.set('bill', billLink.data.publicId);
-    setSearchParams(next, { replace: true });
-  }, [billRef, billLink.data, searchParams, setSearchParams]);
+  const [, setSearchParams] = useSearchParams();
+  // The khoản a link names; one that is not this member's is ignored as before, one that could not be looked up
+  // (a network blip) says so with Thử lại (Plan CK).
+  const { ref: billRef, linked: dlBill, failure: billFailure, close: closeBillLink } = useBillLink();
 
   // "Khoản cần trả" in pages (Plan BK), one set for the phone's cards and the table, each with its
   // own row estimate. A new view (Chưa xong, Đã xong) starts at its first page.
@@ -453,6 +448,7 @@ export function Portal() {
 
       {qrFor && <QrDialog item={qrFor} onClose={() => setQrFor(null)} />}
       {openBill !== null && <BillDetailModal billId={openBill} onClose={() => setOpenBill(null)} />}
+      {openBill === null && billFailure && <BillDetailModal billId={null} failure={billFailure} onClose={closeBillLink} />}
     </div>
   );
 }

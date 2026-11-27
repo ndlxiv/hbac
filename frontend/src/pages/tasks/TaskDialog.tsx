@@ -1,6 +1,7 @@
 import {
   canEditTask, friendlyError, TASK_PRIORITY_LABEL, TASK_STATUS_LABEL, type Project, type TaskActivity, type TaskStatus,
 } from '@hbac/contract';
+import type { LinkFailure } from '../../lib/public-link';
 import {
   Archive, ArrowRight, CalendarClock, Check, Clock3, Eye, Flag, Loader2, PencilLine, Play, Plus, RotateCcw, Send, Trash2, Undo2, X, type LucideIcon,
 } from 'lucide-react';
@@ -186,7 +187,7 @@ const session = (): Storage | null => {
 const SECTION = 'mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400';
 
 /** One task: details, links, the moves this member may make, and the timeline with a comment box. */
-export function TaskDialog({ id, onClose }: { id: number | null; onClose: () => void }) {
+export function TaskDialog({ id, failure = null, onClose }: { id: number | null; failure?: LinkFailure | null; onClose: () => void }) {
   const dialogRef = useModal<HTMLDivElement>(onClose);
   const { data, isPending: reading, isError: failed } = useTask(id);
   // id null: a link that named no task this member can find (deleted, mistyped, Plan CK). The dialog opens
@@ -212,7 +213,20 @@ export function TaskDialog({ id, onClose }: { id: number | null; onClose: () => 
         className="modal-in relative flex h-[92dvh] w-full max-w-2xl flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-navy-800 lg:h-[min(92dvh,62rem)] lg:max-w-5xl xl:max-w-[68rem] 2xl:max-w-6xl min-[1800px]:max-w-[78rem]"
       >
         {isPending && <Loader2 size={22} className="mx-auto my-16 animate-spin text-brand-700 dark:text-brand-300" />}
-        {(isError || data?.deleted) && (
+        {id === null && failure ? (
+          // The link could not be looked up (a network blip, a 5xx), which says nothing about the task: try again.
+          <div className="p-8 text-center" role="alert" data-testid="task-link-failed">
+            <p className="text-sm text-slate-500 dark:text-slate-400">Chưa mở được việc này: {failure.message}</p>
+            <div className="mt-4 flex justify-center gap-2">
+              <button type="button" onClick={failure.retry} className="rounded-xl bg-brand-700 px-4 py-2 text-sm font-bold text-white">
+                Thử lại
+              </button>
+              <button type="button" onClick={onClose} className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-200">
+                Đóng
+              </button>
+            </div>
+          </div>
+        ) : (isError || data?.deleted) && (
           <div className="p-8 text-center">
             <p className="text-sm text-slate-500 dark:text-slate-400">{data?.deleted ? 'Việc đã bị xoá.' : 'Không tìm thấy việc. Có thể việc đã bị xoá.'}</p>
             <button onClick={onClose} className="mt-4 rounded-xl bg-slate-100 px-4 py-2 text-sm font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-200">

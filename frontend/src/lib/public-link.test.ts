@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findByRef } from './public-link';
+import { findByRef, linkRetry } from './public-link';
 
 const A = { id: 12, publicId: '3f2b8c1e-5d4a-4b6c-9e8f-0a1b2c3d4e5f', title: 'A' };
 const B = { id: 7, publicId: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d', title: 'B' };
@@ -34,5 +34,17 @@ describe('findByRef (Plan CK)', () => {
 
   it('holds nothing when the screen holds nothing', () => {
     expect(findByRef(A.publicId, [])).toBeNull();
+  });
+});
+
+describe('linkRetry (Plan CK)', () => {
+  it('never asks again what is an answer: no such link, or a session that is gone', () => {
+    for (const code of ['LINK_NOT_FOUND', 'AUTH_EXPIRED', 'AUTH_INVALID', 'ACCOUNT_INACTIVE']) expect(linkRetry(0, new Error(code)), code).toBe(false);
+  });
+  it('tries a network blip or a 5xx once more, then stops', () => {
+    const blip = new Error('Không kết nối được máy chủ (resolvePublicLink).');
+    expect(linkRetry(0, blip)).toBe(true);
+    expect(linkRetry(1, blip)).toBe(false);
+    expect(linkRetry(0, new Error('Máy chủ trả về dữ liệu không hợp lệ (502).'))).toBe(true);
   });
 });

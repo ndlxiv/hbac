@@ -1,6 +1,6 @@
 import type { MyCreatedBill } from '@hbac/contract';
 import { Bell, HandCoins, MailWarning, MessageSquareWarning, PencilLine, Plus, Search, Users } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { FilterPills } from '../../components/ui/FilterPills';
 import { PageBar } from '../../components/ui/PageBar';
@@ -17,7 +17,8 @@ import { useSelection } from '../../hooks/use-selection';
 import { allIn, someIn } from '../../lib/selection';
 import { dayVN, formatCurrency } from '../../lib/format';
 import { paths } from '../../routes/paths';
-import { useAllPendingPayments, useBillDraft, useMyCreatedBills, useMyDebts, usePublicLink } from '../../services/queries';
+import { useAllPendingPayments, useBillDraft, useMyCreatedBills, useMyDebts } from '../../services/queries';
+import { useBillLink } from './use-bill-link';
 import { OwedCard } from './OwedCard';
 import { groupByBill, matchShares } from '../approvals/approval-groups';
 import { pickDraft, readDraft, readDraftAt, sessionStore } from './bill-draft';
@@ -50,30 +51,8 @@ export function BillsPage() {
   // Shown to the holder of bills.viewAll only, by permission and never by a role's name.
   const viewAll = can('bills.viewAll');
   const scope: 'mine' | 'club' = viewAll && params.get('scope') === 'club' ? 'club' : 'mine';
-  const billRef = params.get('bill');
-  const billLink = usePublicLink('bills', billRef);
-  const [openId, setOpenId] = useState<number | null>(null);
-
-  // A link from a notification carries ?bill=12: open that khoản (again if the address changes).
-  useEffect(() => {
-    // A link to a khoản gone or not theirs replaces whatever was open: the dialog then says so (Plan CK).
-    if (billLink.gone) setOpenId(null);
-    if (!billLink.data) return;
-    setOpenId(billLink.data.id);
-    if (billRef !== billLink.data.publicId) {
-      const next = new URLSearchParams(params);
-      next.set('bill', billLink.data.publicId);
-      setParams(next, { replace: true });
-    }
-  }, [billRef, billLink.data, billLink.gone, params, setParams]);
-  const closeBill = () => {
-    setOpenId(null);
-    if (params.has('bill')) {
-      const next = new URLSearchParams(params);
-      next.delete('bill');
-      setParams(next, { replace: true });
-    }
-  };
+  // A link from a notification carries ?bill=<uuid>: open that khoản, or say why it cannot be (Plan CK).
+  const { openId, setOpenId, gone: billGone, failure: billFailure, close: closeBill } = useBillLink();
 
   const setFilter = (key: 'stage' | 'q' | 'scope', value: string) => {
     const next = new URLSearchParams(params);
@@ -236,7 +215,7 @@ export function BillsPage() {
         </div>
       )}
 
-      {(openId !== null || billLink.gone) && <BillDetailModal billId={openId} onClose={closeBill} />}
+      {(openId !== null || billGone || billFailure) && <BillDetailModal billId={openId} failure={billFailure} onClose={closeBill} />}
     </div>
   );
 }

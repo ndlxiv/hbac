@@ -18,6 +18,7 @@ import { allIn, lockedKind, pickable, someIn } from '../../lib/selection';
 import { useBillWork } from './use-bill-work';
 import { BillSidePanel } from './BillSidePanel';
 import * as ui from '../../components/ui/styles';
+import type { LinkFailure } from '../../lib/public-link';
 import { Avatar } from '../../components/ui/Avatar';
 import { useModal } from '../../hooks/use-modal';
 import { MoreMenu, type MoreMenuItem } from '../../components/ui/MoreMenu';
@@ -42,7 +43,7 @@ const retryKind = (rounds: BillMailRound[] | undefined): BillMailKind => (rounds
  * `billId` null: a link that named no khoản this member may read (deleted, or never theirs, Plan CK). The
  * dialog still opens and says so, as it does when the khoản itself answers 404.
  */
-export function BillDetailModal({ billId, onClose }: { billId: number | null; onClose: () => void }) {
+export function BillDetailModal({ billId, failure = null, onClose }: { billId: number | null; failure?: LinkFailure | null; onClose: () => void }) {
   const dialogRef = useModal<HTMLDivElement>(onClose);
   const { data: bill, isPending: reading } = useBillDetail(billId);
   // A query that never runs stays pending: with no khoản to read there is nothing to wait for.
@@ -295,7 +296,15 @@ export function BillDetailModal({ billId, onClose }: { billId: number | null; on
           </div>
         </div>
 
-        {!isPending && !bill ? (
+        {billId === null && failure ? (
+          // The link could not be looked up (a network blip, a 5xx), which says nothing about the khoản: try again.
+          <div className="flex-1 px-5 py-10 text-center sm:px-6" data-testid="bill-link-failed" role="alert">
+            <p className="text-sm text-slate-600 dark:text-slate-300">Chưa mở được khoản này: {failure.message}</p>
+            <button type="button" onClick={failure.retry} className={`${ui.button.secondary} mt-4`}>
+              Thử lại
+            </button>
+          </div>
+        ) : !isPending && !bill ? (
           // A link to a khoản deleted since (an old mail, a notification), or one this member may not read.
           <p className="flex-1 px-5 py-10 text-center text-sm text-slate-600 sm:px-6 dark:text-slate-300" data-testid="bill-gone">Khoản này không còn hoặc bạn không xem được.</p>
         ) : isPending || !bill ? (

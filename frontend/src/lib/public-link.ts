@@ -11,7 +11,19 @@ export interface Linkable {
   publicId?: string | null;
 }
 
+import { errorCodeOf } from '@hbac/contract';
+import { sessionLostCode } from './session-lost';
+
 const NUMERIC = /^[1-9][0-9]*$/;
+
+/**
+ * Whether a failed link lookup is tried again: never for LINK_NOT_FOUND (an answer, the same every time) or a lost
+ * session, once for anything else (a network blip, a 5xx), as every other query in the app is.
+ */
+export function linkRetry(failures: number, e: unknown): boolean {
+  if (errorCodeOf(e) === 'LINK_NOT_FOUND' || sessionLostCode(e)) return false;
+  return failures < 1;
+}
 
 /** The record a link names, matching its UUID in any case, or its number in an old link; null when not held. */
 export function findByRef<T extends Linkable>(ref: string | null | undefined, items: Iterable<T>): (T & { publicId: string }) | null {
@@ -23,4 +35,10 @@ export function findByRef<T extends Linkable>(ref: string | null | undefined, it
     if (id !== null ? item.id === id : item.publicId.toLowerCase() === want) return item as T & { publicId: string };
   }
   return null;
+}
+
+/** A link that could not be followed for a reason other than "no such record": what went wrong, and a way to try again. */
+export interface LinkFailure {
+  message: string;
+  retry: () => void;
 }

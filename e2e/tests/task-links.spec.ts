@@ -130,3 +130,22 @@ test('a task link that is no id at all says it is gone, on a phone too', async (
   await expectTaskGone(page, '/tasks?task=khong-phai-ma');
   await expectTaskGone(page, '/tasks?task=999999');
 });
+
+test('a task link that fails to resolve says so and opens on Thử lại', async ({ page }) => {
+  const p = await makeProject('Dự án link lỗi mạng CK', ['Việc link lỗi mạng CK']);
+  const task = p.tasks[0]!;
+  // Off the board, so the page has to ask the server.
+  sql(`UPDATE tasks SET status = 'done', done_at = datetime('now', '+7 hours', '-90 days') WHERE id = ${task.id}`);
+  let left = 2;
+  await page.route('**/api/links/tasks/**', (route) => {
+    if (left <= 0) return route.continue();
+    left -= 1;
+    return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ success: false, error: 'Máy chủ đang bận.' }) });
+  });
+  await page.goto(`/tasks?task=${task.publicId}`);
+  const failed = page.getByTestId('task-link-failed');
+  await expect(failed).toContainText('Máy chủ đang bận.');
+  await expect(page.getByText('Không tìm thấy việc')).toHaveCount(0);
+  await failed.getByRole('button', { name: 'Thử lại' }).click();
+  await expect(page.getByRole('dialog', { name: 'Việc link lỗi mạng CK' })).toBeVisible();
+});

@@ -3,6 +3,8 @@ import type {
   ActivityPeriod, AnnouncementInput, AppData, BillDraftData, AppNotification, Me, NotificationPage, PendingCounts, TaskHistoryPage, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TeamInput, UploadBytes, MediaItem, TaskMove, GenerationInput, HandoverPlan, LogFilter, MyApprovalsQuery, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
   UpdateBillInput, UploadAttachmentInput, UploadImageInput, BillDetail, BillMailKind, BillMailRound,
 } from '@hbac/contract';
+import { linkRetry } from '../lib/public-link';
+import { sessionLostCode } from '../lib/session-lost';
 import { errorCodeOf, friendlyError } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
@@ -126,8 +128,9 @@ export function useMyDebts() {
 /**
  * Resolve a UUID link (or an old numeric one) to the internal key used by existing task and bill actions.
  * `enabled` false: the screen already found it in what it holds (Plan CK), so nothing is asked.
- * `gone`: the server says the link names nothing this member may open, which the screen tells them; a
- * network failure or a lost session is not that.
+ * `gone`: the server says the link names nothing this member may open, which the screen tells them.
+ * `failed`: anything else went wrong (a network blip, a 5xx), after one more try; the screen says so and offers
+ * to try again (`refetch`). A lost session is neither: `session-lost` signs the member out.
  */
 export function usePublicLink(table: 'projects' | 'tasks' | 'bills', ref: string | null, enabled = true) {
   const { token, member } = useAuth();
@@ -136,9 +139,13 @@ export function usePublicLink(table: 'projects' | 'tasks' | 'bills', ref: string
     queryFn: () => api().resolvePublicLink(table, ref!),
     enabled: Boolean(token && ref && enabled),
     staleTime: Infinity,
-    retry: false,
+    // "No such link" is an answer, asked again it says the same; anything else gets the app's one more try.
+    retry: (failures, e) => linkRetry(failures, e),
   });
-  return { ...query, gone: Boolean(ref && enabled) && errorCodeOf(query.error) === 'LINK_NOT_FOUND' };
+  const asked = Boolean(ref && enabled) && query.isError;
+  const gone = asked && errorCodeOf(query.error) === 'LINK_NOT_FOUND';
+  const failed = asked && !gone && !sessionLostCode(query.error);
+  return { ...query, gone, failed };
 }
 
 export function useMyCreatedBills() {

@@ -71,3 +71,40 @@ test('a link that is no id at all says it is gone, and a good link still opens i
   await expect(page).toHaveURL(new RegExp(`bill=${bill.publicId}`));
   await expect(page.getByRole('dialog', { name: `Khoản #${bill.id}` }).getByText('Khoản link tốt CK')).toBeVisible();
 });
+
+// A link whose lookup fails for another reason (a network blip, a 5xx) says nothing about the khoản: the dialog says
+// it could not be opened and offers Thử lại, which opens it once the server answers (Plan CK).
+async function failLinks(page: Page, path: string, times: number) {
+  let left = times;
+  await page.route(`**/api/links/${path}/**`, (route) => {
+    if (left <= 0) return route.continue();
+    left -= 1;
+    return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ success: false, error: 'Máy chủ đang bận.' }) });
+  });
+  return () => left;
+}
+
+test('a khoản link that fails to resolve says so, tries once more by itself, and opens on Thử lại', async ({ page }) => {
+  const bill = await makeBill('Khoản link lỗi mạng CK', ['1']);
+  await signIn(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  for (const screen of ['/bills', '/approvals', '/portal']) {
+    // The lookup and its one automatic retry both fail; the third ask (Thử lại) goes through.
+    const left = await failLinks(page, 'bills', 2);
+    await page.goto(`${screen}?bill=${bill.id}`);
+    const failed = page.getByTestId('bill-link-failed');
+    await expect(failed, screen).toContainText('Máy chủ đang bận.');
+    expect(left(), screen).toBe(0);
+    await expect(page.getByTestId('bill-gone')).toHaveCount(0);
+    await failed.getByRole('button', { name: 'Thử lại' }).click();
+    if (screen === '/portal') {
+      // Cá nhân finds the khoản's row rather than opening it: the failure goes, the address takes its UUID.
+      await expect(failed).toBeHidden();
+    } else {
+      await expect(page.getByRole('dialog', { name: `Khoản #${bill.id}` }).getByText('Khoản link lỗi mạng CK')).toBeVisible();
+    }
+    await expect(page).toHaveURL(new RegExp(`bill=${bill.publicId}`));
+    await page.unrouteAll();
+  }
+});
