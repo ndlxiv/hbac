@@ -35,7 +35,7 @@ import {
 import { deleteBillDraft, getBillDraft, saveBillDraft } from '../domain/bill-drafts';
 import { deletePostDraft, getPostDraft, savePostDraft } from '../domain/post-drafts';
 import {
-  createCampaign, decideCampaign, deleteCampaign, duplicateCampaign, requestCampaignApproval, withdrawCampaignApproval, moveCampaignRest, scheduleCampaign, unscheduleCampaign, getCampaign, listCampaignRecipients, mailBudget, listCampaigns, pauseCampaign, previewCampaign, retryCampaign, saveCampaign, sendCampaign, sendCampaignRound, sendCampaignTest, setCampaignRecipients,
+  createCampaign, decideCampaign, deleteCampaign, duplicateCampaign, requestCampaignApproval, withdrawCampaignApproval, moveCampaignRest, scheduleCampaign, unscheduleCampaign, getCampaign, listCampaignRecipients, mailBudget, mailSentHistory, listCampaigns, pauseCampaign, previewCampaign, retryCampaign, saveCampaign, sendCampaign, sendCampaignRound, sendCampaignTest, setCampaignRecipients,
   setCampaignRecipientsFromSheet,
 } from '../domain/campaigns';
 import { getGoogleSettings, removeGoogleKey, saveGoogleKey, testGoogleSheet } from '../domain/google-settings';
@@ -118,7 +118,12 @@ export const handlers: Record<ActionName, Handler> = {
     if (id === null) throw notFound('Không tìm thấy đợt gửi.');
     return getCampaign(env, id);
   },
-  getMailBudget: async (env) => ({ ...(await mailBudget(env)), problem: await mailProblem(env) }),
+  getMailBudget: async (env, _m, [history]) => {
+    const [budget, problem, dailySent] = await Promise.all([
+      mailBudget(env), mailProblem(env), history == null ? undefined : mailSentHistory(env, history),
+    ]);
+    return { ...budget, problem, dailySent };
+  },
   saveCampaign: (env, _m, [id, data]) => saveCampaign(env, Number(id), data),
   deleteCampaign: (env, m, [id]) => deleteCampaign(env, must(m), Number(id)),
   setCampaignRecipients: (env, _m, [id, text, column]) => setCampaignRecipients(env, Number(id), text, column),

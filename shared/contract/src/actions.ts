@@ -256,7 +256,7 @@ export const ACTIONS = {
   listCampaigns:        { method: 'GET',    path: '/mail/campaigns',   args: [],                                 auth: 'mail.campaigns' },
   createCampaign:       { method: 'POST',   path: '/mail/campaigns',   args: ['data'],                           auth: 'mail.campaigns' },
   getCampaign:          { method: 'GET',    path: '/mail/campaigns/:campaignId', args: ['campaignId'],           auth: 'mail.campaigns' },
-  getMailBudget:        { method: 'GET',    path: '/mail/budget',      args: [],                                 auth: 'mail.campaigns' },
+  getMailBudget:        { method: 'GET',    path: '/mail/budget',      args: ['history'],                                 auth: 'mail.campaigns' },
   listMailThreads:      { method: 'GET',    path: '/mail/threads',     args: [],                                 auth: 'mail.campaigns' },
   getMailThread:        { method: 'GET',    path: '/mail/threads/:threadId', args: ['threadId'],                 auth: 'mail.campaigns' },
   readMailThread:       { method: 'POST',   path: '/mail/threads/:threadId/read', args: ['threadId'],            auth: 'mail.campaigns' },
@@ -364,7 +364,7 @@ export interface ApiSignatures {
   listCampaigns: [[], CampaignSummary[]];
   createCampaign: [[data: CampaignInput], { id: number; publicId: string }];
   getCampaign: [[campaignId: string | number], CampaignDetail];
-  getMailBudget: [[], MailBudget];
+  getMailBudget: [[history?: import('./types.js').ReportRange], MailBudget];
   listMailThreads: [[], MailThreadList];
   getMailThread: [[threadId: number], MailThread];
   readMailThread: [[threadId: number], Ok];

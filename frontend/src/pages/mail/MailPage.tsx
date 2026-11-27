@@ -1,3 +1,6 @@
+import { vnDate } from '@hbac/contract';
+import { RangeFilter, readDateRange } from '../../components/ui/RangeFilter';
+import { ErrorState } from '../../components/ui/StatePanel';
 import { friendlyError, type CampaignStatus, type CampaignSummary, CAMPAIGN_STATUS_LABEL } from '@hbac/contract';
 import { Modal } from '../../components/ui/Modal';
 import { useAuth } from '../../contexts/auth';
@@ -205,13 +208,14 @@ export function MailPage() {
   // Read ahead, so "Tạo đợt gửi" opens on the club's templates; with the forms, they count their tabs.
   const templates = useMailTemplates();
   const forms = useMailForms();
-  const budget = useMailBudget();
   const { can } = useAuth();
   const [creating, setCreating] = useState(false);
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<CampaignFilter>('all');
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') === 'forms' ? 'forms' : params.get('tab') === 'templates' ? 'templates' : params.get('tab') === 'replies' ? 'replies' : 'campaigns';
+  const history = tab === 'campaigns' ? readDateRange(params.get('range')) ?? { from: '2000-01-01', to: vnDate() } : undefined;
+  const budget = useMailBudget(history);
   // Replies (Plan CG 7): unread ones counted on the tab.
   const threads = useMailThreads();
   const unreadReplies = (threads.data?.threads ?? []).reduce((n, t) => n + (t.unread > 0 ? 1 : 0), 0);
@@ -260,7 +264,12 @@ export function MailPage() {
         <Tabs
           label="Gửi mail"
           value={tab}
-          onChange={(k) => setParams(k === 'campaigns' ? {} : { tab: k }, { replace: true })}
+          onChange={(k) => setParams((current) => {
+            const next = new URLSearchParams(current);
+            if (k === 'campaigns') next.delete('tab');
+            else next.set('tab', k);
+            return next;
+          }, { replace: true })}
           items={[
             { key: 'campaigns', label: 'Đợt gửi', count: isPending ? undefined : all.length },
             { key: 'templates', label: 'Mẫu mail', short: 'Mẫu', count: templates.data?.length },
@@ -278,6 +287,21 @@ export function MailPage() {
 
       {tab === 'replies' ? <RepliesPanel /> : tab === 'templates' ? <TemplatesPanel /> : tab === 'forms' ? <FormsPanel /> : (
         <div className="space-y-4">
+          <section className={`${ui.card} space-y-3`} aria-labelledby="mail-sent-by-day">
+            <h2 id="mail-sent-by-day" className="font-semibold">Mail đã gửi theo ngày</h2>
+            <RangeFilter />
+            {budget.isPending ? <p role="status" className="text-sm">Đang tải số liệu gửi mail…</p>
+              : budget.isError ? <ErrorState detail="Chưa tải được số mail đã gửi." retry={() => void budget.refetch()} />
+              : !budget.data?.dailySent?.length ? <p className="text-sm">Chưa có thư từ đợt gửi hoặc Form trong khoảng ngày này.</p>
+              : <div className="max-h-56 overflow-auto">
+                <table className="w-full text-sm tabular-nums">
+                  <thead><tr><th scope="col" className="text-left">Ngày</th><th scope="col" className="text-right">Số thư</th></tr></thead>
+                  <tbody>{budget.data.dailySent.map(({ day, sent }) => (
+                    <tr key={day}><td className="py-1">{day.split('-').reverse().join('/')}</td><td className="text-right">{sent.toLocaleString('vi-VN')}</td></tr>
+                  ))}</tbody>
+                </table>
+              </div>}
+          </section>
           {/* No mail can go at all (Plan CA): said before anyone writes a campaign, not when it fails. */}
           {budget.data?.problem && (
             <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200" data-testid="mail-problem">

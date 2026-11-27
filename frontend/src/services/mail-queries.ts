@@ -1,3 +1,4 @@
+import type { ReportRange } from '@hbac/contract';
 import type { CampaignInput, CampaignSummary, MailFormInput, MailStyle, MailTemplate, MailTemplateInput, RecipientsQuery } from '@hbac/contract';
 import { roundDone, roundStalled, STALLED_WAIT_MS } from '../lib/campaign-pump';
 import { useEffect, useState } from 'react';
@@ -19,9 +20,9 @@ export function useCampaigns() {
 }
 
 /** The rolling day's sending budget, over the campaign list (Plan BF). Moves with every send, so read again each minute. */
-export function useMailBudget() {
+export function useMailBudget(history?: ReportRange) {
   const { can } = useAuth();
-  return useQuery({ queryKey: [...qk.campaigns, 'budget'], queryFn: () => api().getMailBudget(), enabled: can('mail.campaigns'), staleTime: 60_000 });
+  return useQuery({ queryKey: [...qk.campaigns, 'budget', history], queryFn: () => api().getMailBudget(history), enabled: can('mail.campaigns'), staleTime: 60_000 });
 }
 
 /**

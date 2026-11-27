@@ -748,6 +748,20 @@ export interface QueueRow {
  * what openMailSession counts per account (bill mail, codes and tests use them up too). Bill mail and codes are
  * never stopped by it, only the queue. An account held after a limit answer has no room until its hour is over.
  */
+export async function mailSentHistory(env: Env, raw: unknown): Promise<Array<{ day: string; sent: number }>> {
+  const { from, to } = (raw ?? {}) as { from?: unknown; to?: unknown };
+  const valid = (value: unknown): value is string => typeof value === 'string'
+    && /^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(value).toJSON()?.slice(0, 10) === value;
+  if (!valid(from) || !valid(to) || from > to) throw badRequest('Khoảng ngày không hợp lệ.');
+  const { results } = await env.DB.prepare(
+    `SELECT substr(sent_at, 1, 10) AS day, COUNT(*) AS sent
+     FROM mail_recipients
+     WHERE status = 'sent' AND sent_at >= ? AND sent_at < date(?, '+1 day')
+     GROUP BY day ORDER BY day DESC`,
+  ).bind(from, to).all<{ day: string; sent: number }>();
+  return results;
+}
+
 export async function mailBudget(env: Env): Promise<{ sent24h: number; budget: number; left: number; accounts: MailAccountBudget[] }> {
   const since = dayStart();
   const [accounts, hours] = await Promise.all([
