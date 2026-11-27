@@ -21,6 +21,8 @@ import * as ui from '../../components/ui/styles';
 import type { LinkFailure } from '../../lib/public-link';
 import { Avatar } from '../../components/ui/Avatar';
 import { useModal } from '../../hooks/use-modal';
+import { useFieldErrors } from '../../hooks/use-field-errors';
+import { FieldError, FormError } from '../../components/ui/FieldError';
 import { MoreMenu, type MoreMenuItem } from '../../components/ui/MoreMenu';
 import { stageBadge } from './bill-stage';
 
@@ -105,6 +107,8 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
   };
 
   const [editing, setEditing] = useState(false);
+  // A refused edit is written under its input, or at the top of the form (Plan CN 3).
+  const fe = useFieldErrors({ prefix: 'bill-edit' });
   const [desc, setDesc] = useState('');
   const [date, setDate] = useState('');
   const [amount, setAmount] = useState('');
@@ -152,12 +156,13 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
           customAmounts: {},
         }
       : { description: desc, date };
+    fe.clear();
     try {
       await update.mutateAsync({ billId: bill.billId, data });
       toast.success(reapproval ? 'Đã lưu, khoản đang chờ duyệt lại' : 'Đã lưu thay đổi');
       setEditing(false);
     } catch (e) {
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
+      if (!handleAuthError(e)) fe.fail(e);
     }
   };
 
@@ -316,57 +321,65 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
         ) : editing ? (
           <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
             <div className="mx-auto max-w-xl space-y-4">
+              <FormError id={fe.formErrorId} message={fe.formError} />
               <div>
-                <label className={ui.label}>Nội dung chi</label>
-                <input value={desc} onChange={(e) => setDesc(e.target.value)} className={FIELD} />
+                <label htmlFor="bill-edit-description" className={ui.label}>Nội dung chi</label>
+                <input {...fe.props('description')} value={desc} onChange={(e) => { setDesc(e.target.value); fe.touch('description'); }} className={FIELD} />
+                <FieldError {...fe.slot('description')} />
               </div>
               <div>
-                <label className={ui.label}>Ngày</label>
-                <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={FIELD} />
+                <label htmlFor="bill-edit-date" className={ui.label}>Ngày</label>
+                <input {...fe.props('date')} type="date" value={date} onChange={(e) => { setDate(e.target.value); fe.touch('date'); }} className={FIELD} />
+                <FieldError {...fe.slot('date')} />
               </div>
 
               {bill.canEditFully ? (
                 <>
                   <div>
-                    <label className={ui.label}>Số tiền</label>
+                    <label htmlFor="bill-edit-amount" className={ui.label}>Số tiền</label>
                     <input
+                      {...fe.props('amount')}
                       type="number"
                       value={amount}
-                      onChange={(e) => setAmount(e.target.value)}
+                      onChange={(e) => { setAmount(e.target.value); fe.touch('amount'); }}
                       className={`${FIELD} font-bold text-brand-700 dark:text-brand-400`}
                     />
+                    <FieldError {...fe.slot('amount')} />
                   </div>
                   {bill.kind === 'split' && (
                   <>
                   <div>
-                    <label className={ui.label}>Người ứng tiền</label>
-                    <select value={payer} onChange={(e) => setPayer(e.target.value)} className={`${FIELD} pr-9`}>
+                    <label htmlFor="bill-edit-payer" className={ui.label}>Người ứng tiền</label>
+                    <select {...fe.props('payer')} value={payer} onChange={(e) => { setPayer(e.target.value); fe.touch('payer'); }} className={`${FIELD} pr-9`}>
                       {/* A new payer needs a complete bank account; the one already on the bill may stay. */}
                       {members.filter((m) => m.bankReady || m.memberId === bill.payerId).map((m) => (
                         <option key={m.memberId} value={m.memberId}>{m.fullName}</option>
                       ))}
                     </select>
+                    <FieldError {...fe.slot('payer')} />
                   </div>
                   <div>
                     <p className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">
                       Thành viên ({selected.length}), chia đều
                     </p>
-                    <div className="grid max-h-72 gap-1 overflow-y-auto rounded-xl border sm:grid-cols-2 border-slate-200 p-2 dark:border-navy-700">
+                    <div id="bill-edit-members" tabIndex={-1} aria-describedby={fe.props('members')['aria-describedby']} className={`grid max-h-72 gap-1 overflow-y-auto rounded-xl border p-2 outline-none sm:grid-cols-2 ${fe.slot('members').message ? 'border-rose-600 dark:border-rose-400' : 'border-slate-200 dark:border-navy-700'}`}>
                       {members.map((m) => (
                         <label key={m.memberId} className="flex cursor-pointer items-center gap-2 rounded-lg p-1.5 hover:bg-slate-50 dark:hover:bg-navy-700">
                           <input
                             type="checkbox"
                             checked={selected.includes(m.memberId)}
-                            onChange={() =>
+                            onChange={() => {
+                              fe.touch('members');
                               setSelected((prev) =>
                                 prev.includes(m.memberId) ? prev.filter((x) => x !== m.memberId) : [...prev, m.memberId],
-                              )
-                            }
+                              );
+                            }}
                           />
                           <span className="text-sm text-slate-700 dark:text-slate-200">{m.fullName}</span>
                         </label>
                       ))}
                     </div>
+                    <FieldError {...fe.slot('members')} />
                   </div>
                   </>
                   )}

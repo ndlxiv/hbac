@@ -7,7 +7,7 @@ import { can } from './rbac';
 import { logEvent } from '../db/log';
 import type { BillRow } from '../db/types';
 import type { Env } from '../env';
-import { badRequest, forbidden, notFound } from '../lib/errors';
+import { badRequest, forbidden, notFound, fieldError } from '../lib/errors';
 import { transferContent, vietQrUrl } from '../lib/qr';
 import { assertPayerBank, billMailRule, sanitizeBillBasics, splitEqually, zeroShareProblem, type PayerRow } from './bills';
 import { REASON_MAX, revokeRule } from './approvals';
@@ -337,7 +337,7 @@ export async function updateBill(
   // approved one goes back to approval (its owner can never approve it).
   if (bill.kind === 'reimburse') {
     const total = Math.round(Number(data.totalAmount ?? bill.total_amount));
-    if (!Number.isFinite(total) || total <= 0) throw badRequest('Số tiền phải lớn hơn 0.');
+    if (!Number.isFinite(total) || total <= 0) throw fieldError('amount', 'Số tiền phải lớn hơn 0.');
     // A new total always goes back to approval (Plan AR), whoever edits it, and a rejected one is sent again.
     const status = bill.status === 'OPEN' || resubmit ? 'PENDING_APPROVAL' : bill.status;
     await env.DB.prepare('UPDATE bills SET description = ?, bill_date = ?, total_amount = ?, status = ? WHERE id = ?')
@@ -359,8 +359,8 @@ export async function updateBill(
     const payer = await env.DB.prepare('SELECT full_name, status, active, bank_code, bank_number, bank_owner FROM members WHERE id = ?')
       .bind(Number(payerId))
       .first<PayerRow>();
-    if (!payer) throw badRequest('Người ứng tiền không tồn tại.');
-    if (ineligibleForNewBill([payer]).length > 0) throw badRequest(`${payer.full_name} không còn là thành viên nên không ứng tiền được.`);
+    if (!payer) throw fieldError('payer', 'Người ứng tiền không tồn tại.');
+    if (ineligibleForNewBill([payer]).length > 0) throw fieldError('payer', `${payer.full_name} không còn là thành viên nên không ứng tiền được.`);
     assertPayerBank(payer);
   }
   // New amounts or people on an approved bill go back through approval, whoever edits it (Plan AR: an approver no
@@ -368,30 +368,30 @@ export async function updateBill(
   // be turned into any debt at all.
   const status = bill.status === 'OPEN' || resubmit ? 'PENDING_APPROVAL' : bill.status;
 
-  if (!Number.isFinite(total) || total <= 0) throw badRequest('Số tiền phải lớn hơn 0.');
-  if (memberIds.length === 0) throw badRequest('Chưa chọn thành viên nào.');
+  if (!Number.isFinite(total) || total <= 0) throw fieldError('amount', 'Số tiền phải lớn hơn 0.');
+  if (memberIds.length === 0) throw fieldError('members', 'Chưa chọn thành viên nào.');
 
   let amounts: Map<string, number>;
   if (splitType === 2) {
     amounts = new Map(memberIds.map((id) => [id, Math.round(Number(data.customAmounts?.[id]) || 0)]));
     const sum = [...amounts.values()].reduce((a, b) => a + b, 0);
     if (sum !== total) {
-      throw badRequest(`Tổng chia (${formatMoney(sum)}) khác tổng khoản (${formatMoney(total)}).`);
+      throw fieldError('members', `Tổng chia (${formatMoney(sum)}) khác tổng khoản (${formatMoney(total)}).`);
     }
   } else {
     amounts = splitEqually(total, memberIds);
   }
   const zero = zeroShareProblem(amounts);
-  if (zero) throw badRequest(zero);
+  if (zero) throw fieldError('members', zero);
 
   const { results: memberRows } = await env.DB.prepare(
     `SELECT id, full_name, status, active FROM members WHERE id IN (${memberIds.map(() => '?').join(',')})`,
   ).bind(...memberIds.map(Number)).all<{ id: number; full_name: string; status: string; active: number }>();
-  if (memberRows.length !== memberIds.length) throw badRequest('Có thành viên không tồn tại.');
+  if (memberRows.length !== memberIds.length) throw fieldError('members', 'Có thành viên không tồn tại.');
   // Someone already on the bill may stay on it; nobody new who has left the club may be added.
   const onBill = new Set(splits.map((s) => String(s.member_id)));
   const offBill = ineligibleForNewBill(memberRows.filter((r) => !onBill.has(String(r.id))));
-  if (offBill.length > 0) throw badRequest(`Không thể thêm cựu thành viên hoặc tài khoản bị khoá vào khoản: ${offBill.join(', ')}.`);
+  if (offBill.length > 0) throw fieldError('members', `Không thể thêm cựu thành viên hoặc tài khoản bị khoá vào khoản: ${offBill.join(', ')}.`);
 
   const club = await getConfigValue(env.DB, 'CLUB_NAME', 'HBAC');
   const nameById = new Map(memberRows.map((r) => [String(r.id), r.full_name]));

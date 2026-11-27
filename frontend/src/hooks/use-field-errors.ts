@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { errorId, fieldId, placeProblem, problemOf } from '../lib/field-errors';
 
 /**
@@ -11,14 +11,21 @@ import { errorId, fieldId, placeProblem, problemOf } from '../lib/field-errors';
  *   <FormError id={fe.formErrorId} message={fe.formError} />
  *   <input {...fe.props('amount')} />  <FieldError {...fe.slot('amount')} />
  */
-export function useFieldErrors() {
-  const prefix = useId().replace(/:/g, '');
+export function useFieldErrors(options: { prefix?: string; ids?: Record<string, string> } = {}) {
+  const auto = useId().replace(/:/g, '');
+  const prefix = options.prefix ?? auto;
+  // Held in a ref: a map written inline in the component must not re-run the effect below.
+  const ids = useRef(options.ids);
+  ids.current = options.ids;
+  const domId = useCallback((f: string) => ids.current?.[f] ?? fieldId(prefix, f), [prefix]);
   const [state, setState] = useState<{ field: string | null; message: string; n: number } | null>(null);
 
+  // Whether the input is on screen is looked up after the render (see the effect): a form that
+  // changes step first can name a field that appears only a moment later.
   const fail = useCallback((e: unknown) => {
-    const shown = (f: string) => document.getElementById(fieldId(prefix, f)) !== null;
-    setState((old) => ({ ...placeProblem(problemOf(e), shown), n: (old?.n ?? 0) + 1 }));
-  }, [prefix]);
+    const { field, message } = placeProblem(problemOf(e), () => true);
+    setState((old) => ({ field, message, n: (old?.n ?? 0) + 1 }));
+  }, []);
 
   const clear = useCallback(() => setState(null), []);
   const touch = useCallback((field: string) => setState((s) => (s?.field === field ? null : s)), []);
@@ -28,11 +35,17 @@ export function useFieldErrors() {
   const field = state?.field ?? null;
   useEffect(() => {
     if (n === undefined) return;
-    const target = document.getElementById(field !== null ? fieldId(prefix, field) : `${prefix}-form-error`);
+    const input = field !== null ? document.getElementById(domId(field)) : null;
+    if (field !== null && !input) {
+      // Not on screen: the sentence goes to the top of the form instead of being lost.
+      setState((s) => (s && s.field === field ? { ...s, field: null } : s));
+      return;
+    }
+    const target = input ?? document.getElementById(`${prefix}-form-error`);
     if (!target) return;
     target.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     target.focus({ preventScroll: true });
-  }, [n, field, prefix]);
+  }, [n, field, prefix, domId]);
 
   return {
     fail,
@@ -45,7 +58,7 @@ export function useFieldErrors() {
     props: (f: string) => {
       const wrong = state?.field === f;
       return {
-        id: fieldId(prefix, f),
+        id: domId(f),
         'aria-invalid': wrong || undefined,
         'aria-describedby': wrong ? errorId(prefix, f) : undefined,
       };
