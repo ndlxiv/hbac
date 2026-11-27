@@ -29,6 +29,17 @@ export function genChips(genIds: readonly string[], gens: readonly GenRef[]): Ge
     .map(({ g }) => ({ id: g.id, label: genNumber(g.name) ?? g.name, name: g.name, current: g.current }));
 }
 
+/**
+ * The words of the one label a screen shows (Plan CN 7): "Gen 5", "Gen 5, 6". Gens named with a number share one
+ * "Gen"; one named without ("Gen hiện tại") keeps its whole name. One label, never broken across lines: drawn as
+ * separate "Gen" and number pieces, it wrapped between them on a phone and looked like two things.
+ */
+export function genLabelText(chips: readonly GenChip[]): string {
+  const numbered = chips.filter((c) => c.label !== c.name).map((c) => c.label);
+  const named = chips.filter((c) => c.label === c.name).map((c) => c.name);
+  return [...(numbered.length ? [`Gen ${numbered.join(', ')}`] : []), ...named].join(', ');
+}
+
 /** What a screen reader hears and a CSV cell holds: "Gen 5, Gen 6". */
 export const gensText = (chips: readonly GenChip[]): string => chips.map((c) => c.name).join(', ');
 

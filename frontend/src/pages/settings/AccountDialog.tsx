@@ -279,7 +279,9 @@ function SectionBody({ section }: { section: AccountSection }) {
   const { data: appData } = useAppData();
   if (section.key === 'bank') return <BankSection banks={appData?.banks ?? []} />;
   return (
-    <div className="flex-1 overflow-y-auto px-5 pb-8 pt-1 lg:px-10 lg:pt-2 [&>*]:max-w-3xl">
+    // Rows fill the panel whatever its width (Plan CN 7): capped at 48 rem, an administrator's wider dialog left a
+    // band of white at the right of Hồ sơ, Mật khẩu and Giao diện.
+    <div className="flex-1 overflow-y-auto px-5 pb-8 pt-1 lg:px-10 lg:pt-2">
       {section.key === 'profile' && <ProfileSection />}
       {section.key === 'password' && <PasswordSection />}
       {section.key === 'appearance' && <AppearanceSection />}
@@ -290,7 +292,8 @@ function SectionBody({ section }: { section: AccountSection }) {
 /** One setting: its name and a line at the left, its value or field at the right (stacked on a phone). */
 function Row({ label, hint, htmlFor, align = 'center', children }: { label: string; hint?: string; htmlFor?: string; align?: 'center' | 'start'; children: ReactNode }) {
   return (
-    <div className={`grid gap-2.5 border-b border-slate-100 py-5 last:border-b-0 lg:grid-cols-2 lg:gap-6 lg:py-[1.375rem] dark:border-navy-700 ${align === 'start' ? 'lg:items-start' : 'lg:items-center'}`}>
+    // Name and line at the left (2 parts), the value or field at the right (3 parts): fields get the room, not white space.
+    <div className={`grid gap-2.5 border-b border-slate-100 py-5 last:border-b-0 lg:grid-cols-[minmax(12rem,2fr)_minmax(0,3fr)] lg:gap-8 lg:py-[1.375rem] dark:border-navy-700 ${align === 'start' ? 'lg:items-start' : 'lg:items-center'}`}>
       <div>
         {htmlFor ? (
           <label htmlFor={htmlFor} className="text-sm font-semibold text-slate-900 dark:text-slate-100">{label}</label>
@@ -304,7 +307,9 @@ function Row({ label, hint, htmlFor, align = 'center', children }: { label: stri
   );
 }
 
-const value = 'text-sm text-slate-900 lg:text-right dark:text-slate-100';
+// Values start where the fields of the other sections start, at the left of the second column (Plan CN 7): pushed to
+// the right edge, they sat a long way from their names and did not line up with Ngân hàng's fields.
+const value = 'text-sm text-slate-900 dark:text-slate-100';
 
 function ProfileSection() {
   const { member } = useAuth();
@@ -332,7 +337,7 @@ function ProfileSection() {
   return (
     <>
       <Row label="Ảnh đại diện" hint="Hiện ở khoản, công việc và thông báo. Trang công khai không hiện.">
-        <div className="flex flex-wrap items-center gap-3 lg:justify-end" data-testid="account-avatar">
+        <div className="flex flex-wrap items-center gap-3" data-testid="account-avatar">
           <Avatar name={member.fullName} url={member.avatarUrl} className="h-14 w-14 text-[22px]" />
           <button type="button" onClick={() => setEditing(true)} className={`${ui.button.secondarySm} border border-slate-200 bg-white dark:border-navy-600 dark:bg-navy-800`}>
             <Camera size={16} aria-hidden /> {member.avatarUrl ? 'Đổi ảnh' : 'Thêm ảnh'}
@@ -352,7 +357,7 @@ function ProfileSection() {
         <p className={`${value} break-all`}>{member.email}</p>
       </Row>
       <Row label="Vai trò">
-        <div className="flex flex-wrap gap-2 lg:justify-end">
+        <div className="flex flex-wrap gap-2">
           {(roles.length ? roles : ['Thành viên']).map((r) => (
             <span key={r} className="inline-flex h-7 items-center rounded-full bg-slate-100 px-3 text-[13px] font-semibold text-slate-700 dark:bg-navy-700 dark:text-slate-200">
               {r}
@@ -364,7 +369,7 @@ function ProfileSection() {
         <p className={value}>{team ?? 'Chưa vào ban nào'}</p>
       </Row>
       <Row label="Gen">
-        {genLabels.ofIds(member.genIds ?? []).length ? <GenChips chips={genLabels.ofIds(member.genIds ?? [])} /> : <p className={value}>Chưa có</p>}
+        {genLabels.ofIds(member.genIds ?? []).length ? <GenChips chips={genLabels.ofIds(member.genIds ?? [])} className="h-7" /> : <p className={value}>Chưa có</p>}
       </Row>
       <Link to={`/members/${member.publicId}`} className="mt-5 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand-700 hover:text-brand-800 hover:underline dark:text-brand-300">
         Xem trang hồ sơ của bạn <ChevronRight size={16} aria-hidden />
@@ -416,8 +421,9 @@ function BankSection({ banks }: { banks: Bank[] }) {
 
   return (
     <>
-      <div className="flex-1 overflow-y-auto px-5 pb-6 pt-5 lg:px-10">
-        <p className="mb-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-3 text-[13px] leading-5 text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200">
+      {/* The same width and top as the other sections (Plan CN 7): its fields line up with Hồ sơ's values. */}
+      <div className="flex-1 overflow-y-auto px-5 pb-6 pt-1 lg:px-10 lg:pt-2">
+        <p className="mb-1.5 mt-4 rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-3 text-[13px] leading-5 text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200">
           Cần đủ ba ô trước khi tạo khoản. Số tài khoản dùng để tạo mã QR khi người khác trả tiền cho bạn; chỉ người duyệt khoản thấy nó.
         </p>
         <Row label="Chủ tài khoản" hint="Viết như trên thẻ, không dấu." htmlFor="acc-owner">
@@ -442,7 +448,7 @@ function BankSection({ banks }: { banks: Bank[] }) {
         </Row>
         {sampleQr && (
           <Row label="Mã QR mẫu" hint="Quét thử bằng app ngân hàng để chắc số tài khoản đúng.">
-            <div className="w-fit rounded-2xl border border-slate-200 bg-white p-2.5 lg:ml-auto dark:border-navy-600">
+            <div className="w-fit rounded-2xl border border-slate-200 bg-white p-2.5 dark:border-navy-600">
               <img
                 src={sampleQr}
                 alt="Mã QR mẫu của tài khoản đã lưu"
@@ -549,7 +555,7 @@ function PasswordSection() {
         </form>
       </Row>
       <Row label="Đăng xuất" hint="Thoát khỏi HBAC Hub trên máy này.">
-        <div className="lg:flex lg:justify-end">
+        <div>
           <button type="button" onClick={logout} className={ui.button.dangerSoft}>
             Đăng xuất
           </button>

@@ -1,6 +1,6 @@
 import type { GenRef } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
-import { genChips, genNumber, gensText, wasInGen } from './gen-chips';
+import { genChips, genLabelText, genNumber, gensText, wasInGen } from './gen-chips';
 
 const GENS: GenRef[] = [
   { id: '1', name: 'Gen hiện tại', current: false },
@@ -36,5 +36,13 @@ describe('gen labels (Plan CD)', () => {
   it('counts someone who joined in 5 and stayed as in 6', () => {
     expect(wasInGen(['4', '7'], '7')).toBe(true);
     expect(wasInGen(['4'], '7')).toBe(false);
+  });
+
+  it('reads as one label: "Gen 5", "Gen 5, 6", a gen without a number by its name (Plan CN 7)', () => {
+    expect(genLabelText(genChips(['4'], GENS))).toBe('Gen 5');
+    expect(genLabelText(genChips(['7', '4'], GENS))).toBe('Gen 5, 6');
+    expect(genLabelText(genChips(['1', '4'], GENS))).toBe('Gen 5, Gen hiện tại');
+    expect(genLabelText(genChips(['1'], GENS))).toBe('Gen hiện tại');
+    expect(genLabelText([])).toBe('');
   });
 });

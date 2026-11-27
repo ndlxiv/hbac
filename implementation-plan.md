@@ -2,6 +2,9 @@
 
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
+- **Plan CN:** Mỗi màn hình dẫn người dùng: "Việc của bạn" gom mọi việc chờ mình, thông báo đủ cho mọi thao tác chạm tới người khác, lỗi chỉ đúng ô, hộp thoại và màn hình đủ khổ (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026; chi tiết ở mục "Plan CN" ngay dưới)
+- **Plan CL:** Mail cho HBAC: danh sách nhiều tài khoản gửi tự chuyển khi hết hạn mức, chọn tài khoản bằng dropdown, thông báo qua mail, hòm thư trên web, duyệt đợt gửi trước khi gửi (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026; chi tiết ở mục "Plan CL" ngay dưới)
+- **Plan CM:** Bộ lọc thời gian tuỳ chỉnh (7 ngày, 30 ngày, Tuỳ chọn, Nhóm theo) và trang Tài liệu kiểu trang docs (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026; chi tiết ở mục "Plan CM" ngay dưới)
 - **Plan CK:** Hoàn thiện PR #44 (link UUID): link tới khoản hay việc đã xoá vẫn báo rõ, mở việc từ bảng không phải chờ server (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026; chi tiết ở mục "Plan CK" ngay dưới)
 - **Plan CJ:** Bỏ Cài đặt → Nội dung trang và quyền site.manage; nội dung trang công khai viết cố định trong mã, bảng site_content xoá (yêu cầu 27/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 27/11/2026; chi tiết ở mục "Plan CJ" ngay dưới)
 - **Plan CI:** Gửi mail nhanh hơn: màn hình đang mở thì gửi liên tục, cron 1 phút thay vì 5 (yêu cầu 27/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 27/11/2026; chi tiết ở mục "Plan CI" ngay dưới)
@@ -94,6 +97,236 @@
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
 
 ---
+
+# Plan CN: Mỗi màn hình dẫn người dùng: việc cần làm, thông báo đủ, lỗi chỉ đúng chỗ, hộp thoại và màn hình đủ khổ (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026, làm mục 7 trước trên nhánh fix/ux-cn7)
+
+Yêu cầu: "Các tính năng và màn hình đều cần phải driven user behaviour, cần đầy đủ noti và chỉ rõ người dùng cần làm gì, lỗi ở đâu; chỉnh thêm một vài màn hình chưa full màn hoặc full modal."
+
+## Hiện trạng (rà code 27/11/2026)
+
+**1. Việc cần làm nằm rải rác.**
+- Mỗi khu có danh sách riêng: Duyệt (Cần xử lý, chỉ có khoản), Cá nhân (Tôi cần trả, Sắp tới), Công việc (Việc của tôi), Thông báo (cần xác nhận đã đọc).
+- Không có một chỗ nào trả lời "hôm nay tôi cần làm gì". Menu chỉ có chấm đỏ ở Duyệt và số ở Công việc.
+
+**2. Thông báo chưa đủ.** Chỉ 6 module báo trong app (khoản, thanh toán, hoàn tiền, vai trò, gen, công việc). Các thao tác sau chạm tới người khác mà **không báo ai**:
+
+| Thao tác | Ai cần biết |
+|---|---|
+| Tạo, đổi giờ, huỷ sự kiện (`club-events`) | Người được mời |
+| Điểm danh hộ, sửa điểm danh | Người được điểm danh |
+| Xoá hẳn khoản (`bill-delete`) | Người trong khoản, người ứng |
+| Chuyển vào Ban, bỏ khỏi Ban (`teams`) | Người được chuyển |
+| Khoá, mở khoá, đổi email tài khoản (`members`) | Chính người đó (qua mail, vì bị khoá thì không vào app được) |
+| Tài liệu mới hoặc sửa, dành cho vai trò mình có (`docs`) | Người đọc được, nếu tài liệu được ghim hoặc đánh dấu "báo mọi người" |
+| Bài hẹn giờ đã đăng (`publishDuePosts`) | Người viết |
+| Đợt gửi mail xong, tạm dừng vì lỗi, hết hạn mức (`campaigns`) | Người tạo (hiện chỉ báo "không bắt đầu được") |
+| Form tự động có câu trả lời lỗi địa chỉ, mail lỗi | Người tạo form |
+
+**3. Lỗi không chỉ ra chỗ sai.**
+- 332 chỗ server trả lỗi `badRequest('…')` bằng một câu chữ, không gắn với trường nào.
+- 127 chỗ trên màn hình báo lỗi bằng toast, góc phải, 10 giây rồi mất. Chỉ 15 chỗ báo ngay trong form (`role="alert"`).
+- Người dùng không biết ô nào sai, và lỗi biến mất trước khi sửa xong.
+
+**4. Màn hình và hộp thoại chưa đủ khổ.**
+- Hộp thoại tự viết trên điện thoại là tấm trượt lên, cao mỗi chỗ một khác: 85% (Báo cáo nợ, Đã đọc), 90% (Sự kiện, Thư viện ảnh), 92% (Việc, Dự án).
+- `Modal` mặc định là hộp nhỏ ở giữa cả với form dài.
+- Ngân hàng, Vai trò, Ban mở hộp không giới hạn chiều cao.
+- Trên máy tính, một số màn có danh sách hẹp giữa khoảng trống lớn: Tạo khoản, Gen và bàn giao (`ui.page.feed`), Sự kiện.
+- Biểu mẫu Sự kiện chỉ rộng `max-w-lg` dù có nhiều trường.
+
+## Làm gì (mỗi mục một hoặc vài commit)
+
+1. **"Việc của bạn" trên Cá nhân, và số trên menu.**
+   - `getMyActions` gom một danh sách, mỗi dòng có câu nói rõ cần làm gì, một nút làm luôn, và hạn nếu có:
+     - Khoản cần trả hoặc quá hạn.
+     - Thanh toán chờ mình xác nhận.
+     - Khoản chờ mình duyệt, khoản quỹ cần hoàn.
+     - Việc được giao: sắp hạn, quá hạn, bị trả lại, chờ mình duyệt.
+     - Thông báo cần xác nhận đã đọc.
+     - Đợt gửi mail chờ duyệt (Plan CL).
+     - Sự kiện sắp tới mình được mời.
+     - Hồ sơ thiếu tài khoản ngân hàng (không tạo hay ứng khoản được).
+   - Xếp theo mức gấp. Hết việc thì ghi "Bạn đã xong hết việc".
+   - Menu mỗi mục hiện số việc chờ mình. `getPendingCounts` đã có; mở rộng nó, không thêm request.
+2. **Thông báo đủ.** Thêm các loại thông báo trong bảng trên:
+   - Sự kiện: mời, đổi giờ hoặc địa điểm, huỷ. Điểm danh hộ hoặc sửa. Xoá hẳn khoản. Vào Ban, rời Ban. Tài liệu mới cho mình. Bài đã đăng. Đợt gửi xong, tạm dừng, lỗi. Form có mail lỗi.
+   - Khoá và mở khoá tài khoản gửi qua mail.
+   - Mỗi thông báo ghi rõ việc cần làm, nếu có, và link tới đúng chỗ làm.
+   - Bản mail của các thông báo này đi theo Plan CL mục 3.
+   - `live-effects.test.ts` thêm bảng mỗi thao tác ghi "báo ai, hoặc vì sao không báo ai", nên thao tác mới chưa khai báo thì CI đỏ.
+3. **Lỗi chỉ đúng ô.**
+   - Server: `badRequest` nhận thêm tên trường (`fieldError('amount', 'Số tiền phải lớn hơn 0.')`), gửi về dạng `{ error, field }`.
+   - Màn hình: lỗi có `field` thì viền đỏ đúng ô, ghi câu lỗi ngay dưới ô, cuộn tới và đưa con trỏ vào ô đó. Lỗi không gắn ô nào thì hiện ở đầu form (`role="alert"`), giữ tới khi sửa. Toast chỉ còn cho việc chạy ngầm.
+   - Làm trước ở các form nhiều người dùng: Tạo khoản, Sửa khoản, Sự kiện, Việc, Dự án, Thành viên, Tài khoản ngân hàng, Đợt gửi mail, Tài liệu, Bài viết, Cài đặt.
+   - Nút bị khoá thì ghi ngay cạnh vì sao (đã là quy định, làm cho đủ).
+4. **Hộp thoại đủ khổ.**
+   - Một kiểu duy nhất, dựng trên `Modal` (`<dialog>`), với 3 cỡ:
+     - **`confirm`**: hộp nhỏ giữa màn, cả trên điện thoại.
+     - **`form`**: điện thoại phủ toàn màn, tiêu đề và nút Lưu dính trên và dưới; máy tính rộng 40 rem.
+     - **`work`**: điện thoại toàn màn; máy tính rộng tới 80 rem và cao cố định, để chuyển tab không làm hộp đổi cỡ (như hộp khoản).
+   - Chuyển các hộp còn tự viết sang kiểu này, từ lá vào trong như quy định: Sự kiện, Việc, Dự án, Ngân hàng, Vai trò, Ban, Thư viện ảnh, Báo cáo nợ, Đã đọc, Ảnh đại diện.
+5. **Màn hình đủ khổ.**
+   - Tạo khoản: bản tóm tắt bên phải từ `lg` (đang từ `xl`).
+   - Gen và bàn giao: chuyển sang `ui.page.manage`.
+   - Sự kiện và báo cáo sự kiện: bảng rộng hết khổ `manage`.
+   - Đây là danh sách **đề xuất**. Anh chỉ thêm màn nào còn thấy hẹp, mình đo từng màn ở 1280, 1440 và 1920 px trên staging trước khi sửa.
+
+6. **Mọi màn hình có đủ trạng thái, mỗi trạng thái nói người dùng làm gì tiếp** (yêu cầu thêm 27/11/2026: "cover cả những edge case, ví dụ trường hợp không có dữ liệu").
+   - Một widget `EmptyState`: tiêu đề, một câu vì sao trống, một nút làm tiếp; một `ErrorState`: chuyện gì xảy ra, nút Thử lại.
+   - Mỗi màn đi qua đủ 7 trạng thái:
+     - **Lần đầu, chưa có gì:** nói vì sao trống và cần làm gì.
+     - **Lọc hoặc tìm không ra:** có nút Bỏ lọc.
+     - **Không có quyền:** nói ai có quyền, không chuyển trang trong im lặng.
+     - **Đang tải.**
+     - **Lỗi mạng hoặc server:** có nút Thử lại.
+     - **Bản ghi đã bị xoá:** như link hỏng của Plan CK.
+     - **Cựu thành viên hoặc bị khoá.**
+   - Ví dụ thấy trên staging với tài khoản mới (`qa-member`, 27/11/2026):
+     - Công việc chỉ hiện "Việc của tôi (0 dự án)" và 4 cột "Trống", trong khi nút "Thêm việc" vẫn bật. Cần nói "Bạn chưa ở dự án nào. Trưởng ban thêm bạn vào dự án, hoặc xem dự án của CLB" và chỉ bật Thêm việc khi có dự án.
+     - Thành viên mở `/events` bị đưa về Cá nhân mà không có lời nào.
+   - Test: một bộ e2e "tài khoản trống" đi qua mọi màn, mỗi màn phải có một câu giải thích và một việc làm tiếp, không màn nào chỉ trống hoặc chỉ ghi "Trống".
+7. **Sửa thấy được khi test trên staging (27/11/2026):**
+   - **Nhãn Gen xuống dòng** (anh báo): `GenChips` vẽ chữ "Gen" xám rời và một ô số có viền.
+     - Trên điện thoại ở trang hồ sơ, nhãn rơi xuống dòng riêng dưới tên.
+     - Ở Cài đặt → Hồ sơ trên máy tính, nhãn nằm lệch ra giữa trong khi các giá trị khác căn phải.
+     - Sửa thành một nhãn liền "Gen 5" (nhiều gen: "Gen 5, 6"), không xuống dòng giữa chữ và số, căn theo cột giá trị.
+   - **Cài đặt → Hồ sơ và Ngân hàng nhận tiền** (anh báo): căn lại một lưới nhãn/giá trị. Ảnh đại diện có nút Đổi ảnh và Gỡ ảnh cạnh nhau. Trên điện thoại, Lưu dính dưới cùng.
+   - **Mail: chọn tài khoản 2 khi tài khoản 2 chưa cài thì báo sai lý do** ("Tài khoản gửi đã hết hạn mức hôm nay"). Phải báo "Tài khoản dự phòng chưa được cài, vào Cài đặt → Email", và ô chọn không cho chọn tài khoản chưa cài (làm cùng Plan CL mục 2).
+   - **Độ tương phản** (axe, bộ e2e trên máy): nút Đặt giờ trong Hẹn giờ gửi, các nút bị khoá trong Xác nhận gửi, và dòng phụ trong Thao tác thành viên.
+
+## Cần anh chốt
+- "Một vài màn hình chưa full màn hoặc full modal" là những màn nào? Nếu anh không chỉ, mình làm theo danh sách mục 4 và 5 ở trên, có ảnh trước và sau cho từng màn.
+- Thứ tự làm. Đề xuất: Plan CK merge trước, rồi CN mục 3 và 4 (lỗi và hộp thoại, chạm mọi màn), rồi CN 1 và 2 cùng Plan CL (thông báo và mail), cuối cùng Plan CM.
+
+## Test
+- Unit:
+  - Xếp và gom "Việc của bạn".
+  - Bảng "thao tác → báo ai": thao tác mới thiếu khai báo thì test đỏ.
+  - Lỗi có `field` đi từ server tới đúng ô.
+- e2e:
+  - Mỗi form chính: gửi sai thì viền đúng ô và con trỏ ở ô đó.
+  - Mỗi hộp thoại ở 390 px phủ toàn màn và nút Lưu luôn nhìn thấy.
+  - "Việc của bạn" có đúng việc sau khi tạo khoản, giao việc, mời sự kiện.
+  - axe ở 390 và 1280 px, sáng và tối.
+
+# Plan CL: Mail cho HBAC: nhiều tài khoản gửi, thông báo qua mail, hòm thư trên web, duyệt đợt gửi (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026)
+
+## Hiện có (Plan CG, CH) và còn thiếu
+
+| Yêu cầu | Đã có | Còn thiếu |
+|---|---|---|
+| Tên hiển thị, chọn mail gửi | Mỗi đợt gửi, mỗi mẫu: tài khoản (chính, dự phòng hoặc bất kỳ), tên hiển thị, Reply-To, chữ ký | Tên và tài khoản mặc định cho **thư hệ thống** (khoản, nhắc nợ, mã, thông báo); chọn bằng dropdown có số còn lại |
+| Quản lý tài khoản, tự chuyển khi hết hạn mức | Đúng **2** tài khoản cố định (khoá `_2` trong `system_config`); tài khoản chạm hạn mức thì nghỉ 1 giờ, thư chuyển sang tài khoản kia; hạn mức tính riêng, màn hình hiện tổng | Danh sách **N** tài khoản: thêm, sửa, tắt, xếp thứ tự; tổng hạn mức là tổng của mọi tài khoản đang bật |
+| Báo thông báo qua mail | Mail riêng cho khoản (hàng đợi `bill_mails`), nhắc nợ, thông báo CLB có "Gửi kèm email", mã OTP, thư mời | 31 loại thông báo trong app (công việc, vai trò, hoàn tiền…) **không có bản mail** |
+| Xem phản hồi và thư gửi vào hòm | Phản hồi của **đợt gửi** (Reply-To có mã ký) được lưu, đọc và trả lời trên web | Thư khác gửi vào hòm (không phải phản hồi đợt gửi) chỉ được chuyển tiếp ra Gmail, **không xem được trên web** |
+| Người tạo đợt gửi cần người duyệt | Ai có `mail.campaigns` thì tự gửi | Chưa có bước duyệt |
+
+## Làm gì (mỗi mục một commit hoặc vài commit, theo thứ tự)
+
+1. **Danh sách tài khoản gửi** (migration 0053):
+   - Bảng `mail_accounts`: tên gọi, máy chủ SMTP, cổng, tài khoản, mật khẩu (mã hoá như hiện nay), địa chỉ gửi, tên hiển thị mặc định, hạn mức 24 giờ, thứ tự, bật/tắt.
+   - Hai tài khoản hiện có được chép sang bảng; `mail_account_hours` đếm theo id tài khoản.
+   - Cài đặt → Email thành danh sách:
+     - Thêm tài khoản, Gửi thử, Bật/Tắt, kéo đổi thứ tự.
+     - Mỗi tài khoản hiện đã dùng/hạn mức trong 24 giờ.
+     - Dòng tổng ở đầu: "Còn X/Y mail hôm nay".
+   - `openMailSession` gửi từ tài khoản đầu tiên (theo thứ tự) còn hạn mức. Tài khoản báo hết hạn mức thì nghỉ 1 giờ và thư đi tiếp từ tài khoản sau. Hàng đợi chỉ dừng khi mọi tài khoản đều hết.
+   - Mã OTP và mail khoản vẫn không bao giờ bị chặn vì hạn mức (như cũ).
+2. **Chọn tài khoản bằng dropdown, và mặc định cho thư hệ thống.**
+   - Đợt gửi và mẫu có ô chọn: "Tự chọn theo thứ tự" hoặc một tài khoản cụ thể, mỗi dòng ghi "còn N mail hôm nay".
+   - Cài đặt → Email thêm "Thư hệ thống gửi từ" (tự chọn hoặc một tài khoản) và "Tên hiển thị" (ví dụ "HBAC Hub").
+3. **Thông báo qua mail** (migration 0054, hàng đợi `notification_mails` như `bill_mails`):
+   - Mỗi loại thông báo trong app có thể có bản mail. Quản trị chọn loại nào gửi mail ở Thông báo → Tự động.
+   - Mỗi thành viên tắt/bật theo nhóm ở Cài đặt → Thông báo: Tiền, Công việc, Vai trò và Gen, Thông báo CLB.
+   - Gửi theo lô bằng cron mỗi phút, có tính vào hạn mức. Hết hạn mức thì chờ, không mất thư.
+   - Không gửi mail cho thứ đã có mail riêng (khoản mới, nhắc nợ) và cho bình luận công việc.
+4. **Hòm thư trên web** (migration 0055):
+   - Gửi mail có tab Hòm thư với hai mục: Phản hồi (như hiện nay) và Thư đến (mọi thư khác gửi vào địa chỉ hòm).
+   - Đọc thư (ảnh tắt cho đến khi bấm), trả lời bằng chữ từ tài khoản chọn trong dropdown, đánh dấu đã đọc, lưu trữ.
+   - Vẫn chuyển tiếp ra Gmail như cũ.
+   - **Đổi một quyết định bảo mật:** `public-surface.md` mục 12 hiện chỉ cho handler `email()` ghi thư có mã ký. Sửa thành: nhận mọi thư tới đúng địa chỉ hòm, giới hạn kích thước, bỏ thư trượt SPF và không có DKIM, lọc HTML như hiện nay. Sửa rule và test cùng commit.
+5. **Duyệt đợt gửi:**
+   - Quyền mới `mail.approve` ("Duyệt đợt gửi mail").
+   - Người có `mail.campaigns` soạn xong bấm "Gửi duyệt": đợt gửi chuyển sang `pending_approval`, khoá sửa (như hẹn giờ), người duyệt nhận thông báo `CAMPAIGN_PENDING`.
+   - Gửi mail thêm tab "Chờ duyệt". Người duyệt xem từng người nhận ở hai khổ màn, rồi:
+     - **Duyệt:** gửi ngay, hoặc đúng giờ đã hẹn.
+     - **Từ chối:** kèm lý do; đợt gửi về bản nháp và người tạo được báo.
+   - Sửa nội dung sau khi duyệt phải duyệt lại. Gửi thử cho chính mình thì không cần duyệt.
+   - Bật/tắt bằng `MAIL_APPROVAL_REQUIRED` trong `system_config`, mặc định bật.
+   - Form tự động không đi qua bước duyệt, vì là thư xác nhận gửi tự động.
+
+## Cần anh chốt trước khi làm
+- **Đã chốt 27/11/2026:** người có quyền duyệt tự tạo đợt gửi thì tự gửi luôn, không cần người khác duyệt (đề xuất kèm: báo cho những người duyệt khác, như `BILL_SELF_APPROVED` của khoản).
+- **Đã chốt 27/11/2026:** loại thông báo mặc định gửi mail:
+  - **giao việc:** `TASK_ASSIGNED`;
+  - **việc sắp đến hạn:** `TASK_DUE`;
+  - **việc bị trả lại:** `TASK_RETURNED`;
+  - **được thêm vào dự án:** `PROJECT_ADDED`;
+  - **vai trò:** `ROLE_GRANTED`, `ROLE_REVOKED`;
+  - **thanh toán:** `PAYMENT_APPROVED`, `PAYMENT_REJECTED`, `PAYMENT_SETTLED`, `PAYMENT_UNSETTLED`, và `PAYMENT_CLAIMED` cho người ứng;
+  - **hoàn tiền:** `REIMBURSE_TO_PAY`, `REIMBURSED`.
+  - **khoản chờ duyệt:** `BILL_PENDING_APPROVAL`, gửi cho mọi người có `bills.approve` trừ người tạo (thêm 27/11/2026: trước đó người duyệt chỉ được báo trong app, không mở app thì không biết có khoản đang chờ).
+  - **Gửi ngay** (anh chốt 27/11/2026, "cần gửi ngay khi bill được tạo"):
+    - Mail đi ngay sau khi thao tác được lưu, chạy nền (`env.defer`), không chờ cron và không làm chậm hay làm hỏng việc tạo khoản.
+    - Cron mỗi phút chỉ gửi lại thư lỗi, tối đa 3 lần.
+    - **Một hộp thư đi chung `mail_outbox`** (anh chốt phương án A, 27/11/2026, sau câu hỏi "có đang phân mảnh quá module gửi mail không"). Trước đó có 3 hàng đợi (`mail_recipients`, `bill_mails`, `notifications.email_status`), mỗi cái tự viết lại cách lấy hàng, thử lại và dừng khi hết hạn mức, và chúng chạy khác nhau: mail của Thông báo CLB không tự thử lại.
+    - Mỗi hàng của `mail_outbox` ghi loại mail và bản ghi liên quan (khoản, thông báo). Một bộ gửi duy nhất: lấy hàng bằng một `UPDATE … RETURNING`, gửi ngay ở nền, cron mỗi phút dọn phần còn lại và thử lại tối đa 3 lần, gặp hạn mức thì giữ mọi hàng đợi một giờ.
+    - Thứ tự làm:
+      1. `BILL_PENDING_APPROVAL` dùng `mail_outbox` đầu tiên (nhánh `feat/approver-mail`).
+      2. Chuyển `bill_mails` sang (hộp khoản vẫn hiện trạng thái mail).
+      3. Chuyển mail của Thông báo CLB sang, nhờ vậy có thêm tự thử lại.
+      4. Các loại thông báo còn lại.
+    - Đợt gửi (`mail_recipients`) giữ riêng, vì có luật riêng: dừng cả đợt, chia lượt theo hạn mức ngày, bảng người nhận.
+
+  Các loại khác chỉ báo trong app; quản trị bật thêm ở Thông báo → Tự động, thành viên tắt theo nhóm ở Cài đặt → Thông báo.
+- Hòm thư có cần thêm địa chỉ khác (ví dụ `lienhe@hbac.io.vn`) ngoài địa chỉ phản hồi không?
+
+## Test
+- Unit:
+  - Chọn tài khoản theo thứ tự và hạn mức; chuyển khi một tài khoản hết; tổng hạn mức.
+  - Quy tắc duyệt (ai được gửi, ai được duyệt; sửa sau duyệt phải duyệt lại).
+  - Phân loại thông báo nào có mail.
+- Test của rule công khai: `email()` chỉ ghi `mail_threads`, `mail_messages`, R2 `inbox/`.
+- e2e:
+  - Thêm tài khoản thứ ba: hết hạn mức tài khoản 1 và 2 thì thư đi từ tài khoản 3.
+  - Đợt gửi chờ duyệt rồi được duyệt mới gửi; từ chối thì về bản nháp.
+  - Thư đến hiện trong Hòm thư.
+  - Thông báo giao việc tạo một mail trong hàng đợi.
+
+# Plan CM: Bộ lọc thời gian tuỳ chỉnh và trang Tài liệu kiểu trang docs (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026)
+
+## 1. Bộ lọc thời gian (theo ảnh: `7D | 1M | Custom` và `Group by: Day ▾`)
+- Một widget chung `RangeFilter` (`components/ui`):
+  - Thanh chọn nhanh: **7 ngày**, **30 ngày**, **Tuỳ chọn**. Tuỳ chọn mở popover hai ô ngày từ/đến; trên điện thoại là BottomSheet.
+  - Bên cạnh là dropdown **Nhóm theo: Ngày / Tuần / Tháng**.
+  - Lựa chọn lưu trong địa chỉ (`?range=7d|30d|from..to&group=day`), như các bộ lọc khác.
+- Server nhận khoảng ngày `{ from, to }` thay cho kỳ cố định (`gen | 3m | 6m | all`). Kỳ cũ vẫn chọn được như phím tắt: Gen hiện tại, Tất cả.
+- Chỗ dùng (**đã chốt 27/11/2026**):
+  - **Thống kê**: tab Thành viên và tab Quỹ; biểu đồ nhóm theo ngày/tuần/tháng.
+  - **Nhật ký**.
+  - **Thu/Chi**: thay ô chọn tháng.
+  - **Gửi mail**: số đã gửi theo ngày.
+
+## 2. Trang Tài liệu theo kiểu developers.cloudflare.com
+- Từ `xl` chia ba cột:
+  - **Trái:** cây tài liệu theo nhóm (mở/đóng từng nhóm, tài liệu đang đọc được tô), ô tìm ở đầu.
+  - **Giữa:** đường dẫn `Tài liệu / Nhóm / Tên`, tiêu đề, "Cập nhật …", rồi nội dung.
+  - **Phải:** "Trên trang này" (mục lục đang có, mục đang đọc được tô).
+  - Từ `lg` đến `xl` cây tài liệu thu vào nút; dưới `lg` cây là drawer và mục lục là khối gập ở đầu bài.
+- Mỗi tiêu đề `##`/`###` có neo `#ten-muc` (slug bỏ dấu tiếng Việt). Bấm biểu tượng # để chép link tới đúng mục; mở link thì cuộn tới mục đó (như `#rpc`).
+- Khối code có nút Chép và tô màu cú pháp (tải khi trang có code).
+- Hộp ghi chú `:::note`, `:::warning`, `:::tip`, giống cách căn lề của bài viết, không dùng HTML.
+- Cuối bài: Trước / Tiếp theo trong cùng nhóm, và nút "Sửa trang" cho người được sửa.
+- Trang `/docs`: các nhóm thành thẻ, mỗi nhóm liệt kê tài liệu, tài liệu ghim ở đầu.
+
+## Test
+- Unit:
+  - Đọc và ghi khoảng ngày trong địa chỉ; nhóm theo ngày/tuần/tháng (theo giờ Việt Nam).
+  - Slug tiêu đề có dấu; Trước/Tiếp theo.
+- e2e:
+  - Đổi khoảng ngày ở Thống kê thì số liệu đổi, F5 vẫn giữ.
+  - Mở `/docs/<slug>#muc` thì cuộn tới mục; chép link mục.
+  - Cả hai ở 390 và 1280 px, sáng và tối (axe).
 
 # Plan CK: Hoàn thiện PR #44 (link UUID): link hỏng vẫn báo rõ, mở việc không thêm request (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026 "cần cover đủ case", nhánh feat/public-ids)
 

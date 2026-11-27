@@ -1,6 +1,6 @@
 import type { MemberStatus } from '@hbac/contract';
 import { GraduationCap } from 'lucide-react';
-import { gensText, type GenChip } from '../../lib/gen-chips';
+import { genLabelText, gensText, type GenChip } from '../../lib/gen-chips';
 
 /** "Cựu thành viên" / "Bị khoá" chip; nothing for an ordinary active member. */
 export function StatusBadge({ status, active }: { status: MemberStatus; active: boolean }) {
@@ -18,28 +18,26 @@ export function StatusBadge({ status, active }: { status: MemberStatus; active: 
 }
 
 /**
- * Every gen a member has been in (Plan CD): "Gen" once, then a small label per gen, `Gen [5] [6]`, the current one
- * in the brand colour. A screen reader hears "Gen 5, Gen 6". Nothing when no gen is known. The labels come from
- * `useGenChipsOf` (services), which reads the gens the app already holds.
+ * Every gen a member has been in (Plan CD), as one label that never breaks across lines (Plan CN 7): "Gen 5",
+ * "Gen 5, 6", in the brand colour while the member is in the current gen. A screen reader hears "Gen 5, Gen 6".
+ * Nothing when no gen is known. The labels come from `useGenChipsOf` (services), which reads the gens the app
+ * already holds.
  */
 export function GenChips({ chips, className = '' }: { chips: readonly GenChip[]; className?: string }) {
   if (chips.length === 0) return null;
+  const current = chips.some((c) => c.current);
   return (
-    <span className={`inline-flex shrink-0 flex-wrap items-center gap-1 ${className}`} data-testid="gen-chips">
+    <span className={`inline-flex shrink-0 items-center ${className}`} data-testid="gen-chips">
       <span className="sr-only">{gensText(chips)}</span>
-      <span aria-hidden className="text-xs font-semibold text-slate-500 dark:text-slate-400">Gen</span>
-      {chips.map((c) => (
-        <span
-          key={c.id}
-          aria-hidden
-          title={c.name}
-          className={`min-w-[1.5rem] whitespace-nowrap rounded-md px-1.5 py-0.5 text-center text-xs font-bold tabular-nums ${
-            c.current ? 'bg-brand-50 text-brand-700 ring-1 ring-brand-200 dark:bg-brand-500/15 dark:text-brand-200 dark:ring-brand-500/30' : 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300'
-          }`}
-        >
-          {c.label}
-        </span>
-      ))}
+      <span
+        aria-hidden
+        title={gensText(chips)}
+        className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${
+          current ? 'bg-brand-50 text-brand-700 ring-1 ring-brand-200 dark:bg-brand-500/15 dark:text-brand-200 dark:ring-brand-500/30' : 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300'
+        }`}
+      >
+        {genLabelText(chips)}
+      </span>
     </span>
   );
 }

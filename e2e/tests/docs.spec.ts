@@ -96,7 +96,8 @@ test("the document editor has the article editor's tools: bold, headings, Ctrl+B
   await page.keyboard.press('Control+b');
   await expect(body).toHaveValue('## Bước một\n**chữ đậm**');
   await expect(page.getByTestId('doc-preview').locator('strong')).toHaveText('chữ đậm');
-  await page.keyboard.press('Control+z');
+  // The browser's own undo: Ctrl+Z, or Cmd+Z on a Mac, where Ctrl+Z does nothing (this failed on every Mac run).
+  await page.keyboard.press('ControlOrMeta+z');
   await expect(body).toHaveValue('## Bước một\n');
 });
 

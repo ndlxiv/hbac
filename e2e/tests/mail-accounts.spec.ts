@@ -59,3 +59,22 @@ test('a campaign names its sender, signs off and turns the closing line off; the
   await expect(mail.getByText('0901 234 567')).toBeVisible();
   await expect(mail.getByText(/Bạn nhận mail này/)).toHaveCount(0);
 });
+
+// Plan CN 7: the club moves between its accounts from "Gửi từ"; one named but not set up says so where it is chosen.
+test('Gửi từ lists each account with what it has left, and a backup not set up says so and how to fix it', async ({ page }) => {
+  sql("UPDATE system_config SET value = '' WHERE key LIKE '%\\_2' ESCAPE '\\'");
+  const id = await makeCampaign('Gửi từ CN', 'Họ tên,Email\nAn,guitu@e2e.test', { subject: 'Chào', body: '<p>Nội dung</p>' });
+  const saved = await call('PATCH', `/mail/campaigns/${id}`, { data: { name: 'Gửi từ CN', subject: 'Chào', body: '<p>Nội dung</p>', format: 'html', sender: { account: 2, fromName: '', replyTo: '', signature: '', reasonEnabled: true, reasonLine: '' } } });
+  expect(saved.ok, saved.error).toBe(true);
+
+  await page.goto(`/mail/${id}?step=3`);
+  const pick = page.getByTestId('sender-account');
+  await expect(pick.locator('option:checked')).toHaveText('Tài khoản dự phòng: chưa cài');
+  await expect(pick.locator('option', { hasText: /^Tài khoản chính: .+ \(còn \d+ lượt\)$/ })).toHaveCount(1);
+  await expect(page.getByTestId('sender-account-problem')).toHaveText('Tài khoản dự phòng chưa được cài. Cài ở Cài đặt → Email, hoặc chọn Tự động.');
+
+  await pick.selectOption('');
+  await expect(page.getByTestId('sender-account-problem')).toHaveCount(0);
+  await until('lưu Tự động', async () => (await call<{ sender: { account: number | null } }>('GET', `/mail/campaigns/${id}`)).data.sender.account === null);
+});
+

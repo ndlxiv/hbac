@@ -55,6 +55,9 @@ const PUBLIC: Array<[string, string]> = [['Trang chủ', '/'], ['Tin tức', '/n
 /** What a screen must hold to: named, so a failure says which screen and which rule. */
 async function audit(page: Page, name: string): Promise<string[]> {
   const out: string[] = [];
+  // Measured once things are still: a dialog fading in (modal-in) has its words half transparent for a moment, and
+  // axe read that as poor contrast on a fast machine (Plan CN 7). Infinite animations (a spinner) are not waited for.
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity), undefined, { timeout: 5_000 }).catch(() => undefined);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   if (overflow > 0) out.push(`${name}: rộng hơn màn hình ${overflow}px`);
   const { violations } = await new AxeBuilder({ page }).setLegacyMode(true).withTags(WCAG).analyze();
