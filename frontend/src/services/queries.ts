@@ -752,24 +752,24 @@ export function useUndoReimbursed() {
 export function useMemberActivity(memberId: string | undefined, period: ActivityPeriod, enabled = true, range?: ReportRange) {
   return useQuery({
     queryKey: range ? [...qk.memberActivity(memberId ?? '', period), range] : qk.memberActivity(memberId ?? '', period),
-    queryFn: () => api().getMemberActivity(memberId!, period, range),
+    queryFn: () => api().getMemberActivity(memberId!, range ? { period, range } : period),
     enabled: Boolean(memberId) && enabled,
     staleTime: 60_000,
   });
 }
 
 export function useClubActivity(period: ActivityPeriod, enabled = true, range?: ReportRange) {
-  return useQuery({ queryKey: range ? [...qk.clubActivity(period), range] : qk.clubActivity(period), queryFn: () => api().getClubActivity(period, range), enabled, staleTime: 60_000 });
+  return useQuery({ queryKey: range ? [...qk.clubActivity(period), range] : qk.clubActivity(period), queryFn: () => api().getClubActivity(range ? { period, range } : period), enabled, staleTime: 60_000 });
 }
 
 /** The figures above the club table that its rows cannot give (Plan BF). */
 export function useActivityOverview(period: ActivityPeriod, team: string, enabled = true, range?: ReportRange) {
-  return useQuery({ queryKey: range ? [...qk.activityOverview(period, team), range] : qk.activityOverview(period, team), queryFn: () => api().getActivityOverview(period, team, range), enabled, staleTime: 60_000 });
+  return useQuery({ queryKey: range ? [...qk.activityOverview(period, team), range] : qk.activityOverview(period, team), queryFn: () => api().getActivityOverview(period, range ? { team, range } : team), enabled, staleTime: 60_000 });
 }
 
 /** The caller's own Ban (reports.team, Plan AL). */
 export function useTeamActivity(period: ActivityPeriod, enabled = true, range?: ReportRange) {
-  return useQuery({ queryKey: range ? [...qk.teamActivity(period), range] : qk.teamActivity(period), queryFn: () => api().getTeamActivity(period, range), enabled, staleTime: 60_000 });
+  return useQuery({ queryKey: range ? [...qk.teamActivity(period), range] : qk.teamActivity(period), queryFn: () => api().getTeamActivity(range ? { period, range } : period), enabled, staleTime: 60_000 });
 }
 
 export function useCancelBill() {

@@ -223,13 +223,13 @@ export const ACTIONS = {
   undoReimbursed:       { method: 'POST',   path: '/bills/:billId/unreimbursed',                  args: ['billId', 'reason'],            auth: 'fund.pay' },
   // --- Activity statistics (Plan R part 2). Checked in the handler: yourself, or
   //     members.manage / reports.view for anyone and for the club table. ---
-  getMemberActivity:    { method: 'GET',    path: '/members/:memberId/activity',                  args: ['memberId', 'period', 'range'],          auth: 'session' },
-  getClubActivity:      { method: 'GET',    path: '/reports/activity',                            args: ['period', 'range'],                      auth: 'session' },
+  getMemberActivity:    { method: 'GET',    path: '/members/:memberId/activity',                  args: ['memberId', 'period'],          auth: 'session' },
+  getClubActivity:      { method: 'GET',    path: '/reports/activity',                            args: ['period'],                      auth: 'session' },
   /** The caller's own Ban only (Plan AL): the permission is the role's, the team only narrows what is read. */
   /** A ticket onto the member's own live channel (Plan AM): notifications, and board changes for current members. */
   getLiveTicket:        { method: 'GET',    path: '/live/ticket',                                 args: [],                              auth: 'session' },
-  getTeamActivity:      { method: 'GET',    path: '/reports/activity/team',                       args: ['period', 'range'],                      auth: 'reports.team' },
-  getActivityOverview:  { method: 'GET',    path: '/reports/activity/overview/:period',           args: ['period', 'team', 'range'],              auth: 'session' },
+  getTeamActivity:      { method: 'GET',    path: '/reports/activity/team',                       args: ['period'],                      auth: 'reports.team' },
+  getActivityOverview:  { method: 'GET',    path: '/reports/activity/overview/:period',           args: ['period', 'team'],              auth: 'session' },
   // --- Documents (Plan S): members only, never public. Who reads and who edits one
   //     document is checked in the handler (docAccess); a document the caller may not
   //     read is a 404, as if it did not exist. ---
@@ -529,11 +529,11 @@ export interface ApiSignatures {
   deleteBillAttachment: [[billId: number, attachmentId: number], Ok];
   markReimbursed: [[billId: number], Ok];
   undoReimbursed: [[billId: number, reason: string], Ok];
-  getMemberActivity: [[memberId: string, period: ActivityPeriod, range?: import('./types.js').ReportRange], MemberActivity];
-  getClubActivity: [[period: ActivityPeriod, range?: import('./types.js').ReportRange], ClubActivityRow[]];
-  getTeamActivity: [[period: ActivityPeriod, range?: import('./types.js').ReportRange], ClubActivityRow[]];
+  getMemberActivity: [[memberId: string, period: ActivityPeriod | { period: ActivityPeriod; range: import('./types.js').ReportRange }], MemberActivity];
+  getClubActivity: [[period: ActivityPeriod | { period: ActivityPeriod; range: import('./types.js').ReportRange }], ClubActivityRow[]];
+  getTeamActivity: [[period: ActivityPeriod | { period: ActivityPeriod; range: import('./types.js').ReportRange }], ClubActivityRow[]];
   /** `team`: 'all', 'none' (no Ban) or a Ban's id; reports.team alone reads its own Ban whatever it asks. */
-  getActivityOverview: [[period: ActivityPeriod, team: string, range?: import('./types.js').ReportRange], ActivityOverview];
+  getActivityOverview: [[period: ActivityPeriod, team: string | { team: string; range: import('./types.js').ReportRange }], ActivityOverview];
   getLiveTicket: [[], { ticket: string | null }];
   listDocs: [[q: string], DocSummary[]];
   getDoc: [[slug: string], Doc];

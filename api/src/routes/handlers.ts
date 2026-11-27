@@ -77,6 +77,13 @@ async function eventIdFromRef(env: Env, ref: unknown): Promise<number> {
   return id;
 }
 
+/** Older clients send the filter as a string; custom ranges add a field to it. */
+function activityQuery(query: unknown, key: 'period' | 'team') {
+  if (!query || typeof query !== 'object') return { value: query, range: undefined };
+  const input = query as Record<string, unknown>;
+  return { value: input[key], range: input.range };
+}
+
 export const handlers: Record<ActionName, Handler> = {
   resolvePublicLink: async (env, m, [table, ref]) => {
     // One answer for "no such record" and "not yours" (Plan CK): a 403 here would tell a stranger the khoản exists.
@@ -225,10 +232,22 @@ export const handlers: Record<ActionName, Handler> = {
   deleteBillAttachment: (env, m, [billId, id]) => deleteBillAttachment(env, must(m), Number(billId), Number(id)),
   markReimbursed: (env, m, [billId]) => markReimbursed(env, must(m), Number(billId)),
   undoReimbursed: (env, m, [billId, reason]) => undoReimbursed(env, must(m), Number(billId), reason),
-  getMemberActivity: (env, m, [memberId, period, range]) => getMemberActivity(env, must(m), String(memberId), period, undefined, range),
-  getClubActivity: (env, m, [period, range]) => getClubActivity(env, must(m), period, undefined, range),
-  getActivityOverview: (env, m, [period, team, range]) => getActivityOverview(env, must(m), period, team, undefined, range),
-  getTeamActivity: (env, m, [period, range]) => getTeamActivity(env, must(m), period, undefined, range),
+  getMemberActivity: (env, m, [memberId, query]) => {
+    const { value, range } = activityQuery(query, 'period');
+    return getMemberActivity(env, must(m), String(memberId), value, undefined, range);
+  },
+  getClubActivity: (env, m, [query]) => {
+    const { value, range } = activityQuery(query, 'period');
+    return getClubActivity(env, must(m), value, undefined, range);
+  },
+  getActivityOverview: (env, m, [period, query]) => {
+    const { value, range } = activityQuery(query, 'team');
+    return getActivityOverview(env, must(m), period, value, undefined, range);
+  },
+  getTeamActivity: (env, m, [query]) => {
+    const { value, range } = activityQuery(query, 'period');
+    return getTeamActivity(env, must(m), value, undefined, range);
+  },
   getLiveTicket: (env, m) => getLiveTicket(env, must(m)),
   listDocs: (env, m, [q]) => listDocs(env, must(m), q),
   getDoc: (env, m, [slug]) => getDoc(env, must(m), slug),
