@@ -1,3 +1,4 @@
+import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
 import { POST_CATEGORY_LABELS, friendlyError, type AdminPost, type PostCategory, type PostInput } from '@hbac/contract';
 import { CalendarDays, ExternalLink, Eye, EyeOff, FileText, Images, Megaphone, Newspaper, Pencil, Search, Trash2, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -27,7 +28,7 @@ import { PageBar } from '../../components/ui/PageBar';
 import { usePaged } from '../../hooks/use-paged';
 
 export function PostsAdmin() {
-  const { data: posts, isPending } = useAllPosts();
+  const { data: posts, isPending, isError, refetch } = useAllPosts();
   const wide = useMediaQuery('(min-width: 640px)');
   const setStatus = useSetPostStatus();
   const remove = useDeletePost();
@@ -183,10 +184,11 @@ export function PostsAdmin() {
             <div key={i} className="h-20 animate-pulse rounded-2xl bg-slate-200 dark:bg-navy-800" />
           ))}
         </div>
+      ) : isError && !posts ? (
+        <ErrorState detail="Chưa tải được danh sách bài viết." retry={() => void refetch()} />
       ) : list.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-slate-200 py-12 text-center text-sm text-slate-500 dark:text-slate-400 dark:border-navy-700">
-          Chưa có bài viết nào.
-        </p>
+        <EmptyState title="Chưa có bài viết nào." detail="Soạn bản nháp để lưu nội dung trước khi đăng lên trang tin."
+          action={<button type="button" className={ui.button.primary} onClick={() => navigate(paths.postNew)}>Viết bài đầu tiên</button>} />
       ) : shown.length === 0 ? (
         <div className={`${ui.card} !p-0 overflow-hidden`}>
           {/* The state pills and the search in the list's head (as drawn, Plan BD). */}

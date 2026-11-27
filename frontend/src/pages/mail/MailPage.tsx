@@ -1,6 +1,6 @@
 import { vnDate } from '@hbac/contract';
 import { RangeFilter, readDateRange } from '../../components/ui/RangeFilter';
-import { ErrorState } from '../../components/ui/StatePanel';
+import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
 import { friendlyError, type CampaignStatus, type CampaignSummary, CAMPAIGN_STATUS_LABEL } from '@hbac/contract';
 import { Modal } from '../../components/ui/Modal';
 import { useAuth } from '../../contexts/auth';
@@ -204,7 +204,7 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
 
 /** Gửi mail (Plan AB): campaigns to a list, forms that mail by themselves (?tab=forms), templates (?tab=templates). */
 export function MailPage() {
-  const { data, isPending } = useCampaigns();
+  const { data, isPending, isError, refetch } = useCampaigns();
   // Read ahead, so "Tạo đợt gửi" opens on the club's templates; with the forms, they count their tabs.
   const templates = useMailTemplates();
   const forms = useMailForms();
@@ -370,6 +370,8 @@ export function MailPage() {
             )}
             {isPending ? (
               <Spinner />
+            ) : isError && !data ? (
+              <ErrorState detail="Chưa tải được các đợt gửi." retry={() => void refetch()} />
             ) : !all.length ? (
               <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-5">
                 <div className="min-w-0">
@@ -379,7 +381,8 @@ export function MailPage() {
                 <button type="button" onClick={() => setCreating(true)} className={ui.button.primary}><Plus size={16} /> Tạo đợt gửi đầu tiên</button>
               </div>
             ) : !shown.length ? (
-              <p className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">Không có đợt gửi nào khớp.</p>
+              <EmptyState title="Không có đợt gửi nào khớp." detail="Thử bỏ lọc hoặc dùng từ khoá khác."
+                action={<button type="button" className={ui.button.secondarySm} onClick={() => { setQ(''); setFilter('all'); }}>Bỏ lọc</button>} />
             ) : (
               <>
                 {/* The first row carries an unseen top line like the others, so a page's height is rows times the first row's (Plan BK). */}

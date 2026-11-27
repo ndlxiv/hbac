@@ -1,3 +1,4 @@
+import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
 import { RangeFilter, readDateRange } from '../../components/ui/RangeFilter';
 import type { MyCreatedBill } from '@hbac/contract';
 import { Bell, HandCoins, MailWarning, MessageSquareWarning, PencilLine, Plus, Search, Users } from 'lucide-react';
@@ -93,7 +94,7 @@ export function BillsPage() {
     created: list.length, hasDraft: draft !== null, opensBill: Boolean(params.get('bill')) || scope === 'club',
     debtsPending: debts.isPending, owes: (debts.data?.debts.length ?? 0) > 0,
   });
-  if (where === 'form') return <Navigate to={paths.create} replace />;
+  if (where === 'form' && !created.isError) return <Navigate to={paths.create} replace />;
 
   if (where === 'wait') {
     return (
@@ -156,7 +157,9 @@ export function BillsPage() {
         </p>
       )}
 
-      {scope === 'club' ? null : list.length === 0 ? (
+      {scope === 'club' ? null : created.isError && !created.data ? (
+        <ErrorState detail="Chưa tải được danh sách thu chi của bạn." retry={() => void created.refetch()} />
+      ) : list.length === 0 ? (
         <p className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500 dark:border-navy-700 dark:text-slate-400" data-testid="bills-empty">
           Bạn chưa tạo hay ứng tiền cho khoản nào.
         </p>
@@ -197,7 +200,7 @@ export function BillsPage() {
           {shown.length === 0 ? (
             <div className="flex flex-col items-center gap-3 py-10 text-center">
               <p className="text-sm text-slate-500 dark:text-slate-400">Không có khoản nào khớp.</p>
-              {filtered && <button type="button" onClick={() => setParams({}, { replace: true })} className={ui.button.secondarySm}>Bỏ lọc</button>}
+              {(filtered || range) && <button type="button" onClick={() => setParams({}, { replace: true })} className={ui.button.secondarySm}>Bỏ lọc</button>}
             </div>
           ) : (
             <ul ref={paged.listRef as React.Ref<HTMLUListElement>} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined} data-testid="bills-list">
@@ -307,8 +310,12 @@ function ClubKhoan({ q, onQuery, onOpen }: { q: string; onQuery: (v: string) => 
         <div className="space-y-2 p-4" aria-busy="true">
           {[...Array(3)].map((_, i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-slate-200 dark:bg-navy-700" />)}
         </div>
+      ) : all.isError && !all.data ? (
+        <ErrorState detail="Chưa tải được các khoản của CLB." retry={() => void all.refetch()} />
       ) : groups.length === 0 ? (
-        <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">{q.trim() ? 'Không có khoản nào khớp.' : 'Không có khoản nào đang chờ xác nhận.'}</p>
+        <EmptyState title={q.trim() ? 'Không có khoản nào khớp.' : 'Không có khoản nào đang chờ xác nhận.'}
+          detail={q.trim() ? 'Bỏ lọc để xem các khoản khác.' : 'Khoản sẽ hiện ở đây khi thành viên báo đã chuyển tiền.'}
+          action={q.trim() && <button type="button" className={ui.button.secondarySm} onClick={() => onQuery('')}>Bỏ lọc</button>} />
       ) : (
         <ul ref={paged.listRef as React.Ref<HTMLUListElement>} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined}>
           {paged.rows.map((g) => (

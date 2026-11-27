@@ -1,7 +1,8 @@
+import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
 import { friendlyError } from '@hbac/contract';
 import { Check, Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
@@ -158,10 +159,12 @@ function InboxList() {
       )}
 
       {feed.isPending && <Spinner />}
-      {!feed.isPending && items.length === 0 && (
-        <p className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">
-          {unreadOnly ? 'Không có thông báo chưa đọc' : 'Chưa có thông báo nào'}
-        </p>
+      {feed.isError && items.length === 0 && <ErrorState detail="Chưa tải được hộp thư thông báo." retry={() => void feed.refetch()} />}
+      {!feed.isPending && !feed.isError && items.length === 0 && (
+        <EmptyState title={unreadOnly ? 'Không có thông báo chưa đọc' : 'Chưa có thông báo nào'}
+          detail={unreadOnly ? 'Bạn có thể xem lại những thông báo đã đọc.' : 'Khi có thay đổi liên quan đến bạn, thông báo sẽ xuất hiện ở đây.'}
+          action={unreadOnly ? <button type="button" className={ui.button.secondarySm} onClick={() => setUnreadOnly(false)}>Xem tất cả</button>
+            : <Link to="/portal" className={ui.button.secondarySm}>Xem việc của bạn</Link>} />
       )}
 
       <div className="divide-y divide-slate-100 dark:divide-navy-700">

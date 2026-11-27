@@ -427,10 +427,12 @@ export function TasksPage() {
             </div>
           )}
 
-          {layout === 'list' ? (
+          {view === 'mine' && addable.length === 0 && !TASK_STATUSES.some((status) => groups[status].length) ? (
+            <EmptyState title="Bạn chưa có việc được giao"
+              detail="Nhờ trưởng ban thêm bạn vào dự án và giao việc. Bạn cũng có thể xem dự án của CLB."
+              action={projects[0] && <button type="button" className={ui.button.secondarySm} onClick={() => setParam('project', projects[0]!.publicId)}>Xem dự án của CLB</button>} />
+          ) : layout === 'list' ? (
             <TaskTable groups={groups} names={view === 'mine' ? names : null} today={today} onOpen={open} onWarm={prefetch.task} />
-          ) : projects.length === 0 && view !== 'mine' ? (
-            <p className="rounded-2xl border border-dashed border-slate-200 py-14 text-center text-sm text-slate-500 dark:text-slate-400 dark:border-navy-700">Chưa có dự án nào</p>
           ) : (
             <>
               {/* Phones and tablets: one column at a time. */}

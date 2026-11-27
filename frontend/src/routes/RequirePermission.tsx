@@ -1,6 +1,6 @@
 import { PERMISSIONS, type Permission } from '@hbac/contract';
 import { Lock } from 'lucide-react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import * as ui from '../components/ui/styles';
 import { useAuth } from '../contexts/auth';
 import { paths } from './paths';
@@ -37,6 +37,14 @@ function NoAccess({ permission }: { permission: Permission }) {
 /** Current members only: alumni settle old bills but do not start new ones (the server refuses too). */
 export function RequireMember({ children }: { children: React.ReactNode }) {
   const { isAlumni } = useAuth();
-  if (isAlumni) return <Navigate to={paths.portal} replace />;
+  if (isAlumni) return (
+    <div className={`${ui.page.read} py-10`}>
+      <section className={`${ui.card} space-y-3 text-center`} data-testid="alumni-access">
+        <h2 className="font-semibold">Màn này dành cho thành viên đang hoạt động</h2>
+        <p className="text-sm text-slate-600 dark:text-slate-300">Bạn vẫn có thể vào Cá nhân để xem và thanh toán các khoản còn lại.</p>
+        <Link to={paths.portal} className={ui.button.primary}>Về Cá nhân</Link>
+      </section>
+    </div>
+  );
   return <>{children}</>;
 }
