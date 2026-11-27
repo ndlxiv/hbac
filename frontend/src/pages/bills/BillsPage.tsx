@@ -64,6 +64,12 @@ export function BillsPage() {
     setParams(next, { replace: true });
   };
 
+  const clearFilters = () => setParams((current) => {
+    const next = new URLSearchParams(current);
+    for (const key of ['stage', 'q', 'range', 'group', 'page', 'clubPage']) next.delete(key);
+    return next;
+  }, { replace: true });
+
   const list = useMemo(() => created.data ?? [], [created.data]);
   const range = params.get('range');
   const dated = useMemo(() => {
@@ -140,7 +146,7 @@ export function BillsPage() {
         />
       )}
 
-      {scope === 'club' && <ClubKhoan q={q} onQuery={(v) => setFilter('q', v)} onOpen={setOpenId} />}
+      {scope === 'club' && <ClubKhoan q={q} range={range} onClearFilters={clearFilters} onQuery={(v) => setFilter('q', v)} onOpen={setOpenId} />}
 
       {scope === 'mine' && <OwedCard />}
 
@@ -200,7 +206,7 @@ export function BillsPage() {
           {shown.length === 0 ? (
             <div className="flex flex-col items-center gap-3 py-10 text-center">
               <p className="text-sm text-slate-500 dark:text-slate-400">Không có khoản nào khớp.</p>
-              {(filtered || range) && <button type="button" onClick={() => setParams({}, { replace: true })} className={ui.button.secondarySm}>Bỏ lọc</button>}
+              {(filtered || range) && <button type="button" onClick={clearFilters} className={ui.button.secondarySm}>Bỏ lọc</button>}
             </div>
           ) : (
             <ul ref={paged.listRef as React.Ref<HTMLUListElement>} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined} data-testid="bills-list">
@@ -294,13 +300,20 @@ function BillRow({ bill: b, me, onOpen, select }: { bill: MyCreatedBill; me: str
 }
 
 /** Toàn CLB (bills.viewAll): the khoản with shares reported as paid and waiting for their payer, one row each, to read. */
-function ClubKhoan({ q, onQuery, onOpen }: { q: string; onQuery: (v: string) => void; onOpen: (id: number) => void }) {
+function ClubKhoan({ q, range, onClearFilters, onQuery, onOpen }: { q: string; range: string | null; onClearFilters: () => void; onQuery: (v: string) => void; onOpen: (id: number) => void }) {
   const all = useAllPendingPayments();
-  const groups = useMemo(() => groupByBill(matchShares(all.data ?? [], q)), [all.data, q]);
-  const paged = usePaged(groups, { id: 'club-bills', prefix: 'club', rowEstimate: 76, resetKey: q });
+  const groups = useMemo(() => {
+    const dates = readDateRange(range);
+    const shares = all.data ?? [];
+    const inRange = dates ? shares.filter(({ billDate }) => billDate >= dates.from && billDate <= dates.to) : shares;
+    return groupByBill(matchShares(inRange, q));
+  }, [all.data, range, q]);
+  const filtered = Boolean(q.trim() || readDateRange(range));
+  const paged = usePaged(groups, { id: 'club-bills', prefix: 'club', rowEstimate: 76, resetKey: `${q}|${range}` });
   return (
     <div className={`${ui.card} !p-0 overflow-hidden`} data-testid="club-bills">
-      <div className="border-b border-slate-100 px-4 py-3 sm:px-5 dark:border-navy-700">
+      <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 lg:flex-row dark:border-navy-700">
+        <RangeFilter />
         <div className="relative lg:ml-auto lg:w-72">
           <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
           <input value={q} onChange={(e) => onQuery(e.target.value)} placeholder="Tìm theo tên, số khoản…" aria-label="Tìm trong các khoản của CLB" className={`${ui.field} pl-9`} />
@@ -313,9 +326,9 @@ function ClubKhoan({ q, onQuery, onOpen }: { q: string; onQuery: (v: string) => 
       ) : all.isError && !all.data ? (
         <ErrorState detail="Chưa tải được các khoản của CLB." retry={() => void all.refetch()} />
       ) : groups.length === 0 ? (
-        <EmptyState title={q.trim() ? 'Không có khoản nào khớp.' : 'Không có khoản nào đang chờ xác nhận.'}
-          detail={q.trim() ? 'Bỏ lọc để xem các khoản khác.' : 'Khoản sẽ hiện ở đây khi thành viên báo đã chuyển tiền.'}
-          action={q.trim() && <button type="button" className={ui.button.secondarySm} onClick={() => onQuery('')}>Bỏ lọc</button>} />
+        <EmptyState title={filtered ? 'Không có khoản nào khớp.' : 'Không có khoản nào đang chờ xác nhận.'}
+          detail={filtered ? 'Bỏ lọc để xem các khoản khác.' : 'Khoản sẽ hiện ở đây khi thành viên báo đã chuyển tiền.'}
+          action={filtered && <button type="button" className={ui.button.secondarySm} onClick={onClearFilters}>Bỏ lọc</button>} />
       ) : (
         <ul ref={paged.listRef as React.Ref<HTMLUListElement>} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined}>
           {paged.rows.map((g) => (

@@ -66,3 +66,21 @@ test('"not received" may say why, and the member reads it', async ({ page }) => 
   const told = sql<{ body: string }>(`SELECT body FROM notifications WHERE member_id = ${tien.id} AND kind = 'PAYMENT_REJECTED' ORDER BY id DESC LIMIT 1`);
   expect(told[0]!.body).toContain('Chưa thấy giao dịch trong tài khoản');
 });
+
+test('the club list keeps its date range on reload and can clear it without leaving the club tab', async ({ page }) => {
+  const description = 'Khoản chờ xác nhận để lọc ngày';
+  const made = await call<{ billId: number }>('POST', '/bills', {
+    data: { kind: 'split', description, totalAmount: 100000, date: today(), paidByMemberId: '1', selectedMembers: ['1', tien.id], splitType: 1, sendEmail: false, customAmounts: {} },
+  });
+  expect(made.ok, made.error).toBe(true);
+  expect((await callAs(tien, 'POST', `/bills/${made.data.billId}/confirm-payment`, {})).ok).toBe(true);
+
+  await page.goto('/bills?scope=club&range=2000-01-01..2000-01-01');
+  const club = page.getByTestId('club-bills');
+  await expect(club.getByText('Không có khoản nào khớp.')).toBeVisible();
+  await page.reload();
+  await expect(club.getByText(description, { exact: false })).toHaveCount(0);
+  await club.getByRole('button', { name: 'Bỏ lọc' }).click();
+  await expect(page).toHaveURL(/\?scope=club$/);
+  await expect(club.getByText(description, { exact: false })).toBeVisible();
+});
