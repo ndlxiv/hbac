@@ -2,6 +2,7 @@
 
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
+- **Plan CP:** Giao diện tinh tế hơn: chi tiết khoản (chia cột, lịch sử dễ đọc, tên dài thành "xem thêm", lời nhắc ngắn), thanh dính và thanh nổi, thanh cuộn không đè góc (yêu cầu 28/11/2026, CHỜ DUYỆT; chi tiết ở mục "Plan CP" ngay dưới)
 - **Plan CO:** Rà soát kỹ toàn hệ thống: từng chi tiết giao diện, hiệu năng, bảo mật (yêu cầu 28/11/2026, CHỜ DUYỆT phần 2; phần 1 đã làm trên nhánh feat/plans-cl-cm-cn; chi tiết ở mục "Plan CO" ngay dưới)
 - **Plan CN:** Mỗi màn hình dẫn người dùng: "Việc của bạn" gom mọi việc chờ mình, thông báo đủ cho mọi thao tác chạm tới người khác, lỗi chỉ đúng ô, hộp thoại và màn hình đủ khổ (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026, ĐÃ LÀM 28/11/2026 trên nhánh feat/plans-cl-cm-cn (chưa lên staging); chi tiết ở mục "Plan CN" ngay dưới)
 - **Plan CL:** Mail cho HBAC: danh sách nhiều tài khoản gửi tự chuyển khi hết hạn mức, chọn tài khoản bằng dropdown, thông báo qua mail, hòm thư trên web, duyệt đợt gửi trước khi gửi (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026, ĐÃ LÀM 28/11/2026 trên nhánh feat/plans-cl-cm-cn (chưa lên staging); chi tiết ở mục "Plan CL" ngay dưới)
@@ -98,6 +99,81 @@
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
 
 ---
+
+# Plan CP: Giao diện tinh tế hơn: chi tiết khoản, thanh dính, thanh cuộn (yêu cầu 28/11/2026, CHỜ DUYỆT)
+
+Yêu cầu: "nhiều chỗ chưa tinh tế như kiểu thanh nổi, cố định chưa hợp lý, phần hiển thị chia màn hình trong chi tiết
+khoản cũng chưa thật sự đẹp và dễ nhìn (note đôi khi còn dài dòng quá) không sử dụng emoji trên các nút action, Phần
+lịch sử tìm cách hiển thị dễ nhìn hơn không kẻ thanh dọc dài, size chữ và màu sắc thể hiện được action của user. Phần
+thông tin hiển thị note vàng không hợp lý (khi danh sách dài hiển thị rất nhiều tên và không có ý nghĩa)... có thể hiện
+1 số tên sau đó nếu dài thì sẽ thành xem thêm", "Thanh hiển thị scrollbar còn đang bị đè vào phần UI góc dưới ở nhiều
+màn hình và modal" (28/11/2026).
+
+## Đã xem (một khoản 14 người dựng trên máy, 1440 và 390 px)
+
+- Lịch sử: một đường kẻ dọc suốt cột; mọi dòng một cỡ, một màu; ngày giờ đầy đủ lặp ở từng dòng; "X báo đã thanh
+  toán" lặp sáu dòng liền; việc quan trọng (từ chối, thu hồi) trông như việc thường.
+- Note vàng ở Thông tin: "3 người đã thanh toán (tên, tên, tên). Chỉ sửa được..." do server ghép sẵn chuỗi tên
+  (`bill-edit.ts` `lockedReason`); 40 người là một đoạn dài vô nghĩa, và nó đứng đó cả khi không ai định sửa.
+- Chia cột: cột phải là một thẻ cao cố định, Thông tin chỉ ba dòng nên trống quá nửa; câu đầu "2 phần chờ bạn xác
+  nhận, tổng 600.000 đ. Chỉ xác nhận khi tiền đã về tài khoản của bạn." dài hai vế.
+- Điện thoại: nút Xác nhận rơi xuống dòng riêng dưới số tiền, mỗi người cao gấp đôi.
+- Không có emoji trên nút nào (đã quét mã); giữ nguyên: nút chỉ có chữ, hoặc biểu tượng lucide kèm chữ.
+
+## 1. Lịch sử khoản: một dòng thời gian đọc lướt được
+
+Theo cách GitHub, Linear và Stripe hiện hoạt động, không đường kẻ dọc:
+
+- Nhóm theo ngày, tiêu đề nhỏ "Hôm nay", "Hôm qua", "26/11"; mỗi dòng chỉ còn giờ ("02:21"), canh phải, chữ nhỏ xám.
+- Mỗi dòng: một chấm màu theo loại việc (xanh lá: xác nhận, ghi nhận, hoàn tiền, duyệt; hổ phách: báo đã thanh toán;
+  đỏ: từ chối, chưa nhận được, thu hồi, huỷ; xám: tạo, sửa), tên người làm đậm, động từ thường, người được nhắc đậm.
+  Màu chỉ ở chấm và động từ, chữ vẫn đủ tương phản (700 trên nền sáng).
+- Việc cùng loại liền nhau gộp một dòng: "6 người báo đã thanh toán: Minh Anh, Quốc Bảo, Thu Cúc và 3 người khác",
+  bấm "Xem thêm" mở đủ tên ngay tại chỗ.
+- Lý do (từ chối, thu hồi, huỷ) là một khối trích dẫn nhạt dưới dòng, tối đa hai dòng, "Xem thêm" nếu dài.
+- Mới nhất ở trên (đang là cũ nhất ở trên, phải cuộn xuống mới thấy việc vừa xảy ra).
+
+## 2. Tên dài: một mẫu chung "vài tên, và N người khác"
+
+- Thành phần `NameList` (chung, có test): tối đa 3 tên, rồi "và N người khác" là một nút mở hết (`aria-expanded`),
+  "Thu gọn" để đóng. Dùng ở lịch sử, ở lời giải thích vì sao không sửa được, và ở mọi chỗ đang ghép tên thành chuỗi
+  (sẽ liệt kê khi làm).
+- Server trả số người và danh sách tên (`lockedCount`, `lockedNames`), không ghép chuỗi; giao diện quyết định cách hiện.
+
+## 3. Hộp thoại khoản: gọn, ít chữ, chia cột hợp lý
+
+- Ba thông tin của tab Thông tin (tổng tiền, ngày chi, hình thức) lên ngay dưới tiêu đề, cạnh Người ứng và Người tạo;
+  tab Thông tin bỏ. Cột phải còn Lịch sử và Minh chứng, không viền thẻ, chỉ một đường chia với cột trái, cuộn riêng.
+- Note vàng không đứng thường trực nữa: lý do không sửa được hiện ở chỗ người ta định sửa (mục Sửa khoản trong ⋯ ghi
+  một dòng ngắn "3 người đã trả, chỉ sửa được nội dung và ngày", tên qua `NameList`).
+- Câu đầu ngắn lại một vế: "2 người chờ bạn xác nhận, 600.000 đ"; lời dặn "chỉ xác nhận khi tiền đã về" chuyển vào hộp
+  hỏi lại khi bấm Xác nhận, nơi nó có ích.
+- Điện thoại: số tiền xuống dòng phụ dưới tên ("300.000 đ, báo 02:21"), Xác nhận và ⋯ ở cùng hàng với tên.
+
+## 4. Thanh dính và thanh nổi
+
+Đo từng thanh (`CreateBill`, `DocEditor`, `CampaignPage`, `HandoverWizard`, `MailVisualEditor`, thanh dưới điện thoại,
+thanh chọn nhiều) ở 390, 1280 và 1366x657, rồi sửa theo bốn nguyên tắc:
+
+- Mỗi màn tối đa một thanh dính ở dưới; nội dung chừa đúng chiều cao của nó, không dòng nào nằm khuất dưới thanh.
+- Trên máy tính, thanh dính trong luồng trang (`sticky`), không nổi giữa màn (`fixed`), và không dính khi nội dung
+  ngắn hơn màn hình.
+- Bóng đổ chỉ hiện khi có nội dung cuộn dưới thanh; vùng an toàn của iPhone (`pb-safe`) giữ nguyên.
+- Thanh chọn nhiều giữ quy tắc Plan BW (thay đầu danh sách, cùng chiều cao).
+
+## 5. Thanh cuộn không đè góc bo
+
+- Nguyên nhân chung: vùng cuộn chính là khung bo góc (hộp thoại bo 24 đến 28 px), trong khi rãnh cuộn chỉ chừa 6 px ở
+  hai đầu, nên đầu thanh cuộn chạm vào góc cong.
+- Sửa: vùng cuộn nằm bên trong khung (khung bo góc chỉ cắt, không cuộn); nơi bắt buộc cuộn trên khung bo góc thì rãnh
+  chừa bằng bán kính góc (lớp `scroll-inset`), và `scrollbar-gutter: stable` để nội dung không xô khi thanh cuộn hiện.
+- Một test e2e mở từng hộp thoại chính và từng màn có vùng cuộn, kiểm tra không vùng cuộn nào là phần tử bo góc mà
+  không có `scroll-inset`.
+
+## Thứ tự và cách thử
+
+Mỗi mục một commit (1, 2, 3, 4, 5), chụp trước và sau ở 390 và 1280 px, sáng và tối; bộ rà soát (axe, tràn ngang)
+và e2e của khoản chạy lại sau mỗi mục; lên staging thử với khoản thật trước khi lên production.
 
 # Plan CO: Rà soát kỹ toàn hệ thống: giao diện, hiệu năng, bảo mật (yêu cầu 28/11/2026)
 
