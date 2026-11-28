@@ -3,7 +3,7 @@
 Tài liệu này trả lời ba câu hỏi: hệ thống nói chuyện với ai (ngữ cảnh), chạy ở
 đâu (triển khai), và một request đi qua những bước kiểm tra nào (pipeline).
 Chi tiết kỹ thuật sâu hơn nằm ở [`docs/architecture.md`](../architecture.md) và
-[`CLAUDE.md`](../../CLAUDE.md).
+[`AGENTS.md`](../../AGENTS.md).
 
 ## 1. Sơ đồ ngữ cảnh
 

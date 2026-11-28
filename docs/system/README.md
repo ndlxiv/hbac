@@ -25,7 +25,7 @@ https://hbac.ndlxiv.workers.dev, gồm ba phần:
 Phần 1 và phần 2, 3 dùng chung một cơ sở dữ liệu, nhưng tách nhau bằng một ranh
 giới cứng: trang công khai chỉ được đọc bài viết, nội dung trang và ảnh; không
 bao giờ đọc thông tin thành viên hay tiền nợ (xem
-[`.claude/rules/public-surface.md`](../../.claude/rules/public-surface.md)).
+[`.agents/rules/public-surface.md`](../../.agents/rules/public-surface.md)).
 
 ## Tác nhân
 
@@ -72,8 +72,8 @@ lệch với kế hoạch được ghi là **Lưu ý hiện trạng**.
 
 ```
 1. docs/decisions.md       những gì đã chốt
-2. .claude/rules/*.md      luật cho từng loại thay đổi
-3. CLAUDE.md               định hướng chung
+2. .agents/rules/*.md      luật cho từng loại thay đổi
+3. AGENTS.md               định hướng chung
 4. docs/system/ (bộ này)   mô tả nghiệp vụ, tổng hợp từ 1 đến 3 và code
 5. Code                    hiện trạng
 ```
