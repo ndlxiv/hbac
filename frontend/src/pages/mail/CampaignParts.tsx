@@ -1,12 +1,13 @@
 import type { CampaignDetail } from '@hbac/contract';
-import { CalendarClock, ChevronLeft, ChevronRight, Loader2, Maximize2, X } from 'lucide-react';
+import { CalendarClock, ChevronLeft, ChevronRight, Loader2, Maximize2 } from 'lucide-react';
 import { useState } from 'react';
 import { Modal } from '../../components/ui/Modal';
-import { Tabs } from '../../components/ui/Tabs';
+import { DeviceFrame, DeviceSwitch, FullScreenPreview } from '../../components/ui/DeviceFrame';
+import type { Device } from '../../components/ui/device-frame';
 import * as ui from '../../components/ui/styles';
 import { useCampaignPreview } from '../../services/mail-queries';
 import { defaultSchedule } from './campaign-list';
-import { MailFrame } from './MailFrame';
+import { DESKTOP_WIDTH, MailScreen } from './MailFrame';
 
 /**
  * The pieces of a campaign's page (Plan CC: CampaignPage.tsx held them all in 549 lines): a variable chip, the
@@ -55,7 +56,7 @@ export function Progress({ c }: { c: CampaignDetail }) {
  */
 export function Preview({ id, recipientId, onPick }: { id: number; recipientId: number | null; onPick: (id: number) => void }) {
   const { data, isFetching } = useCampaignPreview(id, recipientId);
-  const [phone, setPhone] = useState(false);
+  const [device, setDevice] = useState<Device>('desktop');
   const [full, setFull] = useState(false);
   return (
     <section aria-label="Xem trước" className="space-y-3 rounded-2xl bg-slate-100 p-4 dark:bg-navy-900" data-testid="campaign-preview">
@@ -72,25 +73,19 @@ export function Preview({ id, recipientId, onPick }: { id: number; recipientId: 
           )}
         </div>
         <div className="flex items-center gap-1.5">
-        {data && !phone && (
+        {data && (
           <button type="button" onClick={() => setFull(true)} className={ui.button.secondarySm}>
-            <Maximize2 size={14} aria-hidden /> Xem cỡ thật
+            <Maximize2 size={14} aria-hidden /> Toàn màn hình
           </button>
         )}
-        <Tabs label="Khổ xem trước" value={phone ? 'phone' : 'desktop'} onChange={(k) => setPhone(k === 'phone')} className="!inline-flex !w-auto bg-white dark:bg-navy-800"
-          items={[{ key: 'desktop', label: 'Máy tính' }, { key: 'phone', label: 'Điện thoại' }]} />
+        <DeviceSwitch value={device} onChange={setDevice} />
         </div>
       </div>
-      {full && data && (
-        <Modal open onClose={() => setFull(false)} labelledBy="preview-full-title" className="max-w-[min(1080px,calc(100vw-2rem))]" testId="preview-full">
-          <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3 dark:border-navy-700">
-            <h2 id="preview-full-title" className="min-w-0 truncate text-sm font-bold text-slate-800 dark:text-slate-100">{data.subject}</h2>
-            <button type="button" onClick={() => setFull(false)} aria-label="Đóng" className={ui.iconButton}><X size={18} aria-hidden /></button>
-          </div>
-          <div className="max-h-[80vh] overflow-auto bg-slate-100 dark:bg-navy-900">
-            <MailFrame title="Mail cỡ thật" html={data.html} />
-          </div>
-        </Modal>
+      {/* Over the whole screen (Plan CT): the mail on a computer's screen (16:9) or a phone's (9:16), as large as it fits. */}
+      {data && (
+        <FullScreenPreview open={full} onClose={() => setFull(false)} title={data.subject || 'Xem trước mail'} device={device} onDevice={setDevice} desktopWidth={DESKTOP_WIDTH} testId="preview-full">
+          {(size) => <MailScreen title="Mail toàn màn hình" html={data.html} width={size.width} height={size.height} />}
+        </FullScreenPreview>
       )}
       {data ? (
         <div className={`overflow-hidden rounded-2xl border border-slate-100 bg-white transition-opacity dark:border-navy-700 dark:bg-navy-800 ${isFetching ? 'opacity-70' : ''}`}>
@@ -100,8 +95,12 @@ export function Preview({ id, recipientId, onPick }: { id: number; recipientId: 
             <p className="min-w-0 break-all"><span className="text-slate-500 dark:text-slate-400">Tới:</span> {data.to || '(chưa có người nhận)'}</p>
             <p className="min-w-0"><span className="text-slate-500 dark:text-slate-400">Tiêu đề:</span> <strong>{data.subject}</strong></p>
           </div>
-          {/* The mail as a computer's client draws it (1024 px), shrunk to the column, or at a phone's width (Plan CG 6). */}
-          <MailFrame title="Xem trước mail" html={data.html} phone={phone} testId="campaign-preview-frame" />
+          {/* The mail on a computer's screen (1024 px, 16:9) or a phone's (9:16), shrunk to the column (Plan CT); it scrolls inside, as in a mail app. */}
+          <div className="bg-slate-50 p-3 dark:bg-navy-900">
+            <DeviceFrame key={device} device={device} desktopWidth={DESKTOP_WIDTH} testId="campaign-preview-frame">
+              {(size) => <MailScreen title="Xem trước mail" html={data.html} width={size.width} height={size.height} />}
+            </DeviceFrame>
+          </div>
         </div>
       ) : (
         <Loader2 size={20} className="mx-auto my-8 animate-spin text-brand-700 dark:text-brand-300" />
