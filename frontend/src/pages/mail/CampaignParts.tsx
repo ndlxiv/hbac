@@ -115,10 +115,10 @@ export function ScheduleDialog({ total, busy, error, onClose, onSubmit }: { tota
   const [day, setDay] = useState(startDay);
   const [time, setTime] = useState(startTime);
   return (
-    <Modal open onClose={onClose} labelledBy="schedule-title" className="max-w-md modal-sheet max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
+    <Modal open onClose={onClose} size="short" labelledBy="schedule-title">
       <form data-testid="schedule-dialog"
         onSubmit={(e) => { e.preventDefault(); onSubmit(`${day}T${time}`); }}
-        className="space-y-4 p-5">
+        className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <h2 id="schedule-title" className="text-base font-bold text-slate-800 dark:text-slate-100">Hẹn giờ gửi</h2>
         <p className="text-sm text-slate-600 dark:text-slate-300">
           {total} người sẽ nhận mail vào giờ đã chọn (giờ Việt Nam), trễ nhiều nhất khoảng 1 phút. Trong lúc chờ, muốn sửa nội dung hay danh sách thì huỷ hẹn trước.

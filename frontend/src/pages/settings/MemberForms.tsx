@@ -187,8 +187,8 @@ export function EditMemberDialog({ member, onClose, onSaved }: { member: Member;
 
   return (
     // Typed work is not lost to a click outside: Esc or Huỷ only.
-    <Modal open onClose={onClose} labelledBy="member-edit-title" closedBy="closerequest" testId="member-edit">
-      <form ref={form} noValidate onSubmit={(e) => void submit(e)} className="space-y-4 p-6">
+    <Modal open onClose={onClose} size="short" labelledBy="member-edit-title" closedBy="closerequest" testId="member-edit">
+      <form ref={form} noValidate onSubmit={(e) => void submit(e)} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <div className="flex items-start justify-between gap-4">
           <h2 id="member-edit-title" className="text-lg font-bold text-slate-800 dark:text-slate-100">Sửa tên và email</h2>
           <button type="button" onClick={onClose} aria-label="Đóng" className={`${ui.iconButton} -mr-2 -mt-1`}>

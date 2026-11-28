@@ -47,7 +47,7 @@ export function DeleteBillDialog({ facts, onClose, onDeleted }: { facts: DeleteB
   };
 
   return (
-    <Modal open onClose={onClose} labelledBy={`${id}-title`} closedBy={del.isPending ? 'none' : 'closerequest'} testId="bill-delete">
+    <Modal open onClose={onClose} size="confirm" labelledBy={`${id}-title`} closedBy={del.isPending ? 'none' : 'closerequest'} testId="bill-delete">
       <form onSubmit={(e) => void submit(e)} className="space-y-4 p-6">
         <div className="flex items-start justify-between gap-4">
           <h2 id={`${id}-title`} className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">

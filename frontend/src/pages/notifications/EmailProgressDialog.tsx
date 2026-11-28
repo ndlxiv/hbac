@@ -4,7 +4,7 @@ import { AlertTriangle, CheckCircle2, Loader2, Mail } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useEmailAnnouncement } from '../../services/queries';
 import { qk } from '../../services/keys';
-import { useModal } from '../../hooks/use-modal';
+import { Modal } from '../../components/ui/Modal';
 
 /**
  * How far an announcement's email has got (28/11/2026: one send, one bar). The mail went into the outbox with the
@@ -13,7 +13,6 @@ import { useModal } from '../../hooks/use-modal';
  * stops it, said in words.
  */
 export function EmailProgressDialog({ announcement, onClose }: { announcement: Announcement; onClose: () => void }) {
-  const dialogRef = useModal<HTMLDivElement>(onClose);
   const round = useEmailAnnouncement();
   const qc = useQueryClient();
   const [state, setState] = useState<EmailRound | null>(null);
@@ -55,9 +54,9 @@ export function EmailProgressDialog({ announcement, onClose }: { announcement: A
   const pct = total ? Math.round((done / total) * 100) : 0;
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-end justify-center sm:items-center sm:p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Gửi email thông báo" data-testid="email-progress" className="modal-in relative w-full max-w-md space-y-4 rounded-t-3xl bg-white p-6 shadow-2xl sm:rounded-3xl dark:bg-navy-800">
+    // A question-sized card in the middle, a phone included (Plan CW): one bar and Đóng, never the whole screen.
+    <Modal open onClose={onClose} size="confirm" label="Gửi email thông báo" testId="email-progress">
+      <div className="space-y-4 p-6">
         <div className="flex items-center gap-3">
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
             {running ? <Loader2 size={20} className="animate-spin" /> : state?.stopped || error ? <AlertTriangle size={20} /> : <CheckCircle2 size={20} />}
@@ -101,6 +100,6 @@ export function EmailProgressDialog({ announcement, onClose }: { announcement: A
           Đóng
         </button>
       </div>
-    </div>
+    </Modal>
   );
 }

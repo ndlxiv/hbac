@@ -189,7 +189,7 @@ export function AvatarEditor({ onClose }: { onClose: () => void }) {
   const name = member?.fullName ?? '';
 
   return (
-    <Modal open onClose={onClose} size="form" closedBy={busy ? 'none' : 'closerequest'} label="Ảnh đại diện" className="sm:max-w-sm">
+    <Modal open onClose={onClose} size="short" closedBy={busy ? 'none' : 'closerequest'} label="Ảnh đại diện">
       <div className="shrink-0 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
         <p className="font-bold text-slate-800 dark:text-slate-100">Ảnh đại diện</p>
       </div>

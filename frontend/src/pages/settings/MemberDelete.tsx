@@ -51,7 +51,7 @@ export function DeleteMemberDialog({ member, onClose, onDeleted, onLeave }: { me
   };
 
   return (
-    <Modal open onClose={onClose} labelledBy={`${id}-title`} closedBy={busy ? 'none' : 'closerequest'} testId="member-delete">
+    <Modal open onClose={onClose} size="confirm" labelledBy={`${id}-title`} closedBy={busy ? 'none' : 'closerequest'} testId="member-delete">
       <form onSubmit={(e) => void submit(e)} className="space-y-4 p-6">
         <div className="flex items-start justify-between gap-4">
           <h2 id={`${id}-title`} className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">

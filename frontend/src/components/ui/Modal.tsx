@@ -11,7 +11,13 @@ import { useEffect, useRef, type ReactNode } from 'react';
  * destructive question, the first field of a form.
  */
 /** The three sizes of a dialog (Plan CN 4). */
-export type ModalSize = 'confirm' | 'short' | 'form' | 'work' | 'screen';
+/**
+ * A dialog's size follows what it shows (Plan CW, 28/11/2026), and dialogs that show the same kind of thing share one:
+ * `confirm` a question and its buttons; `short` a form of one to four fields; `list` a list to read or pick from;
+ * `form` a long form one types in; `work` two columns and tabs; `screen` a device preview. Only `form`, `work` and
+ * `screen` take a phone's whole screen; the others are as tall as their content.
+ */
+export type ModalSize = 'confirm' | 'short' | 'list' | 'form' | 'work' | 'screen';
 
 const BASE =
   'modal-in m-auto border-0 bg-white p-0 text-slate-700 shadow-2xl backdrop:bg-slate-900/50 dark:bg-navy-800 dark:text-slate-200';
@@ -25,6 +31,8 @@ export const MODAL_SIZE_CLASS: Record<ModalSize, string> = {
   confirm: 'w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] rounded-3xl max-w-md',
   // A form of two or three fields: a sheet from the foot on a phone, as tall as it needs; 28rem from sm.
   short: 'modal-sheet max-h-[90dvh] w-full max-w-none overflow-hidden rounded-t-3xl rounded-b-none open:flex open:flex-col sm:w-[calc(100%-2rem)] sm:max-w-md sm:rounded-3xl',
+  // A list to read or pick from (Plan CW): 32rem, its list scrolling inside; a sheet on a phone, never the whole screen.
+  list: 'modal-sheet max-h-[90dvh] w-full max-w-none overflow-hidden rounded-t-3xl rounded-b-none open:flex open:flex-col sm:w-[calc(100%-2rem)] sm:max-h-[80dvh] sm:max-w-lg sm:rounded-3xl',
   form: 'h-app max-h-none w-full max-w-none overflow-hidden rounded-none open:flex open:flex-col sm:h-auto sm:max-h-[calc(100dvh-4rem)] sm:w-[calc(100%-2rem)] sm:max-w-[40rem] sm:rounded-3xl',
   // The whole window (Plan CT): a preview in a device's real shape, as large as the screen allows.
   screen: 'h-dvh max-h-none w-screen max-w-none overflow-hidden rounded-none',

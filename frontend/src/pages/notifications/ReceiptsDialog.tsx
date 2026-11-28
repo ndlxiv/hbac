@@ -48,7 +48,7 @@ export function ReceiptsDialog({ announcement, onClose }: { announcement: Announ
   );
 
   return (
-    <Modal open onClose={onClose} size="form" label={`Ai đã đọc: ${announcement.title}`} testId="receipts-dialog">
+    <Modal open onClose={onClose} size="list" label={`Ai đã đọc: ${announcement.title}`} testId="receipts-dialog">
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 p-5 pb-4 dark:border-navy-700">
           <div className="min-w-0">
             <p className="truncate font-bold text-slate-800 dark:text-slate-100">{announcement.title}</p>
