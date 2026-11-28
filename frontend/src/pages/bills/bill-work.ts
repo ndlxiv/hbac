@@ -1,5 +1,5 @@
 import { SHARE_STATUS_LABEL } from '@hbac/contract';
-import type { BillDetail, BillSplitDetail, BillTimelineEntry, PaidStatus } from '@hbac/contract';
+import type { BillDetail, BillSplitDetail, PaidStatus } from '@hbac/contract';
 import { formatCurrency } from '../../lib/format';
 
 /**
@@ -42,13 +42,14 @@ export const hasWork = (w: BillWork): boolean => w.approve || w.reject || w.toCo
 export function workSentence(bill: Pick<BillDetail, 'total' | 'payerName' | 'createdByName'>, w: BillWork): string[] {
   const out: string[] = [];
   if (w.approve || w.reject) {
-    out.push(`${bill.createdByName} tạo khoản này và đang chờ bạn duyệt. Duyệt thì khoản có hiệu lực, tiền được chia và mọi người trên khoản nhận thông báo.`);
+    out.push(`${bill.createdByName} tạo khoản này, chờ bạn duyệt.`);
   }
   if (w.toConfirm.length > 0) {
     const sum = w.toConfirm.reduce((t, s) => t + s.amount, 0);
-    out.push(`${w.toConfirm.length} phần chờ bạn xác nhận, tổng ${formatCurrency(sum)}. Chỉ xác nhận khi tiền đã về tài khoản của bạn.`);
+    // "Only when the money is in" is asked where it helps, in the question after Xác nhận (Plan CP 3).
+    out.push(`${w.toConfirm.length} người chờ bạn xác nhận, ${formatCurrency(sum)}.`);
   }
-  if (w.refund) out.push(`Quỹ CLB cần hoàn ${formatCurrency(bill.total)} cho ${bill.payerName}. Chuyển khoản xong thì bấm Đã hoàn tiền.`);
+  if (w.refund) out.push(`Quỹ CLB cần hoàn ${formatCurrency(bill.total)} cho ${bill.payerName}.`);
   return out;
 }
 
@@ -64,28 +65,3 @@ export const settleManyWarning = (names: string[]): string =>
 export type ShareKind = 'report' | 'cash';
 export const shareKind = (s: Pick<BillSplitDetail, 'canReview' | 'canSettle'>): ShareKind | null => (s.canReview ? 'report' : s.canSettle ? 'cash' : null);
 
-/** One line of the khoản's history. */
-export function timelineText(e: BillTimelineEntry): string {
-  const by = e.byName ?? '';
-  const who = e.subjectName ?? '';
-  switch (e.kind) {
-    case 'created': return `${by} tạo khoản`.trim();
-    case 'approved': return by ? `${by} duyệt khoản` : 'Khoản được duyệt';
-    case 'rejected': return `${by ? `${by} từ chối khoản` : 'Khoản bị từ chối'}${e.note ? `: ${e.note}` : ''}`;
-    case 'claimed': return `${who} báo đã thanh toán`;
-    case 'confirmed': return `${by ? `${by} xác nhận` : 'Đã xác nhận'} đã nhận tiền của ${who}`;
-    case 'refused': return `${by ? `${by} chưa nhận được tiền` : 'Chưa nhận được tiền'} của ${who}, phần này trở lại chưa thanh toán`;
-    case 'recorded': return `${by ? `${by} ghi nhận` : 'Ghi nhận'} đã nhận tiền của ${who} (người này chưa báo thanh toán)`;
-    case 'revoked': return `${by ? `${by} thu hồi` : 'Thu hồi'} xác nhận đã nhận tiền của ${who}${e.note ? `. Lý do: ${e.note}` : ''}`;
-    case 'edited': return `${by ? `${by} sửa khoản` : 'Khoản được sửa'}${e.note ? `: ${e.note}` : ''}`;
-    case 'reimbursed': return by ? `${by} đã hoàn tiền từ quỹ` : 'Đã hoàn tiền từ quỹ';
-    case 'cancelled': return `${by ? `${by} huỷ khoản` : 'Khoản bị huỷ'}${e.note ? `: ${e.note}` : ''}`;
-  }
-}
-
-/** "dd/MM HH:mm" for an instant, "dd/MM" for a day. Read from the text: the instants carry +07:00. */
-export function timelineWhen(e: BillTimelineEntry): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(e.at);
-  if (!m) return '';
-  return e.day || !m[4] ? `${m[3]}/${m[2]}/${m[1]}` : `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}`;
-}

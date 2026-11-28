@@ -1,11 +1,14 @@
-import type { BillDetail } from '@hbac/contract';
+import { vnDate, type BillDetail } from '@hbac/contract';
+import { useState } from 'react';
+import { NameList } from '../../components/ui/NameList';
+import { historyDays, type HistoryTone } from './bill-history';
 import { AlertTriangle, HandCoins, Loader2, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { BankAppActions } from '../../components/BankAppActions';
 import { CopyValue } from '../../components/CopyValue';
 import * as ui from '../../components/ui/styles';
 import { formatCurrency } from '../../lib/format';
 import { paths } from '../../routes/paths';
-import { hasWork, timelineText, timelineWhen, workSentence, type BillWork } from './bill-work';
+import { hasWork, workSentence, type BillWork } from './bill-work';
 import type { useBillWork } from './use-bill-work';
 
 type Doing = ReturnType<typeof useBillWork>;
@@ -91,20 +94,65 @@ export function BillWorkFooter({ work, doing }: { work: BillWork; doing: Doing }
   );
 }
 
-/** The khoản's history, complete and oldest first, with when; every member on the khoản reads the same lines. */
+const DOT: Record<HistoryTone, string> = {
+  good: 'bg-emerald-600 dark:bg-emerald-400',
+  warn: 'bg-amber-500 dark:bg-amber-400',
+  bad: 'bg-rose-600 dark:bg-rose-400',
+  plain: 'bg-slate-400 dark:bg-slate-500',
+};
+const VERB_TONE: Record<HistoryTone, string> = {
+  good: 'text-emerald-700 dark:text-emerald-300',
+  warn: 'text-amber-700 dark:text-amber-300',
+  bad: 'text-rose-700 dark:text-rose-300',
+  plain: 'text-slate-600 dark:text-slate-300',
+};
+
+/** A reason under its line, two lines at most until asked for the rest. */
+function HistoryNote({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 120;
+  return (
+    <div className="mt-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs leading-5 text-slate-600 dark:bg-navy-900/60 dark:text-slate-300">
+      <p className={open || !long ? 'whitespace-pre-line break-words' : 'line-clamp-2 break-words'}>{text}</p>
+      {long && (
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="mt-0.5 font-semibold text-brand-700 hover:underline dark:text-brand-300">
+          {open ? 'Thu gọn' : 'Xem thêm'}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The khoản's history (Plan CP 1): newest first under a heading per day, no line down the side; a dot and the verb
+ * in the colour of what was done (green: paid or approved, amber: reported, red: refused, taken back, cancelled),
+ * the people in bold, a few names then "và N người khác", the time at the right.
+ */
 export function BillTimeline({ entries, bare = false }: { entries: BillDetail['timeline']; bare?: boolean }) {
   if (entries.length === 0) return <p className="text-sm text-slate-500 dark:text-slate-400">Chưa có gì trong lịch sử.</p>;
+  const days = historyDays(entries, vnDate());
   return (
-    <section aria-label="Lịch sử khoản" data-testid="bill-timeline">
-      {!bare && <h3 id="bill-timeline-title" className="mb-2 text-sm font-bold text-slate-800 dark:text-slate-100">Lịch sử khoản</h3>}
-      <ol className="space-y-3 border-l border-slate-200 pl-3.5 dark:border-navy-700">
-        {entries.map((e, i) => (
-          <li key={`${e.kind}-${i}`} className="text-sm text-slate-700 dark:text-slate-200">
-            <p className="text-xs tabular-nums text-slate-500 dark:text-slate-400">{timelineWhen(e)}</p>
-            <p className="break-words">{timelineText(e)}</p>
-          </li>
-        ))}
-      </ol>
+    <section aria-label="Lịch sử khoản" data-testid="bill-timeline" className="space-y-4">
+      {!bare && <h3 id="bill-timeline-title" className="text-sm font-bold text-slate-800 dark:text-slate-100">Lịch sử khoản</h3>}
+      {days.map((d) => (
+        <div key={d.label}>
+          <h4 className="mb-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">{d.label}</h4>
+          <ol className="space-y-2.5">
+            {d.lines.map((l) => (
+              <li key={l.key} className="grid grid-cols-[0.5rem_minmax(0,1fr)_auto] items-start gap-x-2.5 text-sm leading-5" data-tone={l.tone}>
+                <span aria-hidden className={`mt-1.5 h-2 w-2 rounded-full ${DOT[l.tone]}`} />
+                <div className="min-w-0 text-slate-800 dark:text-slate-100">
+                  {l.who.length > 0 && <><NameList names={l.who} strong />{' '}</>}
+                  <span className={l.tone === 'plain' ? VERB_TONE.plain : `font-medium ${VERB_TONE[l.tone]}`}>{l.verb}</span>
+                  {l.whom.length > 0 && <>{' '}<NameList names={l.whom} strong /></>}
+                  {l.note && <HistoryNote text={l.note} />}
+                </div>
+                {l.time && <time className="text-xs tabular-nums text-slate-500 dark:text-slate-400">{l.time}</time>}
+              </li>
+            ))}
+          </ol>
+        </div>
+      ))}
     </section>
   );
 }
