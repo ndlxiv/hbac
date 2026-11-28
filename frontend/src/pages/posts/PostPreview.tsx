@@ -1,6 +1,7 @@
 import type { PostCategory } from '@hbac/contract';
 import { Maximize2, X } from 'lucide-react';
-import { useModal } from '../../hooks/use-modal';
+import { Modal } from '../../components/ui/Modal';
+import * as ui from '../../components/ui/styles';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ArticleView } from '../../public/components/ArticleView';
@@ -32,11 +33,14 @@ const SHARE_FALLBACK = {
  * as on a phone, not as a narrow desktop. `width` is the width the page
  * believes it has; the frame is scaled down to fit the panel.
  */
-function Framed({ width, height, children }: { width: number; height: number; children: ReactNode }) {
+function Framed({ width, height, fitClass, children }: { width: number; height: number; fitClass?: string; children: ReactNode }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [body, setBody] = useState<HTMLElement | null>(null);
   const [scale, setScale] = useState(1);
+  // With fitClass the box takes its height from the page (the editor's pane), and the frame fills it: one scrollbar,
+  // the article's own (28/11/2026: the pane scrolled too, a second bar beside the frame's).
+  const [boxHeight, setBoxHeight] = useState(0);
 
   useEffect(() => {
     const doc = frame.current?.contentDocument;
@@ -66,7 +70,10 @@ function Framed({ width, height, children }: { width: number; height: number; ch
     const el = box.current;
     if (!el) return;
     // A hidden panel (the phone's Soạn tab) measures 0: keep the last scale until it is shown.
-    const fit = () => el.clientWidth > 0 && setScale(Math.min(1, el.clientWidth / width));
+    const fit = () => {
+      if (el.clientWidth > 0) setScale(Math.min(1, el.clientWidth / width));
+      if (el.clientHeight > 0) setBoxHeight(el.clientHeight);
+    };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
@@ -76,12 +83,12 @@ function Framed({ width, height, children }: { width: number; height: number; ch
   return (
     // The frame is taken out of the layout (absolute): a transform does not shrink the width it
     // occupies, and a 1000px frame would otherwise stretch the panel past a phone's screen.
-    <div ref={box} className="relative w-full min-w-0 overflow-hidden" style={{ height: height * scale }}>
+    <div ref={box} className={`relative w-full min-w-0 overflow-hidden ${fitClass ?? ''}`} style={fitClass ? undefined : { height: height * scale }}>
       <iframe
         ref={frame}
         title="Xem trước bài viết"
         data-testid="preview-frame"
-        style={{ width, height, transform: `scale(${scale})`, transformOrigin: 'top left' }}
+        style={{ width, height: fitClass && boxHeight ? boxHeight / scale : height, transform: `scale(${scale})`, transformOrigin: 'top left' }}
         className="absolute left-0 top-0 block rounded-xl border border-slate-200 bg-white dark:border-navy-700 dark:bg-navy-950"
       />
       {body && createPortal(children, body)}
@@ -98,14 +105,13 @@ const segment = (on: boolean) =>
  * it (same component as the article page), its card in the news list, and the
  * link preview Facebook and Zalo build from it.
  */
-export function PostPreview({ post, mode, onMode }: { post: PreviewPost; mode: PreviewMode; onMode: (m: PreviewMode) => void }) {
+export function PostPreview({ post, mode, onMode, fitPane = false }: { post: PreviewPost; mode: PreviewMode; onMode: (m: PreviewMode) => void; /** The editor's pane beside the form, from lg: the frame fills the screen's height. */ fitPane?: boolean }) {
   // On a phone or a tablet, the phone view first: the desktop one would be tiny there.
   const [device, setDevice] = useState<Device>(() => (typeof window !== 'undefined' && window.innerWidth < 1024 ? 'phone' : 'desktop'));
   const title = post.title.trim() || 'Tiêu đề bài viết';
   const cover = post.coverUrl.trim() || null;
   // The panel beside the form is narrow on a laptop: the article can be read at near its own size (UX audit, 17/10/2026).
   const [zoomed, setZoomed] = useState(false);
-  const zoomRef = useModal<HTMLDivElement>(() => setZoomed(false), zoomed);
   const article = (
     <article className="mx-auto w-full max-w-4xl px-4 py-10 md:px-6 md:py-14">
       <ArticleView post={{ category: post.category, title, publishedAt: post.publishedAt, authorName: post.authorName, coverUrl: cover, body: post.body || '_Chưa có nội dung._' }} />
@@ -146,38 +152,32 @@ export function PostPreview({ post, mode, onMode }: { post: PreviewPost; mode: P
       {mode === 'article' && (
         <div className={device === 'phone' ? 'mx-auto w-[390px] max-w-full' : ''}>
           {/* 1000: the desktop layout with the article at its full width (max-w-4xl, Plan AM), scaled to the panel. */}
-          <Framed key={device} width={device === 'phone' ? 390 : 1000} height={device === 'phone' ? 760 : 1200}>
+          {/* From lg the frame fills the pane's height (the pane is as tall as the screen allows); below it, a fixed height. */}
+          <Framed key={device} width={device === 'phone' ? 390 : 1000} height={device === 'phone' ? 760 : 1200} fitClass={fitPane ? 'h-[calc(100dvh-17.5rem)] min-h-[20rem]' : undefined}>
             {article}
           </Framed>
         </div>
       )}
 
-      {zoomed && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center p-0 sm:p-4">
-          <div className="overlay-in absolute inset-0 bg-navy-950/60 backdrop-blur-sm" onClick={() => setZoomed(false)} />
-          <div
-            ref={zoomRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Xem trước bài viết"
-            className="modal-in relative flex h-full w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-[94dvh] sm:max-w-[1040px] sm:rounded-3xl dark:bg-navy-900"
-          >
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2 dark:border-navy-700">
-              <p className="text-sm font-bold text-slate-700 dark:text-slate-200">Xem trước trên {device === 'phone' ? 'điện thoại' : 'máy tính'}</p>
-              <button type="button" onClick={() => setZoomed(false)} aria-label="Đóng xem trước" className="grid h-10 w-10 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-navy-700">
-                <X size={18} />
-              </button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-2 sm:p-4">
-              <div className={device === 'phone' ? 'mx-auto w-[390px] max-w-full' : ''}>
-                <Framed key={`zoom-${device}`} width={device === 'phone' ? 390 : 1000} height={device === 'phone' ? 2400 : 3000}>
-                  {article}
-                </Framed>
-              </div>
-            </div>
+      {/* The browser's own dialog (Plan CC): it lies in the top layer, so no pane around the preview can hold it in
+          (28/11/2026: the pane's `contain: paint` trapped the old fixed overlay, and Đóng could not be reached). */}
+      <Modal open={zoomed} onClose={() => setZoomed(false)} size="work" label="Xem trước bài viết" className="lg:max-w-[1040px]">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-4 py-2 dark:border-navy-700">
+          <h2 className="text-sm font-bold text-slate-700 dark:text-slate-200">Xem trước trên {device === 'phone' ? 'điện thoại' : 'máy tính'}</h2>
+          <button type="button" onClick={() => setZoomed(false)} aria-label="Đóng xem trước" data-autofocus className={ui.iconButton}>
+            <X size={18} aria-hidden />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 sm:p-4">
+          <div className={device === 'phone' ? 'mx-auto w-[390px] max-w-full' : ''}>
+            {zoomed && (
+              <Framed key={`zoom-${device}`} width={device === 'phone' ? 390 : 1000} height={device === 'phone' ? 2400 : 3000}>
+                {article}
+              </Framed>
+            )}
           </div>
         </div>
-      )}
+      </Modal>
 
       {mode === 'card' && (
         <div className="rounded-xl bg-slate-50 p-6 dark:bg-navy-950">
