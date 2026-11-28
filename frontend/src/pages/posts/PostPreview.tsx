@@ -1,6 +1,7 @@
 import type { PostCategory } from '@hbac/contract';
 import { Maximize2, X } from 'lucide-react';
-import { useModal } from '../../hooks/use-modal';
+import { Modal } from '../../components/ui/Modal';
+import * as ui from '../../components/ui/styles';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ArticleView } from '../../public/components/ArticleView';
@@ -105,7 +106,6 @@ export function PostPreview({ post, mode, onMode }: { post: PreviewPost; mode: P
   const cover = post.coverUrl.trim() || null;
   // The panel beside the form is narrow on a laptop: the article can be read at near its own size (UX audit, 17/10/2026).
   const [zoomed, setZoomed] = useState(false);
-  const zoomRef = useModal<HTMLDivElement>(() => setZoomed(false), zoomed);
   const article = (
     <article className="mx-auto w-full max-w-4xl px-4 py-10 md:px-6 md:py-14">
       <ArticleView post={{ category: post.category, title, publishedAt: post.publishedAt, authorName: post.authorName, coverUrl: cover, body: post.body || '_Chưa có nội dung._' }} />
@@ -152,32 +152,25 @@ export function PostPreview({ post, mode, onMode }: { post: PreviewPost; mode: P
         </div>
       )}
 
-      {zoomed && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center p-0 sm:p-4">
-          <div className="overlay-in absolute inset-0 bg-navy-950/60 backdrop-blur-sm" onClick={() => setZoomed(false)} />
-          <div
-            ref={zoomRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Xem trước bài viết"
-            className="modal-in relative flex h-full w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-[94dvh] sm:max-w-[1040px] sm:rounded-3xl dark:bg-navy-900"
-          >
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2 dark:border-navy-700">
-              <p className="text-sm font-bold text-slate-700 dark:text-slate-200">Xem trước trên {device === 'phone' ? 'điện thoại' : 'máy tính'}</p>
-              <button type="button" onClick={() => setZoomed(false)} aria-label="Đóng xem trước" className="grid h-10 w-10 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-navy-700">
-                <X size={18} />
-              </button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-2 sm:p-4">
-              <div className={device === 'phone' ? 'mx-auto w-[390px] max-w-full' : ''}>
-                <Framed key={`zoom-${device}`} width={device === 'phone' ? 390 : 1000} height={device === 'phone' ? 2400 : 3000}>
-                  {article}
-                </Framed>
-              </div>
-            </div>
+      {/* The browser's own dialog (Plan CC): it lies in the top layer, so no pane around the preview can hold it in
+          (28/11/2026: the pane's `contain: paint` trapped the old fixed overlay, and Đóng could not be reached). */}
+      <Modal open={zoomed} onClose={() => setZoomed(false)} size="work" label="Xem trước bài viết" className="lg:max-w-[1040px]">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-4 py-2 dark:border-navy-700">
+          <h2 className="text-sm font-bold text-slate-700 dark:text-slate-200">Xem trước trên {device === 'phone' ? 'điện thoại' : 'máy tính'}</h2>
+          <button type="button" onClick={() => setZoomed(false)} aria-label="Đóng xem trước" data-autofocus className={ui.iconButton}>
+            <X size={18} aria-hidden />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 sm:p-4">
+          <div className={device === 'phone' ? 'mx-auto w-[390px] max-w-full' : ''}>
+            {zoomed && (
+              <Framed key={`zoom-${device}`} width={device === 'phone' ? 390 : 1000} height={device === 'phone' ? 2400 : 3000}>
+                {article}
+              </Framed>
+            )}
           </div>
         </div>
-      )}
+      </Modal>
 
       {mode === 'card' && (
         <div className="rounded-xl bg-slate-50 p-6 dark:bg-navy-950">
