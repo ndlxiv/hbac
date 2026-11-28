@@ -1,3 +1,4 @@
+import { HUB_LIST } from './HubNav';
 import { describe, expect, it } from 'vitest';
 
 // Every list that acts on several rows at once chooses the same way (Plan BN, drawn by Plan BW, 28/10/2026),
@@ -43,9 +44,13 @@ describe('lists that choose several rows', () => {
   });
 
   it('let the list stick the bar: the card clips, it does not hide its overflow', () => {
-    for (const f of ['Approvals.tsx', 'NotificationsPage.tsx', 'PostsAdmin.tsx', 'BillsPage.tsx', 'MailPage.tsx']) {
+    for (const f of ['Approvals.tsx', 'NotificationsPage.tsx', 'BillsPage.tsx']) {
       expect(src(f), f).toContain('overflow-clip');
     }
+    // The hubs' lists (Plans CQ 2, CR) take their box from HUB_LIST, which clips.
+    for (const f of ['PostsAdmin.tsx', 'MailPage.tsx']) expect(src(f), f).toContain('className={HUB_LIST}');
+    expect(HUB_LIST).toContain('overflow-clip');
+    expect(HUB_LIST).not.toContain('overflow-hidden');
   });
 
   it('do not hold a checkbox inside a button: while choosing a row is a plain element', () => {

@@ -1,7 +1,8 @@
 name: Deploy
 
-# staging → https://staging.hbac.io.vn, main → https://hbac.io.vn. Each push to either branch is
-# checked (ci.yml), migrated, then deployed. Production only ever gets the code staging already runs
+# staging → https://staging.hbac.io.vn, main → https://hbac.io.vn. A push to staging is checked
+# (ci.yml, without e2e), migrated, then deployed; a push to main is compared with staging, then
+# migrated and deployed. Production only ever gets the code staging already runs
 # (the rule in .claude/rules/deploy.md), so main must hold exactly what staging holds.
 #
 # Needs two repository secrets: CLOUDFLARE_API_TOKEN (Workers Scripts, D1 and KV edit on the
@@ -20,11 +21,17 @@ permissions:
   contents: read
 
 jobs:
+  # staging: the quick check only (the pull request ran end to end). main: nothing, the next job
+  # refuses any main that is not exactly staging, which passed (Plan CQ 1).
   ci:
+    if: github.ref_name != 'main'
     uses: ./.github/workflows/ci.yml
+    with:
+      e2e: false
 
   deploy:
     needs: ci
+    if: ${{ !cancelled() && (needs.ci.result == 'success' || (github.ref_name == 'main' && needs.ci.result == 'skipped')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}

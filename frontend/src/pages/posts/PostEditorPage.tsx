@@ -484,7 +484,9 @@ function Editor({ post }: { post: AdminPost | null }) {
 
           <section className={`${ui.card} space-y-2`}>
             <label htmlFor="post-body" className={ui.label}>Nội dung</label>
-            {/* Toolbar: the Markdown without remembering it. */}
+            {/* Toolbar: the Markdown without remembering it. It sticks under the title bar while a long body scrolls by
+                (Plan CQ 3: the body grows with its text now, as Tài liệu's does). */}
+            <div className="sticky top-[4.5rem] z-[5] -mx-1 bg-white px-1 py-1 dark:bg-navy-800">
             <MarkdownToolbar apply={apply} onLink={openLink}>
               <ToolButton icon={AlignLeft} label="Căn trái (bỏ căn)" onClick={() => align('left')} />
               <ToolButton icon={AlignCenter} label="Căn giữa" onClick={() => align('center')} />
@@ -513,6 +515,7 @@ function Editor({ post }: { post: AdminPost | null }) {
               <ToolButton icon={MessageSquareText} label="Chú thích ảnh" onClick={() => void caption()} />
               <input ref={bodyFile} type="file" accept="image/*" multiple className="hidden" data-testid="body-file-input" onChange={(e) => void uploadIntoBody(Array.from(e.target.files ?? []))} />
             </MarkdownToolbar>
+            </div>
             <textarea
               {...fe.props('body')}
               ref={bodyArea}
@@ -543,16 +546,20 @@ function Editor({ post }: { post: AdminPost | null }) {
               }}
               rows={20}
               placeholder="Viết nội dung ở đây, hoặc dán từ Google Docs, Word (giữ định dạng). Dán hoặc kéo thả ảnh vào để chèn."
-              className={`${ui.field} font-mono text-sm leading-relaxed`}
+              // As tall as its text (Plan CQ 3): one scroll, the page's. A box scrolling inside the page handed the wheel
+              // back and forth with it, and the preview beside it jumped. Without field-sizing (Safari) it keeps its 20 rows.
+              className={`${ui.field} min-h-[30rem] font-mono text-sm leading-relaxed [field-sizing:content]`}
             />
             <FieldError {...fe.slot('body')} />
           </section>
         </div>
 
+        {/* The preview stays in view and never taller than it (Plan CQ 3): from lg its frame fills the screen's height and
+            the article scrolls inside the frame, the one scrollbar there. No contain: paint: it would hold Phóng to in. */}
         <div className={`min-w-0 ${tab === 'preview' ? '' : 'hidden'} lg:sticky lg:top-20 lg:block`}>
           {/* On a grey pane, as drawn (Plan BF). */}
-          <section aria-label="Xem trước" className="rounded-2xl bg-slate-100 p-4 dark:bg-navy-900">
-            {(wide || tab === 'preview') && <Preview post={preview} mode={mode} onMode={setMode} />}
+          <section aria-label="Xem trước" className="rounded-2xl bg-slate-100 p-4 [contain:layout] dark:bg-navy-900" data-testid="post-preview-pane">
+            {(wide || tab === 'preview') && <Preview post={preview} mode={mode} onMode={setMode} fitPane={wide} />}
           </section>
         </div>
       </div>

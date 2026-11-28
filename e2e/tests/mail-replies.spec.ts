@@ -45,7 +45,8 @@ test('a reply is filed under its campaign, read with its pictures held back, and
   const list = page.getByTestId('reply-threads');
   await expect(list).toContainText('An Trả Lời');
   await expect(list).toContainText('Phản hồi CG');
-  await expect(page.getByRole('tab', { name: /Hòm thư/ })).toContainText('1');
+  // The unread count on Hòm thư, in the hub's column from lg (Plan CR).
+  await expect(page.getByRole('navigation', { name: 'Mục' }).getByRole('button', { name: /Hòm thư/ })).toContainText('1');
   await list.getByRole('button', { name: /An Trả Lời/ }).click();
 
   const thread = page.getByTestId('reply-thread');

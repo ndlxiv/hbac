@@ -1,13 +1,15 @@
 import type { PostCategory } from '@hbac/contract';
-import { Maximize2, X } from 'lucide-react';
-import { useModal } from '../../hooks/use-modal';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Maximize2 } from 'lucide-react';
+import { DeviceFrame, DeviceSwitch, FullScreenPreview } from '../../components/ui/DeviceFrame';
+import type { Device } from '../../components/ui/device-frame';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ArticleView } from '../../public/components/ArticleView';
 import { PostCard } from '../../public/components/PostCard';
 
 export type PreviewMode = 'article' | 'card' | 'share';
-type Device = 'desktop' | 'phone';
+/** The site as a computer shows it: 1440 px wide (Plan CT). */
+const ARTICLE_DESKTOP = 1440;
 
 export interface PreviewPost {
   title: string;
@@ -27,16 +29,13 @@ const SHARE_FALLBACK = {
 };
 
 /**
- * Renders children inside an iframe carrying the app's own stylesheets, so the
- * article's breakpoints follow the frame's width: a phone preview is laid out
- * as on a phone, not as a narrow desktop. `width` is the width the page
- * believes it has; the frame is scaled down to fit the panel.
+ * Renders children inside an iframe carrying the app's own stylesheets, so the article's breakpoints follow the
+ * frame's width: a phone preview is laid out as on a phone, not as a narrow desktop. The frame is the device's screen
+ * at its real size (Plan CT); `DeviceFrame` shrinks it to the room there is, and what is longer scrolls inside it.
  */
-function Framed({ width, height, children }: { width: number; height: number; children: ReactNode }) {
+function PortalFrame({ width, height, children }: { width: number; height: number; children: ReactNode }) {
   const frame = useRef<HTMLIFrameElement>(null);
-  const box = useRef<HTMLDivElement>(null);
   const [body, setBody] = useState<HTMLElement | null>(null);
-  const [scale, setScale] = useState(1);
 
   useEffect(() => {
     const doc = frame.current?.contentDocument;
@@ -62,30 +61,11 @@ function Framed({ width, height, children }: { width: number; height: number; ch
     return () => obs.disconnect();
   }, []);
 
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    // A hidden panel (the phone's Soạn tab) measures 0: keep the last scale until it is shown.
-    const fit = () => el.clientWidth > 0 && setScale(Math.min(1, el.clientWidth / width));
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [width]);
-
   return (
-    // The frame is taken out of the layout (absolute): a transform does not shrink the width it
-    // occupies, and a 1000px frame would otherwise stretch the panel past a phone's screen.
-    <div ref={box} className="relative w-full min-w-0 overflow-hidden" style={{ height: height * scale }}>
-      <iframe
-        ref={frame}
-        title="Xem trước bài viết"
-        data-testid="preview-frame"
-        style={{ width, height, transform: `scale(${scale})`, transformOrigin: 'top left' }}
-        className="absolute left-0 top-0 block rounded-xl border border-slate-200 bg-white dark:border-navy-700 dark:bg-navy-950"
-      />
+    <>
+      <iframe ref={frame} title="Xem trước bài viết" data-testid="preview-frame" style={{ width, height }} className="block border-0 bg-white dark:bg-navy-950" />
       {body && createPortal(children, body)}
-    </div>
+    </>
   );
 }
 
@@ -98,14 +78,13 @@ const segment = (on: boolean) =>
  * it (same component as the article page), its card in the news list, and the
  * link preview Facebook and Zalo build from it.
  */
-export function PostPreview({ post, mode, onMode }: { post: PreviewPost; mode: PreviewMode; onMode: (m: PreviewMode) => void }) {
+export function PostPreview({ post, mode, onMode, fitPane = false }: { post: PreviewPost; mode: PreviewMode; onMode: (m: PreviewMode) => void; /** The editor's pane beside the form, from lg: the frame fills the screen's height. */ fitPane?: boolean }) {
   // On a phone or a tablet, the phone view first: the desktop one would be tiny there.
   const [device, setDevice] = useState<Device>(() => (typeof window !== 'undefined' && window.innerWidth < 1024 ? 'phone' : 'desktop'));
   const title = post.title.trim() || 'Tiêu đề bài viết';
   const cover = post.coverUrl.trim() || null;
   // The panel beside the form is narrow on a laptop: the article can be read at near its own size (UX audit, 17/10/2026).
   const [zoomed, setZoomed] = useState(false);
-  const zoomRef = useModal<HTMLDivElement>(() => setZoomed(false), zoomed);
   const article = (
     <article className="mx-auto w-full max-w-4xl px-4 py-10 md:px-6 md:py-14">
       <ArticleView post={{ category: post.category, title, publishedAt: post.publishedAt, authorName: post.authorName, coverUrl: cover, body: post.body || '_Chưa có nội dung._' }} />
@@ -126,16 +105,7 @@ export function PostPreview({ post, mode, onMode }: { post: PreviewPost; mode: P
             </button>
           ))}
         </div>
-        {mode === 'article' && (
-          <div role="radiogroup" aria-label="Khung xem" className="flex gap-1 rounded-xl bg-slate-200/70 p-1 dark:bg-navy-800">
-            <button type="button" role="radio" aria-checked={device === 'desktop'} onClick={() => setDevice('desktop')} className={segment(device === 'desktop')}>
-              Máy tính
-            </button>
-            <button type="button" role="radio" aria-checked={device === 'phone'} onClick={() => setDevice('phone')} className={segment(device === 'phone')}>
-              Điện thoại
-            </button>
-          </div>
-        )}
+        {mode === 'article' && <DeviceSwitch value={device} onChange={setDevice} />}
         {mode === 'article' && (
           <button type="button" onClick={() => setZoomed(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-white px-3 text-sm font-bold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:bg-navy-900 dark:text-slate-200 dark:hover:bg-navy-700 dark:focus-visible:ring-brand-400" data-testid="preview-zoom">
             <Maximize2 size={15} aria-hidden /> Phóng to
@@ -144,40 +114,17 @@ export function PostPreview({ post, mode, onMode }: { post: PreviewPost; mode: P
       </div>
 
       {mode === 'article' && (
-        <div className={device === 'phone' ? 'mx-auto w-[390px] max-w-full' : ''}>
-          {/* 1000: the desktop layout with the article at its full width (max-w-4xl, Plan AM), scaled to the panel. */}
-          <Framed key={device} width={device === 'phone' ? 390 : 1000} height={device === 'phone' ? 760 : 1200}>
-            {article}
-          </Framed>
-        </div>
+        // The site's own screen (Plan CT): a computer's at 1440 px and 16:9, a phone's 9:16; from lg it fits the pane's
+        // height too (the pane is as tall as the screen allows), and the article scrolls inside, as on that screen.
+        <DeviceFrame key={device} device={device} desktopWidth={ARTICLE_DESKTOP} reserve={fitPane ? 300 : undefined} testId="preview-screen">
+          {(size) => <PortalFrame width={size.width} height={size.height}>{article}</PortalFrame>}
+        </DeviceFrame>
       )}
 
-      {zoomed && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center p-0 sm:p-4">
-          <div className="overlay-in absolute inset-0 bg-navy-950/60 backdrop-blur-sm" onClick={() => setZoomed(false)} />
-          <div
-            ref={zoomRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Xem trước bài viết"
-            className="modal-in relative flex h-full w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-[94dvh] sm:max-w-[1040px] sm:rounded-3xl dark:bg-navy-900"
-          >
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2 dark:border-navy-700">
-              <p className="text-sm font-bold text-slate-700 dark:text-slate-200">Xem trước trên {device === 'phone' ? 'điện thoại' : 'máy tính'}</p>
-              <button type="button" onClick={() => setZoomed(false)} aria-label="Đóng xem trước" className="grid h-10 w-10 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-navy-700">
-                <X size={18} />
-              </button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-2 sm:p-4">
-              <div className={device === 'phone' ? 'mx-auto w-[390px] max-w-full' : ''}>
-                <Framed key={`zoom-${device}`} width={device === 'phone' ? 390 : 1000} height={device === 'phone' ? 2400 : 3000}>
-                  {article}
-                </Framed>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Over the whole screen (Plan CT), in the browser's own dialog: the top layer, so no pane can hold it in. */}
+      <FullScreenPreview open={zoomed} onClose={() => setZoomed(false)} title="Xem trước bài viết" device={device} onDevice={setDevice} desktopWidth={ARTICLE_DESKTOP} testId="preview-full">
+        {(size) => <PortalFrame key={`zoom-${device}`} width={size.width} height={size.height}>{article}</PortalFrame>}
+      </FullScreenPreview>
 
       {mode === 'card' && (
         <div className="rounded-xl bg-slate-50 p-6 dark:bg-navy-950">

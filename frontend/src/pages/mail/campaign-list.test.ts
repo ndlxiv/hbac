@@ -1,6 +1,6 @@
 import type { CampaignSummary } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
-import { excerpt, filterCampaigns, statusCounts } from './campaign-list';
+import { ATTENTION_CARDS, excerpt, filterCampaigns, splitAttention, statusCounts } from './campaign-list';
 import { campaignBadge, campaignLine, defaultSchedule, leftToSend, mailExcerpt, retriedMessage, scheduleLabel, sendEstimate } from './campaign-list';
 
 const c = (id: number, status: CampaignSummary['status'], name: string, subject = ''): CampaignSummary =>
@@ -115,3 +115,25 @@ describe('a campaign waiting for approval (Plan CL 5)', () => {
   });
 });
 
+describe('Cần để ý (Plan CR)', () => {
+  it('puts what wants a look first, each campaign once', () => {
+    const rows = [
+      c(1, 'draft', 'Nháp'),
+      c(2, 'sending', 'Đang gửi'),
+      { ...c(3, 'done', 'Xong có lỗi'), sent: 8, failed: 2 },
+      { ...c(4, 'done', 'Xong'), sent: 10 },
+      c(5, 'paused', 'Tạm dừng'),
+      { ...c(6, 'draft', 'Chờ duyệt'), approval: { state: 'requested' } } as CampaignSummary,
+    ];
+    const { attention, rest } = splitAttention(rows);
+    expect(attention.map((x) => x.id)).toEqual([2, 3, 5, 6]);
+    expect(rest.map((x) => x.id)).toEqual([1, 4]);
+  });
+
+  it('keeps the cards few; the others stay in the list', () => {
+    const rows = Array.from({ length: ATTENTION_CARDS + 2 }, (_, i) => c(i + 1, 'sending', `Đợt ${i}`));
+    const { attention, rest } = splitAttention(rows);
+    expect(attention).toHaveLength(ATTENTION_CARDS);
+    expect(rest.map((x) => x.id)).toEqual([ATTENTION_CARDS + 1, ATTENTION_CARDS + 2]);
+  });
+});

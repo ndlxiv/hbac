@@ -264,10 +264,10 @@ export const undoReimburseOpen = (reimbursedAt: string | null | undefined, nowMs
 export async function reimbursementToPay(env: Env, billId: number, approverId: string): Promise<void> {
   try {
     const bill = await env.DB.prepare(
-      'SELECT b.description, b.total_amount, b.paid_by_member_id, m.full_name FROM bills b JOIN members m ON m.id = b.paid_by_member_id WHERE b.id = ?',
+      'SELECT b.public_id, b.description, b.total_amount, b.paid_by_member_id, m.full_name FROM bills b JOIN members m ON m.id = b.paid_by_member_id WHERE b.id = ?',
     )
       .bind(billId)
-      .first<{ description: string; total_amount: number; paid_by_member_id: number; full_name: string }>();
+      .first<{ public_id: string; description: string; total_amount: number; paid_by_member_id: number; full_name: string }>();
     if (!bill) return;
     const to = (await activeHoldersOf(env.DB, 'fund.pay')).filter((m) => m !== Number(approverId) && m !== bill.paid_by_member_id);
     if (to.length) {
@@ -275,7 +275,8 @@ export async function reimbursementToPay(env: Env, billId: number, approverId: s
         kind: 'REIMBURSE_TO_PAY',
         title: `Cần hoàn ${vnd(bill.total_amount)} cho ${bill.full_name}`,
         body: bill.description,
-        link: '/approvals',
+        // The khoản itself (Plan CS): Duyệt opens its dialog, and the mail finds whom to pay back from it.
+        link: `/approvals?bill=${bill.public_id}`,
       });
     }
   } catch {

@@ -2,6 +2,10 @@
 
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
+- **Plan CT:** Xem trước theo khung màn thật: máy tính 16:9, điện thoại 9:16, và xem toàn màn hình, ở soạn bài, phóng to bài và xem trước mail (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CT" ngay dưới)
+- **Plan CS:** Mail theo phong cách thư của chương trình MT: khung mới cho 10 loại mail hệ thống, thêm 6 mẫu (sự kiện, đối tác) vào Mẫu mail (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CS" ngay dưới)
+- **Plan CR:** Gửi mail theo khung hub như Tài liệu và Bài viết (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CR" ngay dưới)
+- **Plan CQ:** CI gọn hơn, trang Bài viết theo khung của Tài liệu, cuộn mượt khi soạn bài (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CQ" ngay dưới)
 - **Plan CP:** Giao diện tinh tế hơn: chi tiết khoản (chia cột, lịch sử dễ đọc, tên dài thành "xem thêm", lời nhắc ngắn), thanh dính và thanh nổi, thanh cuộn không đè góc (yêu cầu 28/11/2026, CHỜ DUYỆT; chi tiết ở mục "Plan CP" ngay dưới)
 - **Plan CO:** Rà soát kỹ toàn hệ thống: từng chi tiết giao diện, hiệu năng, bảo mật (yêu cầu 28/11/2026, CHỜ DUYỆT phần 2; phần 1 đã làm trên nhánh feat/plans-cl-cm-cn; chi tiết ở mục "Plan CO" ngay dưới)
 - **Plan CN:** Mỗi màn hình dẫn người dùng: "Việc của bạn" gom mọi việc chờ mình, thông báo đủ cho mọi thao tác chạm tới người khác, lỗi chỉ đúng ô, hộp thoại và màn hình đủ khổ (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026, ĐÃ LÀM 28/11/2026 trên nhánh feat/plans-cl-cm-cn (chưa lên staging); chi tiết ở mục "Plan CN" ngay dưới)
@@ -97,6 +101,195 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan CT: Xem trước theo khung màn thật, 16:9 và 9:16 (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026)
+
+Anh chọn ba chỗ: khung xem trước trong trang soạn bài, Phóng to xem trước bài viết, và xem trước mail khi soạn đợt gửi.
+
+- **Khung Máy tính:** đúng tỉ lệ 16:9. Bài hoặc mail được dựng ở chiều rộng thật (bài 1440 px, mail 1024 px), cao bằng 9/16 chiều rộng, rồi thu nhỏ vừa chỗ. Phần dài hơn khung thì cuộn bên trong khung, như cuộn trên một màn hình thật.
+- **Khung Điện thoại:** đúng tỉ lệ 9:16, rộng 390 px, cao 693 px, thu nhỏ vừa chiều cao có sẵn, đặt giữa.
+- **Toàn màn hình:** Phóng to (bài viết) và Toàn màn hình (mail, trước là Xem cỡ thật) mở một dialog chiếm cả màn hình. Trong đó khung 16:9 hoặc 9:16 to hết mức màn hình cho phép, nền tối quanh khung. Có nút chuyển Máy tính / Điện thoại và nút Đóng (Esc cũng đóng).
+- **Dùng chung:** một component khung thiết bị (`DeviceFrame`) cho cả bài viết lẫn mail, để ba chỗ giống nhau.
+- **Test (e2e, ở 1440 và 390 px):**
+  - Tỉ lệ khung 16:9 và 9:16, sai lệch không quá 1%.
+  - Toàn màn hình nằm gọn trong màn hình và đóng được.
+  - Chỉ có một thanh cuộn, nằm trong khung.
+
+---
+
+# Plan CS: Mail theo phong cách thư của chương trình MT (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026)
+
+Anh chọn: cả mail hệ thống lẫn Mẫu mail; Mẫu mail gồm các mẫu Sự kiện và Đối tác, nhà tài trợ.
+
+## Khung chung (đã dựng thử, ảnh ở `scratchpad/mail/*.png`)
+
+Theo kiểu thư các chương trình Management Trainee hay dùng: nền xám rất nhạt, thân thư trắng rộng 600 px, viền mảnh, bo góc 8 px.
+- **Trên cùng:** một vạch màu thương hiệu 4 px. Đầu thư có logo HBAC và tên CLB ở bên trái, "HUST Business Analytics Club" ở bên phải.
+- **Mở thư:** một nhãn nhỏ viết hoa có màu (Mã đăng nhập, Khoản cần thanh toán, Thư mời), rồi tiêu đề lớn màu navy.
+- **Thân thư:** chữ 15 px, giãn dòng thoáng.
+- **Thông tin chính** (số tiền, hạn, thời gian, địa điểm) nằm trong một bảng hai cột có viền nhạt, nhãn xám ở trái, giá trị đậm ở phải.
+- **Một nút chính** màu thương hiệu, bo 6 px, **căn giữa thư** (anh yêu cầu 28/11/2026). Nút là ô bảng chứa link, để Outlook vẫn vẽ đúng.
+- **Ký tên:** "Trân trọng," rồi "Ban Điều hành HBAC".
+- **Chân thư** trên nền xám: tên CLB, Đại học Bách khoa Hà Nội, hbac.io.vn, và câu "Email được gửi tự động…".
+- **Kỹ thuật:**
+  - Chỉ dùng bảng và style viết thẳng trên thẻ, không dùng khối `<style>`.
+  - Không có `·` hay `—`.
+  - Đọc tốt ở 390 px, đã chụp kiểm tra.
+- **Màu:** vẫn dùng màu nhấn cũ: xanh thương hiệu, riêng mail từ chối hoặc khoá tài khoản dùng đỏ.
+
+## 1. Mail hệ thống (`api/src/mail/templates.ts`)
+
+Đổi `layout()` sang khung mới và viết lại nội dung 10 loại mail cho gọn:
+- mã đăng nhập: mã to, nằm trong một ô riêng;
+- link đặt lại mật khẩu;
+- thư mời thành viên mới;
+- thông báo khoản: bảng chi tiết và mã QR;
+- nhắc nợ;
+- từ chối khoản;
+- thông báo;
+- tin trong app;
+- đổi tài khoản (khoá, mở, đổi email);
+- tổng hợp chờ duyệt.
+
+Mỗi loại có nhãn riêng và một nút chính. Không đổi mail nào được gửi khi nào, hay gửi cho ai.
+
+**Mail báo cần thanh toán luôn kèm QR (anh yêu cầu 28/11/2026).** Hiện chỉ "Khoản cần thanh toán" và "Nhắc thanh toán" có QR, và chỉ khi người ứng đã điền đủ tài khoản. Sau khi sửa:
+- **Khối "Quét mã để chuyển khoản"** nằm giữa thư, ngay dưới bảng chi tiết.
+- **QR VietQR** cỡ 200 px, đã có sẵn số tiền và nội dung chuyển khoản.
+- **Không ghi lại bằng chữ dưới QR:** bảng ngân hàng, số tài khoản, chủ tài khoản, số tiền và nội dung chuyển khoản đã bỏ theo lời anh ngày 28/11/2026, vì ảnh QR đã in sẵn các thông tin đó.
+- **Áp cho mọi mail báo người nhận cần chuyển tiền:** khoản mới, nhắc nợ, và mail thông báo về khoản khi người nhận còn nợ trong khoản đó (sẽ rà từng loại `BILL_*`, `PAYMENT_*`).
+- **Mail hoàn tiền từ quỹ** (`REIMBURSE_TO_PAY`, chỉ gửi người có quyền chi quỹ) kèm QR tài khoản người xin hoàn, như màn Duyệt đang làm.
+- **Người ứng chưa có tài khoản đủ:** mail nói rõ "Người ứng chưa cập nhật tài khoản, liên hệ trực tiếp", không để ảnh vỡ.
+- **Test:**
+  - Mail khoản mới và mail nhắc nợ có ảnh QR và đủ năm dòng chữ.
+  - Mail của người ứng chưa có tài khoản không có thẻ ảnh.
+
+Test giữ nguyên, thêm vài điều kiện:
+- Mail nào cũng có tiêu đề, nút và chân thư.
+- Không có `·` hay `—` (test có sẵn).
+- Nội dung lấy từ người dùng vẫn được escape.
+
+## 2. Mẫu mail mới (migration 0063, chỉ INSERT, định dạng HTML)
+
+| Mẫu | Biến dùng |
+|---|---|
+| Sự kiện: Thư mời | Họ tên, Tên sự kiện, Thời gian, Địa điểm, Hạn đăng ký, Link |
+| Sự kiện: Xác nhận đăng ký | Họ tên, Tên sự kiện, Thời gian, Địa điểm, Link (thêm vào lịch hoặc xem chi tiết) |
+| Sự kiện: Nhắc lịch | Họ tên, Tên sự kiện, Thời gian, Địa điểm, Link |
+| Sự kiện: Cảm ơn sau sự kiện | Họ tên, Tên sự kiện, Link (tài liệu hoặc khảo sát) |
+| Đối tác: Thư ngỏ hợp tác | Họ tên, Đơn vị, Tên sự kiện, Link (hồ sơ tài trợ) |
+| Đối tác: Cảm ơn nhà tài trợ | Họ tên, Đơn vị, Tên sự kiện, Link (báo cáo sau sự kiện) |
+
+- **Khung:** cùng khung trên, sửa được bằng Sửa nhanh như mọi mẫu khác.
+- **Mẫu cũ:** bốn mẫu đang có giữ nguyên.
+- **Kiểm tra:** mỗi mẫu qua `checkMailHtml`, bộ lọc không được bỏ phần nào và mẫu phải dưới 102 KB. Thêm test api cho việc này.
+
+## Thứ tự
+
+Một nhánh, hai commit (mail hệ thống, mẫu mới), một PR vào staging. Trên staging gửi thử từng loại về hộp thư chung của staging để xem trong Gmail.
+
+---
+
+# Plan CR: Gửi mail theo khung hub như Tài liệu và Bài viết (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026)
+
+Hiện tại: một hàng tab (Đợt gửi, Mẫu mail, Form tự động, Hòm thư), các viên lọc trạng thái, rồi danh sách đợt gửi trong một trang rộng 1152 px. Sau khi sửa, Gửi mail dùng cùng khung và cùng component `HubNav`, `HUB_FRAME` với Tài liệu và Bài viết:
+
+- **Rộng hết màn hình** như hai trang kia (`fullWidth` cho `/mail`; trang soạn một đợt `/mail/:id` giữ nguyên).
+- **Cột trái** (từ `lg`):
+  - Mục "Mục": Đợt gửi, Mẫu mail, Form tự động, Hòm thư, mỗi mục có icon màu và số đếm.
+  - Khi đang ở Đợt gửi thì thêm mục "Trạng thái": Tất cả, Chờ duyệt, Hẹn giờ, Đang gửi, Tạm dừng, Có lỗi, Xong, Nháp, kèm số đếm (các bộ lọc có sẵn, `filterCampaigns`).
+  - Bộ lọc vẫn nằm trên địa chỉ trang (`?tab=`, `?status=`).
+- **Đợt gửi:**
+  - Hàng trên cùng: ô tìm, nút Tạo đợt gửi.
+  - Phần "Cần để ý": đợt chờ duyệt, hẹn giờ, đang gửi, tạm dừng hoặc có lỗi, dạng thẻ có thanh tiến độ. Chỉ hiện khi không lọc, giống "Đang chờ đăng" của Bài viết.
+  - Sau đó mỗi đợt một dòng: tên, mẫu, tiến độ (đã gửi / tổng), trạng thái, ngày, ⋯. Bấm vào chỗ nào trên dòng cũng mở đợt gửi.
+  - Giữ nguyên: hạn mức 24 giờ, cảnh báo không gửi được, Chọn nhiều (Tạm dừng, Gửi tiếp), phân trang, Nhân bản.
+- **Mẫu mail, Form tự động, Hòm thư:** giữ nội dung như hiện tại, chỉ đặt vào khung mới (cột trái thay cho hàng tab).
+- **Dưới `lg`:** hàng tab như hiện nay, viên lọc trạng thái từ `sm`, nút Lọc trên điện thoại.
+- **Test:**
+  - Unit cho phần tách "Cần để ý".
+  - e2e: Gửi mail rộng bằng Tài liệu; bấm cả dòng mở đợt gửi; ⋯ vẫn mở menu.
+  - Chạy lại các e2e Gửi mail có sẵn (`mail-screens`, `select-align`, sweep).
+
+**Thêm (yêu cầu 28/11/2026, đã chọn cả bốn): phần đứng yên khi cuộn.**
+- Ba trang hub (Tài liệu, Bài viết, Gửi mail): hàng ô tìm và nút dính trên cùng.
+- Thanh đầu danh sách (tên, Chọn, lọc) dính ngay dưới hàng đó. Thu/Chi, Duyệt, Thông báo cũng vậy.
+- Cột nhóm bên trái luôn đứng yên.
+- Khi trỏ chuột, dòng và thẻ đổi nền đều nhau (`HUB_ROW`, `HUB_CARD` dùng chung).
+- e2e: cuộn một danh sách dài, kiểm tra từng phần đứng đúng chỗ.
+
+---
+
+# Plan CQ: CI gọn hơn, Bài viết theo khung Tài liệu, cuộn mượt khi soạn bài (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026)
+
+## 1. CI gọn hơn
+
+Đo được (run 28/11/2026): `check` 2 phút, `e2e` 14 phút, deploy 1 phút. Một thay đổi hiện chạy cả bộ **4 lần**: PR vào staging, push staging, PR staging → main, push main. Lên production vì vậy mất khoảng 16 phút cho đúng đoạn code đã thử ba lần.
+
+- **Push main:** không chạy CI nữa. Job đã từ chối mọi `main` khác `staging`, và staging đã qua CI trên đúng cây đó. Chỉ còn: so cây, build, migrate, deploy. Khoảng 16 phút xuống còn khoảng 2 phút.
+- **PR staging → main:** không chạy CI (`github.head_ref != 'staging'`). PR này chỉ để bấm duyệt.
+- **Push staging:** chỉ chạy `check` (typecheck, lint, unit, build, ngân sách bundle). e2e đã chạy trên PR, ngay trên mã đã gộp với staging. Khoảng 16 phút xuống còn khoảng 4 phút.
+- **PR vào staging:**
+  - Vẫn chạy đủ `check` và `e2e`, nhưng e2e chia 2 phần chạy song song (`--shard`). Dự kiến khoảng 14 phút xuống còn khoảng 8 phút.
+  - Bỏ qua khi PR chỉ đổi tài liệu (`**.md`, `docs/**`).
+- **Không đổi:**
+  - Chặn migration xoá hoặc dựng lại bảng.
+  - Mốc Time Travel trước khi migrate.
+  - Quy tắc `main` phải giống hệt `staging`.
+- **Sửa tài liệu cho khớp:** `.claude/rules/deploy.md` và CLAUDE.md đang ghi "Actions chưa từng chạy". Câu này đã sai, Actions chạy được từ PR #49.
+
+Cách thử: mở một PR thử, xem các job chạy đúng như trên, đo thời gian thật.
+
+## 2. Bài viết theo khung của Tài liệu
+
+Hiện tại: tab loại bài, viên lọc trạng thái, rồi một danh sách. Sau khi sửa, cùng khung với trang Tài liệu (`DocsPage`):
+
+- **Cột trái** (từ `lg`): các nhóm, mỗi nhóm có icon màu và số bài.
+  - Tất cả, Tin tức, Thông báo, Sự kiện.
+  - Bên dưới là mục "Trạng thái": Đã đăng, Hẹn giờ, Nháp.
+  - Bấm vào là lọc. Bộ lọc vẫn nằm trên địa chỉ trang như hiện nay (`?category=`, `?status=`), nên link cũ vẫn dùng được.
+- **Bên phải:**
+  - Hàng trên cùng: ô tìm, Thư viện ảnh, Viết bài mới.
+  - Phần "Đang chờ đăng": bài hẹn giờ và bài nháp, dạng thẻ, ảnh bìa nhỏ. Chỉ hiện khi không lọc, giống phần "Đã ghim" của Tài liệu.
+  - Sau đó mỗi bài một dòng, chia cột như Tài liệu: ảnh bìa, tiêu đề và đoạn tóm tắt, loại bài, trạng thái, ngày, ⋯.
+- **Giữ nguyên:** Chọn nhiều bài, phân trang, menu ⋯ (đăng, gỡ, chuyển loại, xoá).
+- **Điện thoại:** ô tìm, nút lọc và danh sách, như Tài liệu.
+- **Dùng chung với Tài liệu:**
+  - Tách cột nhóm thành một component chung (`HubNav`) cho cả hai trang, để hai trang không lệch nhau.
+  - Icon và màu từng loại bài đặt cạnh `CATEGORY_LOOK`.
+- **Test:**
+  - Unit cho phần lọc trong `posts-list.ts`.
+  - Sửa e2e hiện có của Bài viết.
+  - sweep (axe, tràn màn hình) ở 390 và 1280 px.
+
+## 3. Cuộn mượt khi soạn bài
+
+Hiện tại:
+- Ô Nội dung cao cố định 20 dòng (`rows={20}`) và tự cuộn bên trong.
+- Cột xem trước bên phải dính trên màn hình, chứa một iframe thu nhỏ bằng `transform: scale`, cao 1200 px, cao gần bằng màn hình.
+
+Khi cuộn ở cột trái, có hai lớp cuộn lồng nhau: ô Nội dung cuộn hết thì chuyển sang cuộn cả trang. Khung xem trước dính, đồng thời bị vẽ lại khi trang cuộn.
+
+Bước 1, đo trước khi sửa:
+- Ghi trace hiệu năng của Chrome khi cuộn cột trái ở 1440x900 với một bài dài.
+- Đếm số khung hình quá 16 ms và xem vị trí cột phải có nhảy không.
+- Ghi lại con số để so sau khi sửa.
+
+Bước 2, sửa giống trình soạn Tài liệu (đã mượt):
+- Ô Nội dung cao theo chữ (`field-sizing: content`), không còn cuộn bên trong. Cột trái cuộn cùng trang, không còn cuộn lồng nhau.
+- Cột xem trước dính, cao vừa màn hình, có thanh cuộn riêng (`overflow-y-auto`, `overscroll-contain`). Cuộn bên này không kéo theo bên kia.
+- Khung xem trước được cô lập (`contain: layout paint`), lớp thu nhỏ để trên GPU (`will-change: transform`), để cuộn trang không làm vẽ lại iframe.
+- Không đọc kích thước hay gán state nào khi cuộn.
+
+Bước 3: đo lại và so với bước 1. Thêm e2e giữ hai điều:
+- Ô Nội dung không tự cuộn bên trong.
+- Cột xem trước đứng yên khi cuộn cột trái.
+
+## Thứ tự và commit
+
+Mỗi mục một nhánh, một PR vào staging, mỗi việc một commit. Thứ tự: 1 (CI), 3 (cuộn, vì nhỏ và đo được), 2 (Bài viết).
 
 ---
 

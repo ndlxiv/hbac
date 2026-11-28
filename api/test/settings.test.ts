@@ -71,7 +71,8 @@ describe('invite email for a new gen', () => {
     const { html, subject } = templates.invite({ fullName: 'Kim', email: 'kim@x.vn', genName: 'Gen 8', appUrl: 'https://hbac.ndlxiv.workers.dev/' }, 'HBAC');
     expect(subject).toContain('Chào mừng');
     expect(html).toContain('https://hbac.ndlxiv.workers.dev/login');
-    expect(html).not.toMatch(/\b\d{6}\b/);
+    // No six-digit code; the frame's colours (#334155) are not one.
+    expect(html.replace(/#[0-9a-f]{6}\b/gi, '')).not.toMatch(/\b\d{6}\b/);
     expect(html).toContain('Gen 8');
   });
   it('escapes names so a member name cannot inject HTML', () => {
