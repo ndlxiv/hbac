@@ -11,13 +11,14 @@ import { useAuth } from '../../contexts/auth';
 import { useDocs } from '../../services/queries';
 import { countByCategory, filterDocs } from './doc-outline';
 import { Spinner } from '../../components/ui/Spinner';
+import { HUB_FRAME, HubNav, NEUTRAL_TINT } from '../../components/ui/HubNav';
 
 export const CATEGORY_LOOK: Record<DocCategory, { icon: LucideIcon; tint: string }> = {
   process: { icon: BookOpen, tint: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' },
   form: { icon: ClipboardList, tint: 'bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300' },
   guide: { icon: Info, tint: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
   rule: { icon: Scale, tint: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
-  other: { icon: FileText, tint: 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300' },
+  other: { icon: FileText, tint: NEUTRAL_TINT },
 };
 
 const isCategory = (s: string | null): s is DocCategory => DOC_CATEGORIES.includes(s as DocCategory);
@@ -55,32 +56,16 @@ export function DocsPage() {
   // the groups down its left with their counts, what is pinned first as cards, then every document one per line with
   // its group and when it changed. A phone keeps the search, the filter button and the list.
   return (
-    <div className="grid items-start rounded-2xl border border-slate-200 bg-white lg:grid-cols-[15rem_minmax(0,1fr)] dark:border-navy-700 dark:bg-navy-800" data-testid="docs-page">
-      <aside aria-label="Nhóm tài liệu" className="sticky top-0 hidden max-h-[calc(100dvh-4rem)] self-start overflow-y-auto border-r border-slate-100 p-4 lg:block dark:border-navy-700">
-        <p className="mb-2 px-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Nhóm</p>
-        <nav className="space-y-0.5">
-          {categoryFilter.items.map((item) => {
-            const look = item.key === 'all' ? null : CATEGORY_LOOK[item.key];
-            const Icon = look?.icon ?? Library;
-            const on = item.key === category;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => categoryFilter.onChange(item.key)}
-                aria-current={on ? 'page' : undefined}
-                className={`flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
-                  on ? 'bg-brand-50 font-semibold text-brand-800 dark:bg-brand-500/15 dark:text-brand-200' : 'text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-navy-700/60'
-                }`}
-              >
-                <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${look?.tint ?? 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300'}`}><Icon size={15} aria-hidden /></span>
-                <span className="flex-1">{item.label}</span>
-                <span className="text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">{item.count}</span>
-              </button>
-            );
-          })}
-        </nav>
-      </aside>
+    <div className={HUB_FRAME} data-testid="docs-page">
+      <HubNav
+        label="Nhóm tài liệu"
+        groups={[{
+          heading: 'Nhóm',
+          value: category,
+          onChange: (k) => categoryFilter.onChange(k as DocCategory | 'all'),
+          items: categoryFilter.items.map((item) => ({ ...item, icon: item.key === 'all' ? Library : CATEGORY_LOOK[item.key].icon, tint: item.key === 'all' ? NEUTRAL_TINT : CATEGORY_LOOK[item.key].tint })),
+        }]}
+      />
 
       <div className="min-w-0 space-y-5 p-4 sm:p-6 lg:p-8">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
