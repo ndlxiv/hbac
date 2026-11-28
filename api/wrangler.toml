@@ -81,6 +81,12 @@ class_name = "TaskHub"
 tag = "v2"
 new_sqlite_classes = ["TaskHub"]
 
+# Cloudflare Email Service (Plan CV): an account of the "Cloudflare" kind in Cài đặt → Email sends through this.
+# Sending to anyone needs the domain onboarded (Compute > Email Service > Email Sending) and Workers Paid; on Workers
+# Free only verified destination addresses receive. Without it the binding is still there and such an account says so.
+[[send_email]]
+name = "EMAIL"
+
 [triggers]
 # Every hour (Plan X1): each job runs at the hour set for it (Thông báo → Tự động),
 # Vietnam time, if switched on (src/scheduled.ts, src/domain/schedule.ts).
@@ -145,6 +151,10 @@ tag = "v2"
 new_sqlite_classes = ["TaskHub"]
 
 # The same jobs as production; their mail is redirected like the rest.
+# Staging sends everything to MAIL_REDIRECT_TO: verifying that one address lets it try Email Service on Workers Free.
+[[env.staging.send_email]]
+name = "EMAIL"
+
 [env.staging.triggers]
 crons = ["0 * * * *", "* * * * *"]
 

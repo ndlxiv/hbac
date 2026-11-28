@@ -168,8 +168,8 @@ export async function drainOutbox(env: Env, opts: OutboxScope & { limit: number;
   const failedRows: OutboxRow[] = [];
   const finalFailures: OutboxRow[] = [];
   // Rows not reached before the time is up, or after a limit, go back to the queue as they were (below).
-  const putBack = async (from: number) => {
-    const back = rows.slice(from).map((r) => r.id);
+  const putBackRows = async (list: OutboxRow[]) => {
+    const back = list.map((r) => r.id);
     for (let k = 0; k < back.length; k += 90) {
       const part = back.slice(k, k + 90);
       // A retried row ('failed') keeps a time, so the job tries it again in 5 minutes; NULL would never match.
@@ -181,45 +181,59 @@ export async function drainOutbox(env: Env, opts: OutboxScope & { limit: number;
   const startedAt = Date.now();
   const session = await openMailSession(env);
   try {
-    for (let i = 0; i < rows.length; i++) {
+    // Plan CV: a Cloudflare account sends several at once; an SMTP one, one at a time (a group of one, as before).
+    const width = await session.parallel({ system: true });
+    for (let i = 0; i < rows.length; i += width) {
       // Inside waitUntil the platform stops a run about 30 s after the answer: stop sending first and hand the rest
       // back, so a mail is never sent and left unmarked (it would go twice) and the session closes.
       if (Date.now() - startedAt > RUN_MS) {
-        await putBack(i);
+        await putBackRows(rows.slice(i));
         break;
       }
-      const row = rows[i]!;
-      const mail = composed.get(row.id) ?? { skip: 'Không còn gì để báo.' };
-      if ('skip' in mail) {
-        await env.DB.prepare(`UPDATE mail_outbox SET status = 'skipped', error = ?, claimed_at = NULL WHERE id = ?`).bind(mail.skip, row.id).run();
-        skippedRows.push(row);
-        out.skipped += 1;
-        continue;
+      const group: Array<{ row: OutboxRow; mail: Exclude<Composed, { skip: string }> }> = [];
+      for (const row of rows.slice(i, i + width)) {
+        const mail = composed.get(row.id) ?? { skip: 'Không còn gì để báo.' };
+        if ('skip' in mail) {
+          await env.DB.prepare(`UPDATE mail_outbox SET status = 'skipped', error = ?, claimed_at = NULL WHERE id = ?`).bind(mail.skip, row.id).run();
+          skippedRows.push(row);
+          out.skipped += 1;
+          continue;
+        }
+        group.push({ row, mail });
       }
-      const outcome = await session.send({ to: mail.to, subject: mail.subject, html: mail.html, ...(mail.text ? { text: mail.text } : {}) }, { system: true });
-      if (outcome.ok) {
-        await env.DB.batch([
-          env.DB.prepare(`UPDATE mail_outbox SET status = 'sent', error = NULL, claimed_at = NULL, sent_at = ${NOW} WHERE id = ?`).bind(row.id),
-          ...(KIND_HANDLERS[row.kind].afterSent?.(env.DB, row) ?? []),
-        ]);
-        sentRows.push(row);
-        out.sent += 1;
-        continue;
+      const outcomes = await Promise.all(group.map(({ mail }) => session.send({ to: mail.to, subject: mail.subject, html: mail.html, ...(mail.text ? { text: mail.text } : {}) }, { system: true })));
+      // Every mail that went is marked sent, even beside one that met the limit, so nobody gets it twice.
+      const limited: OutboxRow[] = [];
+      for (let k = 0; k < group.length; k++) {
+        const { row } = group[k]!;
+        const outcome = outcomes[k]!;
+        if (outcome.ok) {
+          await env.DB.batch([
+            env.DB.prepare(`UPDATE mail_outbox SET status = 'sent', error = NULL, claimed_at = NULL, sent_at = ${NOW} WHERE id = ?`).bind(row.id),
+            ...(KIND_HANDLERS[row.kind].afterSent?.(env.DB, row) ?? []),
+          ]);
+          sentRows.push(row);
+          out.sent += 1;
+        } else if (outcome.quotaExceeded) {
+          // The account's limit, not this address: the row goes back untouched.
+          limited.push(row);
+        } else {
+          // Failed: tried again by the minute job, claimed_at being when it failed.
+          await env.DB.prepare(`UPDATE mail_outbox SET status = 'failed', error = ?, claimed_at = ${NOW} WHERE id = ?`)
+            .bind(String(outcome.error ?? 'Lỗi không rõ').slice(0, 300), row.id)
+            .run();
+          failedRows.push(row);
+          out.failed += 1;
+          if (row.attempts >= MAX_ATTEMPTS) finalFailures.push(row);
+        }
       }
-      if (outcome.quotaExceeded) {
-        // The account's limit, not this address: this row and the rest of the run go back untouched.
-        await putBack(i);
+      if (limited.length) {
+        // The rest of the run goes back with them, and everything waits an hour.
+        await putBackRows([...limited, ...rows.slice(i + width)]);
         await env.CACHE.put(MAIL_PAUSE_KEY, String(Date.now() + 3600_000), { expirationTtl: 7200 });
         out.paused = true;
         break;
       }
-      // Failed: tried again by the minute job, claimed_at being when it failed.
-      await env.DB.prepare(`UPDATE mail_outbox SET status = 'failed', error = ?, claimed_at = ${NOW} WHERE id = ?`)
-        .bind(String(outcome.error ?? 'Lỗi không rõ').slice(0, 300), row.id)
-        .run();
-      failedRows.push(row);
-      out.failed += 1;
-      if (row.attempts >= MAX_ATTEMPTS) finalFailures.push(row);
     }
   } finally {
     await session.close();

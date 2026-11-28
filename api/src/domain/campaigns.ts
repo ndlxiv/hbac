@@ -930,6 +930,8 @@ export async function drainQueue(
         .bind(...chunk.map((q) => q.id)).all<{ id: number }>();
       const live = new Set(still.map((x) => x.id));
 
+      // Plan CV: built one by one, then sent together when the account is Cloudflare (one at a time on SMTP, as before).
+      const ready: Array<{ q: (typeof results)[number]; mail: ComposedMail; sender?: MailSender; replyTo: string | null }> = [];
       for (const q of chunk) {
         if (!live.has(q.id)) continue;
         if (q.campaign_id && outOfAccount.has(q.campaign_id)) continue;
@@ -955,10 +957,21 @@ export async function drainQueue(
         if (!mail) continue;
         const sender = q.campaign_id ? campaigns.get(q.campaign_id)?.sender : undefined;
         const replyTo = sender?.replyTo || (q.campaign_id && inbox ? await replyAddressFor(env, q.id, inbox) : null);
-        const out = await session.send(
+        ready.push({ q, mail, ...(sender ? { sender } : {}), replyTo });
+      }
+      const sendOne = ({ q, mail, sender, replyTo }: (typeof ready)[number]) =>
+        session.send(
           { to: q.email, subject: mail.subject, html: mail.html, text: mail.text, ...(sender?.fromName ? { fromName: sender.fromName } : {}), ...(replyTo ? { replyTo } : {}) },
           { account: sender?.account ?? null },
         );
+      const together = ready.length > 1 && (await session.parallel(ready[0]?.sender?.account ? { account: ready[0].sender.account } : undefined)) > 1;
+      // Sent together: every answer is read, so a mail that went beside one that met the limit is still marked sent.
+      const answers = together ? await Promise.all(ready.map(sendOne)) : null;
+
+      for (let k = 0; k < ready.length; k++) {
+        const { q, sender } = ready[k]!;
+        if (!answers && stopped) break;
+        const out = answers ? answers[k]! : await sendOne(ready[k]!);
         if (out.ok) {
           sent++;
           inARow = 0;
@@ -970,21 +983,19 @@ export async function drainQueue(
           await pauseAll(env, `${accountName(sender.account ?? 1)} đã hết hạn mức hôm nay. Hệ thống tự gửi tiếp khi có lượt.`, q.campaign_id);
         } else if (out.quotaExceeded) {
           // The day's limit: this one stays pending; everything waits an hour.
-          await env.CACHE.put(PAUSE_KEY, String(Date.now() + 3600_000), { expirationTtl: 7200 });
           await env.DB.prepare('UPDATE mail_recipients SET claimed_at = NULL WHERE id = ?').bind(q.id).run();
-          await pauseAll(env, 'Chạm giới hạn gửi mail trong ngày, hệ thống tự gửi tiếp sau.');
-          await logEvent(env.DB, 'WARN', 'CAMPAIGN_PAUSED', `sent=${sent} failed=${failed}`);
+          if (stopped !== 'quota') {
+            await env.CACHE.put(PAUSE_KEY, String(Date.now() + 3600_000), { expirationTtl: 7200 });
+            await pauseAll(env, 'Chạm giới hạn gửi mail trong ngày, hệ thống tự gửi tiếp sau.');
+            await logEvent(env.DB, 'WARN', 'CAMPAIGN_PAUSED', `sent=${sent} failed=${failed}`);
+          }
           stopped = 'quota';
-          break;
         } else {
           failed++;
           inARow++;
           lastError = String(out.error);
           await fail(q, lastError);
-          if (inARow >= MAX_FAILS_IN_A_ROW) {
-            stopped = 'fails';
-            break;
-          }
+          if (inARow >= MAX_FAILS_IN_A_ROW && !stopped) stopped = 'fails';
         }
       }
     }

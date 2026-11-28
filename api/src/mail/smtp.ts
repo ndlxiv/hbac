@@ -104,7 +104,16 @@ export class SmtpProvider implements MailProvider {
     if (m) await m.close().catch(() => undefined);
   }
 
-  async send(message: MailMessage): Promise<void> {
+  /** One mail at a time on the one connection, even if a caller sends several at once (Plan CV). */
+  private turn: Promise<unknown> = Promise.resolve();
+
+  send(message: MailMessage): Promise<void> {
+    const mine = this.turn.then(() => this.sendNow(message));
+    this.turn = mine.catch(() => undefined);
+    return mine;
+  }
+
+  private async sendNow(message: MailMessage): Promise<void> {
     const mail = {
       from: message.fromName ? { name: message.fromName, email: this.config.from } : this.config.from,
       to: message.to,

@@ -97,7 +97,7 @@ async function resolveAccount(env: Env, account: MailAccountNo, cfg: Map<string,
     configured: Boolean(fromAddress),
     enabled: row ? row.enabled !== 0 : cfg.get(`MAIL_ACCOUNT_ENABLED_${account}`) !== '0',
     dailyBudget: budget > 0 ? budget : DEFAULT_DAILY_BUDGET,
-    provider: provider === 'resend' ? 'resend' : 'smtp',
+    provider: provider === 'resend' || provider === 'cloudflare' ? provider : 'smtp',
     fromAddress,
     fromName: fromDb(MAIL_KEYS.fromName) || cfg.get('CLUB_NAME') || 'HBAC',
     smtpHost: fromDb(MAIL_KEYS.smtpHost) || secret(env.SMTP_HOST),
@@ -188,7 +188,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export async function updateMailSettings(env: Env, input: MailSettingsInput): Promise<{ success: true }> {
   const account = accountNo(input.account);
 
-  const provider: MailProviderName = input.provider === 'resend' ? 'resend' : 'smtp';
+  const provider: MailProviderName = input.provider === 'resend' || input.provider === 'cloudflare' ? input.provider : 'smtp';
 
   const fromAddress = String(input.fromAddress ?? '').trim();
   if (!EMAIL.test(fromAddress)) throw fieldError('fromAddress', 'Địa chỉ gửi không hợp lệ.');

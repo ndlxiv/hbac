@@ -20,18 +20,20 @@ const GMAIL_HOST = 'smtp.gmail.com';
 const KEPT = 'Đã lưu, nhập mã mới để thay';
 
 /** Gmail is SMTP to smtp.gmail.com with the address as the account, so it is a channel of its own here. */
-type Channel = 'gmail' | 'smtp' | 'resend';
+type Channel = 'gmail' | 'smtp' | 'resend' | 'cloudflare';
 const CHANNELS: { value: Channel; label: string }[] = [
   { value: 'gmail', label: 'Gmail' },
   { value: 'smtp', label: 'SMTP' },
   { value: 'resend', label: 'Resend' },
+  // Plan CV: the Worker sends itself through Cloudflare Email Service, several at once; no password to keep.
+  { value: 'cloudflare', label: 'Cloudflare' },
 ];
 
 type Form = { enabled: boolean; channel: Channel; fromAddress: string; fromName: string; smtpHost: string; smtpPort: string; smtpUser: string; dailyBudget: string; replyInbox: string; replyForwardTo: string };
 
 /** What the screen shows for the stored settings: any SMTP server other than Gmail's is "SMTP". */
 function formOf(s: MailSettings): Form {
-  const channel: Channel = s.provider === 'resend' ? 'resend' : s.smtpHost !== '' && s.smtpHost !== GMAIL_HOST ? 'smtp' : 'gmail';
+  const channel: Channel = s.provider === 'resend' ? 'resend' : s.provider === 'cloudflare' ? 'cloudflare' : s.smtpHost !== '' && s.smtpHost !== GMAIL_HOST ? 'smtp' : 'gmail';
   return { enabled: s.enabled !== false, channel, fromAddress: s.fromAddress, fromName: s.fromName, smtpHost: s.smtpHost, smtpPort: String(s.smtpPort || 465), smtpUser: s.smtpUser, dailyBudget: String(s.dailyBudget), replyInbox: s.replyInbox ?? '', replyForwardTo: s.replyForwardTo ?? '' };
 }
 
@@ -179,7 +181,9 @@ function MailAccountForm({ account, position, order, moveAccount, reordering, on
         ? { ...common, provider: 'smtp', fromAddress, fromName, smtpHost: GMAIL_HOST, smtpPort: 465, smtpUser: fromAddress.trim() }
         : channel === 'smtp'
           ? { ...common, provider: 'smtp', fromAddress, fromName, smtpHost, smtpPort: Number(smtpPort), smtpUser }
-          : { ...common, provider: 'resend', fromAddress, fromName };
+          : channel === 'cloudflare'
+            ? { ...common, provider: 'cloudflare', fromAddress, fromName }
+            : { ...common, provider: 'resend', fromAddress, fromName };
     // Only send a secret that was typed: omitted means "keep the stored one".
     if (payload.provider === 'smtp' && password) payload.smtpPassword = password;
     if (payload.provider === 'resend' && resendApiKey) payload.resendApiKey = resendApiKey;
@@ -254,7 +258,7 @@ function MailAccountForm({ account, position, order, moveAccount, reordering, on
   };
 
   // What is stored, not what is being typed: the status says how mail goes out right now.
-  const configured = Boolean(settings.fromAddress) && (settings.provider === 'resend' ? settings.hasApiKey : settings.smtpHost !== '' && settings.hasPassword);
+  const configured = Boolean(settings.fromAddress) && (settings.provider === 'cloudflare' ? true : settings.provider === 'resend' ? settings.hasApiKey : settings.smtpHost !== '' && settings.hasPassword);
   const savedName = CHANNELS.find((c) => c.value === saved.channel)?.label ?? 'SMTP';
   // This account's day (Plan CG 4); the totals only when the server is older than the accounts.
   const b = budget.data ? (budget.data.accounts ? budget.data.accounts.find((a) => a.account === account) : account === 1 ? budget.data : undefined) : undefined;
@@ -321,7 +325,7 @@ function MailAccountForm({ account, position, order, moveAccount, reordering, on
 
       <FormError id={fe.formErrorId} message={fe.formError} />
       <SettingsCard label="Tài khoản gửi mail" footer={<SaveBar dirty={dirty} saving={save.isPending} onSave={() => void handleSave()} onReset={reset} />}>
-        <SettingsRow label={<span id="mail-channel-label">Kênh gửi</span>} hint="Gmail cho tài khoản Google; SMTP hoặc Resend cho dịch vụ khác.">
+        <SettingsRow label={<span id="mail-channel-label">Kênh gửi</span>} hint="Gmail cho tài khoản Google; SMTP, Resend hoặc Cloudflare cho dịch vụ khác.">
           <ChannelPicker value={form.channel} onChange={(channel) => set({ channel })} />
         </SettingsRow>
 
@@ -410,6 +414,11 @@ function MailAccountForm({ account, position, order, moveAccount, reordering, on
               <input id="mail-reply-forward" type="email" value={form.replyForwardTo} onChange={(e) => set({ replyForwardTo: e.target.value })} placeholder="clb@gmail.com" className={ui.field} />
             </SettingsRow>
           </>
+        )}
+        {form.channel === 'cloudflare' && (
+          <p className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:bg-navy-900 dark:text-slate-300" data-testid="cloudflare-mail-note">
+            Gửi thẳng từ hệ thống qua Cloudflare Email Service, nhiều mail cùng lúc, không cần mật khẩu. Địa chỉ gửi phải thuộc domain đã bật Email Sending trong Cloudflare (Compute, Email Service). Gói Workers Free chỉ gửi tới địa chỉ đã xác minh; gửi cho mọi người cần gói Workers Paid.
+          </p>
         )}
         {form.channel === 'resend' && (
           <SettingsRow label="Resend API key" htmlFor="resend-key">

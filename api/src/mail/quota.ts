@@ -23,6 +23,8 @@ const QUOTA_MARKERS = [
   'daily_limit_exceeded',
   'quotaexceeded',
   'ratelimitexceeded',
+  // Cloudflare Email Service (Plan CV): E_DAILY_LIMIT_EXCEEDED matches 'daily_limit_exceeded' above
+  'rate_limit_exceeded',
   // AWS SES
   'daily message quota exceeded',
   'dailyquotaexceeded',
