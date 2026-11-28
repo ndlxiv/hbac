@@ -123,7 +123,7 @@ function InboxList() {
     <section aria-label="Hộp thư" className={`${ui.card} !p-0 overflow-clip`}>
       {selection.active ? (
         <SelectionHeader
-          className="border-b border-slate-100 px-3 py-2 sm:px-4 dark:border-navy-700"
+          className="border-b border-slate-100 px-3.5 py-2 sm:px-5 dark:border-navy-700"
           count={selection.count}
           noun="thông báo"
           total={markable.length}
