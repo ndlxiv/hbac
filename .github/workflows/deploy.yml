@@ -3,7 +3,7 @@ name: Deploy
 # staging → https://staging.hbac.io.vn, main → https://hbac.io.vn. A push to staging is checked
 # (ci.yml, without e2e), migrated, then deployed; a push to main is compared with staging, then
 # migrated and deployed. Production only ever gets the code staging already runs
-# (the rule in .claude/rules/deploy.md), so main must hold exactly what staging holds.
+# (the rule in .agents/rules/deploy.md), so main must hold exactly what staging holds.
 #
 # Needs two repository secrets: CLOUDFLARE_API_TOKEN (Workers Scripts, D1 and KV edit on the
 # account, "Edit Cloudflare Workers" template plus D1 Edit) and CLOUDFLARE_ACCOUNT_ID.

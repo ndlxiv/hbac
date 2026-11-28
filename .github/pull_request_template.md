@@ -1,17 +1,21 @@
-## Thay đổi gì, vì sao
+<!--
+PR text is in English: a short title, then short bullets. No tool or bot sign-off lines (for example "Generated with ...").
+-->
 
-<!-- Một hai câu: người dùng thấy gì khác, vì sao cần. Ghi Plan nếu có (Plan CB...). -->
+## Summary
 
-## Đã kiểm tra
+- 
 
-- [ ] `npx tsc -b` sạch
-- [ ] `npm run test` xanh
-- [ ] `npm run build && npm run e2e` xanh (khi đụng màn hình hoặc API)
-- [ ] Đã thử trên staging sau khi merge vào `staging`
+## Testing
 
-## Đụng tới
+- [ ] `npx tsc -b` clean
+- [ ] `npm run test` green
+- [ ] `npm run build && npm run e2e` green (when screens or the API change)
+- [ ] Tried on staging after merging into `staging`
 
-- [ ] Migration mới (chỉ thêm bảng hoặc cột; xoá hay dựng lại bảng thì làm tay, xem `.claude/rules/deploy.md`)
-- [ ] Action mới trong `shared/contract/src/actions.ts` (đọc `.claude/rules/api-contract.md`)
-- [ ] Bất cứ gì xem được khi chưa đăng nhập (đọc `.claude/rules/public-surface.md`)
-- [ ] Chữ trên màn hình (không dùng `·` hay `—`, xem `.claude/rules/ui-conventions.md`)
+## Touches
+
+- [ ] New migration (add tables or columns only; dropping or rebuilding a table is done by hand, see `.agents/rules/deploy.md`)
+- [ ] New action in `shared/contract/src/actions.ts` (read `.agents/rules/api-contract.md`)
+- [ ] Anything reachable without signing in (read `.agents/rules/public-surface.md`)
+- [ ] On-screen text (no `·` or `—`, see `.agents/rules/ui-conventions.md`)

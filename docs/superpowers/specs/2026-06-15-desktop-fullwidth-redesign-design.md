@@ -66,7 +66,7 @@ Trên desktop, 3 màn bị giới hạn hẹp (`max-w-4xl`/`max-w-5xl`) nằm tr
 - **Mobile giữ nguyên** ở cả 3 màn (chỉ thêm breakpoint desktop).
 - Giữ convention: theme sáng/tối (mọi surface có `dark:`), palette `brand`/`navy`, `useToast`/`useConfirm`, loading **theo từng hành động**.
 
-## 7. Kiểm thử (local, theo CLAUDE.md)
+## 7. Kiểm thử (local, theo AGENTS.md)
 
 1. **Babel transform** inline `<script type="text/babel">` bằng `@babel/standalone` → không lỗi cú pháp (tránh blank page).
 2. **Playwright** trên local server (`test/local-server.js`):

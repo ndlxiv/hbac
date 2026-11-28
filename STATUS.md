@@ -1,7 +1,7 @@
 # Trạng thái dự án
 
 Cập nhật: 26/11/2026. File này nói **hiện tại đang ở đâu** và **việc gì tiếp theo**.
-Kiến trúc và quy ước nằm ở [CLAUDE.md](CLAUDE.md); lý do của các quyết định nằm ở
+Kiến trúc và quy ước nằm ở [AGENTS.md](AGENTS.md); lý do của các quyết định nằm ở
 [docs/decisions.md](docs/decisions.md).
 
 ## Đang chạy
@@ -145,7 +145,7 @@ Trước đó, production: `main` tới commit `1e0e4ea` (deploy 30/09/2026, ver
 Migration 0022–0028 chạy 30/09/2026 (chỉ thêm cột, bảng, index); sao lưu trước đó
 `.playwright-mcp/prod-backup-2026-09-30-before-0022.sql` (khôi phục thử đạt), mốc Time Travel
 `0000011d-00000000-000050f5-fe468d3760a4b5a1483728d0bec3cdce`. Staging cùng code (version `1c39ca39`).
-Tắt nhanh kênh công việc nếu có sự cố: `TASKS_LIVE_ENABLED = 'false'` trong `system_config` (xem `.claude/rules/deploy.md`).
+Tắt nhanh kênh công việc nếu có sự cố: `TASKS_LIVE_ENABLED = 'false'` trong `system_config` (xem `.agents/rules/deploy.md`).
 Dữ liệu: **Gen 5 nhập từ Google Sheet ngày 28/09/2026**: 74 thành viên (7 Quản trị
 viên, 2 cựu thành viên), 15 bill, 422 phần chia, còn nợ 2.232.144 đ của 12 người.
 Bill chia đều được chia lại theo quy tắc mới, số lần nhắc nợ cũ không mang sang.
