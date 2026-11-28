@@ -13,7 +13,9 @@ This file guides the coding agents working in this repository: Claude Code and C
 | `docs/decisions.md` | What the user has settled; wins over everything else | everyone |
 | `implementation-plan.md` | Plans, written before non-trivial work and approved first | everyone |
 
-Agent-specific folders hold nothing of their own: `.claude/skills` is a link to `.agents/skills`.
+Agent-specific folders hold nothing of their own: `.claude/skills` is a link to `.agents/skills`. On Windows, clone with
+`git clone -c core.symlinks=true …`, or the link is checked out as a small text file and Claude Code finds no skill
+(`CONTRIBUTING.md`).
 
 ## What this is
 

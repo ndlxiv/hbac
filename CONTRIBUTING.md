@@ -36,6 +36,7 @@ Tạo tài khoản đầu tiên ở máy: xem cách `e2e/server.mjs` tạo quả
 
 - [AGENTS.md](AGENTS.md): kiến trúc, quy ước, vì sao mọi thứ như hiện tại. Mục "Precedence when sources disagree" nói nguồn nào thắng.
 - Coding agent dùng ở repo này là Claude Code và Codex: cả hai đọc chung `AGENTS.md`, quy tắc ở `.agents/rules/`, skill ở `.agents/skills/`. Đừng tạo file hướng dẫn riêng cho một agent; sửa `AGENTS.md`.
+- `.claude/skills` là symlink tới `.agents/skills`. Trên Windows, git mặc định không tạo symlink: clone bằng `git clone -c core.symlinks=true …` (cần Developer Mode hoặc quyền admin), nếu không Claude Code sẽ không thấy skill. Kiểm tra: `.claude/skills/modern-web-guidance/SKILL.md` phải mở được.
 - [`.agents/rules/`](.agents/rules): đọc đúng file cho loại thay đổi. **Bất cứ gì xem được khi chưa đăng nhập: đọc `public-surface.md` trước.**
 - [docs/decisions.md](docs/decisions.md): những gì đã chốt. Muốn đổi thì hỏi chủ repo, đừng sửa thầm.
 - Việc lớn: ghi kế hoạch vào `implementation-plan.md` và chờ duyệt trước khi code.

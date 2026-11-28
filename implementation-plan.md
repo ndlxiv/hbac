@@ -2,6 +2,8 @@
 
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
+- **Plan CV:** Gửi mail nhanh hơn: Cloudflare Email Service thành một loại tài khoản gửi, gửi song song (yêu cầu 28/11/2026, CHỜ DUYỆT; chi tiết ở mục "Plan CV" ngay dưới)
+- **Plan CU:** Màn Thông báo theo khung hub như các màn trong Nội dung (Tài liệu, Bài viết, Gửi mail) (yêu cầu 28/11/2026, CHỜ DUYỆT; chi tiết ở mục "Plan CU" ngay dưới)
 - **Plan CT:** Xem trước theo khung màn thật: máy tính 16:9, điện thoại 9:16, và xem toàn màn hình, ở soạn bài, phóng to bài và xem trước mail (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CT" ngay dưới)
 - **Plan CS:** Mail theo phong cách thư của chương trình MT: khung mới cho 10 loại mail hệ thống, thêm 6 mẫu (sự kiện, đối tác) vào Mẫu mail (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CS" ngay dưới)
 - **Plan CR:** Gửi mail theo khung hub như Tài liệu và Bài viết (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CR" ngay dưới)
@@ -101,6 +103,78 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan CV: Gửi mail qua Cloudflare Email Service (yêu cầu 28/11/2026, CHỜ DUYỆT)
+
+**Vì sao:**
+- Hiện mỗi mail đi lần lượt qua một kết nối SMTP tới Gmail, khoảng 0,73 giây một mail (đo trên đợt gửi #23).
+- Gmail cá nhân giới hạn 500 mail mỗi ngày.
+- Anh sẽ thêm tài khoản SMTP của CLB trong Cài đặt → Email (đã hỗ trợ sẵn, không cần code), và muốn thử thêm Cloudflare.
+
+**Cloudflare Email Service** (đọc docs chính thức 28/11/2026):
+- **Cách gửi:** gửi thẳng từ Worker qua binding `send_email`, gọi `env.EMAIL.send({ from, to, subject, html, text, replyTo, headers })`. Thành công trả `{ messageId }`. Lỗi trả mã, ví dụ `E_DAILY_LIMIT_EXCEEDED`, `E_RATE_LIMIT_EXCEEDED`, `E_RECIPIENT_SUPPRESSED`, `E_SENDER_NOT_VERIFIED`.
+- **Giới hạn:** không có giới hạn mỗi giây được công bố. Tài khoản mới có hạn mức ngày thấp, tăng dần theo thời gian. Tối đa 50 người nhận một mail, 25 MiB một mail.
+- **Gói và giá:**
+  - Workers Free chỉ gửi tới địa chỉ đã xác minh.
+  - Workers Paid gửi cho bất kỳ ai, kèm 3.000 mail mỗi tháng, sau đó $0,35 cho mỗi 1.000 mail.
+- **Điều kiện:** domain phải dùng DNS của Cloudflare (`hbac.io.vn` đã dùng). Thêm domain gửi trong dashboard, Cloudflare tự tạo các bản ghi MX, SPF, DKIM, DMARC trên `cf-bounce`.
+
+**Làm gì:**
+1. **Một loại tài khoản gửi mới, "Cloudflare":**
+   - Đặt trong Cài đặt → Email, cạnh các tài khoản SMTP.
+   - Các trường: địa chỉ gửi (ví dụ `thongbao@hbac.io.vn`), tên hiển thị, hạn mức ngày.
+   - Không có mật khẩu: binding không cần khoá.
+   - Đi chung thứ tự ưu tiên và cơ chế tự chuyển tài khoản khi hết lượt (`openMailSession`).
+2. **Gửi song song:**
+   - Với tài khoản Cloudflare, mỗi lượt gửi 5 mail cùng lúc thay vì lần lượt. Mỗi mail vẫn được đánh dấu riêng: đã gửi, lỗi, hay trả lại hàng đợi.
+   - `E_DAILY_LIMIT_EXCEEDED` hoặc `E_RATE_LIMIT_EXCEEDED` được coi như hết hạn mức: tạm nghỉ tài khoản đó, chuyển sang tài khoản khác.
+   - `E_RECIPIENT_SUPPRESSED` và lỗi địa chỉ chỉ làm hỏng mail đó.
+3. **wrangler.toml:** thêm `[[send_email]] name = "EMAIL"` cho production và staging. Không có binding thì loại tài khoản này báo "chưa sẵn sàng", không gửi.
+4. **Thử trên staging trước** (gói Free đủ):
+   - Staging dồn mọi mail về một địa chỉ (`MAIL_REDIRECT_TO`). Xác minh địa chỉ đó trong Cloudflare là gửi thử được thật.
+   - Đo 100 mail mất bao lâu, so với SMTP Gmail.
+5. **Production:** chỉ sau khi anh xem kết quả trên staging, và tài khoản Cloudflare đã lên Workers Paid.
+
+**Anh cần làm** (mình không tự làm vì đụng DNS và thanh toán):
+- Trong dashboard: Compute → Email Service → Email Sending → Onboard Domain `hbac.io.vn`.
+- Xác minh địa chỉ nhận của staging.
+- Quyết định lên Workers Paid khi muốn dùng thật.
+
+**Test:**
+- Unit test bộ gửi Cloudflare: map mã lỗi, gửi song song, trả lại hàng đợi khi hết giờ hoặc hết lượt.
+- Test phần Cài đặt.
+- e2e dùng bản giả của binding (như `MAIL_PROVIDER = log`).
+- Đo thật trên staging.
+
+---
+
+# Plan CU: Màn Thông báo theo khung hub như các màn trong Nội dung (yêu cầu 28/11/2026, CHỜ DUYỆT)
+
+Hiện tại: một hàng tab (Hộp thư, Gửi thông báo, Tự động) trong trang rộng 1152 px, mỗi tab một bố cục riêng. Sau khi sửa, Thông báo dùng cùng khung với Tài liệu, Bài viết, Gửi mail (`HUB_FRAME`, `HubNav`, `HUB_BAR`, `HUB_HEAD`, `HUB_LIST`):
+
+- **Rộng hết màn hình** (`fullWidth` cho `/notifications`).
+- **Cột trái** (từ `lg`):
+  - Mục "Mục": Hộp thư (số chưa đọc), Gửi thông báo (số đã gửi), Tự động. Tự động chỉ hiện với người có quyền `settings.manage`.
+  - Khi ở Hộp thư thì thêm mục "Lọc": Tất cả, Chưa đọc, Cần xác nhận đã đọc.
+- **Hộp thư:**
+  - Hàng trên cùng dính khi cuộn: ô tìm theo tiêu đề hoặc nội dung, Đánh dấu đã đọc tất cả.
+  - Danh sách trong khung có thanh đầu dính (tên danh sách, Chọn); bấm cả dòng để mở.
+- **Gửi thông báo:**
+  - Bên trái là danh sách đã gửi, bấm một thông báo để xem người đã đọc.
+  - Nút "Soạn thông báo" mở form soạn: người nhận (có ô tìm tên ở Chọn người), Yêu cầu xác nhận, Gửi kèm email.
+  - Form soạn mở bên phải từ `xl`, trên điện thoại thì thành một màn riêng.
+- **Tự động:** giữ nội dung, đặt vào khung mới.
+- **Dưới `lg`:** hàng tab như hiện nay, nút Lọc trên điện thoại.
+- **Giữ nguyên:**
+  - Chọn nhiều, phân trang, xác nhận đã đọc.
+  - Thu hồi thông báo.
+  - Gửi tiếp email.
+  - Đường dẫn cũ (`?tab=sent`, `?tab=auto`).
+- **Test:**
+  - e2e: Thông báo rộng bằng Tài liệu; thanh trên cùng và thanh đầu danh sách dính khi cuộn (thêm vào `hub-sticky`); bấm cả dòng mở thông báo.
+  - Chạy lại các e2e có sẵn của Thông báo (`checkbox-align`, `select-align`, `announcement-mail`, sweep).
 
 ---
 
