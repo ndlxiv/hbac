@@ -34,7 +34,7 @@ export interface BillEventRow {
   actor_name: string;
 }
 
-/** The statement behind `listBillEvents`, for a caller batching it with its own reads. */
+/** A khoản's history, as a statement for a caller batching it with its own reads. */
 export const billEventsQuery = (db: D1Database, billId: number): D1PreparedStatement =>
   db
     .prepare(
@@ -43,8 +43,3 @@ export const billEventsQuery = (db: D1Database, billId: number): D1PreparedState
        WHERE e.bill_id = ? ORDER BY e.id`,
     )
     .bind(billId);
-
-export async function listBillEvents(db: D1Database, billId: number): Promise<BillEventRow[]> {
-  const { results } = await billEventsQuery(db, billId).all<BillEventRow>();
-  return results;
-}
