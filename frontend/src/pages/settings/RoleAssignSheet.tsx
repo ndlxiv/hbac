@@ -66,18 +66,17 @@ export function RoleAssignSheet({ member, onClose }: { member: Member; onClose: 
               <label
                 key={r.id}
                 title={blocked ?? undefined}
-                className={`flex items-start gap-3 rounded-xl border p-3 transition-colors ${
+                className={`flex items-center gap-3 rounded-xl border p-3 transition-colors ${
                   checked
                     ? 'border-brand-300 bg-brand-50 dark:border-brand-500/40 dark:bg-brand-500/10'
                     : 'border-slate-200 bg-white dark:border-navy-700 dark:bg-navy-900'
-                } ${blocked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+                } ${blocked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
               >
                 <input
                   type="checkbox"
                   checked={checked}
                   disabled={Boolean(blocked) || setRoles.isPending}
                   onChange={() => toggle(r.id)}
-                  className="mt-0.5"
                 />
                 <span className="min-w-0">
                   <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-100">
