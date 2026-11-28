@@ -10,6 +10,7 @@ import { paths } from '../../routes/paths';
 import { useAppData, useHandoverContext, usePreviewHandover, useRoles, useStartNewGeneration } from '../../services/queries';
 import { buildPlan, initialRoles, keyOfEmail, peopleInNewGen, type PersonKey, type WizardState } from './wizard-plan';
 import * as ui from '../../components/ui/styles';
+import { BottomBar } from '../../components/ui/BottomBar';
 import { Spinner } from '../../components/ui/Spinner';
 
 const STEPS = ['Gen mới', 'Thành viên mới', 'Ở lại / rời đi', 'Chuyển giao vai trò', 'Xem lại'] as const;
@@ -103,7 +104,7 @@ export function HandoverWizard() {
       {step === 4 && <StepReview state={state} set={set} members={ctx.members} roles={roles} onDone={setResult} />}
 
       {step < 4 && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-6px_16px_-8px_rgba(15,23,42,0.12)] md:sticky md:-mx-1 md:rounded-2xl md:border md:pb-3 md:shadow-[0_12px_32px_-8px_rgba(15,23,42,0.22)] dark:border-navy-700 dark:bg-navy-800">
+        <BottomBar>
           <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
             <p className="min-w-0 flex-1 truncate text-sm text-slate-600 dark:text-slate-300" id="wizard-next-why">
               Bước {step + 1}/{STEPS.length}: {STEPS[step]}
@@ -119,7 +120,7 @@ export function HandoverWizard() {
               </button>
             </div>
           </div>
-        </div>
+        </BottomBar>
       )}
     </div>
   );

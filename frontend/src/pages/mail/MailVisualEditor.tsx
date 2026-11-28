@@ -207,7 +207,7 @@ export const MailVisualEditor = forwardRef<VisualEditorHandle, {
       {picked && (
         // On a phone it rides at the foot of the screen, over the mail, until closed.
         <div
-          className="fixed inset-x-0 bottom-0 z-40 space-y-3 rounded-t-2xl border-t border-slate-200 bg-white p-4 pb-safe shadow-[0_-8px_24px_-8px_rgba(15,23,42,0.25)] sm:static sm:z-auto sm:rounded-xl sm:border sm:p-3 sm:shadow-none dark:border-navy-600 dark:bg-navy-800"
+          className="fixed inset-x-0 bottom-0 z-40 space-y-3 rounded-t-2xl border-t border-slate-200 bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-8px_rgba(15,23,42,0.25)] sm:static sm:z-auto sm:rounded-xl sm:border sm:p-3 sm:shadow-none dark:border-navy-600 dark:bg-navy-800"
           data-testid="visual-inspector"
         >
           <div className="flex items-center justify-between gap-2">

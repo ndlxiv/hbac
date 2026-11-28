@@ -1,5 +1,5 @@
 import { friendlyError, type BillAction, type BillMailKind, type BillMailRound, type PaidStatus, formatMoney } from '@hbac/contract';
-import { Ban, Bell, Check, HandCoins, Loader2, Lock, Mail, Pencil, Save, Trash2, Undo2, X, XCircle } from 'lucide-react';
+import { Ban, Bell, Check, HandCoins, Loader2, Mail, Pencil, Save, Trash2, Undo2, X, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
@@ -17,6 +17,7 @@ import { useSelection } from '../../hooks/use-selection';
 import { allIn, lockedKind, pickable, someIn } from '../../lib/selection';
 import { useBillWork } from './use-bill-work';
 import { BillSidePanel } from './BillSidePanel';
+import { LockedReason } from './LockedReason';
 import * as ui from '../../components/ui/styles';
 import type { LinkFailure } from '../../lib/public-link';
 import { Avatar } from '../../components/ui/Avatar';
@@ -25,6 +26,7 @@ import { useFieldErrors } from '../../hooks/use-field-errors';
 import { FieldError, FormError } from '../../components/ui/FieldError';
 import { MoreMenu, type MoreMenuItem } from '../../components/ui/MoreMenu';
 import { stageBadge } from './bill-stage';
+import { dayVN } from '../../lib/format';
 
 /** The order the people are shown in: what waits on the advancer first, then who has not paid, then who has. */
 const PEOPLE_GROUPS: PaidStatus[] = ['PENDING', 'UNPAID', 'PAID'];
@@ -197,7 +199,8 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
   const menuItems: MoreMenuItem[] = bill
     ? [
         // A rejected khoản is edited and sent for approval again (Plan AR).
-        ...(bill.canEditBasics ? [{ label: bill.status === 'REJECTED' ? 'Sửa và gửi duyệt lại' : 'Sửa khoản', icon: Pencil, onClick: () => setEditing(true) }] : []),
+        ...(bill.canEditBasics ? [{ label: bill.status === 'REJECTED' ? 'Sửa và gửi duyệt lại' : 'Sửa khoản', icon: Pencil, onClick: () => setEditing(true), ...(!bill.canEditFully && bill.lockedReason ? { hint: bill.lockedReason } : {}) }] : []),
+        ...(!bill.canEditBasics && bill.lockedReason && bill.status !== 'CANCELLED' ? [{ label: 'Sửa khoản', icon: Pencil, disabled: true, hint: bill.lockedReason, onClick: () => undefined }] : []),
         ...(bill.canUndoReimburse ? [{ label: 'Hoàn tác đã hoàn tiền', icon: Undo2, danger: true, disabled: doing.busy !== null, onClick: () => void doing.undoPayBack() }] : []),
         ...(bill.canRemind
           ? [{
@@ -237,20 +240,26 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
       <li
         key={s.memberId}
         onClick={picking ? () => selection.toggle(s.memberId) : undefined}
-        className={`flex flex-wrap items-center gap-x-3 gap-y-2 py-3 transition-colors ${picking ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-navy-700/40' : ''} ${selection.has(s.memberId) ? '!bg-brand-50 dark:!bg-brand-500/10' : ''} ${selection.active && !picking && kind !== null ? 'opacity-50' : ''}`}
+        className={`flex items-center gap-3 py-3 transition-colors ${picking ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-navy-700/40' : ''} ${selection.has(s.memberId) ? '!bg-brand-50 dark:!bg-brand-500/10' : ''} ${selection.active && !picking && kind !== null ? 'opacity-50' : ''}`}
       >
         <SelectAvatar selecting={selection.active} canSelect={kind !== null && open} checked={selection.has(s.memberId)} onChange={() => selection.toggle(s.memberId)} label={`Chọn ${s.memberName}`}>
           <Avatar name={s.memberName} url={avatarOf(s.memberId)} className="h-10 w-10 text-sm" />
         </SelectAvatar>
-        <div className="min-w-0 flex-1 basis-32">
+        <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{s.memberName}</p>
-          {(selection.active && !picking && kind !== null ? why : sub) && (
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{selection.active && !picking && kind !== null ? why : sub}</p>
-          )}
+          {(() => {
+            const line = selection.active && !picking && kind !== null ? why : sub;
+            return (
+              <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                <span className="font-semibold tabular-nums text-slate-700 sm:hidden dark:text-slate-200">{money(s.amount)}{line ? ', ' : ''}</span>
+                {line}
+              </p>
+            );
+          })()}
         </div>
-        <span className="text-sm font-bold tabular-nums text-slate-800 dark:text-slate-100">{money(s.amount)}</span>
+        <span className="hidden text-sm font-bold tabular-nums text-slate-800 sm:inline dark:text-slate-100">{money(s.amount)}</span>
         {!selection.active && (s.canReview || menu.length > 0) && (
-          <div className={`flex items-center gap-1 ${s.canReview ? 'max-sm:basis-full max-sm:justify-end' : ''}`}>
+          <div className="flex shrink-0 items-center gap-1">
             {s.canReview && (
               <button type="button" onClick={() => void doing.confirmShare(s)} disabled={doing.busy !== null} className={ROW_BUTTON} aria-label={`Xác nhận đã nhận tiền của ${s.memberName}`}>
                 {doing.busy === `ok:${s.memberId}` ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Check size={16} aria-hidden />} Xác nhận
@@ -281,11 +290,23 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
             </h2>
             {bill && (
               <>
-                <p className="mt-1 text-base text-slate-800 dark:text-slate-100">{bill.description}</p>
-                <p className="mt-0.5 flex flex-wrap gap-x-4 text-sm text-slate-500 dark:text-slate-400">
-                  <span>Người ứng: {bill.payerName}</span>
-                  <span>Người tạo: {bill.createdByName}</span>
-                </p>
+                <p className="mt-1 break-words text-base font-semibold text-slate-900 dark:text-slate-50">{bill.description}</p>
+                {/* What the Thông tin tab held, under the title where it is read first (Plan CP 3). */}
+                <dl className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:flex sm:flex-wrap sm:gap-x-5" data-testid="bill-facts">
+                  {([
+                    ['Tổng', money(bill.total)],
+                    ['Ngày chi', dayVN(bill.date)],
+                    ['Người ứng', bill.payerName],
+                    ['Người tạo', bill.createdByName],
+                    ...(bill.approvedByName ? [['Người duyệt', bill.approvedByName]] : []),
+                    ...(bill.tag ? [[bill.tag.kind === 'event' ? 'Sự kiện' : 'Dự án', bill.tag.name]] : []),
+                  ] as Array<[string, string]>).map(([k, v]) => (
+                    <div key={k} className="flex min-w-0 gap-1.5">
+                      <dt className="shrink-0 text-slate-500 dark:text-slate-400">{k}</dt>
+                      <dd className={`min-w-0 truncate font-medium text-slate-800 dark:text-slate-100 ${k === 'Tổng' ? 'tabular-nums' : ''}`}>{v}</dd>
+                    </div>
+                  ))}
+                </dl>
               </>
             )}
           </div>
@@ -385,18 +406,15 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
                   )}
                 </>
               ) : (
-                <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-                  <Lock size={14} className="mt-0.5 shrink-0" />
-                  {bill.lockedReason}
-                </p>
+                <LockedReason bill={bill} className="rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-500/30 dark:bg-amber-500/10" />
               )}
             </div>
           </div>
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto lg:overflow-hidden">
             {/* The work at the left, the record at the right (Plan BW); from lg each scrolls on its own inside a dialog of fixed height, so nothing jumps between tabs. */}
-            <div className="grid gap-5 px-5 py-5 sm:px-6 lg:h-full lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[minmax(0,1fr)]">
-              <div className="min-w-0 space-y-5 lg:overflow-y-auto lg:pr-1">
+            <div className="grid gap-5 px-5 pt-5 sm:px-6 lg:h-full lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[minmax(0,1fr)] lg:gap-0 lg:pr-0 lg:pt-0">
+              <div className="scroll-inset min-w-0 space-y-5 lg:overflow-y-auto lg:py-5 lg:pr-6">
                 {work && hasWork(work) && <BillWorkNote bill={bill} work={work} />}
 
                 {bill.cancelReason && (

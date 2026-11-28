@@ -5,7 +5,7 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAppData, useSaveTask } from '../../services/queries';
 import { fold } from '../members/directory-filter';
-import { TaskLinkRow } from './TaskBits';
+import { PRIORITY_TONE, TaskLinkRow } from './TaskBits';
 import * as ui from '../../components/ui/styles';
 import { useModal } from '../../hooks/use-modal';
 
@@ -344,9 +344,7 @@ export function PriorityField({ task, editable, patch, saving, children }: { tas
             onClick={() => p !== task.priority && void patch('priority', { priority: p })}
             className={`flex items-center justify-center gap-1 rounded-md py-1 text-xs font-bold transition-colors disabled:cursor-wait ${
               task.priority === p
-                ? p === 'high'
-                  ? 'bg-white text-rose-700 shadow-sm dark:bg-navy-700 dark:text-rose-300'
-                  : 'bg-white text-slate-800 shadow-sm dark:bg-navy-700 dark:text-white'
+                ? PRIORITY_TONE[p].picked
                 : 'text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100'
             }`}
           >

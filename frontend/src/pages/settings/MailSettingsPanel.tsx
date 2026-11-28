@@ -333,7 +333,7 @@ function MailAccountForm({ account, position, order, moveAccount, reordering, on
           <input {...fe.props('fromName')} value={form.fromName} onChange={(e) => { set({ fromName: e.target.value }); fe.touch('fromName'); }} placeholder="HBAC" className={ui.field} />
           <FieldError {...fe.slot('fromName')} />
         </SettingsRow>
-        <SettingsRow label="Cho phép gửi" hint="Tắt để tạm ngừng gửi từ tài khoản này. Cấu hình và mật khẩu đã lưu được giữ lại." htmlFor="mail-enabled">
+        <SettingsRow label="Cho phép gửi" hint="Tắt để tạm ngừng gửi từ tài khoản này. Cấu hình và mật khẩu đã lưu được giữ lại." htmlFor="mail-enabled" end>
           <input id="mail-enabled" type="checkbox" checked={form.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
         </SettingsRow>
         <SettingsRow label="Hạn mức mỗi ngày" hint="Gmail cho 500 mail trong 24 giờ, Google Workspace 2.000. Chỉ đếm mail gửi từ web." htmlFor="mail-budget">

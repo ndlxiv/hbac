@@ -1,5 +1,6 @@
 import { archiveStatement } from '../db/archive';
-import { billMailStatus } from './bill-mail';
+import { billMailStatusQuery, summariseRounds, type StatusRow } from './bill-mail';
+import { MAIL_PAUSE_KEY } from './campaigns';
 import type { BillDetail, BillSplitDetail, Me, UpdateBillInput } from '@hbac/contract';
 import { vnDate, vnIso, formatMoney } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
@@ -11,11 +12,11 @@ import { badRequest, forbidden, notFound, fieldError } from '../lib/errors';
 import { transferContent, vietQrUrl } from '../lib/qr';
 import { assertPayerBank, billMailRule, sanitizeBillBasics, splitEqually, zeroShareProblem, type PayerRow } from './bills';
 import { REASON_MAX, revokeRule } from './approvals';
-import { listBillEvents, recordBillEvent } from '../db/bill-events';
+import { billEventsQuery, recordBillEvent, type BillEventRow } from '../db/bill-events';
 import { buildTimeline } from './bill-timeline';
 import { billCancelled, billChanged, billPendingApproval } from './events';
 import { ineligibleForNewBill } from './membership';
-import { TAG_COLUMNS, TAG_JOINS, hasTransferProof, listAttachments, mayAttach, ownReimbursementProblem, toTag, undoReimburseOpen, type TagRow } from './reimburse';
+import { TAG_COLUMNS, TAG_JOINS, attachmentsQuery, mayAttach, toAttachments, type AttachmentRow, ownReimbursementProblem, toTag, undoReimburseOpen, type TagRow } from './reimburse';
 
 /**
  * Editing and cancelling bills.
@@ -108,12 +109,13 @@ function permissions(bill: BillRow, splits: SplitRowWithName[]) {
     // Money has actually changed hands. Amounts become history, not a draft;
     // and cancelling would erase the record of a transfer the system cannot
     // reverse.
-    const names = paid.map((s) => s.full_name).join(', ');
+    // The names travel apart (Plan CP 2): a screen shows a few and "và N người khác", never forty in a sentence.
     return {
       canEditFully: false,
       canEditBasics: true,
       canCancel: false,
-      lockedReason: `${paid.length} người đã thanh toán (${names}). Chỉ sửa được nội dung và ngày; muốn huỷ thì hoàn tiền cho họ trước.`,
+      lockedReason: `${paid.length} người đã trả: chỉ sửa được nội dung và ngày, muốn huỷ thì hoàn tiền cho họ trước.`,
+      lockedNames: paid.map((s) => s.full_name),
     };
   }
 
@@ -123,7 +125,8 @@ function permissions(bill: BillRow, splits: SplitRowWithName[]) {
       canEditFully: false,
       canEditBasics: true,
       canCancel: false,
-      lockedReason: `${pending.length} người đã báo chuyển khoản, đang chờ xác nhận. Không đổi được số tiền; muốn huỷ thì xác nhận hoặc báo chưa nhận được trước.`,
+      lockedReason: `${pending.length} người đã báo chuyển, chờ xác nhận: chưa đổi được số tiền hay huỷ khoản.`,
+      lockedNames: pending.map((s) => s.full_name),
     };
   }
 
@@ -171,7 +174,47 @@ export async function canReadBill(env: Env, actor: Me, billId: number): Promise<
 }
 
 export async function getBillDetail(env: Env, actor: Me, billId: number): Promise<BillDetail> {
-  const { bill, splits } = await loadBill(env, billId);
+  // Everything the dialog shows in one D1 round trip (Plan CO 2, 28/11/2026): it was the bill, then its people, then
+  // five reads side by side, then the proof and the club's name, each waiting on the last (297 ms on staging, the
+  // slowest read). What the caller may not see is read too and dropped below; nothing of it leaves unless allowed.
+  const db = env.DB;
+  type Names = TagRow & {
+    payer: string; payer_active: number; creator: string; reimbursed_by_name: string | null; approver: string | null; canceller: string | null;
+    bank_code: string | null; bank_number: string | null; bank_owner: string | null;
+  };
+  const [read, pause] = await Promise.all([
+    db.batch([
+      db.prepare('SELECT * FROM bills WHERE id = ?').bind(billId),
+      db.prepare(`
+        SELECT s.member_id, m.full_name, s.amount, s.paid_status, s.paid_date, s.claimed_at
+        FROM splits s JOIN members m ON m.id = s.member_id
+        WHERE s.bill_id = ? ORDER BY m.full_name`).bind(billId),
+      db.prepare(`
+        SELECT p.full_name AS payer, p.active AS payer_active, p.bank_code, p.bank_number, p.bank_owner, c.full_name AS creator,
+               r.full_name AS reimbursed_by_name, ap.full_name AS approver, cx.full_name AS canceller, ${TAG_COLUMNS}
+        FROM bills b JOIN members p ON p.id = b.paid_by_member_id JOIN members c ON c.id = b.created_by
+        LEFT JOIN members r ON r.id = b.reimbursed_by LEFT JOIN members ap ON ap.id = b.approved_by
+        LEFT JOIN members cx ON cx.id = b.cancelled_by ${TAG_JOINS}
+        WHERE b.id = ?`).bind(billId),
+      db.prepare(`
+        SELECT h.rejected_at, h.reason, m.full_name FROM rejection_history h JOIN members m ON m.id = h.rejected_by
+        WHERE h.bill_id = ? ORDER BY h.id`).bind(billId),
+      billEventsQuery(db, billId),
+      attachmentsQuery(db, billId),
+      billMailStatusQuery(db, billId),
+      db.prepare("SELECT value FROM system_config WHERE key = 'CLUB_NAME'"),
+    ]),
+    env.CACHE.get(MAIL_PAUSE_KEY),
+  ]);
+  const rows = <T,>(i: number) => (read[i]?.results ?? []) as T[];
+  const bill = rows<BillRow & { cancelled_at: string | null; cancel_reason: string | null }>(0)[0];
+  if (!bill) throw notFound(`Không tìm thấy Khoản #${billId}.`);
+  const splits = rows<SplitRowWithName>(1);
+  const names = rows<Names>(2)[0] ?? null;
+  const rejected = { results: rows<{ rejected_at: string; reason: string; full_name: string }>(3) };
+  const events = rows<BillEventRow>(4);
+  const attachmentRows = rows<AttachmentRow>(5);
+  const attachments = toAttachments(attachmentRows);
 
   // Anyone on the bill may look at it; only the creator or an admin gets
   // action flags set.
@@ -185,24 +228,8 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
 
   // The bill's mail (Plan BM): its creator, its payer and approvers see who got it.
   const seesMail = isCreator || isPayer || approver;
-  const [names, rejected, events, attachments, mail] = await Promise.all([
-    env.DB.prepare(`
-      SELECT p.full_name AS payer, p.active AS payer_active, p.bank_code, p.bank_number, p.bank_owner, c.full_name AS creator,
-             r.full_name AS reimbursed_by_name, ap.full_name AS approver, cx.full_name AS canceller, ${TAG_COLUMNS}
-      FROM bills b JOIN members p ON p.id = b.paid_by_member_id JOIN members c ON c.id = b.created_by
-      LEFT JOIN members r ON r.id = b.reimbursed_by LEFT JOIN members ap ON ap.id = b.approved_by
-      LEFT JOIN members cx ON cx.id = b.cancelled_by ${TAG_JOINS}
-      WHERE b.id = ?`).bind(billId).first<TagRow & {
-        payer: string; payer_active: number; creator: string; reimbursed_by_name: string | null; approver: string | null; canceller: string | null;
-        bank_code: string | null; bank_number: string | null; bank_owner: string | null;
-      }>(),
-    env.DB.prepare(`
-      SELECT h.rejected_at, h.reason, m.full_name FROM rejection_history h JOIN members m ON m.id = h.rejected_by
-      WHERE h.bill_id = ? ORDER BY h.id`).bind(billId).all<{ rejected_at: string; reason: string; full_name: string }>(),
-    listBillEvents(env.DB, billId),
-    listAttachments(env, billId),
-    seesMail && bill.kind === 'split' ? billMailStatus(env, billId) : Promise.resolve(null),
-  ]);
+  const mail = seesMail && bill.kind === 'split' ? summariseRounds(rows<StatusRow>(6), Number(pause ?? 0)) : null;
+  const clubName = rows<{ value: string }>(7)[0]?.value || 'HBAC';
 
   const live = bill.status === 'OPEN' || bill.status === 'DONE';
   const pending = bill.status === 'PENDING_APPROVAL';
@@ -210,13 +237,13 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
   // Paying the club's money back is fund.pay ("Chi quỹ CLB", Plan AR), with the transfer attached first.
   const funder = can(actor, 'fund.pay');
   const canMarkReimbursed = funder && bill.kind === 'reimburse' && bill.status === 'OPEN' && !ownReimbursementProblem(actor, bill);
-  const needsProof = canMarkReimbursed && !(await hasTransferProof(env, actor, bill.id));
+  const needsProof = canMarkReimbursed && !attachmentRows.some((a) => String(a.uploaded_by) === String(actor.memberId));
   const canUndoReimburse = funder && bill.kind === 'reimburse' && bill.status === 'DONE' && undoReimburseOpen(bill.reimbursed_at, Date.now());
   // An approver records shares for a payer whose account is locked (Plan AR).
   const onBehalf = approver && live && names?.payer_active === 0;
   let refund: BillDetail['refund'];
   if (canMarkReimbursed && names) {
-    const club = await getConfigValue(env.DB, 'CLUB_NAME', 'HBAC');
+    const club = clubName;
     const bank = { bankCode: names.bank_code ?? '', bankNumber: names.bank_number ?? '', bankOwner: names.bank_owner ?? '' };
     const content = transferContent(club, bill.id, names.payer);
     refund = { ...bank, qrUrl: vietQrUrl(bank, bill.total_amount, content), transferContent: content };
@@ -279,6 +306,7 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
     canEditBasics: mayEdit && perms.canEditBasics,
     canCancel: mayEdit && perms.canCancel,
     ...(perms.lockedReason ? { lockedReason: perms.lockedReason } : {}),
+    ...('lockedNames' in perms && perms.lockedNames?.length ? { lockedNames: perms.lockedNames } : {}),
     ...(bill.cancel_reason ? { cancelReason: bill.cancel_reason } : {}),
   };
   return detail;

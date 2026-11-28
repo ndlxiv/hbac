@@ -12,7 +12,7 @@ import { readKeptTaskRefs } from '../../lib/task-store';
 import { ProjectEditor, useProjectArchiver } from './ProjectEditor';
 import { ProjectPicker } from './ProjectPicker';
 import { archiveHint, dueState, filterCards, filterCount, groupByStatus, NO_FILTER, projectMeta, refineCards, vnToday, withHistory, type CardFilter, type View } from './task-board';
-import { Avatars, DueBadge, HighFlag, STATUS_PILL } from './TaskBits';
+import { Avatars, DueBadge, PriorityTag, STATUS_PILL } from './TaskBits';
 import { TaskDialog } from './TaskDialog';
 import { TaskEditor } from './TaskEditor';
 import { useTaskMover } from './use-task-mover';
@@ -63,11 +63,9 @@ const Card = memo(function Card({ card, projectName, today, dragging, locked, on
     >
       {/* The project as a tag above the title (as drawn, Plan BD). */}
       {projectName && <span className="mb-1.5 inline-block max-w-full truncate rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-navy-700 dark:text-slate-300">{projectName}</span>}
-      <span className="flex items-start gap-1.5">
-        <HighFlag priority={card.priority} />
-        <span className="line-clamp-2 min-w-0 flex-1 break-words text-sm font-semibold leading-snug text-slate-800 dark:text-slate-100">{card.title}</span>
-      </span>
+      <span className="line-clamp-2 block min-w-0 break-words text-sm font-semibold leading-snug text-slate-800 dark:text-slate-100">{card.title}</span>
       <span className="mt-2.5 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <PriorityTag priority={card.priority} />
         {card.dueDate && <DueBadge date={card.dueDate} state={dueState(card, today)} today={today} />}
         {card.commentCount > 0 && (
           <span className="flex items-center gap-0.5 tabular-nums" aria-label={`${card.commentCount} bình luận`}>
@@ -429,7 +427,6 @@ export function TasksPage() {
 
           {view === 'mine' && addable.length === 0 && !TASK_STATUSES.some((status) => groups[status].length) ? (
             <EmptyState title="Bạn chưa có việc được giao"
-              detail="Nhờ trưởng ban thêm bạn vào dự án và giao việc. Bạn cũng có thể xem dự án của CLB."
               action={projects[0] && <button type="button" className={ui.button.secondarySm} onClick={() => setParam('project', projects[0]!.publicId)}>Xem dự án của CLB</button>} />
           ) : layout === 'list' ? (
             <TaskTable groups={groups} names={view === 'mine' ? names : null} today={today} onOpen={open} onWarm={prefetch.task} />
@@ -594,9 +591,10 @@ function TaskTable({ groups, names, today, onOpen, onWarm }: {
           {rows.map((c) => (
             <tr key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 hover:bg-slate-50 lg:table-row lg:p-0 dark:hover:bg-navy-700/40">
               <td className="w-full lg:w-auto lg:px-4 lg:py-3">
-                <button type="button" onClick={() => onOpen(c.id)} onFocus={() => onWarm(c.id)} onPointerEnter={() => onWarm(c.id)} className="flex items-start gap-1.5 text-left font-semibold text-slate-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-slate-100 dark:focus-visible:ring-brand-400">
-                  <HighFlag priority={c.priority} /> {c.title}
+                <button type="button" onClick={() => onOpen(c.id)} onFocus={() => onWarm(c.id)} onPointerEnter={() => onWarm(c.id)} className="text-left font-semibold text-slate-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-slate-100 dark:focus-visible:ring-brand-400">
+                  {c.title}
                 </button>
+                <span className="ml-2 align-middle"><PriorityTag priority={c.priority} /></span>
               </td>
               {names && <td className="text-xs text-slate-500 lg:px-4 lg:py-3 lg:text-sm dark:text-slate-400">{names.get(c.projectId)}</td>}
               <td className="lg:px-4 lg:py-3">

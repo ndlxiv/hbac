@@ -62,7 +62,6 @@ export function EventsPage() {
           ? <EmptyState title="Chưa có sự kiện nào" detail="Tạo sự kiện để mời thành viên và chuẩn bị điểm danh."
             action={<button type="button" className={ui.button.primary} onClick={() => setCreating(true)}>Tạo sự kiện đầu tiên</button>} />
           : <EmptyState title={show === 'upcoming' ? 'Không có sự kiện sắp tới' : 'Chưa có sự kiện nào đã qua'}
-            detail="Bạn có thể xem các sự kiện ở những mốc thời gian khác."
             action={<button type="button" className={ui.button.secondarySm} onClick={() => setParams({}, { replace: true })}>Bỏ lọc</button>} />
       )}
 

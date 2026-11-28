@@ -47,8 +47,8 @@ export function MailKindsPanel({ settings }: { settings: Settings }) {
           <fieldset key={g} className="space-y-2">
             <legend className="mb-1 text-sm font-semibold text-slate-800 dark:text-slate-100">{MAIL_GROUP_LABEL[g].title}</legend>
             {kindsOf(g).map(([k, v]) => (
-              <label key={k} className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-200">
-                <input type="checkbox" className="mt-0.5" checked={chosen.includes(k)} onChange={(e) => toggle(k, e.target.checked)} />
+              <label key={k} className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-200">
+                <input type="checkbox" checked={chosen.includes(k)} onChange={(e) => toggle(k, e.target.checked)} />
                 {v.label}
               </label>
             ))}

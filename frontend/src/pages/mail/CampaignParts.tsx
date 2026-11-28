@@ -116,7 +116,7 @@ export function ScheduleDialog({ total, busy, error, onClose, onSubmit }: { tota
   const [day, setDay] = useState(startDay);
   const [time, setTime] = useState(startTime);
   return (
-    <Modal open onClose={onClose} labelledBy="schedule-title" className="max-w-md max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
+    <Modal open onClose={onClose} labelledBy="schedule-title" className="max-w-md modal-sheet max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
       <form data-testid="schedule-dialog"
         onSubmit={(e) => { e.preventDefault(); onSubmit(`${day}T${time}`); }}
         className="space-y-4 p-5">

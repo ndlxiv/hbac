@@ -35,7 +35,7 @@ import {
 import { deleteBillDraft, getBillDraft, saveBillDraft } from '../domain/bill-drafts';
 import { deletePostDraft, getPostDraft, savePostDraft } from '../domain/post-drafts';
 import {
-  createCampaign, decideCampaign, deleteCampaign, duplicateCampaign, requestCampaignApproval, withdrawCampaignApproval, moveCampaignRest, scheduleCampaign, unscheduleCampaign, getCampaign, listCampaignRecipients, mailBudget, mailSentHistory, listCampaigns, pauseCampaign, previewCampaign, retryCampaign, saveCampaign, sendCampaign, sendCampaignRound, sendCampaignTest, setCampaignRecipients,
+  createCampaign, decideCampaign, deleteCampaign, duplicateCampaign, requestCampaignApproval, withdrawCampaignApproval, moveCampaignRest, scheduleCampaign, unscheduleCampaign, getCampaign, listCampaignRecipients, mailBudget, listCampaigns, pauseCampaign, previewCampaign, retryCampaign, saveCampaign, sendCampaign, sendCampaignRound, sendCampaignTest, setCampaignRecipients,
   setCampaignRecipientsFromSheet,
 } from '../domain/campaigns';
 import { getGoogleSettings, removeGoogleKey, saveGoogleKey, testGoogleSheet } from '../domain/google-settings';
@@ -54,6 +54,7 @@ import {
 import {
   archiveProject, commentTask, createProject, createTask, deleteProject, deleteTask, getTask, listProjectHistory, listTasks, moveTask, updateProject, updateTask,
 } from '../domain/tasks';
+import { LIMITS, limitPerMember } from '../lib/limit';
 import { checkIn, createEvent, deleteEvent, getEvent, getMyAttendance, getMyUpcoming, listEvents, presentEvent, setAttendance, updateEvent } from '../domain/club-events';
 import { getAllPendingPayments, getDashboardData, getMyDebts, getPendingCounts, getUnpaidDebtSummary, getUnsettledShares } from '../domain/queries';
 
@@ -75,13 +76,6 @@ async function eventIdFromRef(env: Env, ref: unknown): Promise<number> {
   const id = await resolveRecordId(env.DB, 'events', String(ref));
   if (id === null) throw notFound('Không tìm thấy sự kiện.');
   return id;
-}
-
-/** Older clients send the filter as a string; custom ranges add a field to it. */
-function activityQuery(query: unknown, key: 'period' | 'team') {
-  if (!query || typeof query !== 'object') return { value: query, range: undefined };
-  const input = query as Record<string, unknown>;
-  return { value: input[key], range: input.range };
 }
 
 function reviewOnly(member: ReturnType<typeof must>): boolean {
@@ -132,17 +126,15 @@ export const handlers: Record<ActionName, Handler> = {
     if (id === null) throw notFound('Không tìm thấy đợt gửi.');
     return getCampaign(env, id, pendingOnly);
   },
-  getMailBudget: async (env, _m, [history]) => {
-    const [budget, problem, dailySent] = await Promise.all([
-      mailBudget(env), mailProblem(env), history == null ? undefined : mailSentHistory(env, history),
-    ]);
-    return { ...budget, problem, dailySent };
+  getMailBudget: async (env) => {
+    const [budget, problem] = await Promise.all([mailBudget(env), mailProblem(env)]);
+    return { ...budget, problem };
   },
   saveCampaign: (env, _m, [id, data]) => saveCampaign(env, Number(id), data),
   deleteCampaign: (env, m, [id]) => deleteCampaign(env, must(m), Number(id)),
   setCampaignRecipients: (env, _m, [id, text, column]) => setCampaignRecipients(env, Number(id), text, column),
   previewCampaign: (env, m, [id, recipientId]) => previewCampaign(env, Number(id), recipientId, reviewOnly(must(m))),
-  sendCampaignTest: (env, m, [id, recipientId]) => sendCampaignTest(env, must(m), Number(id), recipientId),
+  sendCampaignTest: async (env, m, [id, recipientId]) => { await limitPerMember(env, 'sendCampaignTest', must(m), LIMITS.sendCampaignTest); return sendCampaignTest(env, must(m), Number(id), recipientId); },
   listCampaignRecipients: (env, m, [id, query]) => listCampaignRecipients(env, Number(id), query, reviewOnly(must(m))),
   pauseCampaign: (env, m, [id]) => pauseCampaign(env, must(m), Number(id)),
   duplicateCampaign: (env, m, [id]) => duplicateCampaign(env, must(m), Number(id)),
@@ -159,7 +151,7 @@ export const handlers: Record<ActionName, Handler> = {
   getGoogleSettings: (env) => getGoogleSettings(env),
   saveGoogleKey: (env, m, [key]) => saveGoogleKey(env, must(m), key),
   removeGoogleKey: (env, m) => removeGoogleKey(env, must(m)),
-  testGoogleSheet: (env, _m, [url]) => testGoogleSheet(env, url),
+  testGoogleSheet: async (env, m, [url]) => { await limitPerMember(env, 'testGoogleSheet', must(m), LIMITS.testGoogleSheet); return testGoogleSheet(env, url); },
   checkSheet: (env, _m, [url]) => checkSheet(env, url),
   setCampaignRecipientsFromSheet: (env, _m, [id, url, column]) => setCampaignRecipientsFromSheet(env, Number(id), url, column),
   checkMailHtml: (env, _m, [html]) => checkMailHtml(env, html),
@@ -239,22 +231,10 @@ export const handlers: Record<ActionName, Handler> = {
   deleteBillAttachment: (env, m, [billId, id]) => deleteBillAttachment(env, must(m), Number(billId), Number(id)),
   markReimbursed: (env, m, [billId]) => markReimbursed(env, must(m), Number(billId)),
   undoReimbursed: (env, m, [billId, reason]) => undoReimbursed(env, must(m), Number(billId), reason),
-  getMemberActivity: (env, m, [memberId, query]) => {
-    const { value, range } = activityQuery(query, 'period');
-    return getMemberActivity(env, must(m), String(memberId), value, undefined, range);
-  },
-  getClubActivity: (env, m, [query]) => {
-    const { value, range } = activityQuery(query, 'period');
-    return getClubActivity(env, must(m), value, undefined, range);
-  },
-  getActivityOverview: (env, m, [period, query]) => {
-    const { value, range } = activityQuery(query, 'team');
-    return getActivityOverview(env, must(m), period, value, undefined, range);
-  },
-  getTeamActivity: (env, m, [query]) => {
-    const { value, range } = activityQuery(query, 'period');
-    return getTeamActivity(env, must(m), value, undefined, range);
-  },
+  getMemberActivity: (env, m, [memberId, period]) => getMemberActivity(env, must(m), String(memberId), period),
+  getClubActivity: (env, m, [period]) => getClubActivity(env, must(m), period),
+  getActivityOverview: (env, m, [period, team]) => getActivityOverview(env, must(m), period, team),
+  getTeamActivity: (env, m, [period]) => getTeamActivity(env, must(m), period),
   getLiveTicket: (env, m) => getLiveTicket(env, must(m)),
   listDocs: (env, m, [q]) => listDocs(env, must(m), q),
   getDoc: (env, m, [slug]) => getDoc(env, must(m), slug),
@@ -320,7 +300,7 @@ export const handlers: Record<ActionName, Handler> = {
   createExportKey: (env, m, [name]) => createExportKey(env, must(m), name),
   revokeExportKey: (env, m, [id]) => revokeExportKey(env, must(m), Number(id)),
   getExportStatus: (env) => getExportStatus(env),
-  buildExportNow: (env, m) => buildExportNow(env, must(m)),
+  buildExportNow: async (env, m) => { await limitPerMember(env, 'buildExportNow', must(m), LIMITS.buildExportNow); return buildExportNow(env, must(m)); },
   createProject: (env, m, [data]) => createProject(env, must(m), data),
   updateProject: (env, m, [id, data]) => updateProject(env, must(m), Number(id), data),
   deleteProject: (env, m, [id]) => deleteProject(env, must(m), Number(id)),
@@ -347,7 +327,7 @@ export const handlers: Record<ActionName, Handler> = {
   deleteRole: (env, m, [roleId]) => deleteRole(env, must(m), Number(roleId)),
 
   // --- Operations ---
-  getDashboardData: (env, _m, [filter]) => getDashboardData(env, filter),
+  getDashboardData: (env) => getDashboardData(env),
   getUnpaidDebtSummary: (env) => getUnpaidDebtSummary(env),
   getLogs: (env, _m, [filter]) => getLogs(env.DB, (filter ?? {}) as never),
 
@@ -389,7 +369,7 @@ export const handlers: Record<ActionName, Handler> = {
   updateMailSettings: (env, _m, [settings]) => updateMailSettings(env, settings as never),
   // Always to the caller's own address: a test must never be a way to mail
   // someone else from the club's account.
-  sendTestEmail: (env, m, [account]) => sendTestEmail(env, must(m), account),
+  sendTestEmail: async (env, m, [account]) => { await limitPerMember(env, 'sendTestEmail', must(m), LIMITS.sendTestEmail); return sendTestEmail(env, must(m), account); },
 };
 
 export { getSettings };

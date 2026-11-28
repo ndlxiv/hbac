@@ -268,7 +268,7 @@ export function AvatarEditor({ onClose }: { onClose: () => void }) {
         <input ref={fileInput} type="file" accept="image/*,.heic,.heif" hidden onChange={(e) => void pick(e)} data-testid="avatar-file" />
         <input ref={cameraInput} type="file" accept="image/*" capture="user" hidden onChange={(e) => void pick(e)} />
       </div>
-        <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 p-4 pb-safe dark:border-navy-700">
+        <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-navy-700">
           <button type="button" onClick={onClose} disabled={busy} className={ui.button.secondary}>
             Huỷ
           </button>

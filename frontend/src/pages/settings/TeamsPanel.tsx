@@ -1,12 +1,13 @@
 import { friendlyError, type Member, type Team } from '@hbac/contract';
-import { Archive, ArchiveRestore, ArrowDown, ArrowUp, ChevronDown, Loader2, Pencil, Plus, Search, Trash2, UserPlus, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowDown, ArrowUp, ChevronDown, Loader2, Pencil, Plus, Search, Trash2, UserMinus, UserPlus, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Avatar } from '../../components/ui/Avatar';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { fold } from '../members/directory-filter';
-import { useAppData, useTeamAdmin } from '../../services/queries';
+import { useAppData, useGenChipsOf, useTeamAdmin } from '../../services/queries';
+import { GenChips } from '../../components/ui/MemberBadges';
 import * as ui from '../../components/ui/styles';
 import { MoreMenu } from '../../components/ui/MoreMenu';
 import { Modal } from '../../components/ui/Modal';
@@ -146,32 +147,7 @@ export function TeamsPanel() {
             />
           </div>
         </div>
-        {expanded && (
-          <div id={panel} className="space-y-3 border-t border-slate-100 bg-slate-50 px-5 py-4 dark:border-navy-700 dark:bg-navy-900/40">
-            {people.length === 0 ? (
-              <p className="text-[13px] text-slate-500 dark:text-slate-400">Chưa có ai trong ban.</p>
-            ) : (
-              <ul className="flex flex-wrap gap-2" data-testid="team-members">
-                {people.map((m) => (
-                  <li key={m.memberId} className="flex h-8 items-center gap-1.5 rounded-full border border-slate-200 bg-white pl-1 pr-1 text-[13px] font-medium text-slate-700 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-200">
-                    <Avatar name={m.fullName} url={m.avatarUrl} className="h-6 w-6 text-xs" />
-                    <span className={t.archivedAt ? 'pr-2' : ''}>{m.fullName}</span>
-                    {!t.archivedAt && (
-                      <button type="button" onClick={() => void takeOut(t, m)} aria-label={`Bỏ ${m.fullName} khỏi ban`} className="grid h-6 w-6 place-items-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-slate-400 dark:hover:bg-navy-700 dark:hover:text-slate-200 dark:focus-visible:ring-brand-400">
-                        <X size={14} aria-hidden />
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {!t.archivedAt && (
-              <button type="button" onClick={() => setAdding(t)} className={ui.button.secondarySm}>
-                <UserPlus size={16} aria-hidden /> Thêm người vào ban
-              </button>
-            )}
-          </div>
-        )}
+        {expanded && <TeamPeople id={panel} team={t} people={people} onAdd={() => setAdding(t)} onTakeOut={(m) => void takeOut(t, m)} />}
       </li>
     );
   };
@@ -218,6 +194,58 @@ export function TeamsPanel() {
   );
 }
 
+/**
+ * Who is in a ban, one per line (28/11/2026: chips wrapping across the card were hard to read and to act on): picture,
+ * name, gen; Bỏ khỏi ban at the end of each line; a search once the ban is bigger than a screenful.
+ */
+function TeamPeople({ id, team, people, onAdd, onTakeOut }: { id: string; team: Team; people: Member[]; onAdd: () => void; onTakeOut: (m: Member) => void }) {
+  const [q, setQ] = useState('');
+  const { ofMember } = useGenChipsOf();
+  const needle = fold(q.trim());
+  const sorted = [...people].sort((a, b) => a.fullName.localeCompare(b.fullName, 'vi', { numeric: true }));
+  const shown = needle ? sorted.filter((m) => fold(m.fullName).includes(needle)) : sorted;
+  return (
+    <div id={id} className="border-t border-slate-100 bg-slate-50/60 dark:border-navy-700 dark:bg-navy-900/40">
+      <div className="flex flex-wrap items-center gap-2 px-5 py-3">
+        {people.length > 8 && (
+          <label className="relative min-w-0 flex-1 sm:max-w-xs">
+            <span className="sr-only">Tìm trong ban {team.name}</span>
+            <Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm theo tên" className={`${ui.field} !min-h-9 pl-9`} />
+          </label>
+        )}
+        {!team.archivedAt && (
+          <button type="button" onClick={onAdd} className={`${ui.button.secondarySm} ml-auto`}>
+            <UserPlus size={16} aria-hidden /> Thêm người
+          </button>
+        )}
+      </div>
+      {people.length === 0 ? (
+        <p className="px-5 pb-4 text-sm text-slate-500 dark:text-slate-400">Chưa có ai trong ban.</p>
+      ) : (
+        <ul className="divide-y divide-slate-100 border-t border-slate-100 dark:divide-navy-700 dark:border-navy-700" data-testid="team-members">
+          {shown.map((m) => (
+            <li key={m.memberId} className="flex min-h-12 items-center gap-3 px-5 py-2" data-testid="team-member">
+              <Avatar name={m.fullName} url={m.avatarUrl} className="h-8 w-8 shrink-0 text-xs" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-slate-800 dark:text-slate-100">{m.fullName}</span>
+                {m.email && <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{m.email}</span>}
+              </span>
+              <GenChips chips={ofMember(m.memberId)} className="hidden sm:flex" />
+              {!team.archivedAt && (
+                <button type="button" onClick={() => onTakeOut(m)} aria-label={`Bỏ ${m.fullName} khỏi ban`} title="Bỏ khỏi ban" className={ui.iconButton}>
+                  <UserMinus size={16} aria-hidden />
+                </button>
+              )}
+            </li>
+          ))}
+          {shown.length === 0 && <li className="px-5 py-3 text-sm text-slate-500 dark:text-slate-400">Không có ai tên như vậy.</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function TeamEditor({ team, nextOrder, onClose }: { team: Team | null; nextOrder: number; onClose: () => void }) {
   const admin = useTeamAdmin();
   const toast = useToast();
@@ -242,7 +270,7 @@ function TeamEditor({ team, nextOrder, onClose }: { team: Team | null; nextOrder
   };
 
   return (
-    <Modal open onClose={onClose} size="form" closedBy="closerequest" label={team ? 'Sửa ban' : 'Tạo ban'}>
+    <Modal open onClose={onClose} size="short" closedBy="closerequest" label={team ? 'Sửa ban' : 'Tạo ban'}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -263,7 +291,7 @@ function TeamEditor({ team, nextOrder, onClose }: { team: Team | null; nextOrder
             <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} className={ui.field} />
           </label>
         </div>
-        <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 p-4 pb-safe dark:border-navy-700">
+        <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-navy-700">
           <button type="button" onClick={onClose} className={ui.button.secondary}>Huỷ</button>
           <button type="submit" disabled={saving} className={ui.button.primary}>{team ? 'Lưu' : 'Tạo ban'}</button>
         </div>
@@ -340,7 +368,7 @@ function AddPeople({ team, members, onClose }: { team: Team; members: Member[]; 
           <p className="text-xs text-amber-700 dark:text-amber-300">{moving.length} người đang ở ban khác sẽ được chuyển sang ban {team.name} (mỗi người một ban).</p>
         )}
       </div>
-        <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 p-4 pb-safe dark:border-navy-700">
+        <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-navy-700">
           <button type="button" onClick={onClose} className={ui.button.secondary}>Huỷ</button>
           <button type="button" onClick={() => void save()} disabled={picked.size === 0 || saving} className={ui.button.primary}>
             Thêm {picked.size || ''} người

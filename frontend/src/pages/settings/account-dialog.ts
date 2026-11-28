@@ -14,13 +14,13 @@ export interface SettingsEntry {
 export interface AccountSection extends SettingsEntry {
   key: AccountSectionKey;
   /** The line under the title, as the club sections have (28/11/2026: without it the two kinds of head differed). */
-  about: string;
+  about?: string;
 }
 
 export const ACCOUNT_SECTIONS: AccountSection[] = [
   { key: 'profile', label: 'Hồ sơ', about: 'Tên, email và ảnh của bạn; vai trò, ban và gen do CLB đặt.' },
   { key: 'bank', label: 'Ngân hàng nhận tiền', about: 'Cần đủ để tạo khoản. Dùng cho mã QR khi người khác trả bạn; chỉ người duyệt khoản thấy.' },
-  { key: 'notifications', label: 'Thông báo qua mail', about: 'Tắt một nhóm thì không nhận mail nhóm đó; thông báo trong app vẫn đến.' },
+  { key: 'notifications', label: 'Thông báo qua mail' },
   { key: 'password', label: 'Mật khẩu và đăng nhập', about: 'Đổi mật khẩu thì các máy khác phải đăng nhập lại.' },
   { key: 'appearance', label: 'Giao diện', about: 'Chỉ đổi trên máy này.' },
 ];

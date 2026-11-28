@@ -28,12 +28,16 @@ function useReading(items: OutlineItem[]): string | null {
   useEffect(() => {
     const main = document.querySelector('main');
     if (!main || items.length === 0) return;
-    const above = new Map<string, boolean>();
     const observer = new IntersectionObserver(
       (entries) => {
-        for (const e of entries) above.set(e.target.id, e.boundingClientRect.top < (e.rootBounds?.top ?? 0));
+        // Measured again on each crossing, never kept from earlier ones: a jump (a link in the outline, a fast drag)
+        // carries headings past the line without either side seeing them, and the outline stayed on the old one.
+        const line = entries[0]?.rootBounds?.top ?? main.getBoundingClientRect().top + 96;
         let current = items[0]!.id;
-        for (const i of items) if (above.get(i.id)) current = i.id;
+        for (const i of items) {
+          const el = document.getElementById(i.id);
+          if (el && el.getBoundingClientRect().top < line) current = i.id;
+        }
         setAt(current);
       },
       // The root's top edge moved down to the line: crossing it either way is a change of heading.
@@ -159,7 +163,9 @@ export function DocPage() {
   // Below 1280 px the tree opens from a button and the outline folds above the words.
   return (
     <div className="space-y-3" data-testid="doc-page">
-      <div className="flex items-center justify-between gap-2">
+      {/* The trail stays at the top while the words scroll (28/11/2026), on the page's own colour so nothing shows
+          through; the tree and the outline stick just under it. */}
+      <div className="sticky top-0 z-20 -mx-4 -mt-4 flex min-h-12 items-center justify-between gap-2 border-b border-slate-200/70 bg-slate-50/95 px-4 backdrop-blur md:-mx-6 md:-mt-6 md:px-6 dark:border-navy-800 dark:bg-navy-950/95" data-testid="doc-trail">
         <nav aria-label="Đường dẫn tài liệu" className="flex min-w-0 items-center gap-2 text-sm">
           {back}<span aria-hidden className="text-slate-400">/</span>
           <Link to={`/docs?category=${doc.category}`} className="-my-2 shrink-0 py-2 text-slate-600 hover:underline dark:text-slate-300">{DOC_CATEGORY_LABEL[doc.category]}</Link>
@@ -185,14 +191,16 @@ export function DocPage() {
       )}
       <div className="grid items-start rounded-2xl border border-slate-200 bg-white xl:grid-cols-[16rem_minmax(0,1fr)_14rem] dark:border-navy-700 dark:bg-navy-800">
         {wide && (
-          <aside aria-label="Cây tài liệu" className="sticky top-0 max-h-[calc(100dvh-4rem)] min-w-0 self-start overflow-y-auto border-r border-slate-100 p-4 dark:border-navy-700">
+          <aside aria-label="Cây tài liệu" className="sticky top-12 max-h-[calc(100dvh-7rem)] min-w-0 self-start overflow-y-auto border-r border-slate-100 p-4 dark:border-navy-700">
             {tree}
           </aside>
         )}
         <article className="min-w-0 px-4 py-6 sm:px-8 lg:px-12 lg:py-10">
           <div className="mx-auto max-w-3xl space-y-6">
             <header className="space-y-3">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+              {/* The tags at the left, the page's two actions as icons at the top right (28/11/2026). */}
+              <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2 pt-1.5 text-xs font-bold">
                 <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">{DOC_CATEGORY_LABEL[doc.category]}</span>
                 {doc.pinned && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-600 dark:bg-navy-700 dark:text-slate-300">Đã ghim</span>}
                 {doc.restricted && (
@@ -201,23 +209,19 @@ export function DocPage() {
                   </span>
                 )}
               </div>
+              <div className="-mr-2 -mt-1 flex shrink-0 gap-1">
+                <button type="button" onClick={copyLink} aria-label="Sao chép liên kết" title="Sao chép liên kết" className={ui.iconButton}>
+                  <Link2 size={18} aria-hidden />
+                </button>
+                {doc.canEdit && (
+                  <Link to={`/docs/${doc.slug}/edit`} aria-label="Sửa" title="Sửa" className={ui.iconButton}>
+                    <Pencil size={18} aria-hidden />
+                  </Link>
+                )}
+              </div>
+              </div>
               <h2 className="text-[26px] font-extrabold leading-tight text-slate-900 sm:text-[32px] dark:text-white">{doc.title}</h2>
               {doc.summary && <p className="text-base leading-7 text-slate-600 dark:text-slate-300">{doc.summary}</p>}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-navy-700">
-                <p className="text-[13px] text-slate-500 dark:text-slate-400">
-                  Cập nhật {vnDate(doc.updatedAt)} bởi {doc.updatedByName}
-                </p>
-                <div className="flex gap-2">
-                  <button type="button" onClick={copyLink} className={ui.button.secondarySm}>
-                    <Link2 size={15} aria-hidden /> Sao chép liên kết
-                  </button>
-                  {doc.canEdit && (
-                    <Link to={`/docs/${doc.slug}/edit`} className={ui.button.secondarySm}>
-                      <Pencil size={15} aria-hidden /> Sửa
-                    </Link>
-                  )}
-                </div>
-              </div>
             </header>
 
             {toc.length > 0 && (
@@ -246,8 +250,12 @@ export function DocPage() {
 
             {doc.body && <DocMarkdown body={doc.body} />}
 
+            <p className="border-t border-slate-100 pt-4 text-[13px] text-slate-500 dark:border-navy-700 dark:text-slate-400" data-testid="doc-updated">
+              Cập nhật {vnDate(doc.updatedAt)} bởi {doc.updatedByName}
+            </p>
+
             {adjacent.some(Boolean) && (
-              <nav aria-label="Tài liệu cùng nhóm" className="grid gap-3 border-t border-slate-100 pt-6 sm:grid-cols-2 dark:border-navy-700">
+              <nav aria-label="Tài liệu cùng nhóm" className="grid gap-3 sm:grid-cols-2">
                 {adjacent.map((item, index) => item ? (
                   <Link key={item.slug} to={`/docs/${item.slug}`} className={`group flex flex-col gap-0.5 rounded-xl border border-slate-200 px-4 py-3 hover:border-brand-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:border-navy-700 dark:hover:border-brand-500/50 ${index === 1 ? 'sm:col-start-2 sm:items-end sm:text-right' : ''}`}>
                     <span className="flex items-center gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -262,7 +270,7 @@ export function DocPage() {
         </article>
 
         {wide && toc.length > 0 ? (
-          <aside aria-label="Trên trang này" className="sticky top-0 max-h-[calc(100dvh-4rem)] self-start overflow-y-auto border-l border-slate-100 p-4 dark:border-navy-700">
+          <aside aria-label="Trên trang này" className="sticky top-12 max-h-[calc(100dvh-7rem)] self-start overflow-y-auto border-l border-slate-100 p-4 dark:border-navy-700">
             <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Trên trang này</p>
             <Toc items={toc} at={reading} />
           </aside>

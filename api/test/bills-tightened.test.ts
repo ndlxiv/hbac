@@ -92,7 +92,11 @@ describe('the ledger stays right', () => {
     const r = await createBill(env, who('1', ['bills.approve']), split());
     sql(`UPDATE splits SET paid_status = 'PENDING', claimed_at = datetime('now', '+7 hours') WHERE bill_id = ${r.billId} AND member_id = 2`);
     await expect(cancelBill(env, who('1', ['bills.approve']), r.billId, 'nhầm')).rejects.toThrow(/báo chuyển/);
-    expect((await getBillDetail(env, who('1', ['bills.approve']), r.billId)).canCancel).toBe(false);
+    const d = await getBillDetail(env, who('1', ['bills.approve']), r.billId);
+    expect(d.canCancel).toBe(false);
+    // Why, in one short sentence, and who apart (Plan CP 2): forty names never go into the sentence.
+    expect(d.lockedReason).toBe('1 người đã báo chuyển, chờ xác nhận: chưa đổi được số tiền hay huỷ khoản.');
+    expect(d.lockedNames).toHaveLength(1);
   });
 
   it('a confirmation is the payer\'s to take back for 30 days, an approver\'s after', () => {

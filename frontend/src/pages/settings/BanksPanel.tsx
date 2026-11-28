@@ -147,7 +147,7 @@ function BankEditor({ bank, onClose }: { bank: BankAdminRow | null; onClose: () 
   };
 
   return (
-    <Modal open onClose={onClose} size="form" closedBy="closerequest" labelledBy="bank-editor-title">
+    <Modal open onClose={onClose} size="short" closedBy="closerequest" labelledBy="bank-editor-title">
       <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
         <h2 id="bank-editor-title" className="text-base font-bold text-slate-900 dark:text-slate-100">{bank ? `Sửa ngân hàng ${bank.code}` : 'Thêm ngân hàng'}</h2>
         <button type="button" onClick={onClose} aria-label="Đóng" className={`${ui.iconButton} -mr-2`}>
@@ -186,7 +186,7 @@ function BankEditor({ bank, onClose }: { bank: BankAdminRow | null; onClose: () 
           />
         </div>
       </div>
-      <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 p-4 pb-safe dark:border-navy-700">
+      <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-navy-700">
           <button type="button" onClick={onClose} className={ui.button.secondary}>
             Huỷ
           </button>

@@ -1,4 +1,4 @@
-import { taskLinkKind, type TaskLink, type TaskLinkKind, type TaskPerson, type TaskPriority, type TaskStatus } from '@hbac/contract';
+import { TASK_PRIORITY_LABEL, taskLinkKind, type TaskLink, type TaskLinkKind, type TaskPerson, type TaskPriority, type TaskStatus } from '@hbac/contract';
 import {
   Clock, ClipboardList, FileSpreadsheet, FileText, Flag, FolderOpen, Link2, Presentation, type LucideIcon,
 } from 'lucide-react';
@@ -93,8 +93,32 @@ export function DueBadge({ date, state, today }: { date: string; state: DueState
   );
 }
 
-/** Only "Cao" is worth a mark on a card; the dialog names every level. */
-export function HighFlag({ priority }: { priority: TaskPriority }) {
-  if (priority !== 'high') return null;
-  return <Flag size={13} aria-label="Ưu tiên cao" className="shrink-0 fill-rose-500 text-rose-600 dark:text-rose-400" />;
+/** Each level's colour (Cao rose, Vừa amber, Thấp brand): the flag, its word, and the chosen button of the picker. */
+export const PRIORITY_TONE: Record<TaskPriority, { text: string; flag: string; picked: string }> = {
+  high: {
+    text: 'text-rose-700 dark:text-rose-300',
+    flag: 'fill-rose-500 text-rose-600 dark:fill-rose-400 dark:text-rose-400',
+    picked: 'bg-rose-50 text-rose-700 shadow-sm ring-1 ring-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-500/30',
+  },
+  normal: {
+    text: 'text-amber-700 dark:text-amber-300',
+    flag: 'fill-amber-400 text-amber-600 dark:fill-amber-400 dark:text-amber-400',
+    picked: 'bg-amber-50 text-amber-700 shadow-sm ring-1 ring-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/30',
+  },
+  low: {
+    text: 'text-brand-700 dark:text-brand-300',
+    flag: 'fill-brand-400 text-brand-600 dark:fill-brand-400 dark:text-brand-400',
+    picked: 'bg-brand-50 text-brand-700 shadow-sm ring-1 ring-brand-200 dark:bg-brand-500/15 dark:text-brand-300 dark:ring-brand-500/30',
+  },
+};
+
+/** A task's priority on a card or a row: the flag in its colour and its word. */
+export function PriorityTag({ priority }: { priority: TaskPriority }) {
+  const tone = PRIORITY_TONE[priority];
+  return (
+    <span data-testid="task-priority" data-priority={priority} className={`inline-flex shrink-0 items-center gap-1 text-xs font-bold ${tone.text}`}>
+      <Flag size={12} aria-hidden className={tone.flag} />
+      <span><span className="sr-only">Ưu tiên </span>{TASK_PRIORITY_LABEL[priority]}</span>
+    </span>
+  );
 }

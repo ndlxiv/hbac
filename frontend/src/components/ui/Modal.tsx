@@ -11,7 +11,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
  * destructive question, the first field of a form.
  */
 /** The three sizes of a dialog (Plan CN 4). */
-export type ModalSize = 'confirm' | 'form' | 'work';
+export type ModalSize = 'confirm' | 'short' | 'form' | 'work';
 
 const BASE =
   'modal-in m-auto border-0 bg-white p-0 text-slate-700 shadow-2xl backdrop:bg-slate-900/50 dark:bg-navy-800 dark:text-slate-200';
@@ -23,6 +23,8 @@ const BASE =
  */
 export const MODAL_SIZE_CLASS: Record<ModalSize, string> = {
   confirm: 'w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] rounded-3xl max-w-md',
+  // A form of two or three fields: a sheet from the foot on a phone, as tall as it needs; 28rem from sm.
+  short: 'modal-sheet max-h-[90dvh] w-full max-w-none overflow-hidden rounded-t-3xl rounded-b-none open:flex open:flex-col sm:w-[calc(100%-2rem)] sm:max-w-md sm:rounded-3xl',
   form: 'h-app max-h-none w-full max-w-none overflow-hidden rounded-none open:flex open:flex-col sm:h-auto sm:max-h-[calc(100dvh-4rem)] sm:w-[calc(100%-2rem)] sm:max-w-[40rem] sm:rounded-3xl',
   work: 'h-app max-h-none w-full max-w-none overflow-hidden rounded-none open:flex open:flex-col sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)] sm:rounded-3xl lg:h-[min(46rem,calc(100dvh-4rem))] lg:max-w-[80rem]',
 };
@@ -55,7 +57,7 @@ export function Modal({
   role?: 'alertdialog';
   /** `any`: Esc and a click outside; `closerequest`: Esc only; `none`: only the page closes it (a form with unsaved work). */
   closedBy?: 'any' | 'closerequest' | 'none';
-  /** `confirm` (small, centred), `form` (a phone's whole screen; 40rem from sm), `work` (a phone's whole screen; fixed height, up to 80rem from lg). Without it: the old look. */
+  /** `confirm` (small, centred), `short` (two or three fields: a sheet on a phone, 28rem from sm), `form` (a phone's whole screen; 40rem from sm), `work` (a phone's whole screen; fixed height, up to 80rem from lg). Without it: the old look. */
   size?: ModalSize;
   /** Its width (and anything else), as a class. */
   className?: string;

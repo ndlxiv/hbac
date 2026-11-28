@@ -130,8 +130,8 @@ export function AnnouncementsPanel() {
             [requireAck, setRequireAck, 'Yêu cầu xác nhận đã đọc', 'Đánh dấu tất cả không bỏ qua được'],
             [sendEmail, setSendEmail, 'Gửi kèm email', 'Gửi theo lượt 15 mail'],
           ] as const).map(([on, set, text, hint]) => (
-            <label key={text} className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 ${on ? 'border-brand-200 bg-brand-50 dark:border-brand-500/40 dark:bg-brand-500/10' : 'border-slate-200 dark:border-navy-700'}`}>
-              <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="mt-0.5" />
+            <label key={text} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 ${on ? 'border-brand-200 bg-brand-50 dark:border-brand-500/40 dark:bg-brand-500/10' : 'border-slate-200 dark:border-navy-700'}`}>
+              <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} />
               <span className="min-w-0">
                 <span className="block text-sm font-semibold text-slate-700 dark:text-slate-200">{text}</span>
                 <span className="block text-xs text-slate-500 dark:text-slate-400">{hint}</span>

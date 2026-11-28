@@ -1,10 +1,8 @@
-import { vnDate } from '@hbac/contract';
-import { RangeFilter, readDateRange } from '../../components/ui/RangeFilter';
 import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
 import { friendlyError, type CampaignStatus, type CampaignSummary, CAMPAIGN_STATUS_LABEL } from '@hbac/contract';
 import { Modal } from '../../components/ui/Modal';
 import { useAuth } from '../../contexts/auth';
-import { CircleAlert, Copy, ExternalLink, Info, Loader2, Pause, Pencil, Play, Plus, RotateCcw, Search, X, Trash2 } from 'lucide-react';
+import { CircleAlert, Copy, ExternalLink, Loader2, Pause, Pencil, Play, Plus, RotateCcw, Search, X, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { FilterPills } from '../../components/ui/FilterPills';
@@ -74,7 +72,7 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Modal open onClose={onClose} label="Tạo đợt gửi" className="max-w-3xl max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
+    <Modal open onClose={onClose} label="Tạo đợt gửi" className="max-w-3xl modal-sheet max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
       <form
         onSubmit={(e) => { e.preventDefault(); void submit(); }}
         className="flex max-h-[92dvh] flex-col"
@@ -224,8 +222,7 @@ export function MailPage() {
   }, { replace: true });
   const asked = params.get('tab') === 'forms' ? 'forms' : params.get('tab') === 'templates' ? 'templates' : params.get('tab') === 'replies' ? 'replies' : 'campaigns';
   const tab = reviewOnly ? 'campaigns' : asked;
-  const history = tab === 'campaigns' ? readDateRange(params.get('range')) ?? { from: '2000-01-01', to: vnDate() } : undefined;
-  const budget = useMailBudget(history);
+  const budget = useMailBudget();
   // Replies (Plan CG 7): unread ones counted on the tab.
   const threads = useMailThreads();
   const unreadReplies = (threads.data?.threads ?? []).reduce((n, t) => n + (t.unread > 0 ? 1 : 0), 0);
@@ -297,23 +294,6 @@ export function MailPage() {
 
       {tab === 'replies' ? <RepliesPanel /> : tab === 'templates' ? <TemplatesPanel /> : tab === 'forms' ? <FormsPanel /> : (
         <div className="space-y-4">
-          {!reviewOnly && (
-          <section className={`${ui.card} space-y-3`} aria-labelledby="mail-sent-by-day">
-            <h2 id="mail-sent-by-day" className="font-semibold">Mail đã gửi theo ngày</h2>
-            <RangeFilter />
-            {budget.isPending ? <p role="status" className="text-sm">Đang tải số liệu gửi mail…</p>
-              : budget.isError ? <ErrorState detail="Chưa tải được số mail đã gửi." retry={() => void budget.refetch()} />
-              : !budget.data?.dailySent?.length ? <p className="text-sm">Chưa có thư từ đợt gửi hoặc Form trong khoảng ngày này.</p>
-              : <div className="max-h-56 overflow-auto">
-                <table className="w-full text-sm tabular-nums">
-                  <thead><tr><th scope="col" className="text-left">Ngày</th><th scope="col" className="text-right">Số thư</th></tr></thead>
-                  <tbody>{budget.data.dailySent.map(({ day, sent }) => (
-                    <tr key={day}><td className="py-1">{day.split('-').reverse().join('/')}</td><td className="text-right">{sent.toLocaleString('vi-VN')}</td></tr>
-                  ))}</tbody>
-                </table>
-              </div>}
-          </section>
-          )}
           {/* No mail can go at all (Plan CA): said before anyone writes a campaign, not when it fails. */}
           {budget.data?.problem && (
             <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200" data-testid="mail-problem">
@@ -326,17 +306,8 @@ export function MailPage() {
               </p>
             </div>
           )}
-          {/* The day's budget, shared by every mail the queue sends (as drawn, Plan BF). */}
-          {/* On a phone only once it matters (Plan BY): it pushed the list three rows down every day. */}
-          {/* Each account's day (Plan CG 4), counting a khoản's mail and sign-in codes too. */}
-          {budget.data?.accounts && budget.data.accounts.length > 0 ? (
-            <AccountBudgets accounts={budget.data.accounts} />
-          ) : budget.data && (
-            <p className={`${budget.data.sent24h >= budget.data.budget * 0.8 ? 'flex' : 'hidden sm:flex'} items-start gap-2.5 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200`}>
-              <Info size={16} aria-hidden className="mt-0.5 shrink-0" />
-              <span>Hôm nay đã gửi {budget.data.sent24h}/{budget.data.budget} mail.</span>
-            </p>
-          )}
+          {/* What is left to send in 24 hours, every account together (Plan CG 4); nothing for one only reviewing. */}
+          {!reviewOnly && budget.data?.accounts && budget.data.accounts.length > 0 && <AccountBudgets accounts={budget.data.accounts} />}
           <div className={`${ui.card} !p-0 overflow-clip`}>
             {all.length > 0 && selection.active && (
               <SelectionHeader

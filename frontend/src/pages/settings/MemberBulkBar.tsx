@@ -179,7 +179,7 @@ export function MemberBulkBar({ selected, onClear, onExit, all, note }: { select
   return (
     <>
       {/* The bar of Chọn (Plan BW) at the head of the list: no one action is the main one here, so every action is in the "Thao tác" menu, the ones that take something away apart at its foot. */}
-      <SelectionHeader count={n} noun="người" total={all.total} checked={all.checked} some={all.some} onToggleAll={all.onToggle} more={actions} moreLabel="Thao tác" onCancel={onExit} busy={busy} hint="Chọn thành viên" note={note} />
+      <SelectionHeader count={n} noun="người" total={all.total} checked={all.checked} some={all.some} onToggleAll={all.onToggle} more={actions} moreLabel="Thao tác" onCancel={onExit} busy={busy} hint="Chọn thành viên" note={note} className="px-3" />
       {teamPick && <TeamPickSheet count={n} onClose={() => setTeamPick(false)} onPick={(id, name) => void applyTeam(id, name)} />}
       {rolePick && <RolePickSheet mode={rolePick} onClose={() => setRolePick(null)} onPick={(id, name) => void applyRole(rolePick, id, name)} count={n} />}
       {run && <RunDialog run={run} onClose={() => { setRun(null); if (run.failures.length === 0) onClear(); }} />}

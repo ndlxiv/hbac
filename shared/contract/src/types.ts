@@ -122,18 +122,6 @@ export interface MemberDebts {
 }
 
 /** One month of billing activity, for the trend chart. */
-export type ReportGroup = 'day' | 'week' | 'month';
-
-export interface ReportRange {
-  from: string;
-  to: string;
-  group?: ReportGroup;
-}
-
-export interface DashboardFilter extends ReportRange {
-  group: ReportGroup;
-}
-
 export interface MonthlyPoint {
   /** 'YYYY-MM'. */
   month: string;
@@ -240,8 +228,6 @@ export interface LogsResult {
 }
 
 export interface LogFilter {
-  from?: string;
-  to?: string;
   /** Server clamps this; do not rely on large values being honoured. */
   limit?: number;
   level?: LogLevel | '';
@@ -680,8 +666,10 @@ export interface BillDetail {
   /** Description and date only: money has started moving. */
   canEditBasics: boolean;
   canCancel: boolean;
-  /** Why editing or cancelling is blocked, when it is. */
+  /** Why editing or cancelling is blocked, when it is: one short sentence, no names in it. */
   lockedReason?: string;
+  /** Who it is about (paid, or reported and waiting), for the screen to show a few and "và N người khác". */
+  lockedNames?: string[];
   cancelReason?: string;
 }
 

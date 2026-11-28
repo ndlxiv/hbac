@@ -2,7 +2,7 @@ import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
 import { friendlyError } from '@hbac/contract';
 import { Check, Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
@@ -123,7 +123,7 @@ function InboxList() {
     <section aria-label="Hộp thư" className={`${ui.card} !p-0 overflow-clip`}>
       {selection.active ? (
         <SelectionHeader
-          className="border-b border-slate-100 px-3 py-2 sm:px-4 dark:border-navy-700"
+          className="border-b border-slate-100 px-3.5 py-2 sm:px-5 dark:border-navy-700"
           count={selection.count}
           noun="thông báo"
           total={markable.length}
@@ -162,9 +162,7 @@ function InboxList() {
       {feed.isError && items.length === 0 && <ErrorState detail="Chưa tải được hộp thư thông báo." retry={() => void feed.refetch()} />}
       {!feed.isPending && !feed.isError && items.length === 0 && (
         <EmptyState title={unreadOnly ? 'Không có thông báo chưa đọc' : 'Chưa có thông báo nào'}
-          detail={unreadOnly ? 'Bạn có thể xem lại những thông báo đã đọc.' : 'Khi có thay đổi liên quan đến bạn, thông báo sẽ xuất hiện ở đây.'}
-          action={unreadOnly ? <button type="button" className={ui.button.secondarySm} onClick={() => setUnreadOnly(false)}>Xem tất cả</button>
-            : <Link to="/portal" className={ui.button.secondarySm}>Xem việc của bạn</Link>} />
+          action={unreadOnly && <button type="button" className={ui.button.secondarySm} onClick={() => setUnreadOnly(false)}>Xem tất cả</button>} />
       )}
 
       <div className="divide-y divide-slate-100 dark:divide-navy-700">

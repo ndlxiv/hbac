@@ -66,6 +66,6 @@ describe('who sees what', () => {
     expect(src).toContain("if (String(memberId) !== me.memberId && !seesOthers(me) && !teammate) throw forbidden(");
     expect(src).toContain("if (!seesOthers(me)) throw forbidden('club activity');");
     // The Ban table reads the caller's own team, never one they name.
-    expect(src).toContain('return activityRows(env, periodRaw, me.teamId, nowMs, rangeRaw);');
+    expect(src).toContain('return activityRows(env, periodRaw, me.teamId, nowMs);');
   });
 });

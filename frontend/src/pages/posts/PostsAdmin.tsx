@@ -187,7 +187,7 @@ export function PostsAdmin() {
       ) : isError && !posts ? (
         <ErrorState detail="Chưa tải được danh sách bài viết." retry={() => void refetch()} />
       ) : list.length === 0 ? (
-        <EmptyState title="Chưa có bài viết nào." detail="Soạn bản nháp để lưu nội dung trước khi đăng lên trang tin."
+        <EmptyState title="Chưa có bài viết nào."
           action={<button type="button" className={ui.button.primary} onClick={() => navigate(paths.postNew)}>Viết bài đầu tiên</button>} />
       ) : shown.length === 0 ? (
         <div className={`${ui.card} !p-0 overflow-hidden`}>
@@ -213,7 +213,7 @@ export function PostsAdmin() {
           {/* The state pills and the search in the list's head (as drawn, Plan BD); while choosing, the bar of Chọn takes its place. */}
           {selection.active ? (
             <SelectionHeader
-              className="border-b border-slate-100 px-3 py-2 sm:px-4 dark:border-navy-700"
+              className="border-b border-slate-100 px-4 py-2 sm:px-5 dark:border-navy-700"
               count={selection.count}
               noun="bài"
               total={pageIds.length}

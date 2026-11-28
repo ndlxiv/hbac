@@ -35,11 +35,18 @@
   ::-webkit-scrollbar-corner {
     background: transparent;
   }
+  /* 12px at each end (6 before Plan CP 5): the 7px bar runs along the edge, and a corner rounded 24 to 28px (a dialog,
+     a card) curves in over its first 7 to 10px, so a track starting 6px in ran its thumb into the curve. */
   ::-webkit-scrollbar-track {
-    margin: 6px;
+    margin: 12px;
   }
   ::-webkit-scrollbar-button {
     display: none;
+  }
+  /* A scroll area beside other content (the khoản's two columns): the room for its bar is kept, so nothing shifts
+     sideways when it appears (Plan CP 5). */
+  .scroll-inset {
+    scrollbar-gutter: stable;
   }
   ::-webkit-scrollbar-thumb {
     border: 2px solid transparent;
@@ -555,6 +562,15 @@ details[open] > .faq-body {
 /* A native modal dialog (Plan CC): scrolling inside it, or over its backdrop, never chains to the page behind. */
 dialog:modal {
   overscroll-behavior: contain;
+  /* Centred in the screen wherever it is written: inside a space-y-* list (Cài đặt's sections) it took the list's
+     margin-top and lost its bottom margin, so it rode up the screen (28/11/2026). */
+  margin: auto !important;
+}
+/* A short form is a sheet standing on a phone's foot (`short` in Modal.tsx). */
+@media (max-width: 639.98px) {
+  dialog.modal-sheet:modal {
+    margin-bottom: 0 !important;
+  }
 }
 dialog::backdrop {
   overflow: hidden;

@@ -18,7 +18,7 @@ import { useAvatarOf } from '../../services/queries';
 import type { HeldDetail } from '../../lib/task-changes';
 import { activityTime, draftKey, groupActivity, readDraft, unconfirmed, writeDraft, type PendingComment } from './task-activity';
 import { dueState, vnToday } from './task-board';
-import { Avatars, STATUS_PILL } from './TaskBits';
+import { Avatars, PRIORITY_TONE, STATUS_PILL } from './TaskBits';
 import { AssigneesField, DescriptionField, DueField, LinksField, PriorityField, TitleField, useTaskPatch } from './TaskInline';
 import { useTaskAccess, useTaskMover } from './use-task-mover';
 import { MoreMenu } from '../../components/ui/MoreMenu';
@@ -470,8 +470,8 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
           </Field>
           <Field label="Ưu tiên">
             <PriorityField {...inline}>
-              <Flag size={15} className={`shrink-0 ${t.priority === 'high' ? 'fill-rose-500 text-rose-600' : 'text-slate-500 dark:text-slate-400'}`} />
-              <span className={t.priority === 'high' ? 'text-rose-600 dark:text-rose-400' : ''}>{TASK_PRIORITY_LABEL[t.priority]}</span>
+              <Flag size={15} className={`shrink-0 ${PRIORITY_TONE[t.priority].flag}`} />
+              <span className={PRIORITY_TONE[t.priority].text}>{TASK_PRIORITY_LABEL[t.priority]}</span>
             </PriorityField>
           </Field>
           <Field label="Người giao">

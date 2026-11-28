@@ -81,13 +81,21 @@ export function mayAttach(me: Me, bill: BillRow): boolean {
   return !frozen(bill) && (bill.created_by === id || bill.paid_by_member_id === id || can(me, 'bills.approve') || (bill.kind === 'reimburse' && can(me, 'fund.pay')));
 }
 
-export async function listAttachments(env: Env, billId: number): Promise<BillAttachment[]> {
-  const { results } = await env.DB.prepare(
-    `SELECT a.id, a.name, a.content_type, a.size, a.created_at, m.full_name AS uploaded_by_name
+export interface AttachmentRow { id: number; name: string; content_type: string; size: number; created_at: string; uploaded_by_name: string; uploaded_by: number }
+
+/** The statement behind `listAttachments`, for a caller batching it with its own reads. */
+export const attachmentsQuery = (db: D1Database, billId: number): D1PreparedStatement =>
+  db.prepare(
+    `SELECT a.id, a.name, a.content_type, a.size, a.created_at, a.uploaded_by, m.full_name AS uploaded_by_name
      FROM bill_attachments a JOIN members m ON m.id = a.uploaded_by WHERE a.bill_id = ? ORDER BY a.id`,
-  )
-    .bind(billId)
-    .all<{ id: number; name: string; content_type: string; size: number; created_at: string; uploaded_by_name: string }>();
+  ).bind(billId);
+
+export async function listAttachments(env: Env, billId: number): Promise<BillAttachment[]> {
+  const { results } = await attachmentsQuery(env.DB, billId).all<AttachmentRow>();
+  return toAttachments(results);
+}
+
+export function toAttachments(results: AttachmentRow[]): BillAttachment[] {
   return results.map((r) => ({
     id: r.id,
     name: r.name,
