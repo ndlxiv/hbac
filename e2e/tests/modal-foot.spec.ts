@@ -7,7 +7,7 @@ import { signIn } from '../support/harness';
 /** The gap between the foot's last button and the dialog's bottom edge, in px. */
 async function footGap(dialog: Locator): Promise<number> {
   return dialog.evaluate((d) => {
-    const buttons = [...d.querySelectorAll('button')].filter((b) => (b as HTMLElement).offsetParent);
+    const buttons = Array.from(d.querySelectorAll('button')).filter((b) => (b as HTMLElement).offsetParent);
     const last = buttons.reduce((a, b) => (b.getBoundingClientRect().bottom > a.getBoundingClientRect().bottom ? b : a));
     return d.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom;
   });
