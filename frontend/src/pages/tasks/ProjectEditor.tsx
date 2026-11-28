@@ -339,7 +339,7 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
                 </ul>
               </div>
             </div>
-            <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 p-5 pt-4 pb-safe dark:border-navy-700">
+            <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 p-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] dark:border-navy-700">
               <button onClick={onClose} className="rounded-xl bg-slate-100 min-h-11 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200">
                 Huỷ
               </button>
