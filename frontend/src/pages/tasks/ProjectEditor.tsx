@@ -9,6 +9,7 @@ import { FieldError, FormError } from '../../components/ui/FieldError';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAppData, useArchiveProject, useAvatarOf, useDeleteProject, useSaveProject } from '../../services/queries';
 import { fold } from '../members/directory-filter';
+import { MemberLink } from '../../components/MemberLink';
 import { Avatar } from '../../components/ui/Avatar';
 import { TeamLeadPicker } from '../../components/TeamLeadPicker';
 import { projectMeta } from './task-board';
@@ -216,7 +217,7 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
               {project.members.map((m) => (
                 <li key={m.memberId} className="flex items-center gap-3 py-2.5">
                   <Avatar name={m.fullName} url={avatarOf(m.memberId)} />
-                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-700 dark:text-slate-200">{m.fullName}</span>
+                  <MemberLink memberId={m.memberId} className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-700 dark:text-slate-200">{m.fullName}</MemberLink>
                   <span className="text-xs text-slate-500 dark:text-slate-400">{PROJECT_ROLE_LABEL[m.role]}</span>
                 </li>
               ))}

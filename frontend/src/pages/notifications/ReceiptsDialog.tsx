@@ -6,6 +6,7 @@ import { useAnnouncementReceipts, useGenChipsOf } from '../../services/queries';
 import { GenChips } from '../../components/ui/MemberBadges';
 import * as ui from '../../components/ui/styles';
 import { Modal } from '../../components/ui/Modal';
+import { MemberLink } from '../../components/MemberLink';
 
 type Tab = 'read' | 'unread';
 
@@ -94,7 +95,7 @@ export function ReceiptsDialog({ announcement, onClose }: { announcement: Announ
                 ) : (
                   <Circle size={18} className="shrink-0 text-slate-300 dark:text-navy-600" />
                 )}
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-700 dark:text-slate-200">{r.fullName}</span>
+                <MemberLink memberId={r.memberId} className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-700 dark:text-slate-200">{r.fullName}</MemberLink>
                 <GenChips chips={genLabels.ofMember(r.memberId)} />
                 {r.readAt && <span className="shrink-0 text-xs tabular-nums text-slate-500 dark:text-slate-400">{vnStamp(r.readAt)}</span>}
               </li>

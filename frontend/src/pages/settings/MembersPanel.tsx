@@ -29,6 +29,7 @@ import { AddMemberForm, EditMemberDialog } from './MemberForms';
 import { DeleteMemberDialog } from './MemberDelete';
 import { SettingsCard } from './settings-ui';
 import { SettingsActions, useSettingsAbout } from './settings-actions';
+import { MemberLink } from '../../components/MemberLink';
 
 interface Props {
   members: Member[];
@@ -260,7 +261,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
                       <Avatar name={m.fullName} url={m.avatarUrl} className="h-8 w-8 text-xs" />
                     </SelectAvatar>
                     <span className="min-w-0">
-                      <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">{m.fullName}</span>
+                      <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100"><MemberLink memberId={m.memberId} plain={selection.active}>{m.fullName}</MemberLink></span>
                       {m.email && <span className="block truncate text-[13px] text-slate-500 dark:text-slate-400">{m.email}</span>}
                     </span>
                   </span>

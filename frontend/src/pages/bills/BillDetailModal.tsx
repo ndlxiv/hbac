@@ -21,6 +21,7 @@ import { LockedReason } from './LockedReason';
 import * as ui from '../../components/ui/styles';
 import type { LinkFailure } from '../../lib/public-link';
 import { Avatar } from '../../components/ui/Avatar';
+import { MemberLink } from '../../components/MemberLink';
 import { useModal } from '../../hooks/use-modal';
 import { useFieldErrors } from '../../hooks/use-field-errors';
 import { FieldError, FormError } from '../../components/ui/FieldError';
@@ -246,7 +247,8 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
           <Avatar name={s.memberName} url={avatarOf(s.memberId)} className="h-10 w-10 text-sm" />
         </SelectAvatar>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{s.memberName}</p>
+          {/* While rows are chosen a row holds no link (Plan BN). */}
+          <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100"><MemberLink memberId={s.memberId} plain={selection.active}>{s.memberName}</MemberLink></p>
           {(() => {
             const line = selection.active && !picking && kind !== null ? why : sub;
             return (
@@ -296,14 +298,14 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
                   {([
                     ['Tổng', money(bill.total)],
                     ['Ngày chi', dayVN(bill.date)],
-                    ['Người ứng', bill.payerName],
-                    ['Người tạo', bill.createdByName],
-                    ...(bill.approvedByName ? [['Người duyệt', bill.approvedByName]] : []),
+                    ['Người ứng', bill.payerName, bill.payerId],
+                    ['Người tạo', bill.createdByName, bill.createdById],
+                    ...(bill.approvedByName ? [['Người duyệt', bill.approvedByName, bill.approvedById]] : []),
                     ...(bill.tag ? [[bill.tag.kind === 'event' ? 'Sự kiện' : 'Dự án', bill.tag.name]] : []),
-                  ] as Array<[string, string]>).map(([k, v]) => (
+                  ] as Array<[string, string, string?]>).map(([k, v, who]) => (
                     <div key={k} className="flex min-w-0 gap-1.5">
                       <dt className="shrink-0 text-slate-500 dark:text-slate-400">{k}</dt>
-                      <dd className={`min-w-0 truncate font-medium text-slate-800 dark:text-slate-100 ${k === 'Tổng' ? 'tabular-nums' : ''}`}>{v}</dd>
+                      <dd className={`min-w-0 truncate font-medium text-slate-800 dark:text-slate-100 ${k === 'Tổng' ? 'tabular-nums' : ''}`}>{who ? <MemberLink memberId={who}>{v}</MemberLink> : v}</dd>
                     </div>
                   ))}
                 </dl>
@@ -427,7 +429,7 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
                   <div className="rounded-xl border border-slate-200 p-4 text-base dark:border-navy-700" data-testid="reimburse-box">
                     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-slate-700 dark:text-slate-200">
                       Quỹ CLB hoàn cho <Avatar name={bill.payerName} url={avatarOf(bill.payerId)} className="h-8 w-8 text-sm" />
-                      <strong>{bill.payerName}</strong>: <strong className="tabular-nums">{money(bill.total)}</strong>
+                      <strong><MemberLink memberId={bill.payerId}>{bill.payerName}</MemberLink></strong>: <strong className="tabular-nums">{money(bill.total)}</strong>
                     </p>
                     <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
                       {bill.reimbursedAt

@@ -2,6 +2,7 @@
 
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
+- **Plan CX:** Bấm ảnh để xem phóng to, bấm tên ở công việc, khoản, thông báo để mở hồ sơ người đó (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026; chi tiết ở mục "Plan CX" ngay dưới)
 - **Plan CW:** Mỗi dialog một cỡ hợp với nội dung, nội dung giống nhau thì cùng cỡ (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CW" ngay dưới)
 - **Plan CV:** Gửi mail nhanh hơn: Cloudflare Email Service thành một loại tài khoản gửi, gửi song song (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CV" ngay dưới)
 - **Plan CU:** Màn Thông báo theo khung hub như các màn trong Nội dung (Tài liệu, Bài viết, Gửi mail) (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CU" ngay dưới)
@@ -104,6 +105,36 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan CX: Ảnh phóng to và tên mở hồ sơ (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026)
+
+Anh: mở thêm, bấm ảnh để phóng to, bấm tên ở công việc, khoản hay thông báo để mở hồ sơ người đó. Hiện ai đăng nhập
+cũng đọc được hồ sơ (`getMemberProfile`), nhưng thành viên thường không có đường nào bấm tới hồ sơ người khác, và ảnh
+chỉ hiện 80 px. Không đổi quyền: hồ sơ vẫn chỉ có tên, ảnh, gen, Ban, trạng thái, vai trò; email và tab Hoạt động
+vẫn như cũ (chính mình, `members.manage`, `reports.view`, `reports.team` cùng Ban).
+
+1. **Ảnh phóng to.** Trên hồ sơ, bấm ảnh của người khác mở ảnh lớn giữa màn hình (`Modal size="confirm"`, nền tối,
+   Esc hoặc bấm ra ngoài để đóng, tên người dưới ảnh). Người không có ảnh thì ảnh không bấm được. Ảnh của chính mình
+   giữ nút đổi ảnh như cũ, thêm "Xem ảnh" trong đó.
+2. **Ảnh đủ nét khi phóng to.** Ảnh mới cắt ra 512×512 thay vì 256×256 (vẫn WebP, vẫn dưới 1 MB, server không đổi).
+   Ảnh đã có giữ 256 px: hiện tối đa 256 px cho khỏi mờ, đến khi người đó đổi ảnh.
+3. **Một widget tên dẫn tới hồ sơ** (`components/MemberLink.tsx`): nhận `memberId`, tìm `publicId` trong danh sách
+   thành viên app đã có (không thêm request), hiện tên (và ảnh khi cần) thành link `/members/<publicId>`. Người không
+   còn trong danh sách (đã xoá) thì chỉ hiện chữ. Đang ở chế độ Chọn thì không là link (giữ quy tắc của Plan BN).
+4. **Nơi gắn link:**
+   - **Công việc:** người làm, người tạo, tên trong bình luận và lịch sử, người trong dự án.
+   - **Khoản:** người ứng tiền, người tạo, từng người trong danh sách chia, tên trong Lịch sử, người duyệt. Bấm tên
+     ra khỏi dialog khoản; Quay lại về đúng khoản (dialog nằm trong địa chỉ, `?bill=`).
+   - **Thông báo:** người gửi ở danh sách Đã gửi, danh sách Ai đã đọc. Một dòng trong Hộp thư hiện không mang tên ai
+     gửi (`AppNotification` không có), nên Hộp thư không đổi; thông báo tự động đã có link tới khoản hay việc đó.
+   - **Thêm:** Điểm danh (danh sách người tham dự), Cài đặt → Thành viên, Ban.
+5. **Kiểm thử:** e2e: thành viên thường bấm tên trong một việc và một khoản tới đúng hồ sơ, không thấy email người
+   kia; bấm ảnh mở ảnh lớn, Esc đóng; người đã rời CLB vẫn mở được; axe và tràn ngang ở 390 và 1440 px.
+
+Không làm: trang danh bạ thành viên (đã bỏ 28/09/2026), hiện thêm thông tin trên hồ sơ, lưu người gửi cho thông báo
+tự động (cần migration; làm riêng nếu anh muốn).
 
 ---
 
