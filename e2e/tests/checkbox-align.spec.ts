@@ -38,7 +38,8 @@ for (const [label, width, height] of [['computer', 1280, 800], ['phone', 390, 84
     expect(Math.max(...kinds)).toBeLessThanOrEqual(1.5);
 
     await page.goto('/notifications?tab=sent');
-    if (await page.getByTestId('ann-compose-open').isVisible()) await page.getByTestId('ann-compose-open').click();
+    // Below xl the composer opens from its button; the button stands once the screen has loaded.
+    if (width < 1280) await page.getByTestId('ann-compose-open').click();
     await expect(page.getByText('Gửi kèm email')).toBeVisible();
     const ann = await offsets(page.locator('section[aria-labelledby="ann-compose"]'));
     expect(ann.length).toBe(2);
