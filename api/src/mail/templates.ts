@@ -32,7 +32,8 @@ const money = formatMoney;
  * Trainee programmes: a light grey page, a white letter 600 px wide with a thin edge, a 4 px bar in the accent colour
  * on top, the club's mark and name, a small coloured label over a large navy title, the facts in a two-column table,
  * one button in the middle, "Trân trọng,", and a grey foot. On a phone (28/11/2026) the club's full name at the top right
- * pushed the mark and name onto two lines: only the mark and the short name stand there now, the signature is only
+ * pushed the mark and name onto two lines: only the mark and the club's name stand there now, the name in a cell of its
+ * own beside the mark (it may wrap there, so a long CLUB_NAME never makes the letter wider than the screen), the signature is only
  * "Trân trọng," (not every mail is the Ban Điều hành's), and the foot names the club once. Tables and inline styles only, as mail apps want them.
  */
 const NAVY = '#0b1f3a';
@@ -53,7 +54,7 @@ function layout(accent: string, eyebrow: string, title: string, body: string, op
 <tr><td style="padding:22px 40px 18px;border-bottom:1px solid #eef1f5;">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
 <td style="vertical-align:middle;"><img src="https://hbac.io.vn/logo/icon-96.png" width="32" height="32" alt="${club}" style="display:block;border:0;border-radius:6px;"></td>
-<td style="vertical-align:middle;padding-left:10px;font-size:16px;font-weight:700;color:${NAVY};white-space:nowrap;">${club}</td>
+<td style="vertical-align:middle;padding-left:10px;font-size:16px;line-height:1.3;font-weight:700;color:${NAVY};">${club}</td>
 </tr></table>
 </td></tr>
 <tr><td style="padding:32px 40px 8px;">

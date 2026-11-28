@@ -42,8 +42,10 @@ describe('the system mails\' frame (Plan CS)', () => {
     for (const [name, m] of all()) {
       expect(m.html, name).not.toContain('HUST Business Analytics Club');
       expect(m.html, name).not.toContain('Ban Điều hành');
-      // The mark and the short name are two cells of one row, the name never wrapping under the mark.
-      expect(m.html, name).toMatch(/icon-96\.png[^>]*><\/td>\s*<td style="vertical-align:middle;padding-left:10px;[^"]*white-space:nowrap;">HBAC<\/td>/);
+      // The mark and the name are two cells of one row: the name never drops under the mark, and may wrap in its cell.
+      expect(m.html, name).toMatch(/icon-96\.png[^>]*><\/td>\s*<td style="vertical-align:middle;padding-left:10px;[^"]*">HBAC<\/td>/);
+      // A long CLUB_NAME (Cài đặt takes up to 50 characters) wraps in its cell rather than widening the letter.
+      expect(m.html, name).not.toMatch(/padding-left:10px;[^"]*nowrap/);
     }
   });
 
@@ -109,5 +111,14 @@ describe('the six templates of migration 0063, as 0064 left them (Plan CS 2)', (
       expect(html).toMatch(/<table role="presentation" align="center"[^>]*margin:28px auto/);
       expect(html).not.toMatch(/[·—]/);
     }
+  });
+});
+
+describe('a long club name (review 28/11/2026)', () => {
+  it('may wrap beside the mark, so the letter never grows wider than a phone', () => {
+    const long = 'Câu lạc bộ Phân tích Kinh doanh Bách khoa Hà Nội';
+    const { html } = templates.otp('123456', long);
+    expect(html).toMatch(new RegExp(`<td style="vertical-align:middle;padding-left:10px;[^"]*">${long}</td>`));
+    expect(html).not.toMatch(/padding-left:10px;[^"]*nowrap/);
   });
 });

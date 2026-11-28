@@ -146,7 +146,10 @@ export function AudiencePicker({ value, onChange, label }: { value: Audience; on
         </p>
       )}
       {value.kind === 'members' && shownMembers.length === 0 && (
-        <p className="rounded-lg border border-dashed border-slate-200 px-3 py-4 text-center text-sm text-slate-500 dark:border-navy-700 dark:text-slate-400">Không có thành viên nào khớp.</p>
+        // What the empty list means: a search found no one, the list is still loading, or the club has nobody current.
+        <p className="rounded-lg border border-dashed border-slate-200 px-3 py-4 text-center text-sm text-slate-500 dark:border-navy-700 dark:text-slate-400">
+          {q.trim() ? 'Không có thành viên nào khớp.' : appData ? 'CLB chưa có thành viên đang hoạt động.' : 'Đang tải danh sách thành viên…'}
+        </p>
       )}
       {value.kind === 'members' && shownMembers.length > 0 && (
         <div className="grid max-h-60 gap-2 overflow-y-auto sm:grid-cols-2" data-testid="audience-members">
