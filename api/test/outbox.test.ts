@@ -152,6 +152,14 @@ describe('Gửi kèm email of an announcement goes through the outbox (Plan CL 3
     expect(sent).toHaveLength(1);
   });
 
+  it('goes out in one send, not rounds of 15 (28/11/2026): thirty recipients all reached by the first run', async () => {
+    const emails = Array.from({ length: 30 }, (_, i) => `nhan${i}@x.vn`);
+    const { env } = setup(emails);
+    const a = await sendAnnouncement(env, sender, { title: 'Họp lớn', body: '', audience: { kind: 'members', memberIds: emails.map((_, i) => String(10 + i)) }, sendEmail: true });
+    expect(sent).toHaveLength(30);
+    expect(await emailAnnouncement(env, sender, a.id)).toMatchObject({ sent: 30, pending: 0, stopped: null });
+  });
+
   it('a mail waiting for its retry stops the rounds of the screen with what to expect, and the minute job sends it', async () => {
     const { env, db } = setup(['fail@x.vn']);
     const a = await sendAnnouncement(env, sender, { title: 'Họp', body: '', audience: { kind: 'members', memberIds: ['10'] }, sendEmail: true });
