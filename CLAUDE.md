@@ -92,8 +92,9 @@ file is fine.
 
 - **Branches:** `staging` is what https://staging.hbac.io.vn runs, `main` what https://hbac.io.vn runs. Feature
   branch → PR into `staging` → tried there → PR `staging` → `main`. `.github/workflows/deploy.yml` migrates and
-  deploys on each push to either, and refuses `main` unless it holds exactly what `staging` holds. GitHub Actions
-  has never started on this repo (an account problem, `.claude/rules/deploy.md`): until fixed, deploy by hand.
+  deploys on each push to either, and refuses `main` unless it holds exactly what `staging` holds. A pull request
+  runs the whole CI, a push to `staging` the quick check, `main` none (it is staging's code; Plan CQ 1,
+  `.claude/rules/deploy.md`).
 - **New people:** `CONTRIBUTING.md`.
 - **UI work:** `.claude/skills/modern-web-guidance` (Google Chrome's guidance, Apache-2.0) is in the repo: search it
   before building a dialog, a form, a table or a performance fix (`npx modern-web-guidance search "<2-5 words>"`).

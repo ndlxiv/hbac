@@ -1,10 +1,19 @@
 name: CI
 
-# Every pull request, and every deploy (deploy.yml calls this first). Pushes to other branches
-# are checked through their pull request.
+# Every pull request into staging runs it whole (Plan CQ 1). A push to staging runs `check` only
+# (deploy.yml calls this with e2e: false): its end-to-end run happened on the pull request, on the code
+# already merged with staging. staging → main is not checked again: main must hold exactly what staging
+# holds, which already passed. A pull request that only changes docs is skipped.
 on:
   pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
   workflow_call:
+    inputs:
+      e2e:
+        type: boolean
+        default: true
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
@@ -15,6 +24,7 @@ permissions:
 
 jobs:
   check:
+    if: github.head_ref != 'staging'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -47,9 +57,15 @@ jobs:
         run: npm run budget
 
   # The whole app on the runner: the real Worker, D1 and KV under wrangler dev, no mail account.
+  # Two halves side by side (each on its own runner and its own empty database): about half the wait.
   e2e:
+    if: github.head_ref != 'staging' && (github.event_name == 'pull_request' || inputs.e2e)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -70,12 +86,12 @@ jobs:
         working-directory: e2e
 
       - name: End to end
-        run: npm run e2e
+        run: npm run e2e -- --shard=${{ matrix.shard }}/2
 
       - name: Keep what failed
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-results
+          name: e2e-results-${{ matrix.shard }}
           path: e2e/test-results
           retention-days: 7
