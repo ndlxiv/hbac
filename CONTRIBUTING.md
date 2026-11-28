@@ -53,6 +53,7 @@ nhánh của bạn ──PR──► staging ──(tự deploy)──► stagin
 3. Merge vào `staging` thì GitHub Actions tự chạy migration rồi deploy lên staging. Thử trên staging.
 4. Chủ repo mở PR `staging` → `main` khi quyết lên production. Job deploy **từ chối** nếu `main` khác `staging`, nên production chỉ chạy code đã chạy ở staging.
 5. Migration xoá hay dựng lại bảng không bao giờ được tự chạy: job dừng lại, người deploy làm tay theo `.claude/rules/deploy.md`.
+6. Tiêu đề, mô tả và comment trên PR viết bằng tiếng Anh chuẩn, gạch đầu dòng ngắn gọn (mẫu ở `.github/pull_request_template.md`). Không có dòng ký tên của công cụ hay bot (ví dụ "Generated with Claude Code").
 
 Không force-push lên `main` hay `staging`, không commit secret (`.dev.vars` đã bị bỏ qua).
 GitHub chưa tự chặn điều này (gói Free không có luật bảo vệ nhánh cho repo private; luật đã viết sẵn ở `.github/rulesets/`), nên đây là quy ước của nhóm.
