@@ -1,6 +1,6 @@
 import type { AdminPost } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
-import { categoryParam, filterPosts, postCounts, postState, readPostFilters, shortDate } from './posts-list';
+import { PENDING_CARDS, categoryParam, filterPosts, postCounts, postState, readPostFilters, shortDate, splitPending } from './posts-list';
 
 const post = (id: number, over: Partial<AdminPost>): AdminPost => ({
   id, publicId: String(id), slug: `bai-${id}`, title: `Bài ${id}`, excerpt: '', body: '', coverUrl: null,
@@ -49,5 +49,19 @@ describe('posts list', () => {
     expect(shortDate('2026-09-27T10:00:00+07:00')).toBe('27/09/2026');
     expect(shortDate('')).toBe('');
     expect(shortDate(undefined)).toBe('');
+  });
+
+  it('puts what is not public yet first, scheduled by its hour, then drafts; each article once', () => {
+    const list = [...LIST, post(6, { scheduledAt: '2026-10-01T09:00:00+07:00' })];
+    const { pending, rest } = splitPending(list);
+    expect(pending.map((p) => p.id)).toEqual([6, 3, 4]);
+    expect(rest.map((p) => p.id)).toEqual([1, 2, 5]);
+  });
+
+  it('keeps the cards few; the other drafts stay in the list', () => {
+    const many = Array.from({ length: PENDING_CARDS + 3 }, (_, i) => post(i + 1, {}));
+    const { pending, rest } = splitPending(many);
+    expect(pending).toHaveLength(PENDING_CARDS);
+    expect(rest.map((p) => p.id)).toEqual([7, 8, 9]);
   });
 });

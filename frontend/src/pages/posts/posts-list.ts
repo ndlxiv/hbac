@@ -67,3 +67,19 @@ export function shortDate(at: string | undefined | null): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(at ?? '');
   return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
 }
+
+/** How many articles "Đang chờ đăng" shows as cards before the rest join the list (Plan CQ 2). */
+export const PENDING_CARDS = 6;
+
+/**
+ * The hub's first part when nothing is filtered (Plan CQ 2, as Tài liệu shows what is pinned): what is not public
+ * yet, the scheduled ones by the hour they go out, then the drafts in the list's order; at most PENDING_CARDS.
+ * `rest` is everything else, in the list's order, so no article is shown twice or left out.
+ */
+export function splitPending(list: readonly AdminPost[]): { pending: AdminPost[]; rest: AdminPost[] } {
+  const scheduled = list.filter((p) => postState(p) === 'scheduled').sort((a, b) => (a.scheduledAt ?? '').localeCompare(b.scheduledAt ?? ''));
+  const drafts = list.filter((p) => postState(p) === 'draft');
+  const pending = [...scheduled, ...drafts].slice(0, PENDING_CARDS);
+  const taken = new Set(pending.map((p) => p.id));
+  return { pending, rest: list.filter((p) => !taken.has(p.id)) };
+}
