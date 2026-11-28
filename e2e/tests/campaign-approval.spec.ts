@@ -68,7 +68,8 @@ test('an approver who cannot write sees only the campaigns waiting, and approves
   await signInAs(page, reviewer);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/mail');
-  await expect(page.getByRole('tab', { name: /Đợt gửi chờ duyệt/ })).toBeVisible();
+  // From lg the parts of Gửi mail are the hub's column (Plan CR), below it tabs.
+  await expect(page.getByRole('navigation', { name: 'Mục' }).getByRole('button', { name: /Đợt gửi chờ duyệt/ })).toBeVisible();
   await expect(page.getByText('Đợt chờ người chỉ duyệt')).toBeVisible();
   await expect(page.getByText('Đợt nháp riêng')).toHaveCount(0);
   await page.goto(`/mail/${ref(waiting)}`);

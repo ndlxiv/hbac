@@ -97,3 +97,11 @@ export const MailFrame = forwardRef<HTMLIFrameElement, {
     </div>
   );
 });
+
+/**
+ * A mail on a device's screen (Plan CT): drawn at the screen's own size inside `DeviceFrame`, scrolling inside it as
+ * in a mail app. Runs nothing; the HTML is already the sanitized mail.
+ */
+export function MailScreen({ html, width, height, title }: { html: string; width: number; height: number; title: string }) {
+  return <iframe title={title} sandbox="allow-same-origin" srcDoc={mailDocument(html)} style={{ width, height }} className="block border-0 bg-white" />;
+}

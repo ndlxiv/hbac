@@ -17,7 +17,7 @@ import { SelectBox } from '../../components/ui/SelectBox';
 import { SelectionHeader } from '../../components/ui/SelectionHeader';
 import { SelectToggle } from '../../components/ui/SelectToggle';
 import { AppliedFilter, FilterButton } from '../../components/ui/PhoneFilter';
-import { HUB_FRAME, HubNav, NEUTRAL_TINT } from '../../components/ui/HubNav';
+import { HUB_BAR, HUB_BODY, HUB_CARD, HUB_FRAME, HUB_HEAD, HUB_LIST, HUB_ROW_HOVER, HubNav, NEUTRAL_TINT } from '../../components/ui/HubNav';
 import { Tabs } from '../../components/ui/Tabs';
 import { POST_CATEGORIES, POST_STATES, categoryParam, filterPosts, postCounts, postState, readPostFilters, shortDate, splitPending, type PostCategoryFilter, type PostState } from './posts-list';
 import { useMediaQuery } from '../../hooks/use-media-query';
@@ -169,8 +169,9 @@ export function PostsAdmin() {
         ]}
       />
 
-      <div className="min-w-0 space-y-5 p-4 sm:p-6 lg:p-8">
-        <div className="flex items-center gap-2">
+      <div className={HUB_BODY}>
+        {/* The search and the buttons stay on top while the list scrolls (28/11/2026). */}
+        <div className={HUB_BAR}>
           <div className="relative min-w-0 flex-1 sm:max-w-xl">
             <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
             <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder="Tìm bài viết" aria-label="Tìm bài viết" enterKeyHint="search" className={`${ui.field} pl-9`} />
@@ -212,15 +213,19 @@ export function PostsAdmin() {
           <>
             {pending.length > 0 && (
               <section aria-labelledby="posts-pending" className="space-y-3">
-                <h2 id="posts-pending" className="flex items-center gap-1.5 text-sm font-bold text-slate-800 dark:text-slate-100">
-                  <Clock size={14} aria-hidden className="text-amber-700 dark:text-amber-300" /> Đang chờ đăng
-                </h2>
+                <div className="flex items-center justify-between gap-3">
+                  <h2 id="posts-pending" className="flex items-center gap-1.5 text-sm font-bold text-slate-800 dark:text-slate-100">
+                    <Clock size={14} aria-hidden className="text-amber-700 dark:text-amber-300" /> Đang chờ đăng
+                  </h2>
+                  {/* Every article is a card: Chọn stands here, and choosing lays them all out as rows. */}
+                  {rest.length === 0 && <SelectToggle quiet active={false} onEnter={selection.enter} onExit={selection.exit} label="Chọn nhiều bài để xử lý cùng lúc" />}
+                </div>
                 <ul className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3" data-testid="posts-pending">
                   {pending.map((p) => {
                     const st = postState(p);
                     return (
                       <li key={p.id}>
-                        <Link to={`/posts/${p.publicId}/edit`} className="group flex h-full flex-col gap-2 rounded-xl border border-slate-200 p-4 transition-colors hover:border-brand-300 hover:bg-brand-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:border-navy-700 dark:hover:border-brand-500/50 dark:hover:bg-brand-500/5 dark:focus-visible:ring-brand-400">
+                        <Link to={`/posts/${p.publicId}/edit`} className={HUB_CARD}>
                           <span className="flex items-center gap-2.5">
                             <Cover post={p} className="h-9 w-14" />
                             <span className="min-w-0 flex-1 truncate font-bold text-slate-900 group-hover:text-brand-700 dark:text-slate-100 dark:group-hover:text-brand-300">{p.title}</span>
@@ -237,12 +242,14 @@ export function PostsAdmin() {
               </section>
             )}
 
+            {/* Every article already in the cards above: no empty list under them. */}
+            {(rest.length > 0 || selection.active) && (
             <section aria-label="Danh sách bài viết">
               {/* The list's head; while choosing, the bar of Chọn takes its place in the same height (Plan BW). */}
-              <div className="overflow-clip rounded-xl border border-slate-200 dark:border-navy-700">
+              <div className={HUB_LIST}>
                 {selection.active ? (
                   <SelectionHeader
-                    className="border-b border-slate-100 px-4 py-2 sm:px-5 dark:border-navy-700"
+                    className="!top-[4.25rem] border-b border-slate-100 px-4 py-2 sm:px-5 dark:border-navy-700"
                     count={selection.count}
                     noun="bài"
                     total={pageIds.length}
@@ -260,7 +267,7 @@ export function PostsAdmin() {
                     ]}
                   />
                 ) : (
-                  <div className="flex min-h-[3.25rem] items-center justify-between gap-3 border-b border-slate-100 px-4 py-2 sm:px-5 dark:border-navy-700">
+                  <div className={HUB_HEAD}>
                     <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">
                       {filtering ? `${shown.length} bài` : pending.length ? 'Bài khác' : 'Tất cả bài viết'}
                     </h2>
@@ -278,7 +285,7 @@ export function PostsAdmin() {
                         key={p.id}
                         data-testid="post-row"
                         onClick={selection.active ? () => selection.toggle(p.id) : undefined}
-                        className={`flex items-center gap-3 px-4 py-3 transition-colors first:border-t first:border-t-transparent sm:gap-4 sm:px-5 ${selection.active ? 'cursor-pointer' : 'hover:bg-slate-50 dark:hover:bg-navy-700/40'} ${selection.has(p.id) ? 'bg-brand-50 dark:bg-brand-500/10' : ''}`}
+                        className={`relative flex items-center gap-3 px-4 py-3 transition-colors first:border-t first:border-t-transparent sm:gap-4 sm:px-5 cursor-pointer ${selection.active ? '' : HUB_ROW_HOVER} ${selection.has(p.id) ? 'bg-brand-50 dark:bg-brand-500/10' : ''}`}
                       >
                         {/* While choosing the row has no picture to give its place: the tick opens a slot of its own. */}
                         {selection.active && <SelectBox compact checked={selection.has(p.id)} onChange={() => selection.toggle(p.id)} label={`Chọn bài: ${p.title}`} />}
@@ -287,7 +294,9 @@ export function PostsAdmin() {
                           {selection.active ? (
                             <span className="block truncate text-sm font-bold text-slate-800 dark:text-slate-100">{p.title}</span>
                           ) : (
-                            <button type="button" onClick={() => edit(p)} className="block max-w-full truncate text-left text-sm font-bold text-slate-800 hover:text-brand-700 dark:text-slate-100 dark:hover:text-brand-300">
+                            // The whole row opens the article (as a document's row does): the title's press area is stretched over it
+                            // (after:inset-0), so it stays one button for the keyboard; the ⋯ sits above it.
+                            <button type="button" onClick={() => edit(p)} className="block max-w-full truncate text-left text-sm font-bold text-slate-800 after:absolute after:inset-0 after:content-[''] hover:text-brand-700 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand-600 dark:text-slate-100 dark:hover:text-brand-300 dark:focus-visible:after:ring-brand-400">
                               {p.title}
                             </button>
                           )}
@@ -301,6 +310,7 @@ export function PostsAdmin() {
                         <span className="hidden w-32 shrink-0 2xl:block"><StateChip post={p} /></span>
                         <span className="hidden w-24 shrink-0 text-right text-xs tabular-nums text-slate-500 2xl:block dark:text-slate-400">{published && p.publishedAt ? shortDate(p.publishedAt) : ''}</span>
                         {!selection.active && (
+                          <div className="relative z-[1]">
                           <MoreMenu
                             label={`Thao tác với bài "${p.title}"`}
                             items={[
@@ -316,6 +326,7 @@ export function PostsAdmin() {
                               { label: 'Xoá', icon: Trash2, danger: true, disabled: busy, onClick: () => void handleDelete(p) },
                             ]}
                           />
+                          </div>
                         )}
                       </li>
                     );
@@ -324,6 +335,7 @@ export function PostsAdmin() {
                 <PageBar paged={paged} noun="bài" />
               </div>
             </section>
+            )}
           </>
         )}
       </div>

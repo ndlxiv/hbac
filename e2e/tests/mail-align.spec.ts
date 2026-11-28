@@ -37,7 +37,7 @@ test('a line is aligned and a picture sized from the toolbar, written inline int
   expect(saved).not.toMatch(/contenteditable|data-hbac/);
 });
 
-test('the preview is drawn at 1024 px and shrunk to its column, and opens at its real size', async ({ page }) => {
+test('the preview is a 1024 px screen shrunk to its column, and opens over the whole screen at its real size', async ({ page }) => {
   const id = await makeCampaign('Xem trước CG', 'Họ tên,Email\nAn,xemtruoc@e2e.test', { subject: 'Xem trước', body: BODY });
   await page.goto(`/mail/${id}?step=4`);
   const frame = page.getByTestId('campaign-preview-frame');
@@ -47,10 +47,10 @@ test('the preview is drawn at 1024 px and shrunk to its column, and opens at its
   expect(scale).toBeGreaterThan(0.3);
   expect(scale).toBeLessThan(1);
 
-  await page.getByRole('button', { name: 'Xem cỡ thật' }).click();
+  await page.getByRole('button', { name: 'Toàn màn hình' }).click();
   const full = page.getByTestId('preview-full');
   await expect(full).toBeVisible();
-  await expect(full.locator('[data-scale]')).toHaveAttribute('data-scale', '1.000');
+  await expect(full.getByTestId('preview-full-screen')).toHaveAttribute('data-scale', '1.000');
   await page.keyboard.press('Escape');
   await expect(full).toBeHidden();
 });

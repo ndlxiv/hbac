@@ -136,7 +136,7 @@ function InboxList() {
           primary={{ label: `Đánh dấu đã đọc ${selection.count}`, short: 'Đã đọc', icon: Check, onClick: () => void markChosen() }}
         />
       ) : (
-      <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3.5 py-2 sm:px-5 sm:py-2.5 dark:border-navy-700">
+      <div className="sticky top-0 z-10 bg-white dark:bg-navy-800 flex items-center justify-between gap-2 border-b border-slate-100 px-3.5 py-2 sm:px-5 sm:py-2.5 dark:border-navy-700">
         <label className="flex cursor-pointer items-center gap-2 py-1.5 text-sm text-slate-600 dark:text-slate-300">
           <input
             type="checkbox"

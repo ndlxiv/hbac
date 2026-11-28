@@ -2,13 +2,14 @@ import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
 import { friendlyError, type CampaignStatus, type CampaignSummary, CAMPAIGN_STATUS_LABEL } from '@hbac/contract';
 import { Modal } from '../../components/ui/Modal';
 import { useAuth } from '../../contexts/auth';
-import { CircleAlert, Copy, ExternalLink, Loader2, Pause, Pencil, Play, Plus, RotateCcw, Search, X, Trash2 } from 'lucide-react';
+import { CheckCircle2, CircleAlert, ClipboardList, Clock, Copy, ExternalLink, Inbox, LayoutTemplate, Library, Loader2, Pause, PenLine, Pencil, Play, Plus, RotateCcw, Search, Send, ShieldCheck, X, Trash2, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { FilterPills } from '../../components/ui/FilterPills';
 import { Tabs } from '../../components/ui/Tabs';
 import { useConfirm } from '../../contexts/confirm';
-import { campaignBadge, campaignLine, filterCampaigns, isScheduled, leftToSend, retriedMessage, statusCounts, type CampaignFilter, type CampaignTone } from './campaign-list';
+import { campaignBadge, campaignLine, filterCampaigns, isScheduled, leftToSend, retriedMessage, splitAttention, statusCounts, type CampaignFilter, type CampaignTone } from './campaign-list';
+import { HUB_BAR, HUB_BODY, HUB_CARD, HUB_FRAME, HUB_HEAD, HUB_LIST, HUB_ROW_HOVER, HubNav, NEUTRAL_TINT } from '../../components/ui/HubNav';
 import { MoreMenu } from '../../components/ui/MoreMenu';
 import { SelectBox } from '../../components/ui/SelectBox';
 import { SelectionHeader } from '../../components/ui/SelectionHeader';
@@ -102,8 +103,8 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** One campaign in the list: where it stands at a glance, and the quick actions (Plan AW). */
-function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boolean; checked: boolean; why: string; onToggle: () => void } }) {
+/** A campaign's actions, and the one that fits its state in words (Plan AW), shared by its row and its card. */
+function useCampaignActions(c: CampaignSummary) {
   const navigate = useNavigate();
   const toast = useToast();
   const confirm = useConfirm();
@@ -126,8 +127,6 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
       setBusy(null);
     }
   };
-  const pct = (n: number) => (c.total ? `${(n / c.total) * 100}%` : '0%');
-  const done = c.total ? Math.round((c.sent / c.total) * 100) : 0;
   const open = () => navigate(`/mail/${c.publicId}`);
   // The name with its state and where it stands, the progress with its count, the one action that
   // fits the state in words, the rest in a ⋯ menu. A phone puts the action on its own line, in words.
@@ -139,6 +138,14 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
     : c.failed > 0 ? { label: `Gửi lại ${c.failed} lỗi`, Icon: RotateCcw, run: () => void act('retry') }
     : { label: 'Nhân bản', Icon: Copy, run: () => void act('duplicate') };
   const busyMain = busy !== null && busy !== 'duplicate' ? true : busy === 'duplicate' && main.label === 'Nhân bản';
+  return { busy, act, open, main, busyMain };
+}
+
+/** One campaign in the list: where it stands at a glance, and the quick actions (Plan AW). */
+function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boolean; checked: boolean; why: string; onToggle: () => void } }) {
+  const { busy, act, open, main, busyMain } = useCampaignActions(c);
+  const pct = (n: number) => (c.total ? `${(n / c.total) * 100}%` : '0%');
+  const done = c.total ? Math.round((c.sent / c.total) * 100) : 0;
   const badge = campaignBadge(c);
   const body = (
     <>
@@ -167,7 +174,7 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
   return (
     <li
       onClick={select ? (select.open ? select.onToggle : undefined) : undefined}
-      className={`flex flex-wrap items-center gap-x-3 pr-3 first:border-t first:border-t-transparent md:flex-nowrap transition-colors hover:bg-slate-50 sm:gap-4 sm:pr-5 dark:hover:bg-navy-700/50 ${select ? (select.open ? 'cursor-pointer' : 'cursor-not-allowed') : ''} ${select?.checked ? 'bg-brand-50 [&_.text-slate-500]:text-slate-600 dark:bg-brand-500/10 dark:[&_.text-slate-500]:text-slate-400' : ''}`}
+      className={`flex flex-wrap items-center gap-x-3 pr-3 first:border-t first:border-t-transparent md:flex-nowrap sm:gap-4 sm:pr-5 ${HUB_ROW_HOVER} ${select ? (select.open ? 'cursor-pointer' : 'cursor-not-allowed') : ''} ${select?.checked ? 'bg-brand-50 [&_.text-slate-500]:text-slate-600 dark:bg-brand-500/10 dark:[&_.text-slate-500]:text-slate-400' : ''}`}
       data-testid="campaign-row"
     >
       {/* While choosing the tick is the one control (a link holding a checkbox is not valid). */}
@@ -197,6 +204,57 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
       </span>
       )}
     </li>
+  );
+}
+
+type MailTab = 'campaigns' | 'templates' | 'forms' | 'replies';
+
+/** Each part's and each state's icon and tile in the hub's column (Plan CR), as Tài liệu's groups have theirs. */
+const TAB_LOOK: Record<MailTab, { icon: LucideIcon; tint: string }> = {
+  campaigns: { icon: Send, tint: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' },
+  templates: { icon: LayoutTemplate, tint: 'bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300' },
+  forms: { icon: ClipboardList, tint: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
+  replies: { icon: Inbox, tint: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
+};
+const STATUS_LOOK: Record<CampaignFilter, { icon: LucideIcon; tint: string }> = {
+  all: { icon: Library, tint: NEUTRAL_TINT },
+  approval: { icon: ShieldCheck, tint: TONE_CLASS.approval },
+  sending: { icon: Send, tint: TONE_CLASS.sending },
+  scheduled: { icon: Clock, tint: TONE_CLASS.scheduled },
+  paused: { icon: Pause, tint: TONE_CLASS.paused },
+  done: { icon: CheckCircle2, tint: TONE_CLASS.done },
+  failed: { icon: CircleAlert, tint: TONE_CLASS.failed },
+  draft: { icon: PenLine, tint: NEUTRAL_TINT },
+};
+
+/** A campaign that wants a look, as a card (Plan CR): its name and state, where it stands, its progress. */
+function CampaignCard({ c }: { c: CampaignSummary }) {
+  const { busy, main, busyMain } = useCampaignActions(c);
+  const badge = campaignBadge(c);
+  const pct = (n: number) => (c.total ? `${(n / c.total) * 100}%` : '0%');
+  // The whole card opens the campaign (its name's link stretched over it), and the one action that fits its state
+  // stands above that, as on its row: a card must not lose Tạm dừng, Gửi tiếp or Gửi lại lỗi.
+  return (
+    <div className={`relative ${HUB_CARD}`} data-testid="campaign-card">
+      <span className="flex min-w-0 items-center gap-2">
+        <Link to={`/mail/${c.publicId}`} className="min-w-0 flex-1 truncate font-bold text-slate-900 after:absolute after:inset-0 after:rounded-xl after:content-[''] group-hover:text-brand-700 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand-600 dark:text-slate-100 dark:focus-visible:after:ring-brand-400 dark:group-hover:text-brand-300">{c.name}</Link>
+        <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${TONE_CLASS[badge.tone]}`}>{badge.label}</span>
+      </span>
+      <span className="truncate text-sm text-slate-600 dark:text-slate-300">{campaignLine(c, Date.now())}</span>
+      <span className="mt-auto flex items-center gap-2 text-xs tabular-nums text-slate-500 dark:text-slate-400">
+        <span className="flex h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700" aria-hidden>
+          <span className="h-full bg-brand-600" style={{ width: pct(c.sent) }} />
+          <span className="h-full bg-rose-400" style={{ width: pct(c.failed) }} />
+        </span>
+        {c.status === 'draft' ? `${c.total} người` : `${c.sent}/${c.total}`}
+      </span>
+      <span className="relative z-[1] flex justify-end">
+        <button type="button" onClick={main.run} disabled={busy !== null} aria-label={`${main.label}: ${c.name}`} className={`${ui.button.secondarySm} whitespace-nowrap`}>
+          {busyMain ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <main.Icon size={16} aria-hidden />}
+          {main.label}
+        </button>
+      </span>
+    </div>
   );
 }
 
@@ -247,11 +305,14 @@ export function MailPage() {
   }, [params, setParams]);
   // Pages (Plan BK): a row is one line from md, the progress under the name below it.
   const wide = useMediaQuery('(min-width: 768px)');
-  const paged = usePaged(shown, { id: 'campaigns', prefix: 'camp', rowEstimate: wide ? 85 : 168, resetKey: `${filter}|${q}` });
   // Chọn (Plan BW): stop the ones sending, or send the paused ones on, several at once; one kind at a time.
   const selection = useSelection<number>();
+  const { attention, rest } = filter !== 'all' || q.trim() !== '' || selection.active ? { attention: [] as CampaignSummary[], rest: shown } : splitAttention(shown);
+  const paged = usePaged(rest, { id: 'campaigns', prefix: 'camp', rowEstimate: wide ? 85 : 168, resetKey: `${filter}|${q}|${selection.active}` });
   const bulk = useBulkCampaigns();
   const choosable = paged.rows.filter((c) => campaignKind(c) !== null);
+  // Whether Chọn is offered: something shown can be paused or sent on, in the list or in the cards above it.
+  const canChoose = shown.some((c) => campaignKind(c) !== null);
   const choosableKey = choosable.map((c) => c.id).join(',');
   useEffect(() => {
     selection.keepOnly(choosableKey ? choosableKey.split(',').map(Number) : []);
@@ -264,119 +325,163 @@ export function MailPage() {
     if (await job(chosen)) selection.exit();
   };
 
-  return (
-    <div className={`${ui.page.manage} ${ui.stack}`} data-testid="mail-page">
-      {/* The tabs at the left, the screen's action at the right, on one row (as drawn, Plan BD). */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Tabs
-          label="Gửi mail"
-          value={tab}
-          onChange={(k) => setParams((current) => {
-            const next = new URLSearchParams(current);
-            if (k === 'campaigns') next.delete('tab');
-            else next.set('tab', k);
-            return next;
-          }, { replace: true })}
-          items={reviewOnly ? [{ key: 'campaigns', label: 'Đợt gửi chờ duyệt', count: isPending ? undefined : all.length }] : [
-            { key: 'campaigns', label: 'Đợt gửi', count: isPending ? undefined : all.length },
-            { key: 'templates', label: 'Mẫu mail', short: 'Mẫu', count: templates.data?.length },
-            { key: 'forms', label: 'Form tự động', short: 'Form', count: forms.data?.length },
-            { key: 'replies', label: 'Hòm thư', count: unreadReplies || undefined },
-          ]}
-        />
-        {tab === 'campaigns' && !reviewOnly && (
-          // On a phone the bar's "+" starts one (Plan BY).
-          <button type="button" onClick={() => setCreating(true)} className={`${ui.button.primary} hidden md:inline-flex`}>
-            <Plus size={16} /> Tạo đợt gửi
-          </button>
-        )}
-      </div>
+  const setTab = (k: MailTab) => setParams((current) => {
+    const next = new URLSearchParams(current);
+    if (k === 'campaigns') next.delete('tab');
+    else next.set('tab', k);
+    return next;
+  }, { replace: true });
+  const tabItems: Array<{ key: MailTab; label: string; short?: string; count?: number }> = reviewOnly
+    ? [{ key: 'campaigns', label: 'Đợt gửi chờ duyệt', count: isPending ? undefined : all.length }]
+    : [
+        { key: 'campaigns', label: 'Đợt gửi', count: isPending ? undefined : all.length },
+        { key: 'templates', label: 'Mẫu mail', short: 'Mẫu', count: templates.data?.length },
+        { key: 'forms', label: 'Form tự động', short: 'Form', count: forms.data?.length },
+        { key: 'replies', label: 'Hòm thư', count: unreadReplies || undefined },
+      ];
+  // Unfiltered, what wants a look stands first as cards; filtered or choosing, everything is in the list.
+  const filtering = filter !== 'all' || q.trim() !== '';
 
-      {tab === 'replies' ? <RepliesPanel /> : tab === 'templates' ? <TemplatesPanel /> : tab === 'forms' ? <FormsPanel /> : (
-        <div className="space-y-4">
-          {/* No mail can go at all (Plan CA): said before anyone writes a campaign, not when it fails. */}
-          {budget.data?.problem && (
-            <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200" data-testid="mail-problem">
-              <CircleAlert size={16} aria-hidden className="mt-0.5 shrink-0" />
-              <p>
-                Chưa gửi được mail: {budget.data.problem}{' '}
-                {can('settings.manage')
-                  ? <Link to="/settings?tab=email" className="font-semibold underline">Mở Cài đặt, Email</Link>
-                  : 'Nhờ quản trị viên cấu hình.'}
-              </p>
+  // A hub like Tài liệu and Bài viết (Plan CR): the parts of Gửi mail and the campaigns' states down the left from lg,
+  // the search and Tạo đợt gửi on top, what wants a look first as cards, then every campaign one per line.
+  return (
+    <div className={HUB_FRAME} data-testid="mail-page">
+      <HubNav
+        label="Gửi mail"
+        groups={[
+          {
+            heading: 'Mục',
+            value: tab,
+            onChange: (k) => setTab(k as MailTab),
+            items: tabItems.map((it) => ({ key: it.key, label: it.label, count: it.count, icon: TAB_LOOK[it.key].icon, tint: TAB_LOOK[it.key].tint })),
+          },
+          ...(tab === 'campaigns'
+            ? [{
+                heading: 'Trạng thái',
+                value: filter as string,
+                onChange: (k: string) => setFilter(k as CampaignFilter),
+                items: statusFilter.items.map((it) => ({ key: it.key as string, label: it.label, count: it.count, icon: STATUS_LOOK[it.key].icon, tint: STATUS_LOOK[it.key].tint })),
+              }]
+            : []),
+        ]}
+      />
+
+      <div className={HUB_BODY}>
+        {/* Below lg, where the column is not: the parts as tabs. */}
+        <div className="pt-3 lg:hidden">
+          <Tabs label="Gửi mail" value={tab} onChange={setTab} items={tabItems} />
+        </div>
+
+        {tab === 'replies' ? <RepliesPanel /> : tab === 'templates' ? <TemplatesPanel /> : tab === 'forms' ? <FormsPanel /> : (
+          <>
+            {/* The search and Tạo đợt gửi stay on top while the list scrolls (28/11/2026). */}
+            <div className={HUB_BAR}>
+              <div className="relative min-w-0 flex-1 sm:max-w-xl">
+                <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm đợt gửi" aria-label="Tìm đợt gửi" enterKeyHint="search" className={`${ui.field} pl-9`} />
+              </div>
+              <FilterButton allKey={'all' as const} {...statusFilter} />
+              {!reviewOnly && (
+                // On a phone the bar's "+" starts one (Plan BY).
+                <button type="button" onClick={() => setCreating(true)} className={`${ui.button.primary} ml-auto hidden md:inline-flex`}>
+                  <Plus size={16} aria-hidden /> Tạo đợt gửi
+                </button>
+              )}
             </div>
-          )}
-          {/* What is left to send in 24 hours, every account together (Plan CG 4); nothing for one only reviewing. */}
-          {!reviewOnly && budget.data?.accounts && budget.data.accounts.length > 0 && <AccountBudgets accounts={budget.data.accounts} />}
-          <div className={`${ui.card} !p-0 overflow-clip`}>
-            {all.length > 0 && selection.active && (
-              <SelectionHeader
-                className="border-b border-slate-100 px-3 py-2 sm:px-4 dark:border-navy-700"
-                count={selection.count}
-                noun="đợt gửi"
-                total={sameKindIds.length}
-                checked={allIn(selection.selected, sameKindIds)}
-                some={someIn(selection.selected, sameKindIds)}
-                onToggleAll={() => selection.toggleEvery(sameKindIds)}
-                busy={bulk.busy}
-                hint="Chọn đợt đang gửi hoặc tạm dừng"
-                onCancel={selection.exit}
-                primary={
-                  lock === 'pause'
-                    ? { label: `Tạm dừng ${selection.count} đợt`, short: 'Tạm dừng', icon: Pause, onClick: () => void runChosen(bulk.pauseMany) }
-                    : lock === 'resume'
-                      ? { label: `Gửi tiếp ${selection.count} đợt`, short: 'Gửi tiếp', icon: Play, onClick: () => void runChosen(bulk.resumeMany) }
-                      : undefined
-                }
-              />
-            )}
-            {all.length > 0 && !selection.active && (
-              <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 2xl:flex-row 2xl:items-center dark:border-navy-700">
-                <FilterPills className="hidden sm:flex" {...statusFilter} />
-                <div className="flex items-center gap-2 2xl:ml-auto">
-                  <div className="relative min-w-0 flex-1 2xl:w-72 2xl:flex-none">
-                    <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-                    <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm đợt gửi" aria-label="Tìm đợt gửi" className={`${ui.field} pl-9`} />
-                  </div>
-                  <FilterButton allKey={'all' as const} {...statusFilter} />
-                  {choosable.length > 0 && <SelectToggle quiet active={false} onEnter={selection.enter} onExit={selection.exit} label="Chọn nhiều đợt gửi để tạm dừng hoặc gửi tiếp" />}
-                </div>
-                <AppliedFilter allKey={'all' as const} items={statusFilter.items} value={statusFilter.value} onChange={statusFilter.onChange} />
+            <div className="lg:hidden"><FilterPills className="hidden sm:flex" {...statusFilter} /></div>
+            <AppliedFilter allKey={'all' as const} items={statusFilter.items} value={statusFilter.value} onChange={statusFilter.onChange} />
+
+            {/* No mail can go at all (Plan CA): said before anyone writes a campaign, not when it fails. */}
+            {budget.data?.problem && (
+              <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200" data-testid="mail-problem">
+                <CircleAlert size={16} aria-hidden className="mt-0.5 shrink-0" />
+                <p>
+                  Chưa gửi được mail: {budget.data.problem}{' '}
+                  {can('settings.manage')
+                    ? <Link to="/settings?tab=email" className="font-semibold underline">Mở Cài đặt, Email</Link>
+                    : 'Nhờ quản trị viên cấu hình.'}
+                </p>
               </div>
             )}
+            {/* What is left to send in 24 hours, every account together (Plan CG 4); nothing for one only reviewing. */}
+            {!reviewOnly && budget.data?.accounts && budget.data.accounts.length > 0 && <AccountBudgets accounts={budget.data.accounts} />}
+
             {isPending ? (
               <Spinner />
             ) : isError && !data ? (
               <ErrorState detail="Chưa tải được các đợt gửi." retry={() => void refetch()} />
             ) : !all.length ? (
-              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-5">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Chưa có đợt gửi nào</p>
-                  <p className="max-w-xl text-sm text-slate-500 dark:text-slate-400">Tạo một đợt, dán danh sách từ Excel hay Google Sheets, soạn nội dung với {'{{Tên cột}}'} rồi gửi thử cho mình trước.</p>
-                </div>
-                <button type="button" onClick={() => setCreating(true)} className={ui.button.primary}><Plus size={16} /> Tạo đợt gửi đầu tiên</button>
-              </div>
+              <EmptyState title="Chưa có đợt gửi nào" detail={`Tạo một đợt, dán danh sách từ Excel hay Google Sheets, soạn nội dung với {{Tên cột}} rồi gửi thử cho mình trước.`}
+                action={!reviewOnly && <button type="button" onClick={() => setCreating(true)} className={ui.button.primary}><Plus size={16} aria-hidden /> Tạo đợt gửi đầu tiên</button>} />
             ) : !shown.length ? (
               <EmptyState title="Không có đợt gửi nào khớp." detail="Thử bỏ lọc hoặc dùng từ khoá khác."
                 action={<button type="button" className={ui.button.secondarySm} onClick={() => { setQ(''); setFilter('all'); }}>Bỏ lọc</button>} />
             ) : (
               <>
-                {/* The first row carries an unseen top line like the others, so a page's height is rows times the first row's (Plan BK). */}
-                <ul ref={paged.listRef} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined} className="divide-y divide-slate-100 dark:divide-navy-700">
-                  {paged.rows.map((c) => (
-                    <CampaignRow
-                      key={c.id}
-                      c={c}
-                      select={selection.active ? { open: pickable(lock, campaignKind(c)), checked: selection.has(c.id), why: campaignWhy(c, lock), onToggle: () => selection.toggle(c.id) } : undefined}
-                    />
-                  ))}
-                </ul>
-                <PageBar paged={paged} noun="đợt gửi" />
+                {attention.length > 0 && (
+                  <section aria-labelledby="mail-attention" className="space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <h2 id="mail-attention" className="flex items-center gap-1.5 text-sm font-bold text-slate-800 dark:text-slate-100">
+                        <CircleAlert size={14} aria-hidden className="text-amber-700 dark:text-amber-300" /> Cần để ý
+                      </h2>
+                      {/* What can be paused or sent on is mostly here: Chọn stands beside it, and choosing lays every campaign out as rows. */}
+                      {canChoose && <SelectToggle quiet active={false} onEnter={selection.enter} onExit={selection.exit} label="Chọn nhiều đợt gửi để tạm dừng hoặc gửi tiếp" />}
+                    </div>
+                    <ul className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3" data-testid="mail-attention">
+                      {attention.map((c) => <li key={c.id}><CampaignCard c={c} /></li>)}
+                    </ul>
+                  </section>
+                )}
+
+                {/* Every campaign already in the cards above: no empty list under them. */}
+                {(rest.length > 0 || selection.active) && (
+                  <section aria-label="Danh sách đợt gửi" className={HUB_LIST}>
+                    {selection.active ? (
+                      <SelectionHeader
+                        className="!top-[4.25rem] border-b border-slate-100 px-3 py-2 sm:px-4 dark:border-navy-700"
+                        count={selection.count}
+                        noun="đợt gửi"
+                        total={sameKindIds.length}
+                        checked={allIn(selection.selected, sameKindIds)}
+                        some={someIn(selection.selected, sameKindIds)}
+                        onToggleAll={() => selection.toggleEvery(sameKindIds)}
+                        busy={bulk.busy}
+                        hint="Chọn đợt đang gửi hoặc tạm dừng"
+                        onCancel={selection.exit}
+                        primary={
+                          lock === 'pause'
+                            ? { label: `Tạm dừng ${selection.count} đợt`, short: 'Tạm dừng', icon: Pause, onClick: () => void runChosen(bulk.pauseMany) }
+                            : lock === 'resume'
+                              ? { label: `Gửi tiếp ${selection.count} đợt`, short: 'Gửi tiếp', icon: Play, onClick: () => void runChosen(bulk.resumeMany) }
+                              : undefined
+                        }
+                      />
+                    ) : (
+                      <div className={HUB_HEAD}>
+                        <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                          {filtering ? `${shown.length} đợt gửi` : attention.length ? 'Đợt gửi khác' : 'Tất cả đợt gửi'}
+                        </h2>
+                        {canChoose && attention.length === 0 && <SelectToggle quiet active={false} onEnter={selection.enter} onExit={selection.exit} label="Chọn nhiều đợt gửi để tạm dừng hoặc gửi tiếp" />}
+                      </div>
+                    )}
+                    {/* The first row carries an unseen top line like the others, so a page's height is rows times the first row's (Plan BK). */}
+                    <ul ref={paged.listRef} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined} className="divide-y divide-slate-100 dark:divide-navy-700" data-testid="campaign-list">
+                      {paged.rows.map((c) => (
+                        <CampaignRow
+                          key={c.id}
+                          c={c}
+                          select={selection.active ? { open: pickable(lock, campaignKind(c)), checked: selection.has(c.id), why: campaignWhy(c, lock), onToggle: () => selection.toggle(c.id) } : undefined}
+                        />
+                      ))}
+                    </ul>
+                    <PageBar paged={paged} noun="đợt gửi" />
+                  </section>
+                )}
               </>
             )}
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </div>
       {creating && <NewCampaign onClose={() => setCreating(false)} />}
     </div>
   );

@@ -19,6 +19,9 @@ for (const [width, height] of [[1366, 657], [1440, 900]] as const) {
     expect(await page.locator('#post-body').evaluate((t) => t.scrollHeight - t.clientHeight), 'the body scrolls inside itself').toBeLessThanOrEqual(1);
     const box = (await pane.boundingBox())!;
     expect(box.y + box.height, 'the preview fits the screen').toBeLessThanOrEqual(height);
+    // One scrollbar in the preview, the article's own inside its frame: the pane itself does not scroll.
+    expect(await pane.evaluate((el) => el.scrollHeight - el.clientHeight), 'the pane scrolls as well as its frame').toBeLessThanOrEqual(1);
+    expect(await pane.evaluate((el) => getComputedStyle(el).overflowY)).not.toMatch(/auto|scroll/);
 
     // Turn the wheel over the body, from its top down: once the preview has stuck, it never moves.
     await page.locator('#post-body').evaluate((t) => t.closest('main')!.scrollTo(0, 0));
@@ -38,5 +41,32 @@ for (const [width, height] of [[1366, 657], [1440, 900]] as const) {
     const tool = (await page.getByRole('button', { name: 'Căn giữa' }).boundingBox())!;
     expect(tool.y).toBeGreaterThanOrEqual(tops[0]! - 20);
     expect(tool.y).toBeGreaterThan(0);
+  });
+}
+
+// Phóng to opens the article at its own size and closes again, with its button and with Esc (28/11/2026: the
+// preview pane's `contain: paint` held the old fixed overlay inside the pane, so Đóng could not be reached).
+for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+  test(`the zoomed preview opens and closes, ${width}`, async ({ page }, info) => {
+    await signIn(page);
+    await page.setViewportSize({ width, height });
+    await page.goto('/posts/new');
+    await page.getByLabel(/Tiêu đề/).first().fill('Bài thử phóng to');
+    if (width < 1024) await page.getByRole('tab', { name: 'Xem trước' }).click();
+    await page.getByTestId('preview-zoom').click();
+    const dialog = page.getByRole('dialog', { name: 'Xem trước bài viết' });
+    await expect(dialog).toBeVisible();
+    const box = (await dialog.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(height + 1);
+    const close = dialog.getByRole('button', { name: 'Đóng xem trước' });
+    await expect(close).toBeInViewport();
+    await dialog.screenshot({ path: info.outputPath('zoom.png') });
+    await close.click();
+    await expect(dialog).toBeHidden();
+    await page.getByTestId('preview-zoom').click();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
   });
 }

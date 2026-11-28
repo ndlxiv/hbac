@@ -43,7 +43,8 @@ export function HubNav({ label, groups }: { label: string; groups: ReadonlyArray
                 >
                   <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${item.tint}`}><Icon size={15} aria-hidden /></span>
                   <span className="flex-1">{item.label}</span>
-                  {item.count !== undefined && <span className="text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">{item.count}</span>}
+                  {/* On the chosen one's light brand the count is brand too: slate-500 there failed contrast (axe, 28/11/2026). */}
+                  {item.count !== undefined && <span className={`text-xs font-semibold tabular-nums ${on ? 'text-brand-700 dark:text-brand-200' : 'text-slate-500 dark:text-slate-400'}`}>{item.count}</span>}
                 </button>
               );
             })}
@@ -59,3 +60,22 @@ export const HUB_FRAME = 'grid items-start rounded-2xl border border-slate-200 b
 
 /** The tile of "Tất cả" and of anything without a colour of its own. */
 export const NEUTRAL_TINT = 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300';
+
+/**
+ * What stands still while a hub's list scrolls (28/11/2026): the search and the buttons on top, at the main area's
+ * top edge (`HUB_BAR`, its height fixed so what sticks under it knows where), and the list's head under it
+ * (`HUB_HEAD`). The column of groups sticks on its own (`HubNav`).
+ */
+export const HUB_BAR =
+  'sticky top-0 z-20 -mx-4 flex h-[4.25rem] items-center gap-2 bg-white px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 dark:bg-navy-800';
+/** A list's head under the bar: its title and Chọn, or the bar of Chọn while choosing (give that `!top-[4.25rem]`). */
+export const HUB_HEAD =
+  'sticky top-[4.25rem] z-10 flex min-h-[3.25rem] items-center justify-between gap-3 border-b border-slate-100 bg-white px-4 py-2 sm:px-5 dark:border-navy-700 dark:bg-navy-800';
+/** The bordered box of a hub's list; `overflow-clip`, never `overflow-hidden`, so its head can stick. */
+export const HUB_LIST = 'overflow-clip rounded-xl border border-slate-200 dark:border-navy-700';
+/** A row's and a card's answer to the pointer, the same everywhere: a light grey, a brand edge on cards. */
+export const HUB_ROW_HOVER = 'transition-colors hover:bg-slate-50 dark:hover:bg-navy-700/40';
+export const HUB_CARD =
+  'group flex h-full flex-col gap-2 rounded-xl border border-slate-200 p-4 transition-colors hover:border-brand-300 hover:bg-brand-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:border-navy-700 dark:hover:border-brand-500/50 dark:hover:bg-brand-500/5 dark:focus-visible:ring-brand-400';
+/** The hub's right side: little room above the bar, which sits near the top and sticks there. */
+export const HUB_BODY = 'min-w-0 space-y-5 px-4 pb-4 pt-1 sm:px-6 sm:pb-6 lg:px-8 lg:pb-8 lg:pt-3';

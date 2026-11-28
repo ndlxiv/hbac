@@ -554,12 +554,12 @@ function Editor({ post }: { post: AdminPost | null }) {
           </section>
         </div>
 
-        {/* The preview stays in view and never taller than it (Plan CQ 3): what does not fit scrolls inside it, apart
-            from the page (overscroll-contain), and it is its own layer, so scrolling the page does not redraw it. */}
+        {/* The preview stays in view and never taller than it (Plan CQ 3): from lg its frame fills the screen's height and
+            the article scrolls inside the frame, the one scrollbar there. No contain: paint: it would hold Phóng to in. */}
         <div className={`min-w-0 ${tab === 'preview' ? '' : 'hidden'} lg:sticky lg:top-20 lg:block`}>
           {/* On a grey pane, as drawn (Plan BF). */}
-          <section aria-label="Xem trước" className="rounded-2xl bg-slate-100 p-4 [contain:layout_paint] lg:max-h-[calc(100dvh-10rem)] lg:overflow-y-auto lg:overscroll-contain dark:bg-navy-900" data-testid="post-preview-pane">
-            {(wide || tab === 'preview') && <Preview post={preview} mode={mode} onMode={setMode} />}
+          <section aria-label="Xem trước" className="rounded-2xl bg-slate-100 p-4 [contain:layout] dark:bg-navy-900" data-testid="post-preview-pane">
+            {(wide || tab === 'preview') && <Preview post={preview} mode={mode} onMode={setMode} fitPane={wide} />}
           </section>
         </div>
       </div>
