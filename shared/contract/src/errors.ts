@@ -11,6 +11,7 @@ export const ERROR_MESSAGES = {
   LOGIN_LOCKED: 'Đăng nhập sai quá nhiều lần.',
   NO_PASSWORD_SET: 'Tài khoản chưa đặt mật khẩu. Bấm "Quên mật khẩu?" để nhận mã và đặt mật khẩu.',
   OTP_COOLDOWN: 'Vui lòng đợi một chút trước khi gửi lại mã.',
+  TOO_SOON: 'Bạn vừa làm việc này nhiều lần. Đợi vài phút rồi thử lại.',
   OTP_EXPIRED: 'Mã đã hết hạn.',
   OTP_INVALID: 'Mã không đúng.',
   OTP_LOCKED: 'Nhập sai quá nhiều lần.',
