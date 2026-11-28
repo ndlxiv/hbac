@@ -59,7 +59,7 @@ export function DebtReportModal({ rows, onClose, onDownloaded }: Props) {
           )}
         </div>
 
-        <div className="shrink-0 border-t border-slate-100 px-5 py-4 pb-safe dark:border-navy-700">
+        <div className="shrink-0 border-t border-slate-100 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-navy-700">
           <button
             onClick={() => {
               downloadDebtCsv(rows);

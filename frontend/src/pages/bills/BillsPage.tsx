@@ -1,5 +1,4 @@
 import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
-import { RangeFilter, readDateRange } from '../../components/ui/RangeFilter';
 import type { MyCreatedBill } from '@hbac/contract';
 import { Bell, HandCoins, MailWarning, MessageSquareWarning, PencilLine, Plus, Search, Users } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
@@ -66,19 +65,14 @@ export function BillsPage() {
 
   const clearFilters = () => setParams((current) => {
     const next = new URLSearchParams(current);
-    for (const key of ['stage', 'q', 'range', 'group', 'page', 'clubPage']) next.delete(key);
+    for (const key of ['stage', 'q', 'page', 'clubPage']) next.delete(key);
     return next;
   }, { replace: true });
 
   const list = useMemo(() => created.data ?? [], [created.data]);
-  const range = params.get('range');
-  const dated = useMemo(() => {
-    const days = readDateRange(range);
-    return days ? list.filter((bill) => bill.date >= days.from && bill.date <= days.to) : list;
-  }, [list, range]);
-  const counts = useMemo(() => stageCounts(dated), [dated]);
-  const shown = useMemo(() => filterList(dated, stage, q), [dated, stage, q]);
-  const paged = usePaged(shown, { id: 'bills', rowEstimate: 84, resetKey: `${stage}|${q}|${range}` });
+  const counts = useMemo(() => stageCounts(list), [list]);
+  const shown = useMemo(() => filterList(list, stage, q), [list, stage, q]);
+  const paged = usePaged(shown, { id: 'bills', rowEstimate: 84, resetKey: `${stage}|${q}` });
   // Chọn (Plan BW): remind the people who have not paid, on several khoản at once.
   const selection = useSelection<string>();
   const bulk = useBulkBills();
@@ -146,7 +140,7 @@ export function BillsPage() {
         />
       )}
 
-      {scope === 'club' && <ClubKhoan q={q} range={range} onClearFilters={clearFilters} onQuery={(v) => setFilter('q', v)} onOpen={setOpenId} />}
+      {scope === 'club' && <ClubKhoan q={q} onClearFilters={clearFilters} onQuery={(v) => setFilter('q', v)} onOpen={setOpenId} />}
 
       {scope === 'mine' && <OwedCard />}
 
@@ -189,7 +183,6 @@ export function BillsPage() {
           ) : (
           <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 2xl:flex-row 2xl:items-center dark:border-navy-700">
             {/* One row only where the pills and the search both fit; at 1280 px the search hid the last pills. */}
-            <RangeFilter />
             <FilterPills className="hidden sm:flex" {...stageFilter} />
             <div className="flex items-center gap-2 2xl:ml-auto">
               <div className="relative min-w-0 flex-1 2xl:w-72 2xl:flex-none">
@@ -206,7 +199,7 @@ export function BillsPage() {
           {shown.length === 0 ? (
             <div className="flex flex-col items-center gap-3 py-10 text-center">
               <p className="text-sm text-slate-500 dark:text-slate-400">Không có khoản nào khớp.</p>
-              {(filtered || range) && <button type="button" onClick={clearFilters} className={ui.button.secondarySm}>Bỏ lọc</button>}
+              {filtered && <button type="button" onClick={clearFilters} className={ui.button.secondarySm}>Bỏ lọc</button>}
             </div>
           ) : (
             <ul ref={paged.listRef as React.Ref<HTMLUListElement>} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined} data-testid="bills-list">
@@ -300,20 +293,14 @@ function BillRow({ bill: b, me, onOpen, select }: { bill: MyCreatedBill; me: str
 }
 
 /** Toàn CLB (bills.viewAll): the khoản with shares reported as paid and waiting for their payer, one row each, to read. */
-function ClubKhoan({ q, range, onClearFilters, onQuery, onOpen }: { q: string; range: string | null; onClearFilters: () => void; onQuery: (v: string) => void; onOpen: (id: number) => void }) {
+function ClubKhoan({ q, onClearFilters, onQuery, onOpen }: { q: string; onClearFilters: () => void; onQuery: (v: string) => void; onOpen: (id: number) => void }) {
   const all = useAllPendingPayments();
-  const groups = useMemo(() => {
-    const dates = readDateRange(range);
-    const shares = all.data ?? [];
-    const inRange = dates ? shares.filter(({ billDate }) => billDate >= dates.from && billDate <= dates.to) : shares;
-    return groupByBill(matchShares(inRange, q));
-  }, [all.data, range, q]);
-  const filtered = Boolean(q.trim() || readDateRange(range));
-  const paged = usePaged(groups, { id: 'club-bills', prefix: 'club', rowEstimate: 76, resetKey: `${q}|${range}` });
+  const groups = useMemo(() => groupByBill(matchShares(all.data ?? [], q)), [all.data, q]);
+  const filtered = Boolean(q.trim());
+  const paged = usePaged(groups, { id: 'club-bills', prefix: 'club', rowEstimate: 76, resetKey: q });
   return (
     <div className={`${ui.card} !p-0 overflow-hidden`} data-testid="club-bills">
-      <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 lg:flex-row dark:border-navy-700">
-        <RangeFilter />
+      <div className="border-b border-slate-100 px-4 py-3 sm:px-5 dark:border-navy-700">
         <div className="relative lg:ml-auto lg:w-72">
           <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
           <input value={q} onChange={(e) => onQuery(e.target.value)} placeholder="Tìm theo tên, số khoản…" aria-label="Tìm trong các khoản của CLB" className={`${ui.field} pl-9`} />

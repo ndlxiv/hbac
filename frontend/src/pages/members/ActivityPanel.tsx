@@ -1,4 +1,3 @@
-import type { ReportRange } from '@hbac/contract';
 import { ACTIVITY_PERIOD_LABEL, type ActivityPeriod, type MemberActivity } from '@hbac/contract';
 import { useState } from 'react';
 import * as ui from '../../components/ui/styles';
@@ -78,27 +77,27 @@ function Card({ title, big, bigTone, sub, subUnder = false, bar, children }: {
 }
 
 /** Six months at a glance: how many expected events were attended, and tasks finished. */
-function Months({ a, range }: { a: MemberActivity; range?: ReportRange }) {
+function Months({ a }: { a: MemberActivity }) {
   const maxTasks = Math.max(1, ...a.months.map((m) => m.tasksDone));
   return (
     <section className={ui.card}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">{range ? ({ day: 'Theo ngày', week: 'Theo tuần', month: 'Theo tháng' }[range.group ?? 'month']) : '6 tháng gần nhất'}</h2>
+        <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">6 tháng gần nhất</h2>
         <p className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-brand-500" /> Tỉ lệ có mặt</span>
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-emerald-500" /> Việc xong</span>
         </p>
       </div>
-      <div className={range ? "flex gap-3 overflow-x-auto" : "grid grid-cols-6 gap-2"}>
+      <div className="grid grid-cols-6 gap-2">
         {a.months.map((m) => {
           const rate = m.invited ? m.attended / m.invited : 0;
           return (
-            <div key={m.month} className="flex min-w-10 flex-col items-center gap-1.5" title={`${m.attended}/${m.invited} buổi, ${m.tasksDone} task`}>
+            <div key={m.month} className="flex flex-col items-center gap-1.5" title={`${m.attended}/${m.invited} buổi, ${m.tasksDone} task`}>
               <div className="flex h-24 w-full items-end justify-center gap-1">
                 <div className="w-3 rounded-t bg-brand-500/90 sm:w-4" style={{ height: `${Math.max(m.invited ? 4 : 0, rate * 100)}%` }} />
                 <div className="w-3 rounded-t bg-emerald-500/90 sm:w-4" style={{ height: `${Math.max(m.tasksDone ? 4 : 0, (m.tasksDone / maxTasks) * 100)}%` }} />
               </div>
-              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{m.month.length === 10 ? m.month.slice(5).split('-').reverse().join('/') : monthLabel(m.month)}</span>
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{monthLabel(m.month)}</span>
             </div>
           );
         })}
@@ -108,21 +107,20 @@ function Months({ a, range }: { a: MemberActivity; range?: ReportRange }) {
 }
 
 /** "Hoạt động": attendance, tasks and money for one member (Plan R part 2). */
-export function ActivityPanel({ memberId, period: given, onPeriod, range }: {
+export function ActivityPanel({ memberId, period: given, onPeriod }: {
   memberId: string;
   /** Held by the page when it shows the period beside its own tabs (a profile, Plan BF). */
   period?: ActivityPeriod;
-  range?: ReportRange;
   onPeriod?: (p: ActivityPeriod) => void;
 }) {
   const [own, setOwn] = useState<ActivityPeriod>('gen');
   const period = given ?? own;
   const setPeriod = onPeriod ?? setOwn;
-  const { data: a, isPending, isError, refetch } = useMemberActivity(memberId, period, true, range);
+  const { data: a, isPending, isError, refetch } = useMemberActivity(memberId, period);
 
   return (
     <div className="space-y-4" data-testid="activity-panel">
-      {!range && !onPeriod && <PeriodPicker value={period} onChange={setPeriod} />}
+      {!onPeriod && <PeriodPicker value={period} onChange={setPeriod} />}
       {isPending && <Spinner />}
       {isError && <ErrorState detail="Chưa tải được hoạt động của thành viên." retry={() => void refetch()} />}
       {a && (
@@ -161,9 +159,9 @@ export function ActivityPanel({ memberId, period: given, onPeriod, range }: {
               <Line label="Trả sau trung bình" value={a.money.avgDaysToPay === null ? '–' : `${a.money.avgDaysToPay} ngày`} />
             </Card>
           </div>
-          <Months a={a} range={range} />
+          <Months a={a} />
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {range ? `${range.from.split('-').reverse().join('/')} đến ${range.to.split('-').reverse().join('/')}` : period === 'all' ? 'Toàn bộ thời gian' : `Tính từ ${a.from.split('-').reverse().join('/')}`}. Chỉ bạn và ban quản lý xem được.
+            {period === 'all' ? 'Toàn bộ thời gian' : `Tính từ ${a.from.split('-').reverse().join('/')}`}. Chỉ bạn và ban quản lý xem được.
           </p>
         </>
       )}

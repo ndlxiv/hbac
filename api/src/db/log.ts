@@ -32,14 +32,6 @@ export async function getLogs(db: D1Database, filter: LogFilter = {}): Promise<L
 
   const where: string[] = [];
   const binds: unknown[] = [];
-  if (filter.from && /^\d{4}-\d{2}-\d{2}$/.test(filter.from)) {
-    where.push('ts >= ?');
-    binds.push(filter.from);
-  }
-  if (filter.to && /^\d{4}-\d{2}-\d{2}$/.test(filter.to)) {
-    where.push("ts < date(?, '+1 day')");
-    binds.push(filter.to);
-  }
   if (filter.level) {
     where.push('level = ?');
     binds.push(filter.level);

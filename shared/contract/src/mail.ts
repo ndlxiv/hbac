@@ -73,8 +73,6 @@ export interface MailAccountBudget {
 }
 
 export interface MailBudget {
-  /** Successful campaign and form deliveries by Vietnam calendar day. */
-  dailySent?: Array<{ day: string; sent: number }>;
   sent24h: number;
   budget: number;
   left: number;

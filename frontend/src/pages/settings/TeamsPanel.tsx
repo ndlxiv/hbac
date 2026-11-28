@@ -270,7 +270,7 @@ function TeamEditor({ team, nextOrder, onClose }: { team: Team | null; nextOrder
   };
 
   return (
-    <Modal open onClose={onClose} size="form" closedBy="closerequest" label={team ? 'Sửa ban' : 'Tạo ban'}>
+    <Modal open onClose={onClose} size="short" closedBy="closerequest" label={team ? 'Sửa ban' : 'Tạo ban'}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -291,7 +291,7 @@ function TeamEditor({ team, nextOrder, onClose }: { team: Team | null; nextOrder
             <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} className={ui.field} />
           </label>
         </div>
-        <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 p-4 pb-safe dark:border-navy-700">
+        <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-navy-700">
           <button type="button" onClick={onClose} className={ui.button.secondary}>Huỷ</button>
           <button type="submit" disabled={saving} className={ui.button.primary}>{team ? 'Lưu' : 'Tạo ban'}</button>
         </div>
@@ -368,7 +368,7 @@ function AddPeople({ team, members, onClose }: { team: Team; members: Member[]; 
           <p className="text-xs text-amber-700 dark:text-amber-300">{moving.length} người đang ở ban khác sẽ được chuyển sang ban {team.name} (mỗi người một ban).</p>
         )}
       </div>
-        <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 p-4 pb-safe dark:border-navy-700">
+        <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-navy-700">
           <button type="button" onClick={onClose} className={ui.button.secondary}>Huỷ</button>
           <button type="button" onClick={() => void save()} disabled={picked.size === 0 || saving} className={ui.button.primary}>
             Thêm {picked.size || ''} người

@@ -511,7 +511,7 @@ function QrDialog({ item, onClose }: { item: Transfer; onClose: () => void }) {
         aria-modal="true"
         aria-labelledby="qr-title"
         onClick={(e) => e.stopPropagation()}
-        className="modal-in max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 pb-safe shadow-2xl sm:max-w-sm sm:rounded-3xl dark:bg-navy-800"
+        className="modal-in max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-sm sm:rounded-3xl dark:bg-navy-800"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">

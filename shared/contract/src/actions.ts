@@ -210,7 +210,7 @@ export const ACTIONS = {
   commentTask:          { method: 'POST',   path: '/tasks/:taskId/comments',            args: ['taskId', 'body'],           auth: 'session' },
 
   // --- Operations: reports, settings, logs ---
-  getDashboardData:     { method: 'GET',   path: '/dashboard',            args: ['filter'],                                 auth: 'reports.view' },
+  getDashboardData:     { method: 'GET',   path: '/dashboard',            args: [],                                 auth: 'reports.view' },
   // --- Reimbursements and receipts (Plan R). Receipts are private: read through
   //     getBillAttachment (JSON, signed-in, per-bill check), never a public URL. ---
   /** Events and projects a new bill can be linked to. */
@@ -256,7 +256,7 @@ export const ACTIONS = {
   listCampaigns:        { method: 'GET',    path: '/mail/campaigns',   args: [],                                 auth: 'session' },
   createCampaign:       { method: 'POST',   path: '/mail/campaigns',   args: ['data'],                           auth: 'mail.campaigns' },
   getCampaign:          { method: 'GET',    path: '/mail/campaigns/:campaignId', args: ['campaignId'],           auth: 'session' },
-  getMailBudget:        { method: 'GET',    path: '/mail/budget',      args: ['history'],                                 auth: 'mail.campaigns' },
+  getMailBudget:        { method: 'GET',    path: '/mail/budget',      args: [],                                 auth: 'mail.campaigns' },
   listMailThreads:      { method: 'GET',    path: '/mail/threads',     args: ['archived'],                                 auth: 'mail.campaigns' },
   getMailThread:        { method: 'GET',    path: '/mail/threads/:threadId', args: ['threadId'],                 auth: 'mail.campaigns' },
   readMailThread:       { method: 'POST',   path: '/mail/threads/:threadId/read', args: ['threadId'],            auth: 'mail.campaigns' },
@@ -365,7 +365,7 @@ export interface ApiSignatures {
   listCampaigns: [[], CampaignSummary[]];
   createCampaign: [[data: CampaignInput], { id: number; publicId: string }];
   getCampaign: [[campaignId: string | number], CampaignDetail];
-  getMailBudget: [[history?: import('./types.js').ReportRange], MailBudget];
+  getMailBudget: [[], MailBudget];
   listMailThreads: [[archived?: boolean], MailThreadList];
   getMailThread: [[threadId: number], MailThread];
   readMailThread: [[threadId: number], Ok];
@@ -524,18 +524,18 @@ export interface ApiSignatures {
   cancelBill: [[billId: number, reason: string], Ok];
   deleteBill: [[billId: number, confirm: string, reason: string], Ok];
 
-  getDashboardData: [[filter?: import('./types.js').DashboardFilter], DashboardData];
+  getDashboardData: [[], DashboardData];
   listBillTags: [[], BillTag[]];
   uploadBillAttachment: [[billId: number, data: UploadAttachmentInput], BillAttachment];
   getBillAttachment: [[billId: number, attachmentId: number], AttachmentFile];
   deleteBillAttachment: [[billId: number, attachmentId: number], Ok];
   markReimbursed: [[billId: number], Ok];
   undoReimbursed: [[billId: number, reason: string], Ok];
-  getMemberActivity: [[memberId: string, period: ActivityPeriod | { period: ActivityPeriod; range: import('./types.js').ReportRange }], MemberActivity];
-  getClubActivity: [[period: ActivityPeriod | { period: ActivityPeriod; range: import('./types.js').ReportRange }], ClubActivityRow[]];
-  getTeamActivity: [[period: ActivityPeriod | { period: ActivityPeriod; range: import('./types.js').ReportRange }], ClubActivityRow[]];
+  getMemberActivity: [[memberId: string, period: ActivityPeriod], MemberActivity];
+  getClubActivity: [[period: ActivityPeriod], ClubActivityRow[]];
+  getTeamActivity: [[period: ActivityPeriod], ClubActivityRow[]];
   /** `team`: 'all', 'none' (no Ban) or a Ban's id; reports.team alone reads its own Ban whatever it asks. */
-  getActivityOverview: [[period: ActivityPeriod, team: string | { team: string; range: import('./types.js').ReportRange }], ActivityOverview];
+  getActivityOverview: [[period: ActivityPeriod, team: string], ActivityOverview];
   getLiveTicket: [[], { ticket: string | null }];
   listDocs: [[q: string], DocSummary[]];
   getDoc: [[slug: string], Doc];

@@ -23,7 +23,7 @@ vi.mock('../src/mail/send', () => ({
   }),
 }));
 
-import { MAIL_PAUSE_KEY, decideCampaign, requestCampaignApproval, withdrawCampaignApproval, deleteCampaign, drainQueue, duplicateCampaign, getCampaign, mailBudget, mailSentHistory, moveCampaignRest, purgeOldRecipients, releaseDueCampaigns, retryCampaign, saveCampaign, scheduleCampaign, sendCampaign, sendCampaignRound, setCampaignRecipients, unscheduleCampaign } from '../src/domain/campaigns';
+import { MAIL_PAUSE_KEY, decideCampaign, requestCampaignApproval, withdrawCampaignApproval, deleteCampaign, drainQueue, duplicateCampaign, getCampaign, mailBudget, moveCampaignRest, purgeOldRecipients, releaseDueCampaigns, retryCampaign, saveCampaign, scheduleCampaign, sendCampaign, sendCampaignRound, setCampaignRecipients, unscheduleCampaign } from '../src/domain/campaigns';
 import type { Env } from '../src/env';
 
 vi.mock('../src/domain/events', () => ({
@@ -67,18 +67,6 @@ beforeEach(() => {
   told.length = 0;
   ended.length = 0;
   approvals.length = 0;
-});
-
-describe('mail sent by Vietnam calendar day', () => {
-  it('includes the last day and counts successful deliveries only', async () => {
-    const { env, sql, campaign } = setup();
-    campaign('done', [['before@x.vn', 'sent'], ['last@x.vn', 'sent'], ['after@x.vn', 'sent'], ['failed@x.vn', 'failed']]);
-    sql(`UPDATE mail_recipients SET sent_at = CASE email
-      WHEN 'before@x.vn' THEN '2026-11-26 23:59:59'
-      WHEN 'after@x.vn' THEN '2026-11-28 00:00:00'
-      ELSE '2026-11-27 23:59:59' END`);
-    expect(await mailSentHistory(env, { from: '2026-11-27', to: '2026-11-27' })).toEqual([{ day: '2026-11-27', sent: 1 }]);
-  });
 });
 
 describe('a screen keeps a campaign going, round after round (Plan CI)', () => {

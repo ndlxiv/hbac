@@ -1,5 +1,3 @@
-import { useSearchParams } from 'react-router-dom';
-import { RangeFilter, readDateRange } from '../../components/ui/RangeFilter';
 import { ErrorState } from '../../components/ui/StatePanel';
 import { RefreshCw, Search } from 'lucide-react';
 import { useMemo, useState, type MutableRefObject } from 'react';
@@ -18,21 +16,19 @@ const LOG_LIMIT = 500;
 const readable = (text: string) => text.replace(/\s*[·—]\s*/g, ', ');
 
 export function Logs() {
-  const [params] = useSearchParams();
-  const range = params.get('range');
   const [search, setSearch] = useState('');
   const [level, setLevel] = useState<LevelFilter>('ALL');
 
   // The newest rows the server gives at most, read once and paged on the screen (Plan BK, in place
   // of "Xem thêm"); the text search stays client-side so typing does not fire a request per keystroke.
-  const { data, isPending: loading, isFetching, isError, refetch } = useLogs({ limit: LOG_LIMIT, ...readDateRange(range) });
+  const { data, isPending: loading, isFetching, isError, refetch } = useLogs({ limit: LOG_LIMIT });
   const logs = useMemo(() => data?.logs ?? [], [data?.logs]);
 
   const filteredLogs = useMemo(() => filterLogs(logs, search, level), [logs, search, level]);
   // One set of pages for the phone's rows and the table, each with its own row estimate. Rows differ in
   // height (details wrap), so the list also keeps the tallest page shown.
   const wide = useMediaQuery('(min-width: 1024px)');
-  const paged = usePaged(filteredLogs, { id: 'logs', rowEstimate: wide ? 45 : 100, resetKey: `${search}|${level}|${range}` });
+  const paged = usePaged(filteredLogs, { id: 'logs', rowEstimate: wide ? 45 : 100, resetKey: `${search}|${level}` });
   const tallest = useTallest(paged.pages > 1, `${paged.per}|${search}|${level}|${wide}`);
   const holdRef = (el: HTMLElement | null) => {
     tallest.ref.current = el;
@@ -60,8 +56,6 @@ export function Logs() {
           {isFetching && <RefreshCw size={14} className="animate-spin" aria-hidden />} Tải lại
         </button>
       </div>
-
-      <RangeFilter />
 
       {/* As drawn (Plan BF): the search and the level in the card's head, the rows under it, how
           many are shown and "Xem thêm" at its foot. */}
