@@ -77,22 +77,22 @@ async function paymentsFor(env: Env, list: Array<{ id: number; kind: Notificatio
   const stmts = asks.map(({ n, ref }) =>
     n.kind === 'REIMBURSE_TO_PAY'
       ? env.DB.prepare(
-          `SELECT b.id AS bill_id, b.total_amount AS amount, NULL AS transfer_content, NULL AS paid_status, p.full_name AS payer_name, p.bank_code, p.bank_number, p.bank_owner, bk.name AS bank_name
-           FROM bills b JOIN members p ON p.id = b.paid_by_member_id LEFT JOIN banks bk ON bk.code = p.bank_code WHERE b.public_id = ? OR CAST(b.id AS TEXT) = ?`,
+          `SELECT b.id AS bill_id, b.total_amount AS amount, NULL AS transfer_content, NULL AS paid_status, p.full_name AS payer_name, p.bank_code, p.bank_number, p.bank_owner
+           FROM bills b JOIN members p ON p.id = b.paid_by_member_id WHERE b.public_id = ? OR CAST(b.id AS TEXT) = ?`,
         ).bind(ref, ref)
       : env.DB.prepare(
-          `SELECT b.id AS bill_id, s.amount, s.transfer_content, s.paid_status, p.full_name AS payer_name, p.bank_code, p.bank_number, p.bank_owner, bk.name AS bank_name
-           FROM bills b JOIN splits s ON s.bill_id = b.id AND s.member_id = ? JOIN members p ON p.id = b.paid_by_member_id LEFT JOIN banks bk ON bk.code = p.bank_code
+          `SELECT b.id AS bill_id, s.amount, s.transfer_content, s.paid_status, p.full_name AS payer_name, p.bank_code, p.bank_number, p.bank_owner
+           FROM bills b JOIN splits s ON s.bill_id = b.id AND s.member_id = ? JOIN members p ON p.id = b.paid_by_member_id
            WHERE b.public_id = ? OR CAST(b.id AS TEXT) = ?`,
         ).bind(n.member_id, ref, ref),
   );
-  type Fact = { bill_id: number; amount: number; transfer_content: string | null; paid_status: string | null; payer_name: string; bank_code: string | null; bank_number: string | null; bank_owner: string | null; bank_name: string | null };
+  type Fact = { bill_id: number; amount: number; transfer_content: string | null; paid_status: string | null; payer_name: string; bank_code: string | null; bank_number: string | null; bank_owner: string | null };
   const results = await env.DB.batch<Fact>(stmts);
   asks.forEach(({ n }, i) => {
     const f = results[i]?.results[0];
     if (!f || f.paid_status === 'PAID') return;
     const content = f.transfer_content ?? transferContent(club, f.bill_id, f.payer_name);
-    out.set(n.id, { pay: payTo({ bankCode: f.bank_code, bankNumber: f.bank_number, bankOwner: f.bank_owner, bankName: f.bank_name }, Number(f.amount), content), whose: f.payer_name });
+    out.set(n.id, { pay: payTo({ bankCode: f.bank_code, bankNumber: f.bank_number, bankOwner: f.bank_owner }, Number(f.amount), content), whose: f.payer_name });
   });
   return out;
 }
@@ -181,7 +181,6 @@ interface BillMailFacts {
   payer_bank_code: string;
   payer_bank_number: string;
   payer_bank_owner: string;
-  payer_bank_name: string | null;
 }
 
 /** A khoản's notice or reminder to one person: what they owe, to whom, with the transfer QR (moved from bill_mails). */
@@ -197,10 +196,8 @@ function billKind(remind: boolean): KindHandler {
           `WITH q(bill_id, member_id) AS (VALUES ${part.map(() => '(?, ?)').join(', ')})
            SELECT m.id AS member_id, b.id AS bill_id, b.public_id, m.email, m.full_name, m.active, s.amount, s.transfer_content, s.paid_status,
                   b.status AS bill_status, b.description, ${OWED_FROM} AS bill_date,
-                  p.full_name AS payer_name, p.bank_code AS payer_bank_code, p.bank_number AS payer_bank_number, p.bank_owner AS payer_bank_owner,
-                  bk.name AS payer_bank_name
+                  p.full_name AS payer_name, p.bank_code AS payer_bank_code, p.bank_number AS payer_bank_number, p.bank_owner AS payer_bank_owner
            FROM q JOIN bills b ON b.id = q.bill_id JOIN members m ON m.id = q.member_id JOIN members p ON p.id = b.paid_by_member_id
-           LEFT JOIN banks bk ON bk.code = p.bank_code
            LEFT JOIN splits s ON s.bill_id = b.id AND s.member_id = m.id`,
         )
           .bind(...part.flatMap((r) => [r.ref_id, r.member_id]))
@@ -226,7 +223,7 @@ function billKind(remind: boolean): KindHandler {
           description: f.description,
           amount: Number(f.amount),
           payerName: f.payer_name,
-          pay: payTo({ bankCode: f.payer_bank_code, bankNumber: f.payer_bank_number, bankOwner: f.payer_bank_owner, bankName: f.payer_bank_name }, Number(f.amount), f.transfer_content ?? ''),
+          pay: payTo({ bankCode: f.payer_bank_code, bankNumber: f.payer_bank_number, bankOwner: f.payer_bank_owner }, Number(f.amount), f.transfer_content ?? ''),
           dueDate: vnDay(dueOf(f.bill_date, threshold).dueDate),
           appUrl,
         };
