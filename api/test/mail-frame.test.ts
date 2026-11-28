@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { sqliteD1 } from './support/sqlite-d1';
 import { MAIL_CLIP_BYTES } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
 import { checkMailHtml } from '../src/mail/render-html';
@@ -29,12 +29,21 @@ const all = (): Array<[string, { subject: string; html: string }]> => [
 ];
 
 describe('the system mails\' frame (Plan CS)', () => {
-  it('every mail wears it: the club, a title, the signature and the foot', () => {
+  it('every mail wears it: the mark, a title, "Trân trọng," and the foot', () => {
     for (const [name, m] of all()) {
-      expect(m.html, name).toContain('HUST Business Analytics Club');
+      expect(m.html, name).toContain('logo/icon-96.png');
       expect(m.html, name).toMatch(/<h1 [^>]*>[^<]+<\/h1>/);
-      expect(m.html, name).toContain('Ban Điều hành HBAC');
+      expect(m.html, name).toContain('Trân trọng,</td>');
       expect(m.html, name).toContain('Email được gửi tự động');
+    }
+  });
+
+  it('reads on a phone (28/11/2026): no full club name at the top, no Ban signing every mail', () => {
+    for (const [name, m] of all()) {
+      expect(m.html, name).not.toContain('HUST Business Analytics Club');
+      expect(m.html, name).not.toContain('Ban Điều hành');
+      // The mark and the short name are two cells of one row, the name never wrapping under the mark.
+      expect(m.html, name).toMatch(/icon-96\.png[^>]*><\/td>\s*<td style="vertical-align:middle;padding-left:10px;[^"]*white-space:nowrap;">HBAC<\/td>/);
     }
   });
 
@@ -74,9 +83,9 @@ describe('the system mails\' frame (Plan CS)', () => {
   });
 });
 
-describe('the six templates of migration 0063 (Plan CS 2)', () => {
-  const sql = readFileSync(new URL('../migrations/0063_mail_templates_events_partners.sql', import.meta.url), 'utf8');
-  const bodies = [...sql.matchAll(/'(<!doctype html>[\s\S]*?<\/html>\n)'/g)].map((m) => m[1]!.replace(/''/g, "'"));
+describe('the six templates of migration 0063, as 0064 left them (Plan CS 2)', () => {
+  const db = sqliteD1();
+  const bodies = (db.raw.prepare("SELECT body FROM mail_templates WHERE name LIKE 'Sự kiện: %' OR name LIKE 'Đối tác: %' ORDER BY sort_order").all() as Array<{ body: string }>).map((r) => r.body);
 
   it('are six, and the sanitizer takes nothing out of any', () => {
     expect(bodies).toHaveLength(6);
@@ -84,6 +93,14 @@ describe('the six templates of migration 0063 (Plan CS 2)', () => {
       const check = checkMailHtml(html, 'https://hbac.io.vn', 'Bạn nhận mail này vì đã đăng ký.');
       expect(check.removed, html.slice(0, 200)).toEqual([]);
       expect(check.bytes).toBeLessThan(MAIL_CLIP_BYTES);
+    }
+  });
+
+  it('read on a phone: the mark and short name only on top, ending at "Trân trọng,"', () => {
+    for (const html of bodies) {
+      expect(html).not.toContain('HUST Business Analytics Club');
+      expect(html).not.toMatch(/Trân trọng,<br><strong/);
+      expect(html).toContain('white-space:nowrap;">HBAC</td>');
     }
   });
 

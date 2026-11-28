@@ -31,7 +31,9 @@ const money = formatMoney;
  * The frame of every mail the system sends (Plan CS, 28/11/2026), after the letters of the big firms' Management
  * Trainee programmes: a light grey page, a white letter 600 px wide with a thin edge, a 4 px bar in the accent colour
  * on top, the club's mark and name, a small coloured label over a large navy title, the facts in a two-column table,
- * one button in the middle, the signature, and a grey foot. Tables and inline styles only, as mail apps want them.
+ * one button in the middle, "Trân trọng,", and a grey foot. On a phone (28/11/2026) the club's full name at the top right
+ * pushed the mark and name onto two lines: only the mark and the short name stand there now, the signature is only
+ * "Trân trọng," (not every mail is the Ban Điều hành's), and the foot names the club once. Tables and inline styles only, as mail apps want them.
  */
 const NAVY = '#0b1f3a';
 const INK = '#334155';
@@ -49,9 +51,9 @@ function layout(accent: string, eyebrow: string, title: string, body: string, op
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid ${LINE};border-radius:8px;font-family:${FONT};color:${INK};">
 <tr><td style="height:4px;line-height:4px;font-size:0;background-color:${accent};border-radius:8px 8px 0 0;">&nbsp;</td></tr>
 <tr><td style="padding:22px 40px 18px;border-bottom:1px solid #eef1f5;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-<td style="vertical-align:middle;"><img src="https://hbac.io.vn/logo/icon-96.png" width="32" height="32" alt="${club}" style="display:inline-block;vertical-align:middle;border:0;border-radius:6px;"><span style="display:inline-block;vertical-align:middle;margin-left:10px;font-size:16px;font-weight:700;color:${NAVY};">${club}</span></td>
-<td align="right" style="vertical-align:middle;font-size:12px;color:${MUTED};">HUST Business Analytics Club</td>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td style="vertical-align:middle;"><img src="https://hbac.io.vn/logo/icon-96.png" width="32" height="32" alt="${club}" style="display:block;border:0;border-radius:6px;"></td>
+<td style="vertical-align:middle;padding-left:10px;font-size:16px;font-weight:700;color:${NAVY};white-space:nowrap;">${club}</td>
 </tr></table>
 </td></tr>
 <tr><td style="padding:32px 40px 8px;">
@@ -59,9 +61,9 @@ function layout(accent: string, eyebrow: string, title: string, body: string, op
 <h1 style="margin:0 0 20px;font-size:24px;line-height:1.3;font-weight:700;color:${NAVY};">${escapeHtml(title)}</h1>
 <div style="font-size:15px;line-height:1.65;">${body}</div>
 </td></tr>
-<tr><td style="padding:8px 40px 32px;font-size:15px;line-height:1.65;">Trân trọng,<br><strong style="color:${NAVY};">Ban Điều hành ${club}</strong></td></tr>
+<tr><td style="padding:8px 40px 32px;font-size:15px;line-height:1.65;">Trân trọng,</td></tr>
 <tr><td style="padding:20px 40px;background-color:#f8fafc;border-top:1px solid #eef1f5;border-radius:0 0 8px 8px;font-size:12px;line-height:1.6;color:${MUTED};">
-<strong style="color:${INK};">${club}, HUST Business Analytics Club</strong><br>Đại học Bách khoa Hà Nội<br><a href="${home}" style="color:#0369a1;text-decoration:none;">${home.replace(/^https?:\/\//, '')}</a><br>Email được gửi tự động từ hệ thống HBAC Hub. Vui lòng không trả lời email này.
+<strong style="color:${INK};">${club}</strong><br>Đại học Bách khoa Hà Nội<br><a href="${home}" style="color:#0369a1;text-decoration:none;">${home.replace(/^https?:\/\//, '')}</a><br>Email được gửi tự động từ hệ thống HBAC Hub. Vui lòng không trả lời email này.
 </td></tr>
 </table></td></tr></table></body></html>`;
 }
