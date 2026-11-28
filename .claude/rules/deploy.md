@@ -13,15 +13,21 @@ npm run deploy        # builds the frontend, then `wrangler deploy`
 
 | Branch | Deploys to | How |
 |---|---|---|
-| `staging` | https://staging.hbac.io.vn | every push, after CI (`.github/workflows/deploy.yml`) |
-| `main` | https://hbac.io.vn | every push, after CI, **only if `main` holds exactly what `staging` holds** |
+| `staging` | https://staging.hbac.io.vn | every push, after the quick check (`.github/workflows/deploy.yml`) |
+| `main` | https://hbac.io.vn | every push, **only if `main` holds exactly what `staging` holds** |
+
+**What runs where (Plan CQ 1, 28/11/2026).** A pull request into `staging` runs everything: `check`
+(typecheck, lint, unit tests, build, bundle budget) and the e2e suite in two halves side by side, each on
+its own empty database. A push to `staging` runs `check` only before deploying: the e2e run happened on the
+pull request, on the code already merged with staging. The pull request `staging` → `main` runs nothing, and
+a push to `main` only compares its tree with `staging` before migrating and deploying: staging already passed
+on exactly that code. A pull request that only touches `**.md` or `docs/**` is not checked.
 
 Work goes feature branch → PR into `staging` → tried there → PR `staging` → `main`
 (`CONTRIBUTING.md`). Each deploy builds, checks the bundle budget, writes a Time Travel
 bookmark into the job summary, applies pending migrations, then deploys. A pending
 migration that drops or rebuilds a table stops the job: apply it by hand (below), then
-re-run it. Deploying by hand (`npm run deploy`, `npm run deploy:staging`) still works and
-is how to deploy while Actions is unavailable.
+re-run it. Deploying by hand (`npm run deploy`, `npm run deploy:staging`) still works.
 
 - **Secrets** (repository settings, Actions): `CLOUDFLARE_API_TOKEN` (a token from the
   "Edit Cloudflare Workers" template plus D1 Edit, on this account only) and
@@ -32,14 +38,9 @@ is how to deploy while Actions is unavailable.
   administrators may bypass) is written in `.github/rulesets/main-and-staging.json`. GitHub refuses rulesets on a
   private repo of a Free account (checked 16/11/2026); after upgrading:
   `gh api -X POST repos/ndlxiv/hbac/rulesets --input .github/rulesets/main-and-staging.json`.
-- **Actions has never started on this repo** (checked 16/11/2026: all 270 runs since
-  25/09/2026 are `startup_failure`, even the first one-step `ci.yml`). That is the
-  GitHub account (billing, or Actions on a private repo), not the workflows. Until it is
-  fixed, deploy by hand, or connect the repo in Cloudflare (Workers & Pages → hbac →
-  Settings → Builds: production branch `main`, build `npm ci && npm run build`, deploy
-  `npx wrangler deploy --config api/wrangler.toml`; the same for hbac-staging with
-  branch `staging` and `--env staging`). Workers Builds does not run migrations: run
-  `npm run db:migrate:staging` / `db:migrate:remote` first.
+- **Actions runs** (it failed to start until November 2026, an account problem since fixed; first green
+  deploy through it: PR #49, 28/11/2026). If it ever stops again, deploy by hand (`npm run deploy:staging`,
+  `npm run deploy`, after `npm run db:migrate:staging` / `db:migrate:remote`).
 
 ## First-time setup
 
