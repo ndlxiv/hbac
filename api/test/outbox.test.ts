@@ -160,6 +160,19 @@ describe('Gửi kèm email of an announcement goes through the outbox (Plan CL 3
     expect(await emailAnnouncement(env, sender, a.id)).toMatchObject({ sent: 30, pending: 0, stopped: null });
   });
 
+  it('a mail another run is sending right now is not called "waiting for a retry" (staging 28/11/2026)', async () => {
+    const { env, db } = setup(['duyet1@x.vn']);
+    db.raw.exec("UPDATE members SET email = 'quota-later@x.vn' WHERE id = 10");
+    const a = await sendAnnouncement(env, sender, { title: 'Họp', body: '', audience: { kind: 'members', memberIds: ['10'] }, sendEmail: true });
+    // As if the run started with the announcement still held it: pending, claimed a moment ago.
+    db.raw.exec("UPDATE mail_outbox SET status = 'pending', claimed_at = datetime('now', '+7 hours'), attempts = 1");
+    db.raw.exec("UPDATE notifications SET email_status = 'pending' WHERE announcement_id IS NOT NULL");
+    await env.CACHE.delete(MAIL_PAUSE_KEY);
+    const round = await emailAnnouncement(env, sender, a.id);
+    expect(round.pending).toBe(1);
+    expect(round.stopped).toBeNull();
+  });
+
   it('a mail waiting for its retry stops the rounds of the screen with what to expect, and the minute job sends it', async () => {
     const { env, db } = setup(['fail@x.vn']);
     const a = await sendAnnouncement(env, sender, { title: 'Họp', body: '', audience: { kind: 'members', memberIds: ['10'] }, sendEmail: true });

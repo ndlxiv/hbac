@@ -272,8 +272,14 @@ export async function emailAnnouncement(env: Env, me: Me, id: number): Promise<E
   let stopped: string | null = null;
   if (run.paused) stopped = 'Đã hết hạn mức gửi email trong ngày của tài khoản gửi. Hệ thống tự gửi tiếp khi có lượt, hoặc bấm "Gửi tiếp email" sau.';
   else if (counts.pending > 0 && run.sent + run.failed + run.skipped === 0) {
-    // What is left is waiting for its retry (a few minutes after it failed): the system sends it, the screen may close.
-    stopped = `Còn ${counts.pending} email đang chờ gửi lại. Hệ thống tự gửi tiếp, bạn có thể đóng cửa sổ này.`;
+    // Nothing this call could take. Either it waits for its retry (a few minutes after it failed), said so; or another
+    // run holds it right now (the one started with the announcement, staging 28/11/2026: "chờ gửi lại" was shown for a
+    // mail on its way): no stop, the screen asks again in a moment and sees it sent.
+    const retrying = await env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM mail_outbox o JOIN notifications n ON n.id = o.ref_id
+       WHERE o.kind = 'notification' AND n.announcement_id = ? AND o.status = 'failed'`,
+    ).bind(id).first<{ n: number }>();
+    if ((retrying?.n ?? 0) > 0) stopped = `Còn ${retrying!.n} email đang chờ gửi lại. Hệ thống tự gửi tiếp, bạn có thể đóng cửa sổ này.`;
   }
   if (run.sent || run.failed) {
     await logEvent(env.DB, 'INFO', 'EMAIL_ANNOUNCEMENT', `#${id} sent=${run.sent} failed=${run.failed}`, me.fullName);
