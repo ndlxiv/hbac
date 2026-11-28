@@ -181,7 +181,7 @@ export function BillsPage() {
               primary={{ label: `Nhắc ${selection.count} khoản`, short: 'Nhắc', icon: Bell, onClick: () => void bulk.remindMany(chosen).then((ran) => ran && selection.exit()) }}
             />
           ) : (
-          <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 2xl:flex-row 2xl:items-center dark:border-navy-700">
+          <div className="sticky top-0 z-10 bg-white dark:bg-navy-800 flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 2xl:flex-row 2xl:items-center dark:border-navy-700">
             {/* One row only where the pills and the search both fit; at 1280 px the search hid the last pills. */}
             <FilterPills className="hidden sm:flex" {...stageFilter} />
             <div className="flex items-center gap-2 2xl:ml-auto">
