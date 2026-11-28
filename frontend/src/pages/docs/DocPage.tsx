@@ -198,7 +198,9 @@ export function DocPage() {
         <article className="min-w-0 px-4 py-6 sm:px-8 lg:px-12 lg:py-10">
           <div className="mx-auto max-w-3xl space-y-6">
             <header className="space-y-3">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+              {/* The tags at the left, the page's two actions as icons at the top right (28/11/2026). */}
+              <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2 pt-1.5 text-xs font-bold">
                 <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">{DOC_CATEGORY_LABEL[doc.category]}</span>
                 {doc.pinned && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-600 dark:bg-navy-700 dark:text-slate-300">Đã ghim</span>}
                 {doc.restricted && (
@@ -207,23 +209,19 @@ export function DocPage() {
                   </span>
                 )}
               </div>
+              <div className="-mr-2 -mt-1 flex shrink-0 gap-1">
+                <button type="button" onClick={copyLink} aria-label="Sao chép liên kết" title="Sao chép liên kết" className={ui.iconButton}>
+                  <Link2 size={18} aria-hidden />
+                </button>
+                {doc.canEdit && (
+                  <Link to={`/docs/${doc.slug}/edit`} aria-label="Sửa" title="Sửa" className={ui.iconButton}>
+                    <Pencil size={18} aria-hidden />
+                  </Link>
+                )}
+              </div>
+              </div>
               <h2 className="text-[26px] font-extrabold leading-tight text-slate-900 sm:text-[32px] dark:text-white">{doc.title}</h2>
               {doc.summary && <p className="text-base leading-7 text-slate-600 dark:text-slate-300">{doc.summary}</p>}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-navy-700">
-                <p className="text-[13px] text-slate-500 dark:text-slate-400">
-                  Cập nhật {vnDate(doc.updatedAt)} bởi {doc.updatedByName}
-                </p>
-                <div className="flex gap-2">
-                  <button type="button" onClick={copyLink} className={ui.button.secondarySm}>
-                    <Link2 size={15} aria-hidden /> Sao chép liên kết
-                  </button>
-                  {doc.canEdit && (
-                    <Link to={`/docs/${doc.slug}/edit`} className={ui.button.secondarySm}>
-                      <Pencil size={15} aria-hidden /> Sửa
-                    </Link>
-                  )}
-                </div>
-              </div>
             </header>
 
             {toc.length > 0 && (
@@ -252,8 +250,12 @@ export function DocPage() {
 
             {doc.body && <DocMarkdown body={doc.body} />}
 
+            <p className="border-t border-slate-100 pt-4 text-[13px] text-slate-500 dark:border-navy-700 dark:text-slate-400" data-testid="doc-updated">
+              Cập nhật {vnDate(doc.updatedAt)} bởi {doc.updatedByName}
+            </p>
+
             {adjacent.some(Boolean) && (
-              <nav aria-label="Tài liệu cùng nhóm" className="grid gap-3 border-t border-slate-100 pt-6 sm:grid-cols-2 dark:border-navy-700">
+              <nav aria-label="Tài liệu cùng nhóm" className="grid gap-3 sm:grid-cols-2">
                 {adjacent.map((item, index) => item ? (
                   <Link key={item.slug} to={`/docs/${item.slug}`} className={`group flex flex-col gap-0.5 rounded-xl border border-slate-200 px-4 py-3 hover:border-brand-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:border-navy-700 dark:hover:border-brand-500/50 ${index === 1 ? 'sm:col-start-2 sm:items-end sm:text-right' : ''}`}>
                     <span className="flex items-center gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400">

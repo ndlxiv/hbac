@@ -36,6 +36,17 @@ test('leaving with changes not saved asks first; saving does not', async ({ page
   await page.getByTestId('doc-next').click();
   await page.getByRole('button', { name: 'Tạo tài liệu' }).click();
   await expect(page.getByTestId('doc-page')).toBeVisible();
+  // Its two actions are icons at the top right of the article; when it was updated reads at its foot (28/11/2026).
+  const article = (await page.locator('article').boundingBox())!;
+  for (const action of [page.getByRole('button', { name: 'Sao chép liên kết', exact: true }), page.getByRole('link', { name: 'Sửa', exact: true })]) {
+    await expect(action).toHaveText('');
+    const box = (await action.boundingBox())!;
+    expect(box.y - article.y).toBeLessThan(80);
+    expect(article.x + article.width - (box.x + box.width)).toBeLessThan(150);
+  }
+  const updated = (await page.getByTestId('doc-updated').boundingBox())!;
+  expect(updated.y).toBeGreaterThan((await page.locator('.doc-markdown, article h2').last().boundingBox())!.y);
+  await page.locator('article').screenshot({ path: test.info().outputPath('doc-page.png') });
 
   await page.getByRole('link', { name: 'Sửa', exact: true }).click();
   await expect(page.getByTestId('doc-editor-bar')).toContainText('Chưa thay đổi gì');
