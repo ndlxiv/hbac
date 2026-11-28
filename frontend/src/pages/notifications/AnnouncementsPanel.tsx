@@ -128,7 +128,7 @@ export function AnnouncementsPanel() {
         <div className="grid gap-2 sm:grid-cols-2">
           {([
             [requireAck, setRequireAck, 'Yêu cầu xác nhận đã đọc', 'Đánh dấu tất cả không bỏ qua được'],
-            [sendEmail, setSendEmail, 'Gửi kèm email', 'Gửi theo lượt 15 mail'],
+            [sendEmail, setSendEmail, 'Gửi kèm email', 'Gửi kèm email thông báo'],
           ] as const).map(([on, set, text, hint]) => (
             <label key={text} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 ${on ? 'border-brand-200 bg-brand-50 dark:border-brand-500/40 dark:bg-brand-500/10' : 'border-slate-200 dark:border-navy-700'}`}>
               <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} />
