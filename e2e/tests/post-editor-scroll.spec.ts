@@ -19,6 +19,9 @@ for (const [width, height] of [[1366, 657], [1440, 900]] as const) {
     expect(await page.locator('#post-body').evaluate((t) => t.scrollHeight - t.clientHeight), 'the body scrolls inside itself').toBeLessThanOrEqual(1);
     const box = (await pane.boundingBox())!;
     expect(box.y + box.height, 'the preview fits the screen').toBeLessThanOrEqual(height);
+    // One scrollbar in the preview, the article's own inside its frame: the pane itself does not scroll.
+    expect(await pane.evaluate((el) => el.scrollHeight - el.clientHeight), 'the pane scrolls as well as its frame').toBeLessThanOrEqual(1);
+    expect(await pane.evaluate((el) => getComputedStyle(el).overflowY)).not.toMatch(/auto|scroll/);
 
     // Turn the wheel over the body, from its top down: once the preview has stuck, it never moves.
     await page.locator('#post-body').evaluate((t) => t.closest('main')!.scrollTo(0, 0));

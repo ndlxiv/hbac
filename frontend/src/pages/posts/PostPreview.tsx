@@ -33,11 +33,14 @@ const SHARE_FALLBACK = {
  * as on a phone, not as a narrow desktop. `width` is the width the page
  * believes it has; the frame is scaled down to fit the panel.
  */
-function Framed({ width, height, children }: { width: number; height: number; children: ReactNode }) {
+function Framed({ width, height, fitClass, children }: { width: number; height: number; fitClass?: string; children: ReactNode }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [body, setBody] = useState<HTMLElement | null>(null);
   const [scale, setScale] = useState(1);
+  // With fitClass the box takes its height from the page (the editor's pane), and the frame fills it: one scrollbar,
+  // the article's own (28/11/2026: the pane scrolled too, a second bar beside the frame's).
+  const [boxHeight, setBoxHeight] = useState(0);
 
   useEffect(() => {
     const doc = frame.current?.contentDocument;
@@ -67,7 +70,10 @@ function Framed({ width, height, children }: { width: number; height: number; ch
     const el = box.current;
     if (!el) return;
     // A hidden panel (the phone's Soạn tab) measures 0: keep the last scale until it is shown.
-    const fit = () => el.clientWidth > 0 && setScale(Math.min(1, el.clientWidth / width));
+    const fit = () => {
+      if (el.clientWidth > 0) setScale(Math.min(1, el.clientWidth / width));
+      if (el.clientHeight > 0) setBoxHeight(el.clientHeight);
+    };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
@@ -77,12 +83,12 @@ function Framed({ width, height, children }: { width: number; height: number; ch
   return (
     // The frame is taken out of the layout (absolute): a transform does not shrink the width it
     // occupies, and a 1000px frame would otherwise stretch the panel past a phone's screen.
-    <div ref={box} className="relative w-full min-w-0 overflow-hidden" style={{ height: height * scale }}>
+    <div ref={box} className={`relative w-full min-w-0 overflow-hidden ${fitClass ?? ''}`} style={fitClass ? undefined : { height: height * scale }}>
       <iframe
         ref={frame}
         title="Xem trước bài viết"
         data-testid="preview-frame"
-        style={{ width, height, transform: `scale(${scale})`, transformOrigin: 'top left' }}
+        style={{ width, height: fitClass && boxHeight ? boxHeight / scale : height, transform: `scale(${scale})`, transformOrigin: 'top left' }}
         className="absolute left-0 top-0 block rounded-xl border border-slate-200 bg-white dark:border-navy-700 dark:bg-navy-950"
       />
       {body && createPortal(children, body)}
@@ -99,7 +105,7 @@ const segment = (on: boolean) =>
  * it (same component as the article page), its card in the news list, and the
  * link preview Facebook and Zalo build from it.
  */
-export function PostPreview({ post, mode, onMode }: { post: PreviewPost; mode: PreviewMode; onMode: (m: PreviewMode) => void }) {
+export function PostPreview({ post, mode, onMode, fitPane = false }: { post: PreviewPost; mode: PreviewMode; onMode: (m: PreviewMode) => void; /** The editor's pane beside the form, from lg: the frame fills the screen's height. */ fitPane?: boolean }) {
   // On a phone or a tablet, the phone view first: the desktop one would be tiny there.
   const [device, setDevice] = useState<Device>(() => (typeof window !== 'undefined' && window.innerWidth < 1024 ? 'phone' : 'desktop'));
   const title = post.title.trim() || 'Tiêu đề bài viết';
@@ -146,7 +152,8 @@ export function PostPreview({ post, mode, onMode }: { post: PreviewPost; mode: P
       {mode === 'article' && (
         <div className={device === 'phone' ? 'mx-auto w-[390px] max-w-full' : ''}>
           {/* 1000: the desktop layout with the article at its full width (max-w-4xl, Plan AM), scaled to the panel. */}
-          <Framed key={device} width={device === 'phone' ? 390 : 1000} height={device === 'phone' ? 760 : 1200}>
+          {/* From lg the frame fills the pane's height (the pane is as tall as the screen allows); below it, a fixed height. */}
+          <Framed key={device} width={device === 'phone' ? 390 : 1000} height={device === 'phone' ? 760 : 1200} fitClass={fitPane ? 'h-[calc(100dvh-17.5rem)] min-h-[20rem]' : undefined}>
             {article}
           </Framed>
         </div>
