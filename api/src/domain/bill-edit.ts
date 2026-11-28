@@ -108,12 +108,13 @@ function permissions(bill: BillRow, splits: SplitRowWithName[]) {
     // Money has actually changed hands. Amounts become history, not a draft;
     // and cancelling would erase the record of a transfer the system cannot
     // reverse.
-    const names = paid.map((s) => s.full_name).join(', ');
+    // The names travel apart (Plan CP 2): a screen shows a few and "và N người khác", never forty in a sentence.
     return {
       canEditFully: false,
       canEditBasics: true,
       canCancel: false,
-      lockedReason: `${paid.length} người đã thanh toán (${names}). Chỉ sửa được nội dung và ngày; muốn huỷ thì hoàn tiền cho họ trước.`,
+      lockedReason: `${paid.length} người đã trả: chỉ sửa được nội dung và ngày, muốn huỷ thì hoàn tiền cho họ trước.`,
+      lockedNames: paid.map((s) => s.full_name),
     };
   }
 
@@ -123,7 +124,8 @@ function permissions(bill: BillRow, splits: SplitRowWithName[]) {
       canEditFully: false,
       canEditBasics: true,
       canCancel: false,
-      lockedReason: `${pending.length} người đã báo chuyển khoản, đang chờ xác nhận. Không đổi được số tiền; muốn huỷ thì xác nhận hoặc báo chưa nhận được trước.`,
+      lockedReason: `${pending.length} người đã báo chuyển, chờ xác nhận: chưa đổi được số tiền hay huỷ khoản.`,
+      lockedNames: pending.map((s) => s.full_name),
     };
   }
 
@@ -279,6 +281,7 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
     canEditBasics: mayEdit && perms.canEditBasics,
     canCancel: mayEdit && perms.canCancel,
     ...(perms.lockedReason ? { lockedReason: perms.lockedReason } : {}),
+    ...('lockedNames' in perms && perms.lockedNames?.length ? { lockedNames: perms.lockedNames } : {}),
     ...(bill.cancel_reason ? { cancelReason: bill.cancel_reason } : {}),
   };
   return detail;

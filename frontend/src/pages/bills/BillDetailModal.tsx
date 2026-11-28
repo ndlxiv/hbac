@@ -1,5 +1,5 @@
 import { friendlyError, type BillAction, type BillMailKind, type BillMailRound, type PaidStatus, formatMoney } from '@hbac/contract';
-import { Ban, Bell, Check, HandCoins, Loader2, Lock, Mail, Pencil, Save, Trash2, Undo2, X, XCircle } from 'lucide-react';
+import { Ban, Bell, Check, HandCoins, Loader2, Mail, Pencil, Save, Trash2, Undo2, X, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
@@ -17,6 +17,7 @@ import { useSelection } from '../../hooks/use-selection';
 import { allIn, lockedKind, pickable, someIn } from '../../lib/selection';
 import { useBillWork } from './use-bill-work';
 import { BillSidePanel } from './BillSidePanel';
+import { LockedReason } from './LockedReason';
 import * as ui from '../../components/ui/styles';
 import type { LinkFailure } from '../../lib/public-link';
 import { Avatar } from '../../components/ui/Avatar';
@@ -385,10 +386,7 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
                   )}
                 </>
               ) : (
-                <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-                  <Lock size={14} className="mt-0.5 shrink-0" />
-                  {bill.lockedReason}
-                </p>
+                <LockedReason bill={bill} className="rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-500/30 dark:bg-amber-500/10" />
               )}
             </div>
           </div>

@@ -680,8 +680,10 @@ export interface BillDetail {
   /** Description and date only: money has started moving. */
   canEditBasics: boolean;
   canCancel: boolean;
-  /** Why editing or cancelling is blocked, when it is. */
+  /** Why editing or cancelling is blocked, when it is: one short sentence, no names in it. */
   lockedReason?: string;
+  /** Who it is about (paid, or reported and waiting), for the screen to show a few and "và N người khác". */
+  lockedNames?: string[];
   cancelReason?: string;
 }
 

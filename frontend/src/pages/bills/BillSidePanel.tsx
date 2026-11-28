@@ -1,11 +1,11 @@
 import { formatMoney } from '@hbac/contract';
 import type { BillDetail } from '@hbac/contract';
-import { AlertTriangle } from 'lucide-react';
 import { useState, type KeyboardEvent } from 'react';
 import { dayVN } from '../../lib/format';
 import { BillMailPanel } from './BillMailPanel';
 import { BillTimeline } from './BillWork';
 import { BillReceipts } from './Receipts';
+import { LockedReason } from './LockedReason';
 
 type Tab = 'info' | 'history' | 'receipts';
 
@@ -81,11 +81,7 @@ export function BillSidePanel({ bill, mail }: { bill: BillDetail; mail: { retryi
             {bill.mail && bill.mail.length > 0 && (
               <BillMailPanel rounds={bill.mail} canRetry={bill.canRetryMail} retrying={mail.retrying} onRetry={mail.onRetry} />
             )}
-            {bill.lockedReason && (
-              <p className="flex items-start gap-2 text-xs text-amber-700 dark:text-amber-300">
-                <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden /> {bill.lockedReason}
-              </p>
-            )}
+            <LockedReason bill={bill} />
           </div>
         )}
         {tab === 'history' && <BillTimeline entries={bill.timeline} bare />}
