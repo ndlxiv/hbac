@@ -6,6 +6,7 @@ const answers = vi.hoisted(() => ({ fn: (_to: string): { ok: boolean; error?: st
 const sentTo = vi.hoisted(() => [] as string[]);
 vi.mock('../src/mail/send', () => ({
   openMailSession: async () => ({
+    parallel: async () => 1,
     async send(m: { to: string }) {
       const a = answers.fn(m.to);
       if (a.ok) sentTo.push(m.to);

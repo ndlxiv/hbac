@@ -250,3 +250,65 @@ describe('migration 0059 gives announcement mail still waiting its outbox row', 
     expect(db.prepare('SELECT kind, ref_id, member_id, status FROM mail_outbox').all()).toEqual([{ kind: 'notification', ref_id: 1, member_id: 5, status: 'pending' }]);
   });
 });
+
+describe('an account on Cloudflare Email Service (Plan CV)', () => {
+  /** The binding stands in: it records each call, how many were in flight at once, and answers per address. */
+  function cloudflare(approvers: string[]) {
+    const s = setup(approvers);
+    s.db.raw.prepare("UPDATE system_config SET value = 'cloudflare' WHERE key = 'MAIL_PROVIDER'").run();
+    const calls: Array<{ to: string; from: unknown }> = [];
+    let inFlight = 0;
+    let most = 0;
+    const EMAIL = {
+      async send(m: { to: string; from: unknown }) {
+        inFlight++;
+        most = Math.max(most, inFlight);
+        await new Promise((r) => setTimeout(r, 5));
+        inFlight--;
+        if (m.to.includes('limit')) throw Object.assign(new Error('Daily sending limit reached'), { code: 'E_DAILY_LIMIT_EXCEEDED' });
+        if (m.to.includes('suppressed')) throw Object.assign(new Error('Recipient is suppressed'), { code: 'E_RECIPIENT_SUPPRESSED' });
+        calls.push(m);
+        return { messageId: `m${calls.length}` };
+      },
+    };
+    (s.env as unknown as { EMAIL: typeof EMAIL }).EMAIL = EMAIL;
+    return { ...s, calls, most: () => most };
+  }
+  const sender = { memberId: '1', fullName: 'Người Tạo', email: 'tao@x.vn', permissions: ['notifications.send'], roles: [{ id: 1, name: 'Quản trị viên', isSystem: true }] } as never;
+
+  it('sends five at a time through the binding, from the club address with its name', async () => {
+    const emails = Array.from({ length: 12 }, (_, i) => `cf${i}@x.vn`);
+    const { env, calls, most, rows } = cloudflare(emails);
+    await sendAnnouncement(env, sender, { title: 'Họp', body: '', audience: { kind: 'members', memberIds: emails.map((_, i) => String(10 + i)) }, sendEmail: true });
+    expect(calls).toHaveLength(12);
+    expect(most()).toBe(5);
+    expect(calls[0]!.from).toEqual({ email: 'clb@x.vn', name: 'HBAC' });
+    expect(rows().every((r) => r.status === 'sent')).toBe(true);
+  });
+
+  it('a mail that met the limit goes back, the ones beside it that went stay sent, and nobody gets one twice', async () => {
+    const { env, calls, rows } = cloudflare(['a@x.vn', 'b-limit@x.vn', 'c@x.vn', 'd@x.vn', 'e@x.vn', 'f@x.vn']);
+    await sendAnnouncement(env, sender, { title: 'Họp', body: '', audience: { kind: 'members', memberIds: ['10', '11', '12', '13', '14', '15'] }, sendEmail: true });
+    // The first five went together: four were sent, one met the limit; the sixth was never tried.
+    expect(calls.map((c) => c.to).sort()).toEqual(['a@x.vn', 'c@x.vn', 'd@x.vn', 'e@x.vn']);
+    const byStatus = rows().map((r) => r.status);
+    expect(byStatus.filter((x) => x === 'sent')).toHaveLength(4);
+    expect(byStatus.filter((x) => x === 'pending')).toHaveLength(2);
+    expect(await env.CACHE.get(MAIL_PAUSE_KEY)).not.toBeNull();
+  });
+
+  it('a suppressed address fails alone and the others go', async () => {
+    const { env, calls, rows } = cloudflare(['ok@x.vn', 'x-suppressed@x.vn']);
+    await sendAnnouncement(env, sender, { title: 'Họp', body: '', audience: { kind: 'members', memberIds: ['10', '11'] }, sendEmail: true });
+    expect(calls.map((c) => c.to)).toEqual(['ok@x.vn']);
+    expect(rows().find((r) => r.status === 'failed')?.error).toContain('E_RECIPIENT_SUPPRESSED');
+  });
+
+  it('without the binding, the account says it is not ready instead of sending', async () => {
+    const { env, calls } = cloudflare(['ok@x.vn']);
+    delete (env as unknown as { EMAIL?: unknown }).EMAIL;
+    const { mailProblem } = await import('../src/mail/send');
+    expect(await mailProblem(env)).toContain('Cloudflare Email Service chưa sẵn sàng');
+    expect(calls).toHaveLength(0);
+  });
+});

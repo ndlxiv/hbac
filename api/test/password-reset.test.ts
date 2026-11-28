@@ -24,6 +24,7 @@ vi.mock('../src/domain/auth', () => ({
 vi.mock('../src/mail/send', () => ({
   clubName: async () => 'HBAC',
   openMailSession: async () => ({
+    parallel: async () => 1,
     send: async (m: { to: string; html: string }) => {
       if (mailOutcome.ok) sent.push(m);
       return mailOutcome.ok ? { ok: true, provider: 'test' } : { ...mailOutcome, provider: 'test' };

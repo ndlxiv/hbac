@@ -5,6 +5,7 @@ import { memoryKv, sqliteD1 } from './support/sqlite-d1';
 const sent: Array<{ to: string; subject: string; replyTo?: string; headers?: Record<string, string>; account?: number | null }> = [];
 vi.mock('../src/mail/send', () => ({
   openMailSession: async () => ({
+    parallel: async () => 1,
     send: async (m: { to: string; subject: string; replyTo?: string; headers?: Record<string, string> }, choice?: { account?: number | null }) => {
       sent.push({ ...m, account: choice?.account });
       return { ok: true, provider: 'test', account: 1 };

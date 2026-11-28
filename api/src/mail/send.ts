@@ -6,6 +6,7 @@ import { logEvent } from '../db/log';
 import type { Env } from '../env';
 import type { MailMessage, MailProvider, SendOutcome } from './provider';
 import { isQuotaExceeded } from './quota';
+import { CloudflareEmailProvider } from './cloudflare';
 import { ResendProvider } from './resend';
 import { readSmtpConfig, SmtpProvider } from './smtp';
 import { templates } from './templates';
@@ -17,8 +18,15 @@ import { templates } from './templates';
  * implementation from configuration, then delegate. Nothing else in the
  * codebase constructs a provider.
  */
-function providerFor(cfg: Awaited<ReturnType<typeof resolveMailConfig>>): MailProvider {
+function providerFor(cfg: Awaited<ReturnType<typeof resolveMailConfig>>, env: Env): MailProvider {
   if (!cfg.fromAddress) throw new Error('Chưa cấu hình địa chỉ gửi (Cài đặt → Email).');
+
+  // Plan CV: the Worker's own binding, no secret to keep.
+  if (cfg.provider === 'cloudflare') {
+    // Said before anything is sent (mailProblem asks this too): an account of this kind on a Worker without the binding.
+    if (!env.EMAIL) throw new Error('Cloudflare Email Service chưa sẵn sàng: Worker chưa có binding EMAIL.');
+    return new CloudflareEmailProvider(env.EMAIL, cfg.fromAddress);
+  }
 
   if (cfg.provider === 'resend') {
     if (!cfg.resendApiKey) throw new Error('Chưa cấu hình Resend API key (Cài đặt → Email).');
@@ -103,8 +111,16 @@ export const SYSTEM_NAME_KEY = 'MAIL_SYSTEM_FROM_NAME';
 /** Several mails over the accounts: configuration read once, one SMTP connection per account used (Plan AD). */
 export interface MailSession {
   send(message: MailMessage, choice?: SendChoice): Promise<SendOutcome>;
+  /**
+   * How many sends may run at once for this choice (Plan CV): 5 when the account it would go from first is Cloudflare
+   * Email Service (each send its own call), 1 otherwise (an SMTP account shares one connection).
+   */
+  parallel(choice?: SendChoice): Promise<number>;
   close(): Promise<void>;
 }
+
+/** Sends at once from a Cloudflare account (Plan CV): enough to stop waiting on each, few enough to keep its rate. */
+export const CLOUDFLARE_PARALLEL = 5;
 
 /**
  * Opens a session for a batch. Everything a single send used to repeat per mail (reading the settings,
@@ -153,7 +169,7 @@ export async function openMailSession(env: Env, opts: { queue?: boolean } = {}):
   const providerOf = (cfg: ResolvedMailConfig): MailProvider => {
     let p = providers.get(cfg.account);
     if (!p) {
-      p = providerFor(cfg);
+      p = providerFor(cfg, env);
       providers.set(cfg.account, p);
     }
     return p;
@@ -175,6 +191,11 @@ export async function openMailSession(env: Env, opts: { queue?: boolean } = {}):
   };
 
   return {
+    async parallel(choice?: SendChoice): Promise<number> {
+      const r = await setup();
+      if ('error' in r) return 1;
+      return order(r, choice)[0]?.provider === 'cloudflare' ? CLOUDFLARE_PARALLEL : 1;
+    },
     async send(original: MailMessage, choice?: SendChoice): Promise<SendOutcome> {
       // The development transport logs instead of delivering, after the same account selection.
       const simulation = env.ENVIRONMENT === 'development' && providerName === 'log';
@@ -292,7 +313,7 @@ export async function mailProblem(env: Env, chosen: MailAccountNo | null = null)
   let message = 'Chưa cấu hình đủ email gửi đi (Cài đặt → Email).';
   for (const account of candidates) {
     try {
-      providerFor(account);
+      providerFor(account, env);
       return null;
     } catch (e) {
       const reason = e instanceof Error ? e.message : String(e);

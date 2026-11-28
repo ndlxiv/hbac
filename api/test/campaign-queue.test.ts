@@ -10,11 +10,20 @@ const mail = vi.hoisted(() => ({
   sentTo: [] as string[],
   /** The account a mail went from (Plan CL 1: up to six). */
   account: 1,
+  /** How many sends the session runs at once (Plan CV: 5 on Cloudflare), and the most seen in flight. */
+  width: 1,
+  inFlight: 0,
+  most: 0,
 }));
 vi.mock('../src/mail/send', () => ({
   mailProblem: async () => mail.problem,
   openMailSession: async () => ({
+    parallel: async () => mail.width,
     async send(m: { to: string }) {
+      mail.inFlight++;
+      mail.most = Math.max(mail.most, mail.inFlight);
+      await Promise.resolve();
+      mail.inFlight--;
       const a = mail.answer(m.to);
       if (a.ok) mail.sentTo.push(m.to);
       return a.ok ? { ok: true, provider: 'test', account: mail.account } : { ok: false, provider: 'test', error: a.error ?? 'x', quotaExceeded: Boolean(a.quotaExceeded) };
@@ -64,6 +73,8 @@ beforeEach(() => {
   mail.answer = () => ({ ok: true });
   mail.sentTo.length = 0;
   mail.account = 1;
+  mail.width = 1;
+  mail.most = 0;
   told.length = 0;
   ended.length = 0;
   approvals.length = 0;
@@ -529,3 +540,31 @@ describe('more than two accounts in the campaign queue', () => {
   });
 });
 
+
+describe('a campaign on a Cloudflare account sends five at a time (Plan CV)', () => {
+  it('sends each chunk together, and still one by one on SMTP', async () => {
+    const { env, campaign } = setup();
+    campaign('sending', Array.from({ length: 12 }, (_, i): [string, string] => [`cf${i}@x.vn`, 'pending']));
+    mail.width = 5;
+    await drainQueue(env, 200, 7);
+    expect(mail.sentTo).toHaveLength(12);
+    expect(mail.most).toBe(5);
+
+    campaign('sending', Array.from({ length: 4 }, (_, i): [string, string] => [`s${i}@x.vn`, 'pending']), 8);
+    mail.width = 1;
+    mail.most = 0;
+    await drainQueue(env, 200, 8);
+    expect(mail.most).toBe(1);
+  });
+
+  it('a limit met beside mails that went: those stay sent, the limited one waits, nobody gets one twice', async () => {
+    const { env, campaign, rows } = setup();
+    campaign('sending', [['a@x.vn', 'pending'], ['b-limit@x.vn', 'pending'], ['c@x.vn', 'pending'], ['d@x.vn', 'pending'], ['e@x.vn', 'pending'], ['f@x.vn', 'pending']]);
+    mail.width = 5;
+    mail.answer = (to) => (to.includes('limit') ? { ok: false, quotaExceeded: true, error: 'E_DAILY_LIMIT_EXCEEDED' } : { ok: true });
+    const r = await drainQueue(env, 200, 7);
+    expect(r.paused).toBe(true);
+    expect(mail.sentTo.sort()).toEqual(['a@x.vn', 'c@x.vn', 'd@x.vn', 'e@x.vn']);
+    expect(rows()).toMatchObject({ 'a@x.vn': 'sent', 'c@x.vn': 'sent', 'd@x.vn': 'sent', 'e@x.vn': 'sent', 'b-limit@x.vn': 'pending', 'f@x.vn': 'pending' });
+  });
+});

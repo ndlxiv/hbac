@@ -691,7 +691,8 @@ export interface UpdateBillInput {
  */
 export type BillAction = 'RESEND_ALL' | 'REMIND_UNPAID' | 'NOTIFY_NEW' | 'RETRY_FAILED';
 
-export type MailProviderName = 'smtp' | 'resend';
+/** How an account sends: SMTP, Resend's API, or Cloudflare Email Service from the Worker itself (Plan CV). */
+export type MailProviderName = 'smtp' | 'resend' | 'cloudflare';
 
 /**
  * Mail configuration as the admin screen sees it.
