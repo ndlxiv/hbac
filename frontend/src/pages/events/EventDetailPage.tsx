@@ -21,6 +21,7 @@ import { FilterPills } from '../../components/ui/FilterPills';
 import { StatCard } from '../../components/ui/StatCard';
 import { Spinner } from '../../components/ui/Spinner';
 import { MoreMenu } from '../../components/ui/MoreMenu';
+import { MemberLink } from '../../components/MemberLink';
 
 const EMPTY: Record<Filter, string> = {
   all: 'Sự kiện chưa có ai được mời',
@@ -218,7 +219,7 @@ export function EventDetailPage() {
             <li key={r.memberId} data-testid="attendance-row" data-status={r.status} className="flex items-center gap-3 py-2.5">
               <Avatar name={r.fullName} url={avatarOf(r.memberId)} className="h-9 w-9 text-sm" />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-200">{r.fullName}</p>
+                <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-200"><MemberLink memberId={r.memberId}>{r.fullName}</MemberLink></p>
                 {/* One line whatever the status, so rows keep the same height in every filter. Time only: the date is the event's. */}
                 <p className="truncate text-xs text-slate-500 dark:text-slate-400">
                   {gensText(genLabels.ofMember(r.memberId)) || (r.genName ?? '')}
