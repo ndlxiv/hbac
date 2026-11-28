@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { payTo } from '../src/lib/qr';
+import { templates } from '../src/mail/templates';
+
+// Plan CS (28/11/2026): every mail the system sends wears one frame, after the letters of the big firms' Management
+// Trainee programmes, with its one button in the middle and, wherever it asks for a transfer, the QR and its words.
+
+const APP = 'https://hbac.io.vn';
+const bank = { bankCode: 'TCB', bankNumber: '19031234567', bankOwner: 'TRAN QUOC BAO', bankName: 'Techcombank' };
+const bill = (pay: ReturnType<typeof payTo>) => ({
+  memberName: 'Nguyễn Minh Anh', billId: 18, publicId: 'b1', description: 'Mua nước họp ban', amount: 160000,
+  payerName: 'Trần Quốc Bảo', pay, dueDate: '05/12/2026', appUrl: APP,
+});
+
+const all = (): Array<[string, { subject: string; html: string }]> => [
+  ['otp', templates.otp('482913', 'HBAC')],
+  ['announcement', templates.announcement({ fullName: 'An', title: 'Họp', body: 'Nội dung', appUrl: APP }, 'HBAC')],
+  ['notification', templates.notification({ fullName: 'An', title: 'Việc mới', body: 'x', link: '/tasks', appUrl: APP }, 'HBAC')],
+  ['passwordReset', templates.passwordReset({ fullName: 'An', email: 'a@b.vn', link: `${APP}/login?reset=x`, minutes: 15, appUrl: APP }, 'HBAC')],
+  ['invite', templates.invite({ fullName: 'An', email: 'a@b.vn', genName: 'Gen 8', appUrl: APP }, 'HBAC')],
+  ['accountChange', templates.accountChange({ fullName: 'An', what: 'emailChanged', oldEmail: 'a@b.vn', newEmail: 'c@d.vn', appUrl: APP }, 'HBAC')],
+  ['billNotice', templates.billNotice(bill(payTo(bank, 160000, 'HBAC 18 ANH')), 'HBAC')],
+  ['reminder', templates.reminder({ ...bill(payTo(bank, 160000, 'HBAC 18 ANH')), daysOverdue: 3 }, 'HBAC')],
+  ['rejection', templates.rejection({ creatorName: 'An', billId: 18, description: 'x', total: 1000, reason: 'Thiếu hoá đơn' }, 'HBAC')],
+  ['approvalDigest', templates.approvalDigest({ ownerName: 'An', items: [{ memberName: 'Bình', description: 'x', amount: 1000 }], appUrl: APP }, 'HBAC')],
+];
+
+describe('the system mails\' frame (Plan CS)', () => {
+  it('every mail wears it: the club, a title, the signature and the foot', () => {
+    for (const [name, m] of all()) {
+      expect(m.html, name).toContain('HUST Business Analytics Club');
+      expect(m.html, name).toMatch(/<h1 [^>]*>[^<]+<\/h1>/);
+      expect(m.html, name).toContain('Ban Điều hành HBAC');
+      expect(m.html, name).toContain('Email được gửi tự động');
+    }
+  });
+
+  it('a button stands in the middle of the letter', () => {
+    for (const [name, m] of all()) {
+      if (!/style="display:inline-block;padding:12px 28px/.test(m.html)) continue;
+      expect(m.html, name).toMatch(/<table role="presentation" align="center"[^>]*margin:28px auto/);
+    }
+  });
+
+  it('asking for a transfer, the QR in the middle and its five facts in words', () => {
+    for (const html of [all()[6]![1].html, all()[7]![1].html]) {
+      expect(html).toContain('Quét mã để chuyển khoản');
+      expect(html).toMatch(/<img src="https:\/\/img\.vietqr\.io\/image\/TCB-19031234567-compact2\.png\?[^"]+" width="200"/);
+      for (const fact of ['Techcombank (TCB)', '19031234567', 'TRAN QUOC BAO', '160.000', 'HBAC 18 ANH']) expect(html).toContain(fact);
+    }
+  });
+
+  it('with no complete account, says so and shows no broken picture', () => {
+    const { html } = templates.billNotice(bill(payTo({ ...bank, bankNumber: '' }, 160000, 'x')), 'HBAC');
+    expect(html).not.toContain('img.vietqr.io');
+    expect(html).toContain('Trần Quốc Bảo chưa cập nhật tài khoản ngân hàng');
+  });
+
+  it('a notification that asks for a transfer carries it; others do not', () => {
+    const owed = templates.notification({ fullName: 'An', title: 'Người ứng báo chưa nhận được tiền', body: 'x', link: '/portal?bill=b1', appUrl: APP, pay: payTo(bank, 50000, 'HBAC 18 AN'), payWhose: 'Bảo' }, 'HBAC');
+    expect(owed.html).toContain('img.vietqr.io');
+    expect(all()[2]![1].html).not.toContain('Quét mã để chuyển khoản');
+  });
+
+  it('what people typed stays text', () => {
+    const { html } = templates.billNotice({ ...bill(null), memberName: '<script>x</script>', description: '<img src=x onerror=1>' }, 'HBAC');
+    expect(html).not.toContain('<script>x');
+    expect(html).not.toContain('<img src=x');
+    expect(html).toContain('&lt;script&gt;');
+  });
+});
