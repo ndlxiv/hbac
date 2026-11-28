@@ -2,8 +2,8 @@
 
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
-- **Plan CV:** Gửi mail nhanh hơn: Cloudflare Email Service thành một loại tài khoản gửi, gửi song song (yêu cầu 28/11/2026, CHỜ DUYỆT; chi tiết ở mục "Plan CV" ngay dưới)
-- **Plan CU:** Màn Thông báo theo khung hub như các màn trong Nội dung (Tài liệu, Bài viết, Gửi mail) (yêu cầu 28/11/2026, CHỜ DUYỆT; chi tiết ở mục "Plan CU" ngay dưới)
+- **Plan CV:** Gửi mail nhanh hơn: Cloudflare Email Service thành một loại tài khoản gửi, gửi song song (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CV" ngay dưới)
+- **Plan CU:** Màn Thông báo theo khung hub như các màn trong Nội dung (Tài liệu, Bài viết, Gửi mail) (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CU" ngay dưới)
 - **Plan CT:** Xem trước theo khung màn thật: máy tính 16:9, điện thoại 9:16, và xem toàn màn hình, ở soạn bài, phóng to bài và xem trước mail (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CT" ngay dưới)
 - **Plan CS:** Mail theo phong cách thư của chương trình MT: khung mới cho 10 loại mail hệ thống, thêm 6 mẫu (sự kiện, đối tác) vào Mẫu mail (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CS" ngay dưới)
 - **Plan CR:** Gửi mail theo khung hub như Tài liệu và Bài viết (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CR" ngay dưới)
@@ -106,7 +106,7 @@
 
 ---
 
-# Plan CV: Gửi mail qua Cloudflare Email Service (yêu cầu 28/11/2026, CHỜ DUYỆT)
+# Plan CV: Gửi mail qua Cloudflare Email Service (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026)
 
 **Vì sao:**
 - Hiện mỗi mail đi lần lượt qua một kết nối SMTP tới Gmail, khoảng 0,73 giây một mail (đo trên đợt gửi #23).
@@ -150,7 +150,7 @@
 
 ---
 
-# Plan CU: Màn Thông báo theo khung hub như các màn trong Nội dung (yêu cầu 28/11/2026, CHỜ DUYỆT)
+# Plan CU: Màn Thông báo theo khung hub như các màn trong Nội dung (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026)
 
 Hiện tại: một hàng tab (Hộp thư, Gửi thông báo, Tự động) trong trang rộng 1152 px, mỗi tab một bố cục riêng. Sau khi sửa, Thông báo dùng cùng khung với Tài liệu, Bài viết, Gửi mail (`HUB_FRAME`, `HubNav`, `HUB_BAR`, `HUB_HEAD`, `HUB_LIST`):
 

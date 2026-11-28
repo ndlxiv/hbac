@@ -13,7 +13,7 @@ test('an announcement with its email goes out in one send, and closing the windo
 
   await page.locator('#ann-title').fill('Thông báo một lần gửi');
   await page.getByText('Gửi kèm email', { exact: true }).click();
-  await page.getByRole('button', { name: /^Gửi thông báo/ }).click();
+  await page.getByRole('button', { name: /^Gửi thông báo cho/ }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Gửi kèm email' }).click();
 
   const dialog = page.getByTestId('email-progress');

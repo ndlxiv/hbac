@@ -54,8 +54,8 @@ export function AppLayout() {
   const actionScreen = location.pathname === paths.create || /^\/mail\/[^/]+$/.test(location.pathname) || /^\/docs\/(new|[^/]+\/edit)$/.test(location.pathname);
   // The task board takes every pixel of a wide screen (Plan AQ 1b); other pages keep a readable width.
   // The task board and Tài liệu (28/11/2026: read like a docs site, its tree and outline at the screen's edges) go edge to
-  // edge, and Bài viết's and Gửi mail's lists, laid out as the same hub (Plans CQ 2, CR).
-  const fullWidth = location.pathname === paths.tasks || location.pathname === '/docs' || location.pathname.startsWith('/docs/') || location.pathname === paths.posts || location.pathname === '/mail';
+  // edge, and Bài viết's, Gửi mail's and Thông báo's lists, laid out as the same hub (Plans CQ 2, CR, CU).
+  const fullWidth = location.pathname === paths.tasks || location.pathname === '/docs' || location.pathname.startsWith('/docs/') || location.pathname === paths.posts || location.pathname === '/mail' || location.pathname === paths.notifications;
 
   // Narrow or full by screen width and page (routes/sidebar-state.ts); a click wins where it was made.
   const { collapsed, toggle: toggleSidebar } = useSidebarState(location.pathname);

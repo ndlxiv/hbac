@@ -25,7 +25,8 @@ const src = (name: string): string => {
 };
 
 // Checkboxes that are not a choice of rows: a filter, and the member picker of the edit form (a value for a form).
-const FORM_CHECKBOXES: Record<string, number> = { 'NotificationsPage.tsx': 1, 'BillDetailModal.tsx': 1 };
+// Thông báo's "Chỉ chưa đọc" tick became the hub's Lọc (Plan CU), so it has none now.
+const FORM_CHECKBOXES: Record<string, number> = { 'BillDetailModal.tsx': 1 };
 
 const LISTS = ['Approvals.tsx', 'MemberBulkBar.tsx', 'NotificationsPage.tsx', 'PostsAdmin.tsx', 'BillDetailModal.tsx', 'BillsPage.tsx', 'MailPage.tsx', 'CampaignRecipients.tsx'];
 
@@ -44,11 +45,11 @@ describe('lists that choose several rows', () => {
   });
 
   it('let the list stick the bar: the card clips, it does not hide its overflow', () => {
-    for (const f of ['Approvals.tsx', 'NotificationsPage.tsx', 'BillsPage.tsx']) {
+    for (const f of ['Approvals.tsx', 'BillsPage.tsx']) {
       expect(src(f), f).toContain('overflow-clip');
     }
-    // The hubs' lists (Plans CQ 2, CR) take their box from HUB_LIST, which clips.
-    for (const f of ['PostsAdmin.tsx', 'MailPage.tsx']) expect(src(f), f).toContain('className={HUB_LIST}');
+    // The hubs' lists (Plans CQ 2, CR, CU) take their box from HUB_LIST, which clips.
+    for (const f of ['PostsAdmin.tsx', 'MailPage.tsx', 'NotificationsPage.tsx']) expect(src(f), f).toContain('className={HUB_LIST}');
     expect(HUB_LIST).toContain('overflow-clip');
     expect(HUB_LIST).not.toContain('overflow-hidden');
   });
