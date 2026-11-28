@@ -12,7 +12,7 @@ test('an announcement with its email goes out in one send, and closing the windo
   await expect(page.getByText('Gửi theo lượt 15 mail')).toHaveCount(0);
 
   await page.locator('#ann-title').fill('Thông báo một lần gửi');
-  await page.getByText('Gửi kèm email').click();
+  await page.getByText('Gửi kèm email', { exact: true }).click();
   await page.getByRole('button', { name: /^Gửi thông báo/ }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Gửi kèm email' }).click();
 
