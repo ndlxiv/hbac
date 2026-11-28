@@ -2,6 +2,7 @@
 
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
+- **Plan CU:** Màn Thông báo theo khung hub như các màn trong Nội dung (Tài liệu, Bài viết, Gửi mail) (yêu cầu 28/11/2026, CHỜ DUYỆT; chi tiết ở mục "Plan CU" ngay dưới)
 - **Plan CT:** Xem trước theo khung màn thật: máy tính 16:9, điện thoại 9:16, và xem toàn màn hình, ở soạn bài, phóng to bài và xem trước mail (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CT" ngay dưới)
 - **Plan CS:** Mail theo phong cách thư của chương trình MT: khung mới cho 10 loại mail hệ thống, thêm 6 mẫu (sự kiện, đối tác) vào Mẫu mail (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CS" ngay dưới)
 - **Plan CR:** Gửi mail theo khung hub như Tài liệu và Bài viết (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CR" ngay dưới)
@@ -101,6 +102,34 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan CU: Màn Thông báo theo khung hub như các màn trong Nội dung (yêu cầu 28/11/2026, CHỜ DUYỆT)
+
+Hiện tại: một hàng tab (Hộp thư, Gửi thông báo, Tự động) trong trang rộng 1152 px, mỗi tab một bố cục riêng. Sau khi sửa, Thông báo dùng cùng khung với Tài liệu, Bài viết, Gửi mail (`HUB_FRAME`, `HubNav`, `HUB_BAR`, `HUB_HEAD`, `HUB_LIST`):
+
+- **Rộng hết màn hình** (`fullWidth` cho `/notifications`).
+- **Cột trái** (từ `lg`):
+  - Mục "Mục": Hộp thư (số chưa đọc), Gửi thông báo (số đã gửi), Tự động. Tự động chỉ hiện với người có quyền `settings.manage`.
+  - Khi ở Hộp thư thì thêm mục "Lọc": Tất cả, Chưa đọc, Cần xác nhận đã đọc.
+- **Hộp thư:**
+  - Hàng trên cùng dính khi cuộn: ô tìm theo tiêu đề hoặc nội dung, Đánh dấu đã đọc tất cả.
+  - Danh sách trong khung có thanh đầu dính (tên danh sách, Chọn); bấm cả dòng để mở.
+- **Gửi thông báo:**
+  - Bên trái là danh sách đã gửi, bấm một thông báo để xem người đã đọc.
+  - Nút "Soạn thông báo" mở form soạn: người nhận (có ô tìm tên ở Chọn người), Yêu cầu xác nhận, Gửi kèm email.
+  - Form soạn mở bên phải từ `xl`, trên điện thoại thì thành một màn riêng.
+- **Tự động:** giữ nội dung, đặt vào khung mới.
+- **Dưới `lg`:** hàng tab như hiện nay, nút Lọc trên điện thoại.
+- **Giữ nguyên:**
+  - Chọn nhiều, phân trang, xác nhận đã đọc.
+  - Thu hồi thông báo.
+  - Gửi tiếp email.
+  - Đường dẫn cũ (`?tab=sent`, `?tab=auto`).
+- **Test:**
+  - e2e: Thông báo rộng bằng Tài liệu; thanh trên cùng và thanh đầu danh sách dính khi cuộn (thêm vào `hub-sticky`); bấm cả dòng mở thông báo.
+  - Chạy lại các e2e có sẵn của Thông báo (`checkbox-align`, `select-align`, `announcement-mail`, sweep).
 
 ---
 
