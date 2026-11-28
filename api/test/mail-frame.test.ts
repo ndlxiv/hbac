@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { MAIL_CLIP_BYTES } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
+import { checkMailHtml } from '../src/mail/render-html';
 import { payTo } from '../src/lib/qr';
 import { templates } from '../src/mail/templates';
 
@@ -42,11 +45,12 @@ describe('the system mails\' frame (Plan CS)', () => {
     }
   });
 
-  it('asking for a transfer, the QR in the middle and its five facts in words', () => {
+  it('asking for a transfer, the QR in the middle, and no table of the facts under it (taken off 28/11/2026)', () => {
     for (const html of [all()[6]![1].html, all()[7]![1].html]) {
       expect(html).toContain('Quét mã để chuyển khoản');
       expect(html).toMatch(/<img src="https:\/\/img\.vietqr\.io\/image\/TCB-19031234567-compact2\.png\?[^"]+" width="200"/);
-      for (const fact of ['Techcombank (TCB)', '19031234567', 'TRAN QUOC BAO', '160.000', 'HBAC 18 ANH']) expect(html).toContain(fact);
+      expect(html).not.toContain('Số tài khoản');
+      expect(html).not.toContain('Techcombank (TCB)');
     }
   });
 
@@ -67,5 +71,26 @@ describe('the system mails\' frame (Plan CS)', () => {
     expect(html).not.toContain('<script>x');
     expect(html).not.toContain('<img src=x');
     expect(html).toContain('&lt;script&gt;');
+  });
+});
+
+describe('the six templates of migration 0063 (Plan CS 2)', () => {
+  const sql = readFileSync(new URL('../migrations/0063_mail_templates_events_partners.sql', import.meta.url), 'utf8');
+  const bodies = [...sql.matchAll(/'(<!doctype html>[\s\S]*?<\/html>\n)'/g)].map((m) => m[1]!.replace(/''/g, "'"));
+
+  it('are six, and the sanitizer takes nothing out of any', () => {
+    expect(bodies).toHaveLength(6);
+    for (const html of bodies) {
+      const check = checkMailHtml(html, 'https://hbac.io.vn', 'Bạn nhận mail này vì đã đăng ký.');
+      expect(check.removed, html.slice(0, 200)).toEqual([]);
+      expect(check.bytes).toBeLessThan(MAIL_CLIP_BYTES);
+    }
+  });
+
+  it('centre their one button and carry no middle dot or em dash', () => {
+    for (const html of bodies) {
+      expect(html).toMatch(/<table role="presentation" align="center"[^>]*margin:28px auto/);
+      expect(html).not.toMatch(/[·—]/);
+    }
   });
 });
