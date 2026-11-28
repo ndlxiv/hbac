@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { BASE, call, person, signIn, sql } from '../support/harness';
+import { BASE, call, signIn, sql } from '../support/harness';
 
 // Plan U: the Ban leading an event, the periods, a key and the tables read with it.
 
@@ -61,40 +61,3 @@ test('Cài đặt, Dữ liệu phân tích: a period, a key shown once, the tabl
   await expect(row).toContainText('Đã thu hồi');
   expect((await request.get(`${BASE}/api/export/dim_period.csv?key=${secret}`)).status()).toBe(401);
 });
-
-for (const width of [390, 1280]) {
-  test(`fund date range changes the figures and survives reload at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    const participant = await person(`stats-range-${width}@e2e.test`, 'Thành viên lọc thống kê');
-    const made = await call<{ billId: number }>('POST', '/bills', {
-      data: { kind: 'split', description: `Thống kê theo ngày e2e ${width}`, totalAmount: 246_800, date: '2037-05-12', paidByMemberId: '1', selectedMembers: ['1', participant.id], splitType: 1, sendEmail: false, customAmounts: {} },
-    });
-    expect(made.ok, made.error).toBe(true);
-    const id = made.data.billId;
-    try {
-      sql(`UPDATE splits SET amount = 123400, paid_status = 'PAID', paid_date = '2037-05-12'
-        WHERE bill_id = ${id} AND member_id = ${Number(participant.id)}`);
-      await page.goto('/dashboard?tab=fund&range=2037-05-01..2037-05-01');
-      const collected = page.getByText('Đã thu trong kỳ', { exact: true }).locator('..');
-      await expect(collected).toContainText('0 đ');
-      await page.getByRole('button', { name: 'Tuỳ chọn' }).click();
-      await page.getByLabel('Từ ngày').fill('2037-05-12');
-      await page.getByLabel('Đến ngày').fill('2037-05-12');
-      await page.getByRole('button', { name: 'Áp dụng' }).click();
-      await expect(page).toHaveURL(/range=2037-05-12\.\.2037-05-12/);
-      await expect(collected).toContainText('123.400');
-      await page.getByLabel('Nhóm theo').selectOption('day');
-      await expect(page).toHaveURL(/group=day/);
-      await page.reload();
-      await expect(page.getByLabel('Nhóm theo')).toHaveValue('day');
-      await expect(collected).toContainText('123.400');
-
-      await page.getByRole('tab', { name: 'Thành viên' }).click();
-      await expect(page.getByRole('heading', { name: 'Tỉ lệ có mặt theo ngày' })).toBeVisible();
-      await page.getByLabel('Nhóm theo').selectOption('week');
-      await expect(page.getByRole('heading', { name: 'Tỉ lệ có mặt theo tuần' })).toBeVisible();
-    } finally {
-      sql(`UPDATE splits SET paid_date = NULL, paid_status = 'UNPAID' WHERE bill_id = ${id} AND member_id = ${Number(participant.id)}`);
-    }
-  });
-}

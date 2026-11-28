@@ -1,4 +1,3 @@
-import type { DashboardFilter, ReportRange } from '@hbac/contract';
 import type {
   MailGroup,
   GenRef,
@@ -155,9 +154,9 @@ export function useMyCreatedBills() {
   return useQuery({ queryKey: qk.myCreatedBills, queryFn: () => api().getMyCreatedBills(), enabled: Boolean(token) });
 }
 
-export function useDashboard(filter?: DashboardFilter) {
+export function useDashboard() {
   const { can } = useAuth();
-  return useQuery({ queryKey: filter ? [...qk.dashboard, filter] : qk.dashboard, queryFn: () => api().getDashboardData(filter), enabled: can('reports.view') });
+  return useQuery({ queryKey: qk.dashboard, queryFn: () => api().getDashboardData(), enabled: can('reports.view') });
 }
 
 /** When each automatic job last ran (Plan X1); Cài đặt → Hệ thống. */
@@ -749,27 +748,27 @@ export function useUndoReimbursed() {
 }
 
 /** A member's activity (yourself, or anyone for managers). Cheap to compute, fine to refetch on focus. */
-export function useMemberActivity(memberId: string | undefined, period: ActivityPeriod, enabled = true, range?: ReportRange) {
+export function useMemberActivity(memberId: string | undefined, period: ActivityPeriod, enabled = true) {
   return useQuery({
-    queryKey: range ? [...qk.memberActivity(memberId ?? '', period), range] : qk.memberActivity(memberId ?? '', period),
-    queryFn: () => api().getMemberActivity(memberId!, range ? { period, range } : period),
+    queryKey: qk.memberActivity(memberId ?? '', period),
+    queryFn: () => api().getMemberActivity(memberId!, period),
     enabled: Boolean(memberId) && enabled,
     staleTime: 60_000,
   });
 }
 
-export function useClubActivity(period: ActivityPeriod, enabled = true, range?: ReportRange) {
-  return useQuery({ queryKey: range ? [...qk.clubActivity(period), range] : qk.clubActivity(period), queryFn: () => api().getClubActivity(range ? { period, range } : period), enabled, staleTime: 60_000 });
+export function useClubActivity(period: ActivityPeriod, enabled = true) {
+  return useQuery({ queryKey: qk.clubActivity(period), queryFn: () => api().getClubActivity(period), enabled, staleTime: 60_000 });
 }
 
 /** The figures above the club table that its rows cannot give (Plan BF). */
-export function useActivityOverview(period: ActivityPeriod, team: string, enabled = true, range?: ReportRange) {
-  return useQuery({ queryKey: range ? [...qk.activityOverview(period, team), range] : qk.activityOverview(period, team), queryFn: () => api().getActivityOverview(period, range ? { team, range } : team), enabled, staleTime: 60_000 });
+export function useActivityOverview(period: ActivityPeriod, team: string, enabled = true) {
+  return useQuery({ queryKey: qk.activityOverview(period, team), queryFn: () => api().getActivityOverview(period, team), enabled, staleTime: 60_000 });
 }
 
 /** The caller's own Ban (reports.team, Plan AL). */
-export function useTeamActivity(period: ActivityPeriod, enabled = true, range?: ReportRange) {
-  return useQuery({ queryKey: range ? [...qk.teamActivity(period), range] : qk.teamActivity(period), queryFn: () => api().getTeamActivity(range ? { period, range } : period), enabled, staleTime: 60_000 });
+export function useTeamActivity(period: ActivityPeriod, enabled = true) {
+  return useQuery({ queryKey: qk.teamActivity(period), queryFn: () => api().getTeamActivity(period), enabled, staleTime: 60_000 });
 }
 
 export function useCancelBill() {

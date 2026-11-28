@@ -56,31 +56,6 @@ describe('getActivityOverview', () => {
     expect(o).toEqual({ from: '2026-09-01', genName: 'Gen 7', meetingsHeld: 2, previousRate: 0.5 });
   });
 
-  it('includes the entire last day of a custom range and excludes later meetings', async () => {
-    const { e } = env();
-    const range = { from: '2026-09-10', to: '2026-09-10', group: 'day' };
-    expect(await getActivityOverview(e, me(['reports.view']), 'gen', 'all', NOW, range)).toEqual({
-      from: range.from, genName: null, meetingsHeld: 1, previousRate: null,
-      attendanceTrend: [{ period: '2026-09-10', attended: 0, invited: 2 }],
-    });
-  });
-
-  it('groups the same attendance by Vietnam calendar week or month', async () => {
-    const { e } = env();
-    const span = { from: '2026-05-09', to: '2026-05-10' };
-    const weekly = await getActivityOverview(e, me(['reports.view']), 'gen', 'all', NOW, { ...span, group: 'week' });
-    const monthly = await getActivityOverview(e, me(['reports.view']), 'gen', 'all', NOW, { ...span, group: 'month' });
-    expect(weekly.attendanceTrend).toEqual([{ period: '2026-05-04', attended: 1, invited: 2 }]);
-    expect(monthly.attendanceTrend).toEqual([{ period: '2026-05', attended: 1, invited: 2 }]);
-  });
-
-  it('rejects impossible days in a custom range', async () => {
-    const { e } = env();
-    await expect(getActivityOverview(e, me(['reports.view']), 'gen', 'all', NOW, {
-      from: '2026-02-30', to: '2026-03-02',
-    })).rejects.toThrow('Khoảng ngày không hợp lệ.');
-  });
-
   it('has nothing to compare for all time', async () => {
     const { e } = env();
     expect((await getActivityOverview(e, me(['reports.view']), 'all', 'all', NOW)).previousRate).toBeNull();

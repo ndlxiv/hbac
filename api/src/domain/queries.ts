@@ -1,4 +1,3 @@
-import type { DashboardFilter } from '@hbac/contract';
 import { VN_OFFSET_MS, dueOf, vnIso } from '@hbac/contract';
 import type { AgingBucket, DashboardData, DebtItem, Me, MemberDebts, MonthlyPoint, PendingCounts, PendingPayment, UnpaidDebtSummaryRow, UnsettledShare } from '@hbac/contract';
 import { tasksForMeStatement } from '../db/tasks';
@@ -124,13 +123,7 @@ const AGING_LABELS: Record<AgingBucket['key'], string> = {
   d30_plus: 'Quá > 30 ngày',
 };
 
-export async function getDashboardData(env: Env, raw?: unknown): Promise<DashboardData> {
-  const input = raw as Partial<DashboardFilter> | null | undefined;
-  const date = /^\d{4}-\d{2}-\d{2}$/;
-  const filter = typeof input?.from === 'string' && typeof input.to === 'string'
-    && date.test(input.from) && date.test(input.to) && input.from <= input.to
-    ? { from: input.from, to: input.to, group: input.group === 'day' || input.group === 'week' ? input.group : 'month' as const }
-    : undefined;
+export async function getDashboardData(env: Env): Promise<DashboardData> {
   const threshold = Number(await getConfigValue(env.DB, 'REMINDER_DAYS_THRESHOLD', '2'));
   // The first of this month in Vietnam, not in UTC (which lags 7 hours).
   const monthStartStr = `${vnDate(Date.now()).slice(0, 8)}01`;
@@ -151,7 +144,7 @@ export async function getDashboardData(env: Env, raw?: unknown): Promise<Dashboa
     env.DB.prepare(`
       SELECT COALESCE(SUM(amount), 0) AS paid, COUNT(*) AS n
       FROM splits
-      WHERE paid_status = 'PAID' AND paid_date >= ? AND paid_date < date(?, '+1 day')`).bind(filter?.from ?? monthStartStr, filter?.to ?? vnDate(Date.now())),
+      WHERE paid_status = 'PAID' AND paid_date >= ?`).bind(monthStartStr),
     // Overdue lines for the "needs chasing" panel.
     env.DB.prepare(`
       SELECT s.bill_id, m.full_name, s.amount, b.description, ${OWED_FROM} AS bill_date
@@ -189,7 +182,7 @@ export async function getDashboardData(env: Env, raw?: unknown): Promise<Dashboa
     .slice(0, 20);
 
   const [monthly, aging, [owedR, paidR, tagRows]] = await Promise.all([
-    getMonthlyTrend(env, filter),
+    getMonthlyTrend(env),
     getAging(env, threshold),
     env.DB.batch<any>([
       env.DB.prepare("SELECT COALESCE(SUM(total_amount), 0) AS total, COUNT(*) AS n FROM bills WHERE kind = 'reimburse' AND status = 'OPEN'"),
@@ -244,35 +237,30 @@ export async function getDashboardData(env: Env, raw?: unknown): Promise<Dashboa
  * Months with no activity are filled with zeroes so the axis stays continuous —
  * a gap in the series would read as missing data rather than a quiet month.
  */
-async function getMonthlyTrend(env: Env, filter?: DashboardFilter): Promise<MonthlyPoint[]> {
+async function getMonthlyTrend(env: Env): Promise<MonthlyPoint[]> {
   const months = recentMonths(6);
-  const from = filter?.from ?? `${months[0]}-01`;
-  const to = filter?.to ?? vnDate(Date.now());
-  const bucket = (column: string) => filter?.group === 'day' ? `date(${column})`
-    : filter?.group === 'week' ? `date(${column}, '-6 days', 'weekday 1')`
-    : `substr(${column}, 1, 7)`;
+  const from = `${months[0]}-01`;
 
   const [billedRows, collectedRows] = await env.DB.batch<any>([
     env.DB.prepare(`
-      SELECT ${bucket('b.bill_date')} AS month, SUM(s.amount) AS total
+      SELECT substr(b.bill_date, 1, 7) AS month, SUM(s.amount) AS total
       FROM splits s
       JOIN bills b ON b.id = s.bill_id
-      WHERE b.status IN ('OPEN', 'DONE') AND b.bill_date >= ? AND b.bill_date < date(?, '+1 day')
-      GROUP BY month`).bind(from, to),
+      WHERE b.status IN ('OPEN', 'DONE') AND b.bill_date >= ?
+      GROUP BY month`).bind(from),
     env.DB.prepare(`
-      SELECT ${bucket('s.paid_date')} AS month, SUM(s.amount) AS total
+      SELECT substr(s.paid_date, 1, 7) AS month, SUM(s.amount) AS total
       FROM splits s
       JOIN bills b ON b.id = s.bill_id
       WHERE s.paid_status = 'PAID' AND s.paid_date IS NOT NULL
-        AND b.status IN ('OPEN', 'DONE') AND s.paid_date >= ? AND s.paid_date < date(?, '+1 day')
-      GROUP BY month`).bind(from, to),
+        AND b.status IN ('OPEN', 'DONE') AND s.paid_date >= ?
+      GROUP BY month`).bind(from),
   ]);
 
   const billed = new Map(rows<any>(billedRows).map((r) => [r.month as string, Number(r.total)]));
   const collected = new Map(rows<any>(collectedRows).map((r) => [r.month as string, Number(r.total)]));
 
-  const periods = filter ? [...new Set([...billed.keys(), ...collected.keys()])].sort() : months;
-  return periods.map((month) => ({
+  return months.map((month) => ({
     month,
     billed: billed.get(month) ?? 0,
     collected: collected.get(month) ?? 0,
