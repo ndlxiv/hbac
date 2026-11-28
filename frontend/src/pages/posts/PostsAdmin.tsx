@@ -187,7 +187,7 @@ export function PostsAdmin() {
       ) : isError && !posts ? (
         <ErrorState detail="Chưa tải được danh sách bài viết." retry={() => void refetch()} />
       ) : list.length === 0 ? (
-        <EmptyState title="Chưa có bài viết nào." detail="Soạn bản nháp để lưu nội dung trước khi đăng lên trang tin."
+        <EmptyState title="Chưa có bài viết nào."
           action={<button type="button" className={ui.button.primary} onClick={() => navigate(paths.postNew)}>Viết bài đầu tiên</button>} />
       ) : shown.length === 0 ? (
         <div className={`${ui.card} !p-0 overflow-hidden`}>

@@ -38,7 +38,10 @@ describe('the khoản dialog', () => {
   it('draws the record in a side panel with the history open first', () => {
     const panel = src('BillSidePanel.tsx');
     expect(panel).toContain("useState<Tab>('history')");
-    for (const name of ['Thông tin', 'Lịch sử', 'Minh chứng']) expect(panel).toContain(name);
+    for (const name of ['Lịch sử', 'Minh chứng']) expect(panel).toContain(name);
+    // The facts are under the title (Plan CP 3), not a tab of their own.
+    expect(panel).not.toContain("'Thông tin'");
+    expect(modal).toContain('data-testid="bill-facts"');
     expect(modal).toContain('<BillSidePanel');
   });
 

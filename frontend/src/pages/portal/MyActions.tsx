@@ -39,7 +39,7 @@ export function MyActions() {
       ) : data.length === 0 ? (
         <p className="flex items-center gap-2 px-5 py-4 text-sm text-slate-600 dark:text-slate-300" data-testid="my-actions-done">
           <CheckCircle2 size={16} aria-hidden className="shrink-0 text-emerald-700 dark:text-emerald-300" />
-          Bạn đã xong hết việc. Việc mới sẽ hiện ở đây.
+          Bạn đã xong hết việc.
         </p>
       ) : (
         <ul className="divide-y divide-slate-100 dark:divide-navy-700">

@@ -16,9 +16,12 @@ test('the quota card says what is left out of 500, on a computer and on a phone'
   const budget = (await call<{ budget: number; left: number; accounts: Array<{ budget: number }> }>('GET', '/mail/budget')).data;
   expect(budget.accounts[0]!.budget).toBe(500);
   await expect(total).toContainText(`Còn ${budget.left}/${budget.budget} lượt`);
-  await expect(page.getByTestId('account-budgets')).toContainText('/500');
+  // Said once (28/11/2026): one account has no second line repeating the figure, and the days sent are gone.
+  await expect(page.getByTestId('account-budgets')).toHaveCount(0);
+  await expect(page.getByText('Đã gửi', { exact: false }).filter({ hasText: '/500' })).toHaveCount(0);
+  await expect(page.getByText('Mail đã gửi theo ngày')).toHaveCount(0);
   const card = page.getByRole('region', { name: 'Hạn mức gửi mail' });
-  expect((await card.boundingBox())!.height).toBeLessThan(110);
+  expect((await card.boundingBox())!.height).toBeLessThan(80);
   await card.screenshot({ path: info.outputPath('quota-desktop.png') });
 
   await page.setViewportSize({ width: 390, height: 844 });

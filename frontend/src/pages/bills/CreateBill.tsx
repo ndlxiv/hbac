@@ -6,6 +6,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { paths } from '../../routes/paths';
 import { dayVN } from '../../lib/format';
 import * as ui from '../../components/ui/styles';
+import { BottomBar } from '../../components/ui/BottomBar';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { useConfirm } from '../../contexts/confirm';
@@ -918,8 +919,8 @@ export function CreateBill() {
         </aside>
       </div>
 
-      {/* Back and next, and what still stops this step: on the bottom edge of a phone, a pinned bar on a computer. */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-6px_16px_-8px_rgba(15,23,42,0.12)] md:sticky md:-mx-1 md:rounded-2xl md:border md:pb-3 md:shadow-[0_12px_32px_-8px_rgba(15,23,42,0.22)] dark:border-navy-700 dark:bg-navy-800" data-testid="bill-bar">
+      {/* Back and next, and what still stops this step: on the bottom edge of a phone, a flat strip at the foot on a computer. */}
+      <BottomBar testId="bill-bar">
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
           <p className={`${problem ? '' : 'max-md:hidden'} min-w-0 flex-1 truncate text-xs font-semibold md:text-sm ${problem ? 'text-slate-500 dark:text-slate-400' : line?.off ? 'text-rose-700 dark:text-rose-400' : 'text-slate-700 dark:text-slate-200'}`} data-testid="bill-bar-status">
             {step === 6 ? (needsApproval ? 'Khoản sẽ chờ duyệt trước khi có hiệu lực.' : 'Bản nháp được giữ đến khi đóng tab.') : problem ?? 'Bản nháp được giữ đến khi đóng tab.'}
@@ -942,7 +943,7 @@ export function CreateBill() {
             )}
           </div>
         </div>
-      </div>
+      </BottomBar>
     </form>
   );
 }

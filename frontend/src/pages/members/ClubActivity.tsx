@@ -166,7 +166,7 @@ export function ClubActivity({ scope = 'club', period, team, range, onClearTeam 
         <Spinner />
       ) : rows.length === 0 ? (
         <EmptyState title={filtered ? 'Không tìm thấy thành viên' : 'Chưa có thành viên để thống kê'}
-          detail={filtered ? 'Không có thành viên khớp với tìm kiếm hoặc Ban đang chọn.' : 'Số liệu xuất hiện khi có thành viên đang hoạt động. Nhờ quản trị viên kiểm tra danh sách thành viên.'}
+          detail={filtered ? 'Không có thành viên khớp với tìm kiếm hoặc Ban đang chọn.' : undefined}
           action={filtered ? <button type="button" className={ui.button.secondarySm} onClick={clearFilters}>Bỏ lọc</button> : <Link className={ui.button.secondarySm} to="/portal">Về Cá nhân</Link>} />
       ) : (
         <>

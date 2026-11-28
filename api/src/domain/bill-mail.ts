@@ -119,7 +119,7 @@ export async function drainBillMails(env: Env, opts: { billId?: number; limit: n
   return { sent: r.sent, failed: r.failed, skipped: r.skipped, paused: r.paused, bills: [...new Set(r.touched.filter((t) => KIND_OF[t.kind]).map((t) => t.refId))] };
 }
 
-interface StatusRow {
+export interface StatusRow {
   kind: BillMailKind;
   status: 'pending' | 'sent' | 'failed' | 'skipped';
   attempts: number;
@@ -161,16 +161,15 @@ export function summariseRounds(rows: StatusRow[], pausedUntil = 0, nowMs = Date
 }
 
 /** A bill's mail as its creator, payer and approvers see it. */
+/** The statement behind a bill's mail status, for a caller batching it with its own reads. */
+export const billMailStatusQuery = (db: D1Database, billId: number): D1PreparedStatement =>
+  db.prepare(
+    `SELECT CASE q.kind WHEN 'bill_notice' THEN 'notice' ELSE 'remind' END AS kind, q.status, q.attempts, q.error, q.sent_at, q.claimed_at, q.member_id, m.full_name
+     FROM mail_outbox q JOIN members m ON m.id = q.member_id WHERE q.kind IN ('bill_notice', 'bill_remind') AND q.ref_id = ? ORDER BY m.full_name`,
+  ).bind(billId);
+
 export async function billMailStatus(env: Env, billId: number): Promise<BillMailRound[]> {
-  const [{ results }, pause] = await Promise.all([
-    env.DB.prepare(
-      `SELECT CASE q.kind WHEN 'bill_notice' THEN 'notice' ELSE 'remind' END AS kind, q.status, q.attempts, q.error, q.sent_at, q.claimed_at, q.member_id, m.full_name
-       FROM mail_outbox q JOIN members m ON m.id = q.member_id WHERE q.kind IN ('bill_notice', 'bill_remind') AND q.ref_id = ? ORDER BY m.full_name`,
-    )
-      .bind(billId)
-      .all<StatusRow>(),
-    env.CACHE.get(MAIL_PAUSE_KEY),
-  ]);
+  const [{ results }, pause] = await Promise.all([billMailStatusQuery(env.DB, billId).all<StatusRow>(), env.CACHE.get(MAIL_PAUSE_KEY)]);
   return summariseRounds(results, Number(pause ?? 0));
 }
 

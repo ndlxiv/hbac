@@ -100,7 +100,7 @@
 
 ---
 
-# Plan CP: Giao diện tinh tế hơn: chi tiết khoản, thanh dính, thanh cuộn (yêu cầu 28/11/2026, CHỜ DUYỆT)
+# Plan CP: Giao diện tinh tế hơn: chi tiết khoản, thanh dính, thanh cuộn (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026, làm trên nhánh feat/plan-cp-co2)
 
 Yêu cầu: "nhiều chỗ chưa tinh tế như kiểu thanh nổi, cố định chưa hợp lý, phần hiển thị chia màn hình trong chi tiết
 khoản cũng chưa thật sự đẹp và dễ nhìn (note đôi khi còn dài dòng quá) không sử dụng emoji trên các nút action, Phần
@@ -170,6 +170,19 @@ thanh chọn nhiều) ở 390, 1280 và 1366x657, rồi sửa theo bốn nguyên
 - Một test e2e mở từng hộp thoại chính và từng màn có vùng cuộn, kiểm tra không vùng cuộn nào là phần tử bo góc mà
   không có `scroll-inset`.
 
+## 6. Thêm khi duyệt (28/11/2026)
+
+Yêu cầu thêm trong lúc duyệt, mỗi việc một commit, đã làm:
+
+- Màn trống nói một dòng: Cá nhân của người chưa có gì không lặp "0 đ" hai lần, không có thẻ "Chưa thanh toán cho
+  bạn" khi không ai nợ; mọi danh sách trống bỏ câu "sẽ hiện ở đây".
+- Gửi mail: bỏ bảng "Mail đã gửi theo ngày"; thẻ hạn mức nói một lần "Còn N/M lượt gửi trong 24 giờ".
+- Ô tick nằm giữa dòng (Sửa vai trò, Gán vai trò, loại mail, soạn thông báo), dòng không tick được nói lý do thay vì mờ đi.
+- Ban: người trong ban là danh sách từng dòng, có ô tìm, bỏ khỏi ban ngay tại dòng.
+- Tài liệu: đường dẫn đứng yên khi cuộn, mục lục theo đúng chỗ đang đọc kể cả khi nhảy; trang danh sách thành trang
+  tổng hợp (nhóm bên trái, đã ghim lên đầu, mỗi tài liệu một dòng).
+- Link khoản cũ dạng số trong mail đã gửi (`/portal?bill=152`): đã thử trên staging, mở đúng khoản và đổi sang địa chỉ mới.
+
 ## Thứ tự và cách thử
 
 Mỗi mục một commit (1, 2, 3, 4, 5), chụp trước và sau ở 390 và 1280 px, sáng và tối; bộ rà soát (axe, tràn ngang)
@@ -198,7 +211,7 @@ trong setting cần căn chỉnh" (28/11/2026).
 Đo được, không cần sửa: API nén brotli (bảng việc 146 KB còn 15,8 KB khi truyền); bundle trong ngân sách (vào trang
 144,9/146 KB gz); 63 trên 64 action GET dưới 250 ms phía Worker.
 
-## Phần 2: đề xuất, chờ duyệt
+## Phần 2: đề xuất (ĐÃ DUYỆT 28/11/2026)
 
 1. **Khoản mở chậm nhất** (`getBillDetail` 297 ms phía Worker, các action khác 80 đến 160): đếm số lượt đọc D1 của nó,
    gộp vào một `batch` như việc đã làm cho công việc (Plan AJ). Mục tiêu dưới 150 ms.

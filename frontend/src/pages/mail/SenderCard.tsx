@@ -89,40 +89,46 @@ const freeWhen = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZo
  * web in 24 hours out of its limit (Gmail's 500 unless set), what is left, and when an account out of room has some again.
  */
 export function AccountBudgets({ accounts }: { accounts: MailAccountBudget[] }) {
-  const left = accounts.reduce((n, a) => n + a.left, 0);
-  const total = accounts.reduce((n, a) => n + (a.enabled === false ? 0 : a.budget), 0);
+  const on = accounts.filter((a) => a.enabled !== false);
+  const left = on.reduce((n, a) => n + a.left, 0);
+  const total = on.reduce((n, a) => n + a.budget, 0);
   const soonest = accounts.filter((a) => a.left === 0 && a.freeAt).map((a) => a.freeAt!).sort()[0];
-  // One card, no empty room: the total at the left (on top on a phone), each account one line beside it.
+  const several = accounts.length > 1;
+  // What is left, said once (28/11/2026: the card said each figure twice, and a table of past days sat above it).
+  // One account is one line and its bar; several add a line each, the name, its bar and what it has left.
   return (
-    <section aria-label="Hạn mức gửi mail" className="rounded-2xl border border-slate-200 bg-white px-4 py-3 dark:border-navy-700 dark:bg-navy-800 md:flex md:items-center md:gap-6 md:px-5">
-      <div className="shrink-0" data-testid="mail-quota-total">
-        <p className="text-xl font-bold tabular-nums leading-tight text-slate-900 dark:text-white">Còn {left}/{total} lượt</p>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          {left === 0 && soonest ? `Có lại lượt từ ${freeWhen(soonest)}` : `trong 24 giờ tới${accounts.length > 1 ? `, ${accounts.length} tài khoản` : ''}`}
+    <section aria-label="Hạn mức gửi mail" className="rounded-2xl border border-slate-200 bg-white px-4 py-3 dark:border-navy-700 dark:bg-navy-800 md:px-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1" data-testid="mail-quota-total">
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          <strong className={`text-lg tabular-nums ${left === 0 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-900 dark:text-white'}`}>Còn {left}/{total} lượt</strong>{' '}
+          gửi trong 24 giờ
         </p>
+        {left === 0 && soonest && <p className="text-xs text-rose-700 dark:text-rose-300">Có lại lượt từ {freeWhen(soonest)}</p>}
       </div>
-      <ul className="mt-3 min-w-0 flex-1 space-y-2.5 border-t border-slate-100 pt-3 dark:border-navy-700 md:mt-0 md:border-l md:border-t-0 md:pl-6 md:pt-0" data-testid="account-budgets">
-        {accounts.map((a) => (
-          <li key={a.account} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <span className="order-1 min-w-0 flex-1 truncate text-slate-600 dark:text-slate-300 md:w-36 md:flex-none" title={a.address}>
-              {mailAccountName(accounts.indexOf(a), accounts.length)}
-            </span>
-            <span className="order-2 whitespace-nowrap tabular-nums md:order-3">
-              <span className="text-xs text-slate-500 dark:text-slate-400">Đã gửi {a.sent24h}/{a.budget}, </span>
-              {a.enabled === false ? <strong>Đang tắt</strong> : <strong className={a.left === 0 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-900 dark:text-slate-100'}>còn {a.left}</strong>}
-            </span>
-            <span aria-hidden className="order-3 h-2 basis-full overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700 md:order-2 md:min-w-24 md:flex-1 md:basis-auto">
-              <span className={`block h-full rounded-full ${a.left === 0 ? 'bg-rose-600 dark:bg-rose-400' : 'bg-brand-600 dark:bg-brand-400'}`}
-                style={{ width: `${Math.min(100, (a.sent24h / Math.max(1, a.budget)) * 100)}%` }} />
-            </span>
-            {(a.paused || (a.left === 0 && a.freeAt)) && (
-              <span className="order-4 basis-full text-xs text-rose-700 dark:text-rose-300">
-                {a.left === 0 && a.freeAt ? `Có lại lượt từ ${freeWhen(a.freeAt)}` : 'Tạm nghỉ một giờ sau khi Gmail báo chạm mức'}
+      {!several && accounts[0] && <Bar a={accounts[0]} />}
+      {several && (
+        <ul className="mt-2 space-y-1.5" data-testid="account-budgets">
+          {accounts.map((a, i) => (
+            <li key={a.account} className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] items-center gap-3 text-sm">
+              <span className="truncate text-slate-600 dark:text-slate-300" title={a.address}>{mailAccountName(i, accounts.length)}</span>
+              <Bar a={a} />
+              <span className={`tabular-nums ${a.enabled === false ? 'text-slate-500 dark:text-slate-400' : a.left === 0 ? 'font-semibold text-rose-700 dark:text-rose-300' : 'font-semibold text-slate-900 dark:text-slate-100'}`}>
+                {a.enabled === false ? 'Đang tắt' : a.paused && a.left > 0 ? 'Tạm nghỉ' : `${a.left}/${a.budget}`}
               </span>
-            )}
-          </li>
-        ))}
-      </ul>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
+  );
+}
+
+/** What an account has left, as a bar that empties. */
+function Bar({ a }: { a: MailAccountBudget }) {
+  const share = a.enabled === false ? 0 : Math.max(0, Math.min(100, (a.left / Math.max(1, a.budget)) * 100));
+  return (
+    <span aria-hidden className="mt-2 block h-1.5 overflow-hidden rounded-full bg-slate-100 first:mt-0 dark:bg-navy-700 [li_&]:mt-0">
+      <span className={`block h-full rounded-full ${a.left === 0 ? 'bg-rose-600 dark:bg-rose-400' : 'bg-brand-600 dark:bg-brand-400'}`} style={{ width: `${share}%` }} />
+    </span>
   );
 }

@@ -28,12 +28,16 @@ function useReading(items: OutlineItem[]): string | null {
   useEffect(() => {
     const main = document.querySelector('main');
     if (!main || items.length === 0) return;
-    const above = new Map<string, boolean>();
     const observer = new IntersectionObserver(
       (entries) => {
-        for (const e of entries) above.set(e.target.id, e.boundingClientRect.top < (e.rootBounds?.top ?? 0));
+        // Measured again on each crossing, never kept from earlier ones: a jump (a link in the outline, a fast drag)
+        // carries headings past the line without either side seeing them, and the outline stayed on the old one.
+        const line = entries[0]?.rootBounds?.top ?? main.getBoundingClientRect().top + 96;
         let current = items[0]!.id;
-        for (const i of items) if (above.get(i.id)) current = i.id;
+        for (const i of items) {
+          const el = document.getElementById(i.id);
+          if (el && el.getBoundingClientRect().top < line) current = i.id;
+        }
         setAt(current);
       },
       // The root's top edge moved down to the line: crossing it either way is a change of heading.
@@ -159,7 +163,9 @@ export function DocPage() {
   // Below 1280 px the tree opens from a button and the outline folds above the words.
   return (
     <div className="space-y-3" data-testid="doc-page">
-      <div className="flex items-center justify-between gap-2">
+      {/* The trail stays at the top while the words scroll (28/11/2026), on the page's own colour so nothing shows
+          through; the tree and the outline stick just under it. */}
+      <div className="sticky top-0 z-20 -mx-4 -mt-4 flex min-h-12 items-center justify-between gap-2 border-b border-slate-200/70 bg-slate-50/95 px-4 backdrop-blur md:-mx-6 md:-mt-6 md:px-6 dark:border-navy-800 dark:bg-navy-950/95" data-testid="doc-trail">
         <nav aria-label="Đường dẫn tài liệu" className="flex min-w-0 items-center gap-2 text-sm">
           {back}<span aria-hidden className="text-slate-400">/</span>
           <Link to={`/docs?category=${doc.category}`} className="-my-2 shrink-0 py-2 text-slate-600 hover:underline dark:text-slate-300">{DOC_CATEGORY_LABEL[doc.category]}</Link>
@@ -185,7 +191,7 @@ export function DocPage() {
       )}
       <div className="grid items-start rounded-2xl border border-slate-200 bg-white xl:grid-cols-[16rem_minmax(0,1fr)_14rem] dark:border-navy-700 dark:bg-navy-800">
         {wide && (
-          <aside aria-label="Cây tài liệu" className="sticky top-0 max-h-[calc(100dvh-4rem)] min-w-0 self-start overflow-y-auto border-r border-slate-100 p-4 dark:border-navy-700">
+          <aside aria-label="Cây tài liệu" className="sticky top-12 max-h-[calc(100dvh-7rem)] min-w-0 self-start overflow-y-auto border-r border-slate-100 p-4 dark:border-navy-700">
             {tree}
           </aside>
         )}
@@ -262,7 +268,7 @@ export function DocPage() {
         </article>
 
         {wide && toc.length > 0 ? (
-          <aside aria-label="Trên trang này" className="sticky top-0 max-h-[calc(100dvh-4rem)] self-start overflow-y-auto border-l border-slate-100 p-4 dark:border-navy-700">
+          <aside aria-label="Trên trang này" className="sticky top-12 max-h-[calc(100dvh-7rem)] self-start overflow-y-auto border-l border-slate-100 p-4 dark:border-navy-700">
             <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Trên trang này</p>
             <Toc items={toc} at={reading} />
           </aside>

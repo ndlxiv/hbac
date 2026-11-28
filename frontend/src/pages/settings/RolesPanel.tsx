@@ -265,20 +265,21 @@ function RoleEditor({ role, mine, onClose }: { role: RoleSummary | null; mine: r
                     <label
                       key={p}
                       title={lacking ? 'Bạn không có quyền này nên không cấp được' : undefined}
-                      className={`flex items-start gap-3 rounded-xl border border-slate-200 p-3 dark:border-navy-700 ${
-                        locked || lacking ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
-                      }`}
+                      className={`flex items-center gap-3 rounded-xl border p-3 ${
+                        perms.has(p) || locked ? 'border-brand-300 bg-brand-50 dark:border-brand-500/40 dark:bg-brand-500/10' : 'border-slate-200 dark:border-navy-700'
+                      } ${locked || lacking ? 'cursor-not-allowed' : 'cursor-pointer hover:border-brand-300 dark:hover:border-brand-500/40'}`}
                     >
                       <input
                         type="checkbox"
                         checked={locked || perms.has(p)}
                         disabled={locked || lacking || busy}
                         onChange={() => toggle(p)}
-                        className="mt-0.5"
                       />
-                      <span>
+                      <span className="min-w-0">
                         <span className="block text-sm font-semibold text-slate-700 dark:text-slate-100">{PERMISSIONS[p].label}</span>
                         <span className="block text-xs text-slate-500 dark:text-slate-400">{PERMISSIONS[p].description}</span>
+                        {/* Why it cannot be ticked, in words a reader sees (a faded row failed contrast, Plan BW). */}
+                        {lacking && !locked && <span className="mt-0.5 block text-xs text-amber-700 dark:text-amber-300">Bạn không có quyền này nên không cấp được</span>}
                       </span>
                     </label>
                   );

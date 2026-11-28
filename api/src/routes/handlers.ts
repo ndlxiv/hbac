@@ -54,6 +54,7 @@ import {
 import {
   archiveProject, commentTask, createProject, createTask, deleteProject, deleteTask, getTask, listProjectHistory, listTasks, moveTask, updateProject, updateTask,
 } from '../domain/tasks';
+import { LIMITS, limitPerMember } from '../lib/limit';
 import { checkIn, createEvent, deleteEvent, getEvent, getMyAttendance, getMyUpcoming, listEvents, presentEvent, setAttendance, updateEvent } from '../domain/club-events';
 import { getAllPendingPayments, getDashboardData, getMyDebts, getPendingCounts, getUnpaidDebtSummary, getUnsettledShares } from '../domain/queries';
 
@@ -142,7 +143,7 @@ export const handlers: Record<ActionName, Handler> = {
   deleteCampaign: (env, m, [id]) => deleteCampaign(env, must(m), Number(id)),
   setCampaignRecipients: (env, _m, [id, text, column]) => setCampaignRecipients(env, Number(id), text, column),
   previewCampaign: (env, m, [id, recipientId]) => previewCampaign(env, Number(id), recipientId, reviewOnly(must(m))),
-  sendCampaignTest: (env, m, [id, recipientId]) => sendCampaignTest(env, must(m), Number(id), recipientId),
+  sendCampaignTest: async (env, m, [id, recipientId]) => { await limitPerMember(env, 'sendCampaignTest', must(m), LIMITS.sendCampaignTest); return sendCampaignTest(env, must(m), Number(id), recipientId); },
   listCampaignRecipients: (env, m, [id, query]) => listCampaignRecipients(env, Number(id), query, reviewOnly(must(m))),
   pauseCampaign: (env, m, [id]) => pauseCampaign(env, must(m), Number(id)),
   duplicateCampaign: (env, m, [id]) => duplicateCampaign(env, must(m), Number(id)),
@@ -159,7 +160,7 @@ export const handlers: Record<ActionName, Handler> = {
   getGoogleSettings: (env) => getGoogleSettings(env),
   saveGoogleKey: (env, m, [key]) => saveGoogleKey(env, must(m), key),
   removeGoogleKey: (env, m) => removeGoogleKey(env, must(m)),
-  testGoogleSheet: (env, _m, [url]) => testGoogleSheet(env, url),
+  testGoogleSheet: async (env, m, [url]) => { await limitPerMember(env, 'testGoogleSheet', must(m), LIMITS.testGoogleSheet); return testGoogleSheet(env, url); },
   checkSheet: (env, _m, [url]) => checkSheet(env, url),
   setCampaignRecipientsFromSheet: (env, _m, [id, url, column]) => setCampaignRecipientsFromSheet(env, Number(id), url, column),
   checkMailHtml: (env, _m, [html]) => checkMailHtml(env, html),
@@ -320,7 +321,7 @@ export const handlers: Record<ActionName, Handler> = {
   createExportKey: (env, m, [name]) => createExportKey(env, must(m), name),
   revokeExportKey: (env, m, [id]) => revokeExportKey(env, must(m), Number(id)),
   getExportStatus: (env) => getExportStatus(env),
-  buildExportNow: (env, m) => buildExportNow(env, must(m)),
+  buildExportNow: async (env, m) => { await limitPerMember(env, 'buildExportNow', must(m), LIMITS.buildExportNow); return buildExportNow(env, must(m)); },
   createProject: (env, m, [data]) => createProject(env, must(m), data),
   updateProject: (env, m, [id, data]) => updateProject(env, must(m), Number(id), data),
   deleteProject: (env, m, [id]) => deleteProject(env, must(m), Number(id)),
@@ -389,7 +390,7 @@ export const handlers: Record<ActionName, Handler> = {
   updateMailSettings: (env, _m, [settings]) => updateMailSettings(env, settings as never),
   // Always to the caller's own address: a test must never be a way to mail
   // someone else from the club's account.
-  sendTestEmail: (env, m, [account]) => sendTestEmail(env, must(m), account),
+  sendTestEmail: async (env, m, [account]) => { await limitPerMember(env, 'sendTestEmail', must(m), LIMITS.sendTestEmail); return sendTestEmail(env, must(m), account); },
 };
 
 export { getSettings };

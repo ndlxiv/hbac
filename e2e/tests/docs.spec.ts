@@ -184,3 +184,41 @@ test('a phone can open the document tree and read a linked section with code and
   await tree.getByRole('button', { name: 'Đóng danh sách' }).click();
   await expect(tree).toBeHidden();
 });
+
+test('the trail stays at the top while a long document scrolls, and the list reads as a docs hub', async ({ page }, info) => {
+  const body = Array.from({ length: 12 }, (_, i) => `## Mục ${i + 1}\n\n${'Nội dung dài. '.repeat(60)}`).join('\n\n');
+  const created = await call<{ slug: string }>('POST', '/docs', { data: { title: 'Tài liệu dài CQ', category: 'guide', summary: 'Đọc thử', body, links: [], pinned: true, readerRoleIds: [], editorRoleIds: [] } });
+  expect(created.ok).toBe(true);
+  for (const [w, h] of [[1440, 900], [390, 844]] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto(`/docs/${created.data.slug}`);
+    await expect(page.locator('#muc-1')).toBeVisible();
+    await page.locator('#main').evaluate((m) => m.scrollTo(0, 3000));
+    await page.waitForTimeout(300);
+    const trail = (await page.getByTestId('doc-trail').boundingBox())!;
+    const main = (await page.locator('#main').boundingBox())!;
+    expect(Math.abs(trail.y - main.y)).toBeLessThan(2);
+    await expect(page.getByRole('navigation', { name: 'Đường dẫn tài liệu' })).toBeInViewport();
+    // The outline follows a jump too: the heading just above the line is the one marked.
+    if (w > 1280) {
+      const expected = await page.evaluate(() => {
+        const line = document.querySelector('main')!.getBoundingClientRect().top + 96;
+        return Array.from(document.querySelectorAll('article h2[id]')).filter((h) => h.getBoundingClientRect().top < line).pop()?.textContent?.replace('#', '').trim();
+      });
+      await expect(page.getByRole('complementary', { name: 'Trên trang này' }).locator('[aria-current="location"]')).toHaveText(expected!);
+    }
+    await page.screenshot({ path: info.outputPath(`doc-scrolled-${w}.png`) });
+
+    await page.goto('/docs');
+    await expect(page.getByTestId('docs-pinned')).toContainText('Tài liệu dài CQ');
+    await expect(page.getByTestId('docs-list').getByText('Tài liệu dài CQ')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+    await page.screenshot({ path: info.outputPath(`docs-hub-${w}.png`) });
+  }
+  // A group chosen from the column lists its own, pinned ones included.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/docs');
+  await page.getByRole('complementary', { name: 'Nhóm tài liệu' }).getByRole('button', { name: /Hướng dẫn/ }).click();
+  await expect(page).toHaveURL(/category=guide/);
+  await expect(page.getByTestId('docs-list')).toContainText('Tài liệu dài CQ');
+});
