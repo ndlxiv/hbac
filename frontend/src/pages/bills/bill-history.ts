@@ -17,6 +17,9 @@ export interface HistoryLine {
   verb: string;
   /** Bold, after the verb: whose share it was. */
   whom: string[];
+  /** Their member ids, index for index (null when unknown), so each name opens the profile (Plan CX). */
+  whoIds: Array<string | null>;
+  whomIds: Array<string | null>;
   note?: string;
   /** "02:21", or null for a step known only by its day. */
   time: string | null;
@@ -65,10 +68,11 @@ function lineOf(e: BillTimelineEntry, i: number): HistoryLine {
   const m = parts(e.at);
   const time = !m || e.day || !m[4] ? null : `${m[4]}:${m[5]}`;
   const subject = e.subjectName ? [e.subjectName] : [];
+  const subjectIds = e.subjectName ? [e.subjectId ?? null] : [];
   const base = { key: `${e.kind}-${i}`, kind: e.kind, tone: TONE[e.kind], time, ...(e.note ? { note: e.note } : {}) };
-  if (e.kind === 'claimed') return { ...base, who: subject, verb: subject.length ? verb : alone, whom: [] };
-  if (!e.byName) return { ...base, who: [], verb: alone, whom: subject };
-  return { ...base, who: [e.byName], verb, whom: subject };
+  if (e.kind === 'claimed') return { ...base, who: subject, whoIds: subjectIds, verb: subject.length ? verb : alone, whom: [], whomIds: [] };
+  if (!e.byName) return { ...base, who: [], whoIds: [], verb: alone, whom: subject, whomIds: subjectIds };
+  return { ...base, who: [e.byName], whoIds: [e.byId ?? null], verb, whom: subject, whomIds: subjectIds };
 }
 
 /** May `b` join `a`: same kind, same doer, no reason on either (a reason is said once, by its own line). */
@@ -87,8 +91,13 @@ export function historyDays(entries: readonly BillTimelineEntry[], today: string
     const last = day.lines[day.lines.length - 1];
     if (last && joins(last, line)) {
       // The newest stays first and keeps its time; the people gather in the order they acted, newest first.
-      if (line.kind === 'claimed') last.who = [...last.who, ...line.who];
-      else last.whom = [...last.whom, ...line.whom];
+      if (line.kind === 'claimed') {
+        last.who = [...last.who, ...line.who];
+        last.whoIds = [...last.whoIds, ...line.whoIds];
+      } else {
+        last.whom = [...last.whom, ...line.whom];
+        last.whomIds = [...last.whomIds, ...line.whomIds];
+      }
       continue;
     }
     day.lines.push(line);

@@ -197,7 +197,7 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
         LEFT JOIN members cx ON cx.id = b.cancelled_by ${TAG_JOINS}
         WHERE b.id = ?`).bind(billId),
       db.prepare(`
-        SELECT h.rejected_at, h.reason, m.full_name FROM rejection_history h JOIN members m ON m.id = h.rejected_by
+        SELECT h.rejected_at, h.reason, m.full_name, h.rejected_by FROM rejection_history h JOIN members m ON m.id = h.rejected_by
         WHERE h.bill_id = ? ORDER BY h.id`).bind(billId),
       billEventsQuery(db, billId),
       attachmentsQuery(db, billId),
@@ -211,7 +211,7 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
   if (!bill) throw notFound(`Không tìm thấy Khoản #${billId}.`);
   const splits = rows<SplitRowWithName>(1);
   const names = rows<Names>(2)[0] ?? null;
-  const rejected = { results: rows<{ rejected_at: string; reason: string; full_name: string }>(3) };
+  const rejected = { results: rows<{ rejected_at: string; reason: string; full_name: string; rejected_by: number }>(3) };
   const events = rows<BillEventRow>(4);
   const attachmentRows = rows<AttachmentRow>(5);
   const attachments = toAttachments(attachmentRows);
@@ -271,21 +271,22 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
     payerId: String(bill.paid_by_member_id),
     payerName: names?.payer ?? '',
     createdByName: names?.creator ?? '',
+    createdById: String(bill.created_by),
     createdAt: vnIso(bill.created_at),
     ...(bill.approved_at ? { approvedAt: vnIso(bill.approved_at) } : {}),
-    ...(names?.approver ? { approvedByName: names.approver } : {}),
+    ...(names?.approver ? { approvedByName: names.approver, ...(bill.approved_by != null ? { approvedById: String(bill.approved_by) } : {}) } : {}),
     canApprove: approver && pending && !ownProblem,
     canReject: approver && pending,
     ...(ownProblem ? { approveBlocked: ownProblem } : {}),
     timeline: buildTimeline({
-      createdAt: bill.created_at, createdByName: names?.creator ?? '',
-      approvedAt: bill.approved_at, approvedByName: names?.approver,
-      rejections: rejected.results.map((r) => ({ at: r.rejected_at, byName: r.full_name, reason: r.reason })),
-      events: events.map((e) => ({ kind: e.kind, at: e.at, memberId: e.member_id, memberName: e.member_name, actorName: e.actor_name, note: e.note })),
+      createdAt: bill.created_at, createdByName: names?.creator ?? '', createdById: bill.created_by,
+      approvedAt: bill.approved_at, approvedByName: names?.approver, approvedById: bill.approved_by,
+      rejections: rejected.results.map((r) => ({ at: r.rejected_at, byName: r.full_name, byId: r.rejected_by, reason: r.reason })),
+      events: events.map((e) => ({ kind: e.kind, at: e.at, memberId: e.member_id, memberName: e.member_name, actorName: e.actor_name, actorId: e.actor_id, note: e.note })),
       payerId: bill.paid_by_member_id, payerName: names?.payer ?? '',
       splits: splits.map((s) => ({ memberId: s.member_id, memberName: s.full_name, status: s.paid_status, claimedAt: s.claimed_at, paidDate: s.paid_date })),
-      reimbursedAt: bill.reimbursed_at, reimbursedByName: names?.reimbursed_by_name,
-      cancelledAt: bill.cancelled_at, cancelledByName: names?.canceller, cancelReason: bill.cancel_reason,
+      reimbursedAt: bill.reimbursed_at, reimbursedByName: names?.reimbursed_by_name, reimbursedById: bill.reimbursed_by,
+      cancelledAt: bill.cancelled_at, cancelledByName: names?.canceller, cancelledById: bill.cancelled_by, cancelReason: bill.cancel_reason,
     }),
     splits: splits.map<BillSplitDetail>((s) => {
       const others = String(s.member_id) !== String(bill.paid_by_member_id);

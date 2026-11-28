@@ -2,6 +2,7 @@ import { vnDate, type BillDetail } from '@hbac/contract';
 import { useState } from 'react';
 import { NameList } from '../../components/ui/NameList';
 import { historyDays, type HistoryTone } from './bill-history';
+import { MemberLink } from '../../components/MemberLink';
 import { AlertTriangle, HandCoins, Loader2, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { BankAppActions } from '../../components/BankAppActions';
 import { CopyValue } from '../../components/CopyValue';
@@ -142,9 +143,9 @@ export function BillTimeline({ entries, bare = false }: { entries: BillDetail['t
               <li key={l.key} className="grid grid-cols-[0.5rem_minmax(0,1fr)_auto] items-start gap-x-2.5 text-sm leading-5" data-tone={l.tone}>
                 <span aria-hidden className={`mt-1.5 h-2 w-2 rounded-full ${DOT[l.tone]}`} />
                 <div className="min-w-0 text-slate-800 dark:text-slate-100">
-                  {l.who.length > 0 && <><NameList names={l.who} strong />{' '}</>}
+                  {l.who.length > 0 && <><NameList names={l.who} strong renderName={(n, i) => <MemberLink memberId={l.whoIds[i]}>{n}</MemberLink>} />{' '}</>}
                   <span className={l.tone === 'plain' ? VERB_TONE.plain : `font-medium ${VERB_TONE[l.tone]}`}>{l.verb}</span>
-                  {l.whom.length > 0 && <>{' '}<NameList names={l.whom} strong /></>}
+                  {l.whom.length > 0 && <>{' '}<NameList names={l.whom} strong renderName={(n, i) => <MemberLink memberId={l.whomIds[i]}>{n}</MemberLink>} /></>}
                   {l.note && <HistoryNote text={l.note} />}
                 </div>
                 {l.time && <time className="text-xs tabular-nums text-slate-500 dark:text-slate-400">{l.time}</time>}
