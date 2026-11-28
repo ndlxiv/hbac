@@ -22,6 +22,7 @@ import { Avatars, PRIORITY_TONE, STATUS_PILL } from './TaskBits';
 import { AssigneesField, DescriptionField, DueField, LinksField, PriorityField, TitleField, useTaskPatch } from './TaskInline';
 import { useTaskAccess, useTaskMover } from './use-task-mover';
 import { MoreMenu } from '../../components/ui/MoreMenu';
+import { MemberLink } from '../../components/MemberLink';
 import * as ui from '../../components/ui/styles';
 import { useModal } from '../../hooks/use-modal';
 
@@ -88,7 +89,7 @@ function ActivityLine({ a, continued }: { a: TaskActivity; continued: boolean })
       )}
       <div className="min-w-0 flex-1">
         <p className="flex min-h-7 flex-wrap items-center gap-x-1.5 text-sm text-slate-500 dark:text-slate-400">
-          <span className="font-semibold text-slate-700 dark:text-slate-200">{a.by.fullName}</span>
+          <MemberLink memberId={a.by.memberId} className="font-semibold text-slate-700 dark:text-slate-200">{a.by.fullName}</MemberLink>
           {look && <span>{look.what}</span>}
           <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400" title={vnClock(a.at)}>{activityTime(a.at)}</span>
         </p>
@@ -453,7 +454,16 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
             <AssigneesField {...inline} project={project}>
               <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                 {t.assignees.length > 0 && <Avatars people={t.assignees} />}
-                <span className="break-words">{t.assignees.map((a) => a.fullName).join(', ')}</span>
+                {/* Inside the field's own edit button a name cannot be a link; read-only, each opens the profile (Plan CX). */}
+                {editable ? (
+                  <span className="break-words">{t.assignees.map((a) => a.fullName).join(', ')}</span>
+                ) : (
+                  <span className="break-words">
+                    {t.assignees.map((a, i) => (
+                      <span key={a.memberId}>{i > 0 && ', '}<MemberLink memberId={a.memberId}>{a.fullName}</MemberLink></span>
+                    ))}
+                  </span>
+                )}
               </span>
             </AssigneesField>
           </Field>
@@ -475,7 +485,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
             </PriorityField>
           </Field>
           <Field label="Người giao">
-            <span className="min-w-0 truncate">{t.createdBy.fullName}</span>
+            <MemberLink memberId={t.createdBy.memberId} className="min-w-0 truncate">{t.createdBy.fullName}</MemberLink>
           </Field>
           {!partial && (
             <Field label="Tạo lúc">
