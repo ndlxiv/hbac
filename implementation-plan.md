@@ -158,7 +158,7 @@ Mỗi loại có nhãn riêng và một nút chính. Không đổi mail nào đ�
 **Mail báo cần thanh toán luôn kèm QR (anh yêu cầu 28/11/2026).** Hiện chỉ "Khoản cần thanh toán" và "Nhắc thanh toán" có QR, và chỉ khi người ứng đã điền đủ tài khoản. Sau khi sửa:
 - **Khối "Quét mã để chuyển khoản"** nằm giữa thư, ngay dưới bảng chi tiết.
 - **QR VietQR** cỡ 200 px, đã có sẵn số tiền và nội dung chuyển khoản.
-- **Bên dưới QR** ghi bằng chữ: ngân hàng, số tài khoản, chủ tài khoản, số tiền, nội dung chuyển khoản. Nhờ vậy, khi ứng dụng mail chặn ảnh, người nhận vẫn chuyển được. Đây đúng là những gì QR và màn Cá nhân đã cho người nợ thấy (`DebtItem.payerBank`).
+- **Không ghi lại bằng chữ dưới QR:** bảng ngân hàng, số tài khoản, chủ tài khoản, số tiền và nội dung chuyển khoản đã bỏ theo lời anh ngày 28/11/2026, vì ảnh QR đã in sẵn các thông tin đó.
 - **Áp cho mọi mail báo người nhận cần chuyển tiền:** khoản mới, nhắc nợ, và mail thông báo về khoản khi người nhận còn nợ trong khoản đó (sẽ rà từng loại `BILL_*`, `PAYMENT_*`).
 - **Mail hoàn tiền từ quỹ** (`REIMBURSE_TO_PAY`, chỉ gửi người có quyền chi quỹ) kèm QR tài khoản người xin hoàn, như màn Duyệt đang làm.
 - **Người ứng chưa có tài khoản đủ:** mail nói rõ "Người ứng chưa cập nhật tài khoản, liên hệ trực tiếp", không để ảnh vỡ.

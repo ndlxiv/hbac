@@ -101,23 +101,15 @@ export interface PayTo {
 
 /**
  * "Quét mã để chuyển khoản" (Plan CS, asked 28/11/2026): every mail asking for a transfer carries the QR in the middle
- * and, under it, the same facts in words, so it still works where pictures are blocked. With no complete account the
- * mail says so instead of showing a broken picture.
+ * (the image itself prints the account, owner and amount). The facts in words under it were taken off on the user's
+ * word the same day. With no complete account the mail says so instead of showing a broken picture.
  */
 function payBlock(p: PayTo | null, whose: string): string {
   if (!p || !p.bankNumber || !p.qrUrl) {
     return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;"><tr><td style="padding:14px 16px;background-color:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:14px;color:#92400e;">${escapeHtml(whose)} chưa cập nhật tài khoản ngân hàng trên HBAC Hub. Vui lòng liên hệ trực tiếp để chuyển khoản.</td></tr></table>`;
   }
-  const bank = p.bankName ? `${escapeHtml(p.bankName)} (${escapeHtml(p.bankCode)})` : escapeHtml(p.bankCode);
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;border:1px solid ${LINE};border-radius:6px;border-collapse:separate;">
-<tr><td align="center" style="padding:20px 16px 8px;"><p style="margin:0 0 12px;font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:${MUTED};">Quét mã để chuyển khoản</p><img src="${escapeHtml(p.qrUrl)}" width="200" alt="Mã QR chuyển khoản" style="display:block;width:200px;max-width:100%;height:auto;border:0;margin:0 auto;"></td></tr>
-<tr><td style="padding:8px 16px 16px;">${details([
-    ['Ngân hàng', bank],
-    ['Số tài khoản', `<span style="font-family:Consolas,Menlo,monospace;">${escapeHtml(p.bankNumber)}</span>`],
-    ['Chủ tài khoản', escapeHtml(p.bankOwner)],
-    ['Số tiền', escapeHtml(money(p.amount))],
-    ['Nội dung chuyển khoản', `<span style="font-family:Consolas,Menlo,monospace;">${escapeHtml(p.content)}</span>`],
-  ]).replace('margin:20px 0;', 'margin:0;')}</td></tr>
+<tr><td align="center" style="padding:20px 16px;"><p style="margin:0 0 12px;font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:${MUTED};">Quét mã để chuyển khoản</p><img src="${escapeHtml(p.qrUrl)}" width="200" alt="Mã QR chuyển khoản ${escapeHtml(money(p.amount))} cho ${escapeHtml(p.bankOwner)}" style="display:block;width:200px;max-width:100%;height:auto;border:0;margin:0 auto;"></td></tr>
 </table>`;
 }
 
