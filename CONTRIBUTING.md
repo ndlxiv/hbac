@@ -35,7 +35,7 @@ Tạo tài khoản đầu tiên ở máy: xem cách `e2e/server.mjs` tạo quả
 ## 3. Trước khi sửa
 
 - [AGENTS.md](AGENTS.md): kiến trúc, quy ước, vì sao mọi thứ như hiện tại. Mục "Precedence when sources disagree" nói nguồn nào thắng.
-- Dùng coding agent nào cũng được (Claude Code, Codex, Cursor, Copilot, Gemini CLI…): tất cả đọc chung `AGENTS.md`, quy tắc ở `.agents/rules/`, skill ở `.agents/skills/`. Đừng tạo file hướng dẫn riêng cho một agent; sửa `AGENTS.md`.
+- Coding agent dùng ở repo này là Claude Code và Codex: cả hai đọc chung `AGENTS.md`, quy tắc ở `.agents/rules/`, skill ở `.agents/skills/`. Đừng tạo file hướng dẫn riêng cho một agent; sửa `AGENTS.md`.
 - [`.agents/rules/`](.agents/rules): đọc đúng file cho loại thay đổi. **Bất cứ gì xem được khi chưa đăng nhập: đọc `public-surface.md` trước.**
 - [docs/decisions.md](docs/decisions.md): những gì đã chốt. Muốn đổi thì hỏi chủ repo, đừng sửa thầm.
 - Việc lớn: ghi kế hoạch vào `implementation-plan.md` và chờ duyệt trước khi code.

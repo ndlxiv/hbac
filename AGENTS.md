@@ -1,15 +1,15 @@
 # AGENTS.md
 
-This file guides every coding agent working in this repository: Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI
-and any other that reads `AGENTS.md`. `CLAUDE.md` only imports it, and `.gemini/settings.json` points Gemini CLI at it.
+This file guides the coding agents working in this repository: Claude Code and Codex. Codex reads `AGENTS.md` as it is;
+`CLAUDE.md` only imports it for Claude Code.
 
 ## Where agent material lives
 
 | Path | What | Who reads it |
 |---|---|---|
-| `AGENTS.md` | This file: orientation, architecture, rules of work | every agent (Claude Code through `CLAUDE.md`) |
+| `AGENTS.md` | This file: orientation, architecture, rules of work | Codex, and Claude Code through `CLAUDE.md` |
 | `.agents/rules/*.md` | Rules per kind of change (table below) | read on purpose before touching that area |
-| `.agents/skills/` | Skills, each a folder with `SKILL.md` (modern-web-guidance) | agents that load skills (Codex reads `.agents/skills`; `.claude/skills` links here for Claude Code) |
+| `.agents/skills/` | Skills, each a folder with `SKILL.md` (modern-web-guidance) | Codex reads `.agents/skills`; `.claude/skills` links here for Claude Code |
 | `docs/decisions.md` | What the user has settled; wins over everything else | everyone |
 | `implementation-plan.md` | Plans, written before non-trivial work and approved first | everyone |
 
