@@ -98,7 +98,7 @@ function FormDialog({ form, onClose }: { form: MailForm | null; onClose: () => v
   };
 
   return (
-    <Modal open onClose={onClose} label={form ? 'Sửa form' : 'Thêm form'} className="max-w-2xl max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
+    <Modal open onClose={onClose} label={form ? 'Sửa form' : 'Thêm form'} className="max-w-2xl modal-sheet max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
       <form onSubmit={(e) => { e.preventDefault(); void submit(); }}
         className="flex max-h-[92vh] flex-col overflow-hidden">
         <h3 className="border-b border-slate-100 px-5 py-4 text-base font-bold text-slate-800 dark:border-navy-700 dark:text-slate-100">{form ? 'Sửa form tự động' : 'Thêm form tự động'}</h3>
@@ -205,7 +205,7 @@ function FormFailures({ form, onClose }: { form: MailForm; onClose: () => void }
     }
   };
   return (
-    <Modal open onClose={onClose} label={`Mail lỗi của form ${form.name}`} className="max-w-lg max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
+    <Modal open onClose={onClose} label={`Mail lỗi của form ${form.name}`} className="max-w-lg modal-sheet max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
       <div className="flex max-h-[80vh] flex-col overflow-hidden">
         <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
           <h3 className="min-w-0 truncate text-base font-bold text-slate-800 dark:text-slate-100">{form.failed} mail lỗi: {form.name}</h3>

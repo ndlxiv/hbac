@@ -35,6 +35,11 @@ for (const [label, width, height] of [['computer', 1280, 800], ['phone', 390, 84
       const dialog = await open(section, button, name);
       await dialog.screenshot({ path: info.outputPath(`${section}.png`) });
       expect(await footGap(dialog), section).toBeGreaterThanOrEqual(12);
+      // Centred on a computer (a dialog inside a space-y-* list took its margin-top and sat near the top, 28/11/2026);
+      // on a phone a short form is a sheet standing on the screen's foot.
+      const at = (await dialog.boundingBox())!;
+      if (width >= 640) expect(Math.abs(at.y + at.height / 2 - height / 2), `${section} centred`).toBeLessThanOrEqual(2);
+      else if (short) expect(Math.abs(at.y + at.height - height), `${section} at the foot`).toBeLessThanOrEqual(2);
       if (short) {
         const box = (await dialog.boundingBox())!;
         expect(box.height, section).toBeLessThan(height * 0.7);

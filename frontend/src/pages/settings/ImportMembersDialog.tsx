@@ -61,7 +61,7 @@ export function ImportMembersDialog({ members, onClose, onAdded }: {
   const problems = parsed?.ok ? parsed.problems : [];
 
   return (
-    <Modal open onClose={onClose} label="Nhập thành viên từ file CSV" closedBy={busy ? 'none' : 'any'} className="max-w-lg max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
+    <Modal open onClose={onClose} label="Nhập thành viên từ file CSV" closedBy={busy ? 'none' : 'any'} className="max-w-lg modal-sheet max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
       <div
         className="flex max-h-[90dvh] flex-col"
         data-testid="import-dialog"
