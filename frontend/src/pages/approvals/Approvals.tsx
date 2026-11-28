@@ -146,7 +146,7 @@ export function Approvals() {
             more={lock === 'approve' ? [{ label: `Từ chối ${selection.count} khoản`, icon: XCircle, danger: true, onClick: () => void runChosen(bulk.rejectMany) }] : []}
           />
         ) : (
-        <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 lg:flex-row lg:items-center dark:border-navy-700">
+        <div className="sticky top-0 z-10 bg-white dark:bg-navy-800 flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 lg:flex-row lg:items-center dark:border-navy-700">
           {tab === 'done' && <FilterPills className="hidden sm:flex" {...doneFilter} />}
           <div className="flex items-center gap-2 lg:ml-auto">
             <div className="relative min-w-0 flex-1 lg:w-72 lg:flex-none">

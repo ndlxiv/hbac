@@ -2,6 +2,7 @@
 
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
+- **Plan CR:** Gửi mail theo khung hub như Tài liệu và Bài viết (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CR" ngay dưới)
 - **Plan CQ:** CI gọn hơn, trang Bài viết theo khung của Tài liệu, cuộn mượt khi soạn bài (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CQ" ngay dưới)
 - **Plan CP:** Giao diện tinh tế hơn: chi tiết khoản (chia cột, lịch sử dễ đọc, tên dài thành "xem thêm", lời nhắc ngắn), thanh dính và thanh nổi, thanh cuộn không đè góc (yêu cầu 28/11/2026, CHỜ DUYỆT; chi tiết ở mục "Plan CP" ngay dưới)
 - **Plan CO:** Rà soát kỹ toàn hệ thống: từng chi tiết giao diện, hiệu năng, bảo mật (yêu cầu 28/11/2026, CHỜ DUYỆT phần 2; phần 1 đã làm trên nhánh feat/plans-cl-cm-cn; chi tiết ở mục "Plan CO" ngay dưới)
@@ -98,6 +99,36 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan CR: Gửi mail theo khung hub như Tài liệu và Bài viết (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026)
+
+Hiện tại: một hàng tab (Đợt gửi, Mẫu mail, Form tự động, Hòm thư), các viên lọc trạng thái, rồi danh sách đợt gửi trong một trang rộng 1152 px. Sau khi sửa, Gửi mail dùng cùng khung và cùng component `HubNav`, `HUB_FRAME` với Tài liệu và Bài viết:
+
+- **Rộng hết màn hình** như hai trang kia (`fullWidth` cho `/mail`; trang soạn một đợt `/mail/:id` giữ nguyên).
+- **Cột trái** (từ `lg`):
+  - Mục "Mục": Đợt gửi, Mẫu mail, Form tự động, Hòm thư, mỗi mục có icon màu và số đếm.
+  - Khi đang ở Đợt gửi thì thêm mục "Trạng thái": Tất cả, Chờ duyệt, Hẹn giờ, Đang gửi, Tạm dừng, Có lỗi, Xong, Nháp, kèm số đếm (các bộ lọc có sẵn, `filterCampaigns`).
+  - Bộ lọc vẫn nằm trên địa chỉ trang (`?tab=`, `?status=`).
+- **Đợt gửi:**
+  - Hàng trên cùng: ô tìm, nút Tạo đợt gửi.
+  - Phần "Cần để ý": đợt chờ duyệt, hẹn giờ, đang gửi, tạm dừng hoặc có lỗi, dạng thẻ có thanh tiến độ. Chỉ hiện khi không lọc, giống "Đang chờ đăng" của Bài viết.
+  - Sau đó mỗi đợt một dòng: tên, mẫu, tiến độ (đã gửi / tổng), trạng thái, ngày, ⋯. Bấm vào chỗ nào trên dòng cũng mở đợt gửi.
+  - Giữ nguyên: hạn mức 24 giờ, cảnh báo không gửi được, Chọn nhiều (Tạm dừng, Gửi tiếp), phân trang, Nhân bản.
+- **Mẫu mail, Form tự động, Hòm thư:** giữ nội dung như hiện tại, chỉ đặt vào khung mới (cột trái thay cho hàng tab).
+- **Dưới `lg`:** hàng tab như hiện nay, viên lọc trạng thái từ `sm`, nút Lọc trên điện thoại.
+- **Test:**
+  - Unit cho phần tách "Cần để ý".
+  - e2e: Gửi mail rộng bằng Tài liệu; bấm cả dòng mở đợt gửi; ⋯ vẫn mở menu.
+  - Chạy lại các e2e Gửi mail có sẵn (`mail-screens`, `select-align`, sweep).
+
+**Thêm (yêu cầu 28/11/2026, đã chọn cả bốn): phần đứng yên khi cuộn.**
+- Ba trang hub (Tài liệu, Bài viết, Gửi mail): hàng ô tìm và nút dính trên cùng.
+- Thanh đầu danh sách (tên, Chọn, lọc) dính ngay dưới hàng đó. Thu/Chi, Duyệt, Thông báo cũng vậy.
+- Cột nhóm bên trái luôn đứng yên.
+- Khi trỏ chuột, dòng và thẻ đổi nền đều nhau (`HUB_ROW`, `HUB_CARD` dùng chung).
+- e2e: cuộn một danh sách dài, kiểm tra từng phần đứng đúng chỗ.
 
 ---
 

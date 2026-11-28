@@ -105,6 +105,21 @@ export function statusCounts(list: readonly CampaignSummary[]): Record<CampaignF
   return out;
 }
 
+/** What wants a look in the hub's first part (Plan CR): waiting for an approver, scheduled, sending, paused, failed. */
+const ATTENTION: ReadonlySet<CampaignTone> = new Set(['approval', 'scheduled', 'sending', 'paused', 'partial', 'failed']);
+/** How many campaigns "Cần để ý" shows as cards before the rest join the list. */
+export const ATTENTION_CARDS = 6;
+
+/**
+ * Gửi mail's first part when nothing is filtered (Plan CR, as Bài viết shows what waits to go out): the campaigns
+ * that want a look, in the list's order, at most ATTENTION_CARDS; `rest` is everything else, so none is shown twice.
+ */
+export function splitAttention<T extends Pick<CampaignSummary, 'id' | 'status' | 'sent' | 'failed' | 'scheduledAt' | 'approval'>>(list: readonly T[]): { attention: T[]; rest: T[] } {
+  const attention = list.filter((c) => ATTENTION.has(campaignBadge(c).tone)).slice(0, ATTENTION_CARDS);
+  const taken = new Set(attention.map((c) => c.id));
+  return { attention, rest: list.filter((c) => !taken.has(c.id)) };
+}
+
 /** The first words of a Markdown body as plain text, for a template's card. */
 export function excerpt(markdown: string, max = 120): string {
   const text = markdown

@@ -99,14 +99,15 @@ test('a campaign that failed for everyone says so, and offers to send again', as
   await until('xong', async () => (await campaign(id)).status === 'done');
 
   await page.goto('/mail');
-  const row = page.getByTestId('campaign-row').filter({ hasText: 'Lỗi hết' });
+  // A campaign wanting a look stands as a card above the list (Plan CR), one that does not as a row: either way.
+  const row = page.locator('[data-testid="campaign-row"], [data-testid="campaign-card"]').filter({ hasText: 'Lỗi hết' });
   await expect(row).toContainText('Gửi lỗi');
   await expect(row).not.toContainText('Đã gửi xong');
   await expect(row.getByRole('button', { name: /Gửi lại 2 lỗi/ })).toBeVisible();
 
   await page.getByRole('button', { name: /Có lỗi/ }).first().click();
   await expect(row).toBeVisible();
-  await expect(page.getByTestId('campaign-row').filter({ hasText: 'Thử giao diện' })).toHaveCount(0);
+  await expect(page.locator('[data-testid="campaign-row"], [data-testid="campaign-card"]').filter({ hasText: 'Thử giao diện' })).toHaveCount(0);
 
   await row.getByRole('link').first().click();
   await expect(page.getByTestId('campaign-bar-status')).toContainText('Chưa gửi được mail nào, 2 lỗi');
@@ -164,7 +165,7 @@ test('setting a campaign for later, and changing one\'s mind', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Thay danh sách' })).toHaveCount(0);
 
   await page.goto('/mail');
-  const row = page.getByTestId('campaign-row').filter({ hasText: 'Hẹn trên màn hình' });
+  const row = page.locator('[data-testid="campaign-row"], [data-testid="campaign-card"]').filter({ hasText: 'Hẹn trên màn hình' });
   await expect(row).toContainText('Hẹn giờ');
   await expect(row).toContainText('Hẹn gửi lúc 08:30');
   await row.getByRole('link').first().click();

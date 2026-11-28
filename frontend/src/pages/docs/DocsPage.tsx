@@ -11,7 +11,7 @@ import { useAuth } from '../../contexts/auth';
 import { useDocs } from '../../services/queries';
 import { countByCategory, filterDocs } from './doc-outline';
 import { Spinner } from '../../components/ui/Spinner';
-import { HUB_FRAME, HubNav, NEUTRAL_TINT } from '../../components/ui/HubNav';
+import { HUB_BAR, HUB_BODY, HUB_CARD, HUB_FRAME, HUB_HEAD, HUB_LIST, HUB_ROW_HOVER, HubNav, NEUTRAL_TINT } from '../../components/ui/HubNav';
 
 export const CATEGORY_LOOK: Record<DocCategory, { icon: LucideIcon; tint: string }> = {
   process: { icon: BookOpen, tint: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' },
@@ -67,9 +67,10 @@ export function DocsPage() {
         }]}
       />
 
-      <div className="min-w-0 space-y-5 p-4 sm:p-6 lg:p-8">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="flex flex-1 items-center gap-2 sm:max-w-xl">
+      <div className={HUB_BODY}>
+        {/* The search and the button stay on top while the list scrolls (28/11/2026). */}
+        <div className={HUB_BAR}>
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:max-w-xl">
             <div className="relative min-w-0 flex-1">
               <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
               <input
@@ -95,7 +96,7 @@ export function DocsPage() {
           </div>
           {/* On a phone the bar's "+" writes one (Plan BY). */}
           {can('docs.manage') && (
-            <Link to="/docs/new" className={`${ui.button.primary} hidden sm:ml-auto md:inline-flex`}>
+            <Link to="/docs/new" className={`${ui.button.primary} ml-auto hidden md:inline-flex`}>
               <Plus size={16} /> Tài liệu mới
             </Link>
           )}
@@ -130,7 +131,7 @@ export function DocsPage() {
                     const Icon = look.icon;
                     return (
                       <li key={d.id}>
-                        <Link to={`/docs/${d.slug}`} className="group flex h-full flex-col gap-2 rounded-xl border border-slate-200 p-4 transition-colors hover:border-brand-300 hover:bg-brand-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:border-navy-700 dark:hover:border-brand-500/50 dark:hover:bg-brand-500/5 dark:focus-visible:ring-brand-400">
+                        <Link to={`/docs/${d.slug}`} className={HUB_CARD}>
                           <span className="flex items-center gap-2.5">
                             <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${look.tint}`}><Icon size={17} aria-hidden /></span>
                             <span className="min-w-0 flex-1 truncate font-bold text-slate-900 group-hover:text-brand-700 dark:text-slate-100 dark:group-hover:text-brand-300">{d.title}</span>
@@ -147,11 +148,14 @@ export function DocsPage() {
             )}
 
             {listed.length > 0 && (
-              <section aria-labelledby="docs-all" className="space-y-3">
-                <h2 id="docs-all" className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                  {searching ? `${shown.length} tài liệu` : pinned.length ? 'Tài liệu khác' : 'Tất cả tài liệu'}
-                </h2>
-                <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 dark:divide-navy-700 dark:border-navy-700" data-testid="docs-list">
+              <section aria-labelledby="docs-all" className={HUB_LIST}>
+                {/* The list's head stays under the search bar while the list scrolls. */}
+                <div className={HUB_HEAD}>
+                  <h2 id="docs-all" className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                    {searching ? `${shown.length} tài liệu` : pinned.length ? 'Tài liệu khác' : 'Tất cả tài liệu'}
+                  </h2>
+                </div>
+                <ul className="divide-y divide-slate-100 dark:divide-navy-700" data-testid="docs-list">
                   {listed.map((d) => {
                     const look = CATEGORY_LOOK[d.category];
                     const Icon = look.icon;
@@ -159,7 +163,7 @@ export function DocsPage() {
                       <li key={d.id}>
                         <Link
                           to={`/docs/${d.slug}`}
-                          className="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 transition-colors hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none md:grid-cols-[auto_minmax(0,1fr)_8rem_8rem_auto] dark:hover:bg-navy-700/40 dark:focus-visible:bg-navy-700/40"
+                          className={`group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 focus-visible:bg-slate-50 focus-visible:outline-none sm:px-5 md:grid-cols-[auto_minmax(0,1fr)_8rem_8rem_auto] dark:focus-visible:bg-navy-700/40 ${HUB_ROW_HOVER}`}
                         >
                           <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${look.tint}`}><Icon size={17} aria-hidden /></span>
                           <span className="min-w-0">
