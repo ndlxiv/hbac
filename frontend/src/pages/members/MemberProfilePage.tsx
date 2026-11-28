@@ -3,6 +3,7 @@ import { Camera, History, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Avatar } from '../../components/ui/Avatar';
+import { AvatarZoom } from '../../components/ui/AvatarZoom';
 import { GenChips, StatusBadge } from '../../components/ui/MemberBadges';
 import { useAuth } from '../../contexts/auth';
 import { useAvatarOf, useMemberProfile, useAppData, useGenChipsOf } from '../../services/queries';
@@ -43,6 +44,7 @@ export function MemberProfilePage() {
   const avatarOf = useAvatarOf();
   const genLabels = useGenChipsOf();
   const [editingAvatar, setEditingAvatar] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
   const [period, setPeriod] = useState<ActivityPeriod>('gen');
 
   useEffect(() => {
@@ -72,8 +74,20 @@ export function MemberProfilePage() {
               <Camera size={14} />
             </span>
           </button>
+        ) : avatarOf(p.memberId) ? (
+          // Someone else's picture opens large (Plan CX); with no picture there is nothing to open.
+          <button
+            type="button"
+            onClick={() => setZoomed(true)}
+            title="Xem ảnh"
+            aria-label={`Xem ảnh của ${p.fullName}`}
+            className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400"
+            data-testid="profile-avatar-zoom"
+          >
+            <Avatar name={p.fullName} url={avatarOf(p.memberId)} className="h-20 w-20 text-3xl" />
+          </button>
         ) : (
-          <Avatar name={p.fullName} url={avatarOf(p.memberId)} className="h-20 w-20 text-3xl" />
+          <Avatar name={p.fullName} url={null} className="h-20 w-20 text-3xl" />
         )}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -93,6 +107,12 @@ export function MemberProfilePage() {
               {p.email}
             </a>
           )}
+          {/* One's own picture: pressing it changes it, so seeing it large is its own button (Plan CX). */}
+          {isMe && me?.avatarUrl && (
+            <button type="button" onClick={() => setZoomed(true)} className={`-mb-1 inline-block py-1 text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300 ${p.email ? "ml-3" : ""}`} data-testid="profile-avatar-view">
+              Xem ảnh
+            </button>
+          )}
           {p.status === 'alumni' && (
             <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
               Rời CLB {p.leftAt ? new Date(p.leftAt).toLocaleDateString('vi-VN') : ''}
@@ -108,6 +128,9 @@ export function MemberProfilePage() {
         </div>
       </div>
       {editingAvatar && <AvatarEditor onClose={() => setEditingAvatar(false)} />}
+      {zoomed && (isMe ? me?.avatarUrl : avatarOf(p.memberId)) && (
+        <AvatarZoom name={p.fullName} url={(isMe ? me?.avatarUrl : avatarOf(p.memberId))!} onClose={() => setZoomed(false)} />
+      )}
 
       {seesActivity && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
