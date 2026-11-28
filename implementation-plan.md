@@ -2,6 +2,7 @@
 
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
+- **Plan CT:** Xem trước theo khung màn thật: máy tính 16:9, điện thoại 9:16, và xem toàn màn hình, ở soạn bài, phóng to bài và xem trước mail (yêu cầu 28/11/2026, CHỜ DUYỆT; chi tiết ở mục "Plan CT" ngay dưới)
 - **Plan CS:** Mail theo phong cách thư của chương trình MT: khung mới cho 10 loại mail hệ thống, thêm 6 mẫu (sự kiện, đối tác) vào Mẫu mail (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CS" ngay dưới)
 - **Plan CR:** Gửi mail theo khung hub như Tài liệu và Bài viết (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CR" ngay dưới)
 - **Plan CQ:** CI gọn hơn, trang Bài viết theo khung của Tài liệu, cuộn mượt khi soạn bài (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CQ" ngay dưới)
@@ -100,6 +101,21 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan CT: Xem trước theo khung màn thật, 16:9 và 9:16 (yêu cầu 28/11/2026, CHỜ DUYỆT)
+
+Anh chọn ba chỗ: khung xem trước trong trang soạn bài, Phóng to xem trước bài viết, và xem trước mail khi soạn đợt gửi.
+
+- **Khung Máy tính:** đúng tỉ lệ 16:9. Bài hoặc mail được dựng ở chiều rộng thật (bài 1440 px, mail 1024 px), cao bằng 9/16 chiều rộng, rồi thu nhỏ vừa chỗ. Phần dài hơn khung thì cuộn bên trong khung, như cuộn trên một màn hình thật.
+- **Khung Điện thoại:** đúng tỉ lệ 9:16, rộng 390 px, cao 693 px, thu nhỏ vừa chiều cao có sẵn, đặt giữa.
+- **Toàn màn hình:** Phóng to (bài viết) và Xem cỡ thật (mail) mở một dialog chiếm cả màn hình. Trong đó khung 16:9 hoặc 9:16 to hết mức màn hình cho phép, nền tối quanh khung. Có nút chuyển Máy tính / Điện thoại và nút Đóng (Esc cũng đóng).
+- **Dùng chung:** một component khung thiết bị (`DeviceFrame`) cho cả bài viết lẫn mail, để ba chỗ giống nhau.
+- **Test (e2e, ở 1440 và 390 px):**
+  - Tỉ lệ khung 16:9 và 9:16, sai lệch không quá 1%.
+  - Toàn màn hình nằm gọn trong màn hình và đóng được.
+  - Chỉ có một thanh cuộn, nằm trong khung.
 
 ---
 
