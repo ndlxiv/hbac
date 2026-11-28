@@ -27,11 +27,16 @@ export function EmailProgressDialog({ announcement, onClose }: { announcement: A
     stop.current = false;
     void (async () => {
       try {
+        let before = -1;
         for (;;) {
           const r = await roundRef.current.mutateAsync(announcement.id);
           setState(r);
-          // Nothing moved (the rest waits for a retry or the minute job): the bar has said what it can.
           if (r.stopped || r.pending === 0 || stop.current) break;
+          // Nothing moved: another run is sending them right now (the one started with the announcement). Ask again
+          // in a moment rather than at once, so the bar follows it without hammering the server.
+          const moved = r.sent + r.failed;
+          if (moved === before) await new Promise((res) => setTimeout(res, 1500));
+          before = moved;
         }
       } catch (e) {
         setError(friendlyError(e));
