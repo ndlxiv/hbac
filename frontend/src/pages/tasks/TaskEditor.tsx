@@ -9,6 +9,7 @@ import { useAppData, useSaveTask } from '../../services/queries';
 import { fold } from '../members/directory-filter';
 import * as ui from '../../components/ui/styles';
 import { Modal } from '../../components/ui/Modal';
+import { PRIORITY_TONE } from './TaskBits';
 
 const FIELD = ui.field;
 const LABEL = ui.label;
@@ -138,7 +139,7 @@ export function TaskEditor({ project: given, choices, task, onClose, onSaved }: 
                     aria-checked={priority === p}
                     onClick={() => setPriority(p)}
                     className={`rounded-lg py-1.5 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
-                      priority === p ? 'bg-white text-slate-800 shadow-sm dark:bg-navy-700 dark:text-white' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+                      priority === p ? PRIORITY_TONE[p].picked : 'text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100'
                     }`}
                   >
                     {TASK_PRIORITY_LABEL[p]}
