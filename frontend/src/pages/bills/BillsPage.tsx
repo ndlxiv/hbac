@@ -327,7 +327,7 @@ function ClubKhoan({ q, range, onClearFilters, onQuery, onOpen }: { q: string; r
         <ErrorState detail="Chưa tải được các khoản của CLB." retry={() => void all.refetch()} />
       ) : groups.length === 0 ? (
         <EmptyState title={filtered ? 'Không có khoản nào khớp.' : 'Không có khoản nào đang chờ xác nhận.'}
-          detail={filtered ? 'Bỏ lọc để xem các khoản khác.' : 'Khoản sẽ hiện ở đây khi thành viên báo đã chuyển tiền.'}
+          detail={filtered ? 'Bỏ lọc để xem các khoản khác.' : undefined}
           action={filtered && <button type="button" className={ui.button.secondarySm} onClick={onClearFilters}>Bỏ lọc</button>} />
       ) : (
         <ul ref={paged.listRef as React.Ref<HTMLUListElement>} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined}>

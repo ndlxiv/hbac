@@ -2,7 +2,7 @@ import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
 import type { ApprovalDone, MyApprovalRow, MyApprovalsQuery } from '@hbac/contract';
 import { Check, HandCoins, Search, ThumbsUp, XCircle } from 'lucide-react';
 import { useEffect } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { FilterPills } from '../../components/ui/FilterPills';
 import { SelectBox } from '../../components/ui/SelectBox';
 import { SelectionHeader } from '../../components/ui/SelectionHeader';
@@ -170,13 +170,13 @@ export function Approvals() {
           <div data-testid="approvals-empty">
             <EmptyState
               title={filtered ? 'Không có khoản nào khớp.' : tab === 'todo' ? 'Không có khoản nào đang chờ bạn.' : 'Bạn chưa xử lý khoản nào.'}
-              detail={filtered ? 'Bỏ bộ lọc để xem các khoản khác.' : tab === 'todo' ? 'Khoản cần duyệt, xác nhận hoặc hoàn tiền sẽ xuất hiện ở đây.' : 'Khi bạn xử lý một khoản, khoản đó sẽ hiện trong danh sách này.'}
+              detail={filtered ? 'Bỏ bộ lọc để xem các khoản khác.' : undefined}
               action={filtered ? <button type="button" className={ui.button.secondarySm} onClick={() => {
                 const next = new URLSearchParams(params);
                 next.delete('chip');
                 next.delete('q');
                 setParams(next, { replace: true });
-              }}>Bỏ lọc</button> : <Link to={paths.portal} className={ui.button.secondarySm}>Xem việc của bạn</Link>}
+              }}>Bỏ lọc</button> : undefined}
             />
           </div>
         ) : (

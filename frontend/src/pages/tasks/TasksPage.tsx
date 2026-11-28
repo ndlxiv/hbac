@@ -429,7 +429,6 @@ export function TasksPage() {
 
           {view === 'mine' && addable.length === 0 && !TASK_STATUSES.some((status) => groups[status].length) ? (
             <EmptyState title="Bạn chưa có việc được giao"
-              detail="Nhờ trưởng ban thêm bạn vào dự án và giao việc. Bạn cũng có thể xem dự án của CLB."
               action={projects[0] && <button type="button" className={ui.button.secondarySm} onClick={() => setParam('project', projects[0]!.publicId)}>Xem dự án của CLB</button>} />
           ) : layout === 'list' ? (
             <TaskTable groups={groups} names={view === 'mine' ? names : null} today={today} onOpen={open} onWarm={prefetch.task} />

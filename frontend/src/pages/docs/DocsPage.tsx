@@ -94,7 +94,7 @@ export function DocsPage() {
           <EmptyState title="Không tìm thấy tài liệu" detail="Thử bỏ bộ lọc hoặc dùng từ khoá khác."
             action={<button type="button" className={ui.button.secondarySm} onClick={() => { setText(''); setQ(''); setParams({}, { replace: true }); }}>Bỏ lọc</button>} />
         ) : (
-          <EmptyState title="Chưa có tài liệu" detail="Tài liệu sẽ hiện ở đây khi người quản lý đăng."
+          <EmptyState title="Chưa có tài liệu"
             action={can('docs.manage') && <Link to="/docs/new" className={ui.button.primary}>Tạo tài liệu</Link>} />
         )
       ) : (

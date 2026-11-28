@@ -190,9 +190,10 @@ export function Portal() {
       <div className="min-w-0">
         <p className="text-xs font-semibold text-brand-200">Bạn cần trả</p>
         <p className="mt-1 text-[30px] font-extrabold leading-[38px] tabular-nums md:text-[32px] md:leading-10" data-testid="portal-to-pay">{formatCurrency(summary.toPay)}</p>
-        <p className="mt-0.5 text-xs text-slate-300 md:text-sm">
-          {summary.toPayCount === 0 ? 'Không còn khoản nào cần chuyển' : `${summary.toPayCount} khoản, cho ${summary.people} người${lateText}`}
-        </p>
+        {/* 0 đ says it already (28/11/2026: the first screen of a member with nothing said everything twice). */}
+        {summary.toPayCount > 0 && (
+          <p className="mt-0.5 text-xs text-slate-300 md:text-sm">{`${summary.toPayCount} khoản, cho ${summary.people} người${lateText}`}</p>
+        )}
         {summary.reported > 0 && (
           <p className="mt-0.5 text-xs text-brand-200 md:text-sm" data-testid="portal-reported">
             Đã báo chuyển {formatCurrency(summary.reported)}, chờ xác nhận
@@ -207,7 +208,7 @@ export function Portal() {
         <span aria-hidden className="hidden h-10 w-px bg-white/15 md:block" />
         <div className="text-right md:text-left">
           <p className="text-xs text-slate-300">Tỷ lệ điểm danh</p>
-          <p className="font-bold tabular-nums md:text-xl">{activity.isPending ? '…' : rateText ?? <span className="text-sm font-normal text-slate-300">Chưa có buổi nào</span>}</p>
+          <p className="font-bold tabular-nums md:text-xl">{activity.isPending ? '…' : rateText ?? <span className="text-sm font-normal text-slate-300">Chưa có</span>}</p>
         </div>
         {!isAlumni && (
           <Link to={paths.create} className="hidden min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-navy-900 transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 md:inline-flex dark:bg-brand-700 dark:text-white dark:hover:bg-brand-800">
@@ -235,16 +236,11 @@ export function Portal() {
   const actions = (_item: (typeof listItems)[number]) => null;
   const who = (item: (typeof listItems)[number], short = false) => `Người ứng ${item.payerName}, ${short ? dayVN(item.date).slice(0, 5) : dayVN(item.date)}`;
 
-  // One line, no picture: what stands next to it on this screen matters more than an empty list, and "Tạo khoản" is in the band above.
+  // One short line: the band above already says 0 đ, and "Tạo khoản" is there too.
   const empty = (
-    <div className="px-5 py-4" data-testid="portal-empty">
-      <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-        {view === 'unpaid' ? 'Không có khoản cần thanh toán nào' : 'Chưa có lịch sử thanh toán'}
-      </p>
-      <p className="text-sm text-slate-500 dark:text-slate-400">
-        {view === 'unpaid' ? 'Khi bạn ứng tiền cho một khoản chung, tạo khoản để mọi người chuyển trả.' : 'Các khoản bạn đã trả sẽ hiện ở đây.'}
-      </p>
-    </div>
+    <p className="px-5 py-4 text-sm text-slate-500 dark:text-slate-400" data-testid="portal-empty">
+      {view === 'unpaid' ? 'Không có khoản nào.' : 'Chưa trả khoản nào.'}
+    </p>
   );
 
   const ring = (id: number) => (dlHighlight === String(id) ? 'ring-2 ring-inset ring-brand-500' : '');
@@ -346,7 +342,9 @@ export function Portal() {
           <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
             <div>
               <h2 id="portal-debts" className="text-sm font-bold text-slate-800 dark:text-slate-100">Khoản cần trả</h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Mỗi người ứng một lần chuyển: chuyển xong thì bấm Đã chuyển, họ sẽ xác nhận</p>
+              {view === 'unpaid' && groups.length > 0 && (
+                <p className="text-xs text-slate-500 dark:text-slate-400">Mỗi người ứng một lần chuyển: chuyển xong thì bấm Đã chuyển, họ sẽ xác nhận</p>
+              )}
             </div>
             {viewTabs()}
           </div>
@@ -394,6 +392,8 @@ export function Portal() {
         </section>
 
         <div className="flex flex-col gap-5">
+          {/* Nobody owing is already the band's 0 đ: the card only comes when someone does. */}
+          {(unsettled.isPending || owed.length > 0) && (
           <section aria-labelledby="portal-owed" className={`${ui.card} !p-0 overflow-hidden`}>
             <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
               <h2 id="portal-owed" className="text-sm font-bold text-slate-800 dark:text-slate-100">Chưa thanh toán cho bạn</h2>
@@ -401,8 +401,6 @@ export function Portal() {
             </div>
             {unsettled.isPending ? (
               <p className="px-5 py-6 text-sm text-slate-500 dark:text-slate-400">Đang tải…</p>
-            ) : owed.length === 0 ? (
-              <p className="px-5 py-6 text-sm text-slate-500 dark:text-slate-400">Không có khoản chưa thanh toán.</p>
             ) : (
               <ul className="divide-y divide-slate-100 dark:divide-navy-700">
                 {owed.slice(0, 5).map((x) => (
@@ -422,6 +420,7 @@ export function Portal() {
               </ul>
             )}
           </section>
+          )}
 
           <section aria-labelledby="portal-next" className={`${ui.card} !p-0 overflow-hidden`}>
             <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
@@ -431,7 +430,7 @@ export function Portal() {
             {upcoming.isPending ? (
               <p className="px-5 py-6 text-sm text-slate-500 dark:text-slate-400">Đang tải…</p>
             ) : upcomingEvents.length + upcomingTasks.length === 0 ? (
-              <p className="px-5 py-6 text-sm text-slate-500 dark:text-slate-400">Chưa có sự kiện hay việc nào sắp tới.</p>
+              <p className="px-5 py-4 text-sm text-slate-500 dark:text-slate-400">Không có gì sắp tới.</p>
             ) : (
               <ul className="divide-y divide-slate-100 dark:divide-navy-700">
                 {upcomingEvents.map((e) => (
