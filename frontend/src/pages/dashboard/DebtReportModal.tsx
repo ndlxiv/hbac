@@ -14,7 +14,7 @@ export function DebtReportModal({ rows, onClose, onDownloaded }: Props) {
   const total = rows.reduce((s, r) => s + (Number(r.totalDebt) || 0), 0);
 
   return (
-    <Modal open onClose={onClose} size="form" labelledBy="debt-report-title">
+    <Modal open onClose={onClose} size="work" labelledBy="debt-report-title">
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
           <div>
             <h2 id="debt-report-title" className="flex items-center gap-2 text-base font-bold text-slate-800 dark:text-slate-100">

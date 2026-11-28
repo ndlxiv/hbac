@@ -38,12 +38,32 @@ for (const [width, height] of [[1440, 800], [390, 844]] as const) {
       expect(Math.abs(at.head! - 68), `${url}: the list's head under the bar`).toBeLessThanOrEqual(1);
       if (width >= 1024) expect(at.groups, `${url}: the groups`).toBe(0);
     }
+    // Thông báo is a hub too (Plan CU): its search bar on top, Hộp thư's head under it, its column of parts.
     await page.goto('/notifications');
     await expect(page.getByText('Thông báo cuộn 23')).toBeVisible();
-    const n = await after(page, { head: 'section[aria-label="Hộp thư"] .sticky' });
-    expect(n.head, 'Thông báo: the list head').toBe(0);
+    const hub = '[data-testid="notifications-page"]';
+    const n = await after(page, { bar: `${hub} .sticky.top-0.z-20`, head: `${hub} .sticky.z-10[class*="top-[4.25rem]"]`, ...(width >= 1024 ? { groups: `${hub} aside` } : {}) });
+    expect(n.bar, 'Thông báo: the search bar').toBe(0);
+    expect(Math.abs(n.head! - 68), 'Thông báo: the list head under the bar').toBeLessThanOrEqual(1);
+    if (width >= 1024) expect(n.groups, 'Thông báo: the parts').toBe(0);
   });
 }
+
+test('Thông báo is as wide as Tài liệu, filters by unread and searches without accents', async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await page.goto('/docs');
+  const docs = (await page.getByTestId('docs-page').boundingBox())!;
+  await page.goto('/notifications');
+  const hub = (await page.getByTestId('notifications-page').boundingBox())!;
+  expect(Math.abs(hub.x - docs.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(hub.width - docs.width)).toBeLessThanOrEqual(1);
+  await page.getByRole('navigation', { name: 'Lọc' }).getByRole('button', { name: /Chưa đọc/ }).click();
+  await expect(page).toHaveURL(/filter=unread/);
+  await page.getByRole('searchbox', { name: 'Tìm thông báo' }).fill('thong bao cuon 7');
+  await expect(page.getByText('Thông báo cuộn 7', { exact: true })).toBeVisible();
+  await expect(page.getByText('Thông báo cuộn 8', { exact: true })).toHaveCount(0);
+});
 
 test('Gửi mail is as wide as Tài liệu and a row opens its campaign', async ({ page }) => {
   await signIn(page);

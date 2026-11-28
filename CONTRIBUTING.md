@@ -34,11 +34,13 @@ Tạo tài khoản đầu tiên ở máy: xem cách `e2e/server.mjs` tạo quả
 
 ## 3. Trước khi sửa
 
-- [CLAUDE.md](CLAUDE.md): kiến trúc, quy ước, vì sao mọi thứ như hiện tại. Mục "Precedence when sources disagree" nói nguồn nào thắng.
-- [`.claude/rules/`](.claude/rules): đọc đúng file cho loại thay đổi. **Bất cứ gì xem được khi chưa đăng nhập: đọc `public-surface.md` trước.**
+- [AGENTS.md](AGENTS.md): kiến trúc, quy ước, vì sao mọi thứ như hiện tại. Mục "Precedence when sources disagree" nói nguồn nào thắng.
+- Coding agent dùng ở repo này là Claude Code và Codex: cả hai đọc chung `AGENTS.md`, quy tắc ở `.agents/rules/`, skill ở `.agents/skills/`. Đừng tạo file hướng dẫn riêng cho một agent; sửa `AGENTS.md`.
+- `.claude/skills` là symlink tới `.agents/skills`. Trên Windows, git mặc định không tạo symlink: clone bằng `git clone -c core.symlinks=true …` (cần Developer Mode hoặc quyền admin), nếu không Claude Code sẽ không thấy skill. Kiểm tra: `.claude/skills/modern-web-guidance/SKILL.md` phải mở được.
+- [`.agents/rules/`](.agents/rules): đọc đúng file cho loại thay đổi. **Bất cứ gì xem được khi chưa đăng nhập: đọc `public-surface.md` trước.**
 - [docs/decisions.md](docs/decisions.md): những gì đã chốt. Muốn đổi thì hỏi chủ repo, đừng sửa thầm.
 - Việc lớn: ghi kế hoạch vào `implementation-plan.md` và chờ duyệt trước khi code.
-- Sửa giao diện: skill `.claude/skills/modern-web-guidance` (Google Chrome, Apache-2.0) chỉ cách làm hiện đại cho dialog, form, bảng, hiệu năng. Agent tự đọc nó; người thì xem `guides/`.
+- Sửa giao diện: skill `.agents/skills/modern-web-guidance` (Google Chrome, Apache-2.0) chỉ cách làm hiện đại cho dialog, form, bảng, hiệu năng. Agent tự đọc nó; người thì xem `guides/`.
 
 ## 4. Nhánh và cách lên
 
@@ -52,7 +54,8 @@ nhánh của bạn ──PR──► staging ──(tự deploy)──► stagin
 2. Mở PR vào `staging`. CI chạy typecheck, test, build, ngân sách bundle và e2e. Chủ repo duyệt (CODEOWNERS).
 3. Merge vào `staging` thì GitHub Actions tự chạy migration rồi deploy lên staging. Thử trên staging.
 4. Chủ repo mở PR `staging` → `main` khi quyết lên production. Job deploy **từ chối** nếu `main` khác `staging`, nên production chỉ chạy code đã chạy ở staging.
-5. Migration xoá hay dựng lại bảng không bao giờ được tự chạy: job dừng lại, người deploy làm tay theo `.claude/rules/deploy.md`.
+5. Migration xoá hay dựng lại bảng không bao giờ được tự chạy: job dừng lại, người deploy làm tay theo `.agents/rules/deploy.md`.
+6. Tiêu đề, mô tả và comment trên PR viết bằng tiếng Anh chuẩn, gạch đầu dòng ngắn gọn (mẫu ở `.github/pull_request_template.md`). Không có dòng ký tên của công cụ hay bot (ví dụ "Generated with Claude Code"). Commit cũng không có dòng `Co-Authored-By` của công cụ.
 
 Không force-push lên `main` hay `staging`, không commit secret (`.dev.vars` đã bị bỏ qua).
 GitHub chưa tự chặn điều này (gói Free không có luật bảo vệ nhánh cho repo private; luật đã viết sẵn ở `.github/rulesets/`), nên đây là quy ước của nhóm.

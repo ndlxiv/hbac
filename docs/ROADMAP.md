@@ -64,7 +64,7 @@ Cách đọc: các mục được xếp theo ưu tiên **P0 → P3**. Mỗi mụ
 
 ### P2 — Khả năng bảo trì & Trải nghiệm phát triển (DX)
 
-- **Không có build / test / type / CI.** JSX biên dịch ngay trong trình duyệt (Babel standalone) → một lỗi cú pháp = **trang trắng**, chỉ thấy ở console. **Hướng:** trước mắt thêm bước kiểm cú pháp (transform bằng `@babel/standalone` — pattern đã ghi trong `CLAUDE.md`); xa hơn chuyển sang build tối thiểu (Vite) + vài test (Vitest cho logic, Playwright cho UI) + GitHub Actions chạy check mỗi PR.
+- **Không có build / test / type / CI.** JSX biên dịch ngay trong trình duyệt (Babel standalone) → một lỗi cú pháp = **trang trắng**, chỉ thấy ở console. **Hướng:** trước mắt thêm bước kiểm cú pháp (transform bằng `@babel/standalone` — pattern đã ghi trong `AGENTS.md`); xa hơn chuyển sang build tối thiểu (Vite) + vài test (Vitest cho logic, Playwright cho UI) + GitHub Actions chạy check mỗi PR.
 - **File khổng lồ**: `index.html` (~2k dòng) và `Code.gs` (~1k dòng) đều dồn vào một file. **Hướng:** tách component/module; quản lý Apps Script bằng **`clasp`** để version trong git thay vì copy-paste thủ công.
 - **Hợp đồng API mong manh**: object `api` (index.html) và `switch(action)` trong `doPost` (Code.gs) phải khớp tay. **Hướng:** một bảng action dùng chung / sinh tự động / test hợp đồng để phát hiện lệch.
 

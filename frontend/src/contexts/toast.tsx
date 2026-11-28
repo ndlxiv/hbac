@@ -29,7 +29,7 @@ export interface ToastApi {
 
 const ToastContext = createContext<ToastApi | null>(null);
 
-/** Non-blocking notifications. Never use alert() — see .claude/rules/ui-conventions.md. */
+/** Non-blocking notifications. Never use alert() — see .agents/rules/ui-conventions.md. */
 export function useToast(): ToastApi {
   const ctx = useContext(ToastContext);
   if (!ctx) throw new Error('useToast must be used inside <ToastProvider>');

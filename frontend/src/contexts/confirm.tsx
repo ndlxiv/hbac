@@ -34,7 +34,7 @@ interface DialogState extends ConfirmOptions {
 
 const ConfirmContext = createContext<ConfirmFn>(() => Promise.resolve(false));
 
-/** Promise-based replacement for window.confirm — see .claude/rules/ui-conventions.md. */
+/** Promise-based replacement for window.confirm — see .agents/rules/ui-conventions.md. */
 export const useConfirm = (): ConfirmFn => useContext(ConfirmContext);
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {

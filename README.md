@@ -86,10 +86,10 @@ flowchart LR
 - **Hợp đồng API là trung tâm.** `shared/contract/src/actions.ts` khai báo mỗi action một lần (method, path, tham số,
   quyền). Client của frontend và route của Worker đều sinh từ đó; test chặn mọi chỗ lệch.
 - **Công khai và thành viên tách hẳn.** Phía công khai chỉ đọc `posts` và `site_content`, không bao giờ chạm dữ liệu
-  thành viên hay tiền (xem [`.claude/rules/public-surface.md`](.claude/rules/public-surface.md)).
+  thành viên hay tiền (xem [`.agents/rules/public-surface.md`](.agents/rules/public-surface.md)).
 - **Giờ Việt Nam ở mọi nơi.** Thời điểm lưu theo giờ VN; mọi chuyển đổi nằm trong `shared/contract/src/time.ts`.
 
-Chi tiết: [`docs/architecture.md`](docs/architecture.md) và [CLAUDE.md](CLAUDE.md).
+Chi tiết: [`docs/architecture.md`](docs/architecture.md) và [AGENTS.md](AGENTS.md).
 
 ## Cấu trúc thư mục
 
@@ -204,12 +204,12 @@ nhánh tính năng ──PR──► staging ──Actions──► staging.hbac
   `production` trong Settings → Environments.
 - Repo cần hai secret: `CLOUDFLARE_API_TOKEN` (mẫu "Edit Cloudflare Workers" thêm D1 Edit) và `CLOUDFLARE_ACCOUNT_ID`.
 - Migration dựng lại bảng, tên miền, TLS, Turnstile và cách quay lại bản trước:
-  [`.claude/rules/deploy.md`](.claude/rules/deploy.md).
+  [`.agents/rules/deploy.md`](.agents/rules/deploy.md).
 
 ## Bảo mật
 
 - Cùng một cơ sở dữ liệu chứa tin tức công khai và tài khoản ngân hàng của thành viên. Mọi thay đổi chạm phần xem
-  được khi chưa đăng nhập phải đọc [`.claude/rules/public-surface.md`](.claude/rules/public-surface.md); test chặn
+  được khi chưa đăng nhập phải đọc [`.agents/rules/public-surface.md`](.agents/rules/public-surface.md); test chặn
   việc thêm action công khai mà không có quyết định rõ ràng.
 - Mật khẩu băm PBKDF2-SHA256; phiên là token HMAC, thu hồi được theo từng người; đăng nhập có Turnstile và giới hạn
   số lần thử.
@@ -225,15 +225,15 @@ Người mới đọc [CONTRIBUTING.md](CONTRIBUTING.md) trước: quyền, nhá
   `docs: ...`, `refactor: ...`, `test: ...`, `chore: ...`.
 - Trước khi làm việc lớn, viết kế hoạch vào [`implementation-plan.md`](implementation-plan.md) và chờ duyệt.
 - Chữ trên giao diện không dùng dấu chấm giữa và gạch dài
-  (xem [`.claude/rules/ui-conventions.md`](.claude/rules/ui-conventions.md)).
+  (xem [`.agents/rules/ui-conventions.md`](.agents/rules/ui-conventions.md)).
 
 ## Tài liệu
 
 | Tài liệu | Nội dung |
 |---|---|
 | [`docs/decisions.md`](docs/decisions.md) | Các quyết định đã chốt; **ưu tiên cao nhất** khi các nguồn khác nhau |
-| [`.claude/rules/`](.claude/rules) | Quy tắc theo loại thay đổi: phần công khai, hợp đồng API, deploy, giao diện |
-| [CLAUDE.md](CLAUDE.md) | Kiến trúc, quy ước và lý do của từng phần |
+| [`.agents/rules/`](.agents/rules) | Quy tắc theo loại thay đổi: phần công khai, hợp đồng API, deploy, giao diện |
+| [AGENTS.md](AGENTS.md) | Kiến trúc, quy ước và lý do của từng phần |
 | [`docs/architecture.md`](docs/architecture.md) | Sơ đồ, các điểm nối, mô hình dữ liệu, xác thực |
 | [STATUS.md](STATUS.md) | Trạng thái hiện tại và việc tiếp theo |
 | [`implementation-plan.md`](implementation-plan.md) | Kế hoạch từng đợt |

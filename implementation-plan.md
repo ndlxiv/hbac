@@ -2,6 +2,9 @@
 
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
+- **Plan CW:** Mỗi dialog một cỡ hợp với nội dung, nội dung giống nhau thì cùng cỡ (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CW" ngay dưới)
+- **Plan CV:** Gửi mail nhanh hơn: Cloudflare Email Service thành một loại tài khoản gửi, gửi song song (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CV" ngay dưới)
+- **Plan CU:** Màn Thông báo theo khung hub như các màn trong Nội dung (Tài liệu, Bài viết, Gửi mail) (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CU" ngay dưới)
 - **Plan CT:** Xem trước theo khung màn thật: máy tính 16:9, điện thoại 9:16, và xem toàn màn hình, ở soạn bài, phóng to bài và xem trước mail (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CT" ngay dưới)
 - **Plan CS:** Mail theo phong cách thư của chương trình MT: khung mới cho 10 loại mail hệ thống, thêm 6 mẫu (sự kiện, đối tác) vào Mẫu mail (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CS" ngay dưới)
 - **Plan CR:** Gửi mail theo khung hub như Tài liệu và Bài viết (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CR" ngay dưới)
@@ -101,6 +104,101 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan CW: Mỗi dialog một cỡ hợp với nội dung (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026)
+
+Anh: không phải modal hay popup nào cũng cần cả màn hình; cỡ theo nội dung, cái nào tương đồng mới cùng cỡ. Hiện `form` luôn chiếm cả màn hình điện thoại (kể cả một danh sách ngắn hay một ảnh để cắt), và nhiều dialog tự đặt chiều rộng (`max-w-md`, `max-w-lg`, `max-w-2xl`, `max-w-3xl`).
+
+| Loại (`Modal size`) | Nội dung | Máy tính | Điện thoại | Dialog |
+|---|---|---|---|---|
+| `confirm` | Một câu hỏi, hai nút | 28rem, cao theo nội dung | Thẻ giữa màn hình | Xác nhận chung, Xoá hẳn khoản, Xoá hẳn thành viên, Tiến độ gửi email |
+| `short` | 1 đến 4 trường | 28rem, cao theo nội dung | Sheet từ đáy, cao theo nội dung | Ngân hàng, Tạo/sửa ban, Hẹn giờ gửi, Rời CLB, Vai trò của một người, Sửa tên và email, Ảnh đại diện |
+| `list` (mới) | Danh sách để đọc hoặc chọn | 32rem, tối đa 80% màn hình, danh sách cuộn bên trong | Sheet từ đáy, tối đa 90% | Ai đã đọc, Thêm người vào ban, Mail lỗi của form, Danh sách tài liệu |
+| `form` | Nhiều trường, gõ nhiều | 40rem | Cả màn hình | Sự kiện, Dự án, Vai trò, Thêm/sửa form tự động, Nhập thành viên từ CSV |
+| `work` | Hai cột, tab, nhiều thao tác | 64 đến 80rem | Cả màn hình | Tạo/sửa công việc, Thư viện ảnh, Tạo đợt gửi, Báo cáo công nợ (hộp khoản, hộp công việc và Cài đặt đã ở cỡ này) |
+| `screen` | Khung thiết bị | Toàn màn hình | Toàn màn hình | Phóng to bài viết, Toàn màn hình của mail |
+
+- **Nguồn cỡ duy nhất:** mọi dialog lấy cỡ từ `Modal`, không đặt chiều rộng riêng.
+- **Dialog kiểu cũ:** những dialog còn dùng `useModal` mà dễ chuyển thì chuyển (Tiến độ gửi email).
+- **Test e2e** ở 1440 và 390 px:
+  - Mỗi loại đúng chiều rộng.
+  - Xác nhận, form ngắn và danh sách không chiếm cả màn hình điện thoại.
+  - Form dài và không gian làm việc thì chiếm cả màn hình điện thoại.
+  - Không tràn ngang.
+
+---
+
+# Plan CV: Gửi mail qua Cloudflare Email Service (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026)
+
+**Vì sao:**
+- Hiện mỗi mail đi lần lượt qua một kết nối SMTP tới Gmail, khoảng 0,73 giây một mail (đo trên đợt gửi #23).
+- Gmail cá nhân giới hạn 500 mail mỗi ngày.
+- Anh sẽ thêm tài khoản SMTP của CLB trong Cài đặt → Email (đã hỗ trợ sẵn, không cần code), và muốn thử thêm Cloudflare.
+
+**Cloudflare Email Service** (đọc docs chính thức 28/11/2026):
+- **Cách gửi:** gửi thẳng từ Worker qua binding `send_email`, gọi `env.EMAIL.send({ from, to, subject, html, text, replyTo, headers })`. Thành công trả `{ messageId }`. Lỗi trả mã, ví dụ `E_DAILY_LIMIT_EXCEEDED`, `E_RATE_LIMIT_EXCEEDED`, `E_RECIPIENT_SUPPRESSED`, `E_SENDER_NOT_VERIFIED`.
+- **Giới hạn:** không có giới hạn mỗi giây được công bố. Tài khoản mới có hạn mức ngày thấp, tăng dần theo thời gian. Tối đa 50 người nhận một mail, 25 MiB một mail.
+- **Gói và giá:**
+  - Workers Free chỉ gửi tới địa chỉ đã xác minh.
+  - Workers Paid gửi cho bất kỳ ai, kèm 3.000 mail mỗi tháng, sau đó $0,35 cho mỗi 1.000 mail.
+- **Điều kiện:** domain phải dùng DNS của Cloudflare (`hbac.io.vn` đã dùng). Thêm domain gửi trong dashboard, Cloudflare tự tạo các bản ghi MX, SPF, DKIM, DMARC trên `cf-bounce`.
+
+**Làm gì:**
+1. **Một loại tài khoản gửi mới, "Cloudflare":**
+   - Đặt trong Cài đặt → Email, cạnh các tài khoản SMTP.
+   - Các trường: địa chỉ gửi (ví dụ `thongbao@hbac.io.vn`), tên hiển thị, hạn mức ngày.
+   - Không có mật khẩu: binding không cần khoá.
+   - Đi chung thứ tự ưu tiên và cơ chế tự chuyển tài khoản khi hết lượt (`openMailSession`).
+2. **Gửi song song:**
+   - Với tài khoản Cloudflare, mỗi lượt gửi 5 mail cùng lúc thay vì lần lượt. Mỗi mail vẫn được đánh dấu riêng: đã gửi, lỗi, hay trả lại hàng đợi.
+   - `E_DAILY_LIMIT_EXCEEDED` hoặc `E_RATE_LIMIT_EXCEEDED` được coi như hết hạn mức: tạm nghỉ tài khoản đó, chuyển sang tài khoản khác.
+   - `E_RECIPIENT_SUPPRESSED` và lỗi địa chỉ chỉ làm hỏng mail đó.
+3. **wrangler.toml:** thêm `[[send_email]] name = "EMAIL"` cho production và staging. Không có binding thì loại tài khoản này báo "chưa sẵn sàng", không gửi.
+4. **Thử trên staging trước** (gói Free đủ):
+   - Staging dồn mọi mail về một địa chỉ (`MAIL_REDIRECT_TO`). Xác minh địa chỉ đó trong Cloudflare là gửi thử được thật.
+   - Đo 100 mail mất bao lâu, so với SMTP Gmail.
+5. **Production:** chỉ sau khi anh xem kết quả trên staging, và tài khoản Cloudflare đã lên Workers Paid.
+
+**Anh cần làm** (mình không tự làm vì đụng DNS và thanh toán):
+- Trong dashboard: Compute → Email Service → Email Sending → Onboard Domain `hbac.io.vn`.
+- Xác minh địa chỉ nhận của staging.
+- Quyết định lên Workers Paid khi muốn dùng thật.
+
+**Test:**
+- Unit test bộ gửi Cloudflare: map mã lỗi, gửi song song, trả lại hàng đợi khi hết giờ hoặc hết lượt.
+- Test phần Cài đặt.
+- e2e dùng bản giả của binding (như `MAIL_PROVIDER = log`).
+- Đo thật trên staging.
+
+---
+
+# Plan CU: Màn Thông báo theo khung hub như các màn trong Nội dung (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026)
+
+Hiện tại: một hàng tab (Hộp thư, Gửi thông báo, Tự động) trong trang rộng 1152 px, mỗi tab một bố cục riêng. Sau khi sửa, Thông báo dùng cùng khung với Tài liệu, Bài viết, Gửi mail (`HUB_FRAME`, `HubNav`, `HUB_BAR`, `HUB_HEAD`, `HUB_LIST`):
+
+- **Rộng hết màn hình** (`fullWidth` cho `/notifications`).
+- **Cột trái** (từ `lg`):
+  - Mục "Mục": Hộp thư (số chưa đọc), Gửi thông báo (số đã gửi), Tự động. Tự động chỉ hiện với người có quyền `settings.manage`.
+  - Khi ở Hộp thư thì thêm mục "Lọc": Tất cả, Chưa đọc, Cần xác nhận đã đọc.
+- **Hộp thư:**
+  - Hàng trên cùng dính khi cuộn: ô tìm theo tiêu đề hoặc nội dung, Đánh dấu đã đọc tất cả.
+  - Danh sách trong khung có thanh đầu dính (tên danh sách, Chọn); bấm cả dòng để mở.
+- **Gửi thông báo:**
+  - Bên trái là danh sách đã gửi, bấm một thông báo để xem người đã đọc.
+  - Nút "Soạn thông báo" mở form soạn: người nhận (có ô tìm tên ở Chọn người), Yêu cầu xác nhận, Gửi kèm email.
+  - Form soạn mở bên phải từ `xl`, trên điện thoại thì thành một màn riêng.
+- **Tự động:** giữ nội dung, đặt vào khung mới.
+- **Dưới `lg`:** hàng tab như hiện nay, nút Lọc trên điện thoại.
+- **Giữ nguyên:**
+  - Chọn nhiều, phân trang, xác nhận đã đọc.
+  - Thu hồi thông báo.
+  - Gửi tiếp email.
+  - Đường dẫn cũ (`?tab=sent`, `?tab=auto`).
+- **Test:**
+  - e2e: Thông báo rộng bằng Tài liệu; thanh trên cùng và thanh đầu danh sách dính khi cuộn (thêm vào `hub-sticky`); bấm cả dòng mở thông báo.
+  - Chạy lại các e2e có sẵn của Thông báo (`checkbox-align`, `select-align`, `announcement-mail`, sweep).
 
 ---
 
@@ -238,7 +336,7 @@ Hiện tại: một hàng tab (Đợt gửi, Mẫu mail, Form tự động, Hòm
   - Chặn migration xoá hoặc dựng lại bảng.
   - Mốc Time Travel trước khi migrate.
   - Quy tắc `main` phải giống hệt `staging`.
-- **Sửa tài liệu cho khớp:** `.claude/rules/deploy.md` và CLAUDE.md đang ghi "Actions chưa từng chạy". Câu này đã sai, Actions chạy được từ PR #49.
+- **Sửa tài liệu cho khớp:** `.agents/rules/deploy.md` và AGENTS.md đang ghi "Actions chưa từng chạy". Câu này đã sai, Actions chạy được từ PR #49.
 
 Cách thử: mở một PR thử, xem các job chạy đúng như trên, đo thời gian thật.
 
@@ -744,7 +842,7 @@ Yêu cầu 27/11/2026: bỏ mục Cài đặt → Trang công khai → Nội dun
 4. **Bỏ quyền `site.manage`** khỏi danh mục quyền; migration 0051 xoá các dòng `role_permissions` của nó và xoá bảng `site_content` (đã chụp vào mã ở bước 1, kèm một bản sao lưu SQL của bảng ngoài repo trước khi chạy).
 5. **Bỏ phía giao diện:** mục "Trang công khai → Nội dung trang" trong Cài đặt, `SiteContentPage`, `ClubSection`, chế độ ảnh trang công khai trong `MediaLibrary`, các hook và dữ liệu giả liên quan. Đường dẫn cũ `/site-content` và `/settings?tab=site` chuyển về `/settings`.
 6. **Dọn công cụ:** bỏ `tools/seed-hbaac-2026.mjs`, bỏ `site.manage` khỏi `tools/org-setup.mjs`.
-7. **Ranh giới công khai nhỏ lại:** còn 6 action công khai (bỏ `getSiteContent`), bảng duy nhất trang công khai đọc là `posts`. Sửa test hợp đồng (danh sách action công khai), `seo.test.ts`, `media.test.ts`, bỏ `site-content.test.ts`; cập nhật `.claude/rules/public-surface.md`, `CLAUDE.md`, ghi vào `docs/decisions.md` (thay quyết định "nội dung sửa được trên web" của Plan AN).
+7. **Ranh giới công khai nhỏ lại:** còn 6 action công khai (bỏ `getSiteContent`), bảng duy nhất trang công khai đọc là `posts`. Sửa test hợp đồng (danh sách action công khai), `seo.test.ts`, `media.test.ts`, bỏ `site-content.test.ts`; cập nhật `.agents/rules/public-surface.md`, `AGENTS.md`, ghi vào `docs/decisions.md` (thay quyết định "nội dung sửa được trên web" của Plan AN).
 
 ## Test
 
@@ -772,7 +870,7 @@ Hôm nay thanh hạn mức là "Hôm nay 120/450": 450 là mức hệ thống t�
 2. **Còn lại** = hạn mức trừ số mail web đã gửi trong 24 giờ (đợt gửi, mail khoản, mã đăng nhập, lời mời, mail thử). Gmail vừa báo chạm mức thì hiện 0 tới giờ có lại lượt.
 3. **Hiện tổng**: đầu màn Gửi mail và trong Cài đặt → Email, một dòng lớn "Còn 380 lượt gửi trong 24 giờ tới" (cộng cả hai tài khoản khi có tài khoản dự phòng); dưới đó từng tài khoản "Đã gửi 120/500, còn 380", và giờ có lại lượt khi đã hết.
 5. **Xoá đợt gửi** (anh thêm 27/11/2026: "Xóa được đợt gửi mail nữa", "đã gửi rồi thì không thể xóa"): "Xoá đợt gửi" có ở menu ⋯ của từng dòng trong danh sách, không chỉ trong trang của đợt; chỉ xoá được đợt chưa đến ai (nháp, hẹn giờ, hay gửi lỗi hết). Đợt đã đến ít nhất một người thì mục đó mờ kèm lý do, và máy chủ cũng từ chối.
-4. Kèm theo: sửa dòng trong `CLAUDE.md` nói bản nháp khoản chỉ sống theo tab (từ Plan BO bản nháp còn lưu trên tài khoản, không có hạn).
+4. Kèm theo: sửa dòng trong `AGENTS.md` nói bản nháp khoản chỉ sống theo tab (từ Plan BO bản nháp còn lưu trên tài khoản, không có hạn).
 
 Lưu ý: hàng đợi dùng được trọn 500 thì mã đăng nhập và mail khoản trong ngày đó đi bằng tài khoản dự phòng nếu có; không có thì Gmail có thể từ chối cho tới khi có lại lượt.
 
@@ -1227,7 +1325,7 @@ modern-web-guidance đi qua từng module (chỉ `legacy-scan`, vốn chỉ dò 
 
 - `eslint.config.js` (flat config): `typescript-eslint` gợi ý, `eslint-plugin-react-hooks` (rules-of-hooks là lỗi,
   exhaustive-deps là cảnh báo). Sửa mọi lỗi; cảnh báo nào giữ lại thì có lý do ghi ngay chỗ đó.
-- `npm run lint`; thêm vào CI (`ci.yml`). `CLAUDE.md` bỏ câu "chưa có linter".
+- `npm run lint`; thêm vào CI (`ci.yml`). `AGENTS.md` bỏ câu "chưa có linter".
 
 ## Phần 2: Thành viên (Cài đặt → Thành viên)
 
@@ -1271,7 +1369,7 @@ PR vào `staging`, deploy staging bằng tay (Actions chưa chạy). Không đ�
   khi đã chạm vào ô, lỗi nằm dưới ô (`aria-invalid`, `aria-describedby`), gửi thì nhảy tới ô sai đầu tiên. Sửa tên
   và email là hộp thoại riêng.
 - **`<dialog>`:** `components/ui/Modal`; hộp xác nhận và 9 hộp thoại lá đã chuyển; toast là popover nên nổi trên
-  hộp thoại. Còn 25 file dùng `useModal`, chuyển dần từ lá vào trong (danh sách ở `.claude/rules/ui-conventions.md`).
+  hộp thoại. Còn 25 file dùng `useModal`, chuyển dần từ lá vào trong (danh sách ở `.agents/rules/ui-conventions.md`).
 - **Bài viết và tài liệu:** `MarkdownToolbar` dùng chung, trình soạn tài liệu có đủ công cụ, Ctrl+B, Ctrl+I, Ctrl+Z.
   Sửa luôn lỗi cũ: bấm Tiêu đề hay Danh sách trên dòng trống thì ký hiệu bị bôi đen và chữ gõ tiếp đè mất nó.
   `CampaignPage.tsx` 549 → 431 dòng (`CampaignParts.tsx`).
@@ -1289,7 +1387,7 @@ PR vào `staging`, deploy staging bằng tay (Actions chưa chạy). Không đ�
 
 ## Việc làm
 
-1. **Skill:** chép `skills/modern-web-guidance` (Apache-2.0, bản v1.0.0, 10/11/2026) vào `.claude/skills/`, kèm LICENSE; dùng nó (`legacy-scan`, `search`, `retrieve`) cho phần UI.
+1. **Skill:** chép `skills/modern-web-guidance` (Apache-2.0, bản v1.0.0, 10/11/2026) vào `.agents/skills/`, kèm LICENSE; dùng nó (`legacy-scan`, `search`, `retrieve`) cho phần UI.
 2. **Code chết:** `knip` tìm file, export, dependency không dùng; xoá những gì chắc chắn chết (đọc từng chỗ trước khi xoá, giữ những gì test hoặc công cụ dùng).
 3. **Nhánh và CI/CD:** `staging` là nhánh của staging, `main` của production. `ci.yml` chạy kiểm tra và e2e cho PR và hai nhánh; `deploy.yml` tự migrate rồi deploy khi có push vào `staging` hoặc `main`, production chỉ nhận đúng code đang ở `staging` (so cây thư mục), ghi bookmark Time Travel trước migration. Cần secret `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (anh đặt).
 4. **Người mới:** `CONTRIBUTING.md` (quyền, cài đặt, luồng nhánh, quy tắc), mẫu PR, CODEOWNERS, `.nvmrc`, `.editorconfig`; luật bảo vệ nhánh thử bật qua API, nếu gói tài khoản không cho thì ghi cách bật.
@@ -1374,7 +1472,7 @@ Cần anh nhập mật khẩu SMTP ở Cài đặt → Email trên staging và *
 
 ## Thứ tự và cách lên
 
-Làm theo phần 0 đến 6, mỗi phần là các commit riêng. Lên staging trước, anh thử rồi mới quyết định lên production. Migration 0044 chạy trên staging trước. Cập nhật `CLAUDE.md`, `STATUS.md` và các rule khi xong; ghi vào `docs/decisions.md` rằng không có link huỷ nhận vì CLB không gửi mail quảng cáo (quyết định 06/11/2026).
+Làm theo phần 0 đến 6, mỗi phần là các commit riêng. Lên staging trước, anh thử rồi mới quyết định lên production. Migration 0044 chạy trên staging trước. Cập nhật `AGENTS.md`, `STATUS.md` và các rule khi xong; ghi vào `docs/decisions.md` rằng không có link huỷ nhận vì CLB không gửi mail quảng cáo (quyết định 06/11/2026).
 
 **Không làm:** link huỷ nhận (ranh giới công khai giữ nguyên, không thêm route hay đường ghi công khai nào). **Không làm đợt này:** thống kê mở mail, xử lý thư trả về.
 
@@ -1512,7 +1610,7 @@ Nhánh `fix/page-bar` tách từ `feat/select-mode` (bản production đang ch�
 1. Thanh phân trang gọn và tự ẩn, kể cả `RecipientPages`.
 2. Bỏ phân trang ở Duyệt.
 3. Bỏ phân trang ở Tài liệu, Điểm danh, Thông báo đã gửi.
-4. Cập nhật `ui-conventions.md`, `CLAUDE.md` và `docs/decisions.md`.
+4. Cập nhật `ui-conventions.md`, `AGENTS.md` và `docs/decisions.md`.
 
 Xong lên staging để anh thử; production chờ lời anh.
 
@@ -1621,8 +1719,8 @@ của Plan BV; không đổi API, không đổi quy tắc nghiệp vụ.
 2. `BillDetailModal`: bỏ chân hộp; ⋯ của khoản chứa Sửa, Nhắc N người, Gửi lại thông báo, Huỷ khoản; bỏ `BillWork` hộp xanh và ba ô số, thêm dòng tóm tắt;
    dòng người một nút chính và ⋯; đổi kiểu tiêu đề nhóm; cột phải gọn (Lịch sử, Minh chứng một dòng); điện thoại một cột.
 3. Chuyển Cài đặt → Thành viên (`MembersPanel`, `MemberBulkBar`) sang thanh mới; rồi Duyệt, Thông báo, Bài viết, danh sách quản trị như Plan BN.
-4. Quy ước vào `.claude/rules/ui-conventions.md`: "Chọn nhiều là thanh ngữ cảnh dính đầu danh sách; một nút chính; ô tick thay avatar; không thanh nổi";
-   "Hộp có việc phụ thì dùng ⋯, không chân hộp hai nút"; cập nhật CLAUDE.md và `docs/decisions.md`.
+4. Quy ước vào `.agents/rules/ui-conventions.md`: "Chọn nhiều là thanh ngữ cảnh dính đầu danh sách; một nút chính; ô tick thay avatar; không thanh nổi";
+   "Hộp có việc phụ thì dùng ⋯, không chân hộp hai nút"; cập nhật AGENTS.md và `docs/decisions.md`.
 5. Chụp lại đúng 3 ảnh trên (máy tính thường, đang chọn, điện thoại) cộng sáng và tối, đặt cạnh ảnh cũ để so.
 
 ## 5. Kiểm thử
@@ -1708,7 +1806,7 @@ Yêu cầu 27/10/2026. Thay phần tab của Plan BT. Thu/Chi, quyền `bills.vi
 2. `getMyApprovals` và số đếm theo khoản (test: từng loại việc, ai thấy gì, phân trang, tìm).
 3. Hộp chi tiết: khung Việc của bạn, nút trên từng dòng phần, menu ⋯ và popup, hoàn tiền, dòng thời gian.
 4. Màn Duyệt: hai tab, dòng theo khoản, chip, tìm, trang; gỡ `ShareGroup`, `PagedShares`.
-5. Nhãn theo `docs/wording.md`, cập nhật `CLAUDE.md`, `decisions.md`, test màn hình.
+5. Nhãn theo `docs/wording.md`, cập nhật `AGENTS.md`, `decisions.md`, test màn hình.
 
 ## Cách xử lý đã chọn
 1. **"Chưa thu" chuyển sang Thu/Chi.** Danh sách "Khoản của tôi" gồm khoản bạn tạo **hoặc bạn ứng**, thêm chip **Còn người chưa thanh toán** (khoản đang thu còn phần chưa thanh toán). Người ứng nhắc và ghi đã nhận tiền trong hộp chi tiết của khoản (menu ⋯ của dòng người, như đã chốt). Duyệt không còn mục này, và người chưa thanh toán không làm khoản hiện ở Cần xử lý, chỉ phần đã báo mới làm vậy.
@@ -1761,13 +1859,13 @@ Không nhầm lẫn: tiêu đề phần luôn nói rõ ai trả ai (bạn trả,
 
 ## Màn hình theo vai trò (chuẩn RBAC)
 
-**Chuẩn áp dụng** (đúng cách hệ thống đang làm, `CLAUDE.md` mục Auth): quyền là danh mục cố định, vai trò chỉ là
+**Chuẩn áp dụng** (đúng cách hệ thống đang làm, `AGENTS.md` mục Auth): quyền là danh mục cố định, vai trò chỉ là
 gói quyền, màn hình và máy chủ cùng hỏi một câu "người này có quyền X không", không bao giờ hỏi tên vai trò.
 - Mỗi phần của màn hình gắn với **một quyền**; không có quyền thì phần đó không hiện (không có dòng "bạn không có quyền"),
   và máy chủ cũng từ chối (`auth` của action trong `actions.ts`, bộ định tuyến trả 403).
 - Việc phụ thuộc bản ghi (mình là người ứng, mình là người tạo) ở lại trong handler, như `billMailRule`.
 - Không dùng `isSystem` hay tên vai trò để quyết định hiện gì (chỗ duy nhất hôm nay còn dùng là cửa thoát "không tự duyệt
-  hoặc hoàn khoản của chính mình" của vai trò hệ thống, đã ghi trong `CLAUDE.md`; giữ nguyên).
+  hoặc hoàn khoản của chính mình" của vai trò hệ thống, đã ghi trong `AGENTS.md`; giữ nguyên).
 
 **Một quyền mới: `bills.viewAll`** ("Xem mọi khoản của CLB": các thanh toán chờ và khoản của người khác, chỉ để xem). Lý do:
 "cái nhìn toàn CLB chỉ ở tài khoản quản trị" phải là một quyền, không phải một cái tên vai trò. Vai trò Quản trị viên giữ
@@ -1938,7 +2036,7 @@ danh sách với thao tác trên nhiều dòng.
 - Đọc màn hình: ô tick có nhãn tên dòng, vùng "Đã chọn N" là `aria-live`, thanh thao tác là `role="toolbar"`.
 - Thành phần chung: `hooks/use-selection.ts` (thuần, có test: chọn, bỏ, chọn tất cả, tỉa dòng đã biến
   mất, khoá loại), `components/ui/SelectToggle`, `components/ui/SelectionBar`, ô tick của dòng
-  (`SelectRow`). Ghi một luật ngắn vào `.claude/rules/ui-conventions.md`.
+  (`SelectRow`). Ghi một luật ngắn vào `.agents/rules/ui-conventions.md`.
 
 ## Các bước (mỗi bước một commit, thử ở staging trước)
 
@@ -1958,8 +2056,8 @@ danh sách với thao tác trên nhiều dòng.
    - **Gửi mail, danh sách đợt gửi**: Tạm dừng, Gửi tiếp N đợt; **bảng người nhận**: Gửi lại N người lỗi.
    - **Thu/Chi, Của tôi**: "Nhắc người chưa trả" cho N khoản (mỗi khoản vẫn theo luật một lần mỗi ngày,
      khoản bị từ chối được liệt kê).
-5. (XONG 28/10/2026: test thuần của `use-selection` và `lib/selection`, `selection-lists.test.ts` chặn ô tick tự dựng, test API `retry-chosen`, `CLAUDE.md` và `ui-conventions.md` đã ghi) Kiểm thử và tài liệu: test thuần của `use-selection`, test đọc mã chặn việc tự dựng ô tick chọn
-   nhiều ngoài thành phần chung ở các màn trên, cập nhật `CLAUDE.md` và `ui-conventions.md`.
+5. (XONG 28/10/2026: test thuần của `use-selection` và `lib/selection`, `selection-lists.test.ts` chặn ô tick tự dựng, test API `retry-chosen`, `AGENTS.md` và `ui-conventions.md` đã ghi) Kiểm thử và tài liệu: test thuần của `use-selection`, test đọc mã chặn việc tự dựng ô tick chọn
+   nhiều ngoài thành phần chung ở các màn trên, cập nhật `AGENTS.md` và `ui-conventions.md`.
 
 ## Không làm
 
@@ -2101,7 +2199,7 @@ staging và production từ lần deploy 24/10 (xem "Điều kiện trước khi
      `domain/generations.ts`, `domain/membership.ts`, `domain/roles.ts`, hook trong `services/queries.ts` và `keys.ts`.
    - Dữ liệu: migration mới xoá bảng `handover_notes` (số migration theo `main` lúc làm). Theo `deploy.md`: xuất sao lưu D1, ghi mốc
      Time Travel và đếm dòng bảng trước khi áp lên production. Xoá bảng không khôi phục được ghi chú đã viết, ngoài bản sao lưu.
-   - Tài liệu: sửa đoạn về `handover_notes` trong `CLAUDE.md`, `docs/decisions.md`, `STATUS.md`.
+   - Tài liệu: sửa đoạn về `handover_notes` trong `AGENTS.md`, `docs/decisions.md`, `STATUS.md`.
    - Test: sửa test contract đếm số action (`api/test/contract.test.ts`) và các test liên quan.
 
 ## Làm NHÁP BILL: tự lưu bản nháp bill trên tài khoản (anh giao 27/10/2026)
@@ -2144,7 +2242,7 @@ không có ảnh hoá đơn. Bài viết đã có nháp trên máy chủ làm m�
      chỉ chủ nháp đọc được.
 4. **Kiểm thử**: unit test làm sạch (giá trị xấu, quá dài, thiếu trường), test phạm vi `member_id`, test thuần cho "bản nào thắng" và "khi nào xoá",
    rồi thử bằng hai trình duyệt trên staging (viết nháp ở máy này, mở ở máy kia; xoá hết thì máy kia không còn nháp).
-5. **Tài liệu**: sửa câu về nháp bill trong `CLAUDE.md` ("kept for the tab's life") và ghi quyết định vào `docs/decisions.md`.
+5. **Tài liệu**: sửa câu về nháp bill trong `AGENTS.md` ("kept for the tab's life") và ghi quyết định vào `docs/decisions.md`.
 
 Không đặt hạn xoá nháp (đúng lời anh: lưu đến khi cập nhật hoặc xoá hết). Mỗi người một dòng nên không phình. Công sức: khoảng nửa ngày.
 
@@ -2169,7 +2267,7 @@ số đếm), `EventLive` cho điểm danh từng sự kiện. Dưới đây g�
   hỏi định kỳ), `settings.ts`, `posts.ts` (công khai, bộ nhớ đệm 60 giây theo thiết kế, không đẩy).
 - Hỏi định kỳ thay vì đẩy: số đếm chờ duyệt (`getPendingCounts`, 5 phút khi kênh mở), tiến độ đợt gửi mail, danh sách form tự động (60 giây).
 - Lấy dữ liệu của Google Form là hỏi định kỳ mỗi 5 phút (cron), không phải webhook: giữ nguyên, vì đã chốt "không mở cổng nào cho Google"
-  (`CLAUDE.md`, mục Google Sheets). Muốn có webhook thật từ Google thì đó là quyết định riêng, mở một cổng công khai mới.
+  (`AGENTS.md`, mục Google Sheets). Muốn có webhook thật từ Google thì đó là quyết định riêng, mở một cổng công khai mới.
 
 **Làm gì (mỗi mục một commit, nhánh `feat/live-complete`):**
 
@@ -2225,7 +2323,7 @@ mục 11 không bắt buộc người hoàn khác người duyệt (chỉ cần 
    - Luật AR (không tự duyệt khoản có lợi cho mình, chỉ báo) áp cho cả Trưởng ban như mọi người duyệt khác.
    - Cần anh biết: Trưởng ban có quyền duyệt thì cũng thấy QR và tài khoản người được hoàn ở tab Quỹ cần hoàn (quyết định 28/09 gắn việc đó
      với `bills.approve`). AR dự định chuyển phần này sang `fund.pay`; nếu làm vậy thì Trưởng ban chỉ duyệt, không xem tài khoản người nhận.
-6. Kiểm thử: unit test cho từng quy tắc là hàm thuần, test tích hợp cho duyệt, huỷ, hoàn tác; cập nhật `CLAUDE.md` và `decisions.md`.
+6. Kiểm thử: unit test cho từng quy tắc là hàm thuần, test tích hợp cho duyệt, huỷ, hoàn tác; cập nhật `AGENTS.md` và `decisions.md`.
 
 Công sức: khoảng 1,5 ngày.
 
@@ -2254,7 +2352,7 @@ Một điểm cần anh chốt: quyết định 28/09 loại Cố vấn khỏi c
 
 ## Đợt sau: phần "Chưa làm" của `STATUS.md` (chưa làm, cần anh chốt từng mục khi tới lượt)
 
-Không làm trong plan này. Mỗi mục dưới đây khi tới lượt sẽ có plan riêng ngắn, chờ anh duyệt, theo `CLAUDE.md`.
+Không làm trong plan này. Mỗi mục dưới đây khi tới lượt sẽ có plan riêng ngắn, chờ anh duyệt, theo `AGENTS.md`.
 
 | Mục | Em đề xuất |
 |---|---|
@@ -2309,8 +2407,8 @@ hằng số. Nếu muốn khoá riêng theo từng danh sách (ví dụ Nhật k
   Gửi mail x2, Nhật ký, Sự kiện x2, Tài liệu, Duyệt). Tham số `rowEstimate` của chúng chỉ phục vụ Tự động
   và chiều cao tối thiểu của danh sách.
 - Chỉ dẫn trong comment: `PagedCards.tsx`, `Portal.tsx`, `ClubActivity.tsx`, `PageBar.tsx`, `use-paged.ts`, `paging.ts`.
-- Tài liệu: `CLAUDE.md` không nhắc Tự động; `STATUS.md` dòng 25 nhắc "số dòng Tự động" (lịch sử, giữ nguyên);
-  `.claude/rules/ui-conventions.md` có dòng "rows per page (Tự động fits the screen, or 10, 20, 50, 100 ...)" cần sửa.
+- Tài liệu: `AGENTS.md` không nhắc Tự động; `STATUS.md` dòng 25 nhắc "số dòng Tự động" (lịch sử, giữ nguyên);
+  `.agents/rules/ui-conventions.md` có dòng "rows per page (Tự động fits the screen, or 10, 20, 50, 100 ...)" cần sửa.
 
 ## Thiết kế
 
@@ -2523,7 +2621,7 @@ tự khi vào setting của Claude". Bản xem trước: artifact "Cài đặt t
 # Plan BH: Không dấu chấm giữa, không gạch dài trên UI (ĐÃ LÀM)
 
 Anh yêu cầu 18/10/2026: "Không dùng các dấu chấm và emdash trên toàn bộ UI", "ghi vào rule"
-("dấu chấm" là dấu chấm giữa `·`, anh chốt). Luật đã ghi vào `.claude/rules/ui-conventions.md`
+("dấu chấm" là dấu chấm giữa `·`, anh chốt). Luật đã ghi vào `.agents/rules/ui-conventions.md`
 (mục "No middle dots, no em dashes"); bản xem trước màn đăng nhập đã sửa theo.
 
 ## Hiện trạng
@@ -2876,7 +2974,7 @@ Anh giao 17/10/2026 qua /goal: một agent độc lập soát UI/UX mọi màn t
 18. Xoá sự kiện vào menu ⋯; Cá nhân trống nói bước tiếp theo; bước của đợt gửi mail tick theo thứ tự; Nạp danh sách nói thiếu gì thay vì xám.
 19. Không chữ nào dưới 12 px trong khu thành viên; chuyên mục tin và bộ lọc tin một hàng trên điện thoại; nút nhỏ 44 px trên điện thoại.
 
-Ngân sách trang đầu nâng từ 139 lên 141 KB gz (thêm 1,6 KB, ghi ở `docs/performance.md`). Quy ước mới ở `.claude/rules/ui-conventions.md` mục Accessibility.
+Ngân sách trang đầu nâng từ 139 lên 141 KB gz (thêm 1,6 KB, ghi ở `docs/performance.md`). Quy ước mới ở `.agents/rules/ui-conventions.md` mục Accessibility.
 
 Cả 45 phát hiện của bản soát đã được xử lý (mục 1–19).
 
@@ -2905,7 +3003,7 @@ Canvas "eDiploma: Thiết kế lại giao diện", 486 màn, một hệ thiết 
 4. **Từng màn**, theo thứ tự dùng nhiều, mỗi màn đủ máy tính và điện thoại, sáng và tối: Cá nhân; Duyệt; **Tạo bill** (các bước như Plan BB); Công việc (bảng, hộp chi tiết); Thông báo; Sự kiện (danh sách, chi tiết, trình chiếu); Thống kê; Gửi mail (đợt gửi, mẫu, Form); Bài viết (danh sách, trình viết); Tài liệu; Cài đặt (mọi mục); Nhật ký; Gen & bàn giao; Hồ sơ.
 5. **Trạng thái hệ thống:** đăng nhập kiểu hai nửa (giới thiệu HBAC bên trái, thẻ đăng nhập bên phải; điện thoại chỉ thẻ), quên và đặt lại mật khẩu, đang khởi động, đang tải trang, lỗi trong trang và toàn trang, không tìm thấy, không có quyền; trạng thái rỗng và lỗi tải riêng cho từng danh sách.
 6. **Chữ trên màn:** soát mọi thông báo lỗi để luôn nói lý do và việc cần làm; mỗi màn một nút chính; ẩn việc không có quyền; thống nhất từ ngữ.
-7. **Soát lại toàn bộ** bằng bài soát của Plan BA (axe, tràn ngang, vùng chạm, nhảy bố cục; 5 khổ; sáng và tối) và các bộ kiểm tra hiện có; cập nhật `.claude/rules/ui-conventions.md`.
+7. **Soát lại toàn bộ** bằng bài soát của Plan BA (axe, tràn ngang, vùng chạm, nhảy bố cục; 5 khổ; sáng và tối) và các bộ kiểm tra hiện có; cập nhật `.agents/rules/ui-conventions.md`.
 
 Trang công khai (trang chủ, Tin tức, HBAAC, Tuyển thành viên) **không đổi**: chúng có thiết kế riêng đã duyệt.
 
@@ -2969,7 +3067,7 @@ Nguồn: [Kumo Tabs](https://kumo-ui.com/components/tabs), [Kumo Page Header](ht
 6. **Trạng thái rỗng và đang tải thống nhất** (`EmptyState`, khung chờ đúng cỡ): mọi danh sách trống có biểu tượng, tiêu đề, một câu và nút việc đầu tiên.
 7. **Áp từng màn** theo thứ tự dùng nhiều: Cá nhân, Duyệt, Tạo bill (mục 8), Công việc (đầu bảng), Thống kê, Thông báo, Sự kiện, Gửi mail, Bài viết, Tài liệu, Cài đặt, Nhật ký, Gen & bàn giao.
 8. **Tạo bill từng bước** (Plan BB, theo kiểu này): các bước xếp dọc, chỉ bước đang làm mở ra, bước xong thu thành một dòng tóm tắt có nút Sửa, bước chưa tới hiện tên mờ; Tiếp kiểm tra bước rồi mở bước sau; bước nằm trên địa chỉ (Back quay lại bước trước); sáu bước: Loại bill → Khoản chi → Người ứng tiền → Chia cho ai (hoàn ứng bỏ qua) → Thêm (sự kiện/dự án, hoá đơn, email; bỏ qua được) → Xem lại và tạo; sửa bước trước làm bước sau "Cần xem lại"; Tóm tắt luôn thấy (cột phải từ xl, dòng dưới trên màn nhỏ).
-9. **Soát lại toàn bộ** bằng bài soát của Plan BA (axe, tràn ngang, vùng chạm, nhảy bố cục, sáng và tối, 5 khổ) và các bộ kiểm tra hiện có; cập nhật quy ước UI (`.claude/rules/ui-conventions.md`).
+9. **Soát lại toàn bộ** bằng bài soát của Plan BA (axe, tràn ngang, vùng chạm, nhảy bố cục, sáng và tối, 5 khổ) và các bộ kiểm tra hiện có; cập nhật quy ước UI (`.agents/rules/ui-conventions.md`).
 
 Trang công khai (trang chủ, Tin tức, HBAAC, Tuyển thành viên) **không đổi**: chúng có thiết kế riêng đã duyệt.
 
@@ -3768,7 +3866,7 @@ phân loại nhanh nhiều user." Các ban hiện có: **Chuyên môn, Đối ng
 6. **Vòng đời**: rời CLB (một người hoặc trình chuyển gen) thì ghi ngày rời ban. Cố vấn không rời CLB: sau khi chuyển
    gen, người quản lý ban dùng "Chuyển vào ban… Cố vấn" cho những người ở lại làm cố vấn. Trình chuyển gen chưa thêm bước
    xếp ban (làm sau nếu cần).
-7. **Tài liệu**: CLAUDE.md phần RBAC và Thống kê, sửa Plan U phần 1 cho khớp (Ban không chức vụ, không đề xuất cấp vai
+7. **Tài liệu**: AGENTS.md phần RBAC và Thống kê, sửa Plan U phần 1 cho khớp (Ban không chức vụ, không đề xuất cấp vai
    trò). Đề xuất đổi tên vai trò "Ban truyền thông" thành **"Biên tập trang công khai"** để khỏi nhầm với Ban Truyền
    thông (anh có thể giữ tên cũ).
 

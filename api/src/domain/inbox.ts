@@ -2,7 +2,7 @@ import { noteActivity } from '../db/archive';
 import { getConfigValue } from '../db/config';
 import { drainOutbox, enqueue, sendNow } from './outbox';
 import {
-  MAIL_NOTIFY_KEY, mailedKinds, safeInternalLink, type Announcement, type AnnouncementInput, type AnnouncementReceipts, type Audience, type EmailRound, type Me, type NotificationFilter,
+  MAIL_NOTIFY_KEY, MAIL_SCREEN_ROUND, mailedKinds, safeInternalLink, type Announcement, type AnnouncementInput, type AnnouncementReceipts, type Audience, type EmailRound, type Me, type NotificationFilter,
   type NotificationKind, type NotificationPage, type Ok, type RoleSummary, type LiveNotification } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import {
@@ -250,11 +250,12 @@ export async function getAnnouncementReceipts(env: Env, me: Me, id: number): Pro
 }
 
 /**
- * Recipients emailed per call. They share one SMTP connection (Plan AD), and
- * one request must finish well inside Cloudflare's 100 s, so the screen calls
- * this repeatedly, showing progress, until nothing is pending.
+ * One send, not rounds of 15 (asked 28/11/2026): a run takes up to as many as a campaign's screen round and sends until
+ * its time is nearly up (the outbox's RUN_MS, about 20 s, which keeps it inside the platform's limit after the answer),
+ * then hands the rest back. The first run starts with the announcement, the minute job and an open screen carry on;
+ * the reader sees one progress, and closing the window stops nothing.
  */
-const EMAIL_ROUND = 15;
+const EMAIL_ROUND = MAIL_SCREEN_ROUND;
 
 export async function emailAnnouncement(env: Env, me: Me, id: number): Promise<EmailRound> {
   await mustOwnAnnouncement(env, me, id);
@@ -271,8 +272,14 @@ export async function emailAnnouncement(env: Env, me: Me, id: number): Promise<E
   let stopped: string | null = null;
   if (run.paused) stopped = 'Đã hết hạn mức gửi email trong ngày của tài khoản gửi. Hệ thống tự gửi tiếp khi có lượt, hoặc bấm "Gửi tiếp email" sau.';
   else if (counts.pending > 0 && run.sent + run.failed + run.skipped === 0) {
-    // What is left is waiting for its retry (a few minutes after it failed): the system sends it, the screen may close.
-    stopped = `Còn ${counts.pending} email đang chờ gửi lại. Hệ thống tự gửi tiếp, bạn có thể đóng cửa sổ này.`;
+    // Nothing this call could take. Either it waits for its retry (a few minutes after it failed), said so; or another
+    // run holds it right now (the one started with the announcement, staging 28/11/2026: "chờ gửi lại" was shown for a
+    // mail on its way): no stop, the screen asks again in a moment and sees it sent.
+    const retrying = await env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM mail_outbox o JOIN notifications n ON n.id = o.ref_id
+       WHERE o.kind = 'notification' AND n.announcement_id = ? AND o.status = 'failed'`,
+    ).bind(id).first<{ n: number }>();
+    if ((retrying?.n ?? 0) > 0) stopped = `Còn ${retrying!.n} email đang chờ gửi lại. Hệ thống tự gửi tiếp, bạn có thể đóng cửa sổ này.`;
   }
   if (run.sent || run.failed) {
     await logEvent(env.DB, 'INFO', 'EMAIL_ANNOUNCEMENT', `#${id} sent=${run.sent} failed=${run.failed}`, me.fullName);

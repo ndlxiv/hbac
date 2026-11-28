@@ -8,7 +8,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['**/dist/**', '**/dist-types/**', '**/node_modules/**', '**/.wrangler/**', 'e2e/.state/**', 'e2e/test-results/**', '.claude/**', 'frontend/public/**'],
+    ignores: ['**/dist/**', '**/dist-types/**', '**/node_modules/**', '**/.wrangler/**', 'e2e/.state/**', 'e2e/test-results/**', '.claude/**', '.agents/**', 'frontend/public/**'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

@@ -1,5 +1,8 @@
 import type { Audience } from '@hbac/contract';
-import { useMemo } from 'react';
+import { Search, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { fold } from '../pages/members/directory-filter';
+import * as ui from './ui/styles';
 import { useAppData, useRoles } from '../services/queries';
 
 /**
@@ -44,6 +47,12 @@ export function AudiencePicker({ value, onChange, label }: { value: Audience; on
     [appData, activeMembers],
   );
   const memberIds = value.kind === 'members' ? value.memberIds : [];
+  // Chọn người: a search by name without accents (28/11/2026: a club of a hundred was a long list to scroll).
+  const [q, setQ] = useState('');
+  const shownMembers = useMemo(() => {
+    const needle = fold(q.trim());
+    return needle ? activeMembers.filter((m) => fold(m.fullName).includes(needle)) : activeMembers;
+  }, [activeMembers, q]);
 
   const setKind = (k: Kind) => {
     if (k === value.kind) return;
@@ -112,8 +121,39 @@ export function AudiencePicker({ value, onChange, label }: { value: Audience; on
       )}
 
       {value.kind === 'members' && (
-        <div className="grid max-h-60 gap-2 overflow-y-auto sm:grid-cols-2">
-          {activeMembers.map((m) => (
+        <div className="relative">
+          <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+          <input
+            type="search"
+            enterKeyHint="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Tìm theo tên"
+            aria-label="Tìm thành viên theo tên"
+            className={`${ui.field} pl-9 pr-9`}
+            data-testid="audience-member-search"
+          />
+          {q && (
+            <button type="button" onClick={() => setQ('')} aria-label="Xoá tìm kiếm" className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 hover:text-slate-700 dark:text-slate-400">
+              <X size={15} aria-hidden />
+            </button>
+          )}
+        </div>
+      )}
+      {value.kind === 'members' && (
+        <p className="text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
+          Đã chọn {memberIds.length} người{q.trim() ? `, ${shownMembers.length} người khớp "${q.trim()}"` : ''}
+        </p>
+      )}
+      {value.kind === 'members' && shownMembers.length === 0 && (
+        // What the empty list means: a search found no one, the list is still loading, or the club has nobody current.
+        <p className="rounded-lg border border-dashed border-slate-200 px-3 py-4 text-center text-sm text-slate-500 dark:border-navy-700 dark:text-slate-400">
+          {q.trim() ? 'Không có thành viên nào khớp.' : appData ? 'CLB chưa có thành viên đang hoạt động.' : 'Đang tải danh sách thành viên…'}
+        </p>
+      )}
+      {value.kind === 'members' && shownMembers.length > 0 && (
+        <div className="grid max-h-60 gap-2 overflow-y-auto sm:grid-cols-2" data-testid="audience-members">
+          {shownMembers.map((m) => (
             <label key={m.memberId} className={`${CHIP} ${memberIds.includes(m.memberId) ? ON : OFF} text-slate-700 dark:text-slate-200`}>
               <input
                 type="checkbox"

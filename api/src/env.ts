@@ -9,6 +9,8 @@ export interface Env {
    * back to its keep-alive.
    */
   EVENT_LIVE?: DurableObjectNamespace;
+  /** Cloudflare Email Service (Plan CV): `[[send_email]] name = "EMAIL"`; absent, an account of that kind says so. */
+  EMAIL?: SendEmailBinding;
 
   /**
    * The task board's live channel (Plan AJ): one Durable Object for the club
@@ -78,4 +80,17 @@ export interface Env {
   SMTP_PASS?: string;
   MAIL_FROM?: string;
   RESEND_API_KEY?: string;
+}
+
+/** The send_email binding of Cloudflare Email Service (docs, 28/11/2026): one message, its id back, or a coded Error. */
+export interface SendEmailBinding {
+  send(message: {
+    to: string | string[];
+    from: string | { email: string; name: string };
+    subject: string;
+    html?: string;
+    text?: string;
+    replyTo?: string;
+    headers?: Record<string, string>;
+  }): Promise<{ messageId: string }>;
 }

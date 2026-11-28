@@ -1,6 +1,6 @@
 import type { AttendanceStatus } from './events.js';
 import type { CampaignStatus, RecipientStatus } from './mail.js';
-import type { BillKind, BillStatus, PaidStatus } from './types.js';
+import type { BillStatus, PaidStatus } from './types.js';
 
 /**
  * Every status a person reads, in one place (Plan BE, decided 27/10/2026): screens, server messages, mail titles and
@@ -23,9 +23,6 @@ export const REIMBURSE_STATUS_LABEL: Record<BillStatus, string> = {
   OPEN: 'Chờ hoàn ứng',
   DONE: 'Đã hoàn ứng',
 };
-
-export const billStatusLabel = (kind: BillKind, status: BillStatus): string =>
-  (kind === 'reimburse' ? REIMBURSE_STATUS_LABEL : BILL_STATUS_LABEL)[status] ?? status;
 
 /** One person's share of a khoản (the payer reads "Chờ xác nhận" as: they said they paid, I have not confirmed). */
 export const SHARE_STATUS_LABEL: Record<PaidStatus, string> = {

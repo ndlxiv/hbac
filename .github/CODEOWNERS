@@ -4,4 +4,4 @@
 /api/wrangler.toml                  @ndlxiv
 /api/migrations/                    @ndlxiv
 /shared/contract/src/actions.ts     @ndlxiv
-/.claude/rules/public-surface.md    @ndlxiv
+/.agents/rules/public-surface.md    @ndlxiv

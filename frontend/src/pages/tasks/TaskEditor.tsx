@@ -78,7 +78,7 @@ export function TaskEditor({ project: given, choices, task, onClose, onSaved }: 
   };
 
   return (
-    <Modal open onClose={onClose} size="form" closedBy="closerequest" testId="task-editor" label={task ? `Sửa ${task.title}` : 'Tạo việc'} className="lg:max-w-4xl xl:max-w-5xl">
+    <Modal open onClose={onClose} size="work" closedBy="closerequest" testId="task-editor" label={task ? `Sửa ${task.title}` : 'Tạo việc'}>
         <div className="flex shrink-0 items-center justify-between border-b border-slate-100 p-5 pb-4 dark:border-navy-700">
           <div className="min-w-0">
             <p className="font-bold text-slate-800 dark:text-slate-100">{task ? 'Sửa việc' : 'Tạo việc'}</p>

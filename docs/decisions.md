@@ -40,7 +40,7 @@ Cloudflare Email Routing into the Worker over reading Gmail by IMAP or the Gmail
 Cài đặt → Email, a campaign mail's Reply-To is that address with "+" and a signed token for its recipient; the
 `email()` handler files a reply under its campaign and person and forwards the original to a verified address. Answers
 go from the campaign's account as plain text, threaded (In-Reply-To, References). This is the second unauthenticated
-write after the password-reset link: see rule 12 of `.claude/rules/public-surface.md`. Kept 90 days. Setup:
+write after the password-reset link: see rule 12 of `.agents/rules/public-surface.md`. Kept 90 days. Setup:
 `docs/mail-replies.md`.
 
 ## 2026-11-26: Two sending accounts; a campaign chooses its sender and how it ends (Plan CG 3 to 5)
@@ -123,7 +123,7 @@ inserts NULL when nobody valid remains, the NOT NULL fails and D1 rolls the whol
 requests that each remove "the other" administrator cannot both succeed (the friendly pre-check alone
 could not promise that). Cài đặt → Vai trò says "Chỉ còn 1 quản trị viên, nên giao thêm một người" to
 holders of `roles.manage` when only one is left. A hand-made SQL change is not stopped; the runbook in
-`.claude/rules/deploy.md` says how to restore one.
+`.agents/rules/deploy.md` says how to restore one.
 
 ## 2026-11-05: Paying from a phone opens the bank's app; no public privacy page for now (Plan BZ)
 
