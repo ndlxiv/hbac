@@ -8,7 +8,7 @@ test('an announcement with its email goes out in one send, and closing the windo
   await signIn(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/notifications?tab=sent');
-  await expect(page.getByText('Mỗi người nhận một email')).toBeVisible();
+  await expect(page.getByText('Gửi kèm email thông báo')).toBeVisible();
   await expect(page.getByText('Gửi theo lượt 15 mail')).toHaveCount(0);
 
   await page.locator('#ann-title').fill('Thông báo một lần gửi');
