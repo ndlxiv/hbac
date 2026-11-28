@@ -33,3 +33,19 @@ export function vietQrUrl(
   });
   return `https://img.vietqr.io/image/${encodeURIComponent(bank.bankCode)}-${encodeURIComponent(bank.bankNumber)}-compact2.png?${params}`;
 }
+
+/**
+ * Where a mail asks the reader to transfer (Plan CS): the account, its QR and the transfer's words; null when the
+ * account is not complete (bank, number, owner), so the mail says so instead of showing a broken picture.
+ */
+export function payTo(
+  bank: { bankCode: string | null; bankNumber: string | null; bankOwner: string | null; bankName?: string | null },
+  amount: number,
+  content: string,
+): { qrUrl: string; bankName: string; bankCode: string; bankNumber: string; bankOwner: string; amount: number; content: string } | null {
+  const code = String(bank.bankCode ?? '').trim();
+  const number = String(bank.bankNumber ?? '').trim();
+  const owner = String(bank.bankOwner ?? '').trim();
+  if (!code || !number || !owner) return null;
+  return { qrUrl: vietQrUrl({ bankCode: code, bankNumber: number, bankOwner: owner }, amount, content), bankName: String(bank.bankName ?? '').trim(), bankCode: code, bankNumber: number, bankOwner: owner, amount, content };
+}
