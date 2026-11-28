@@ -47,7 +47,6 @@ const ACCOUNT_COLUMNS = {
 type AccountKey = keyof typeof ACCOUNT_COLUMNS;
 type AccountRow = Record<(typeof ACCOUNT_COLUMNS)[AccountKey], string> & { id: number; enabled: number };
 
-export const budgetKey = (account: MailAccountNo): string => accountKey(account, 'MAIL_DAILY_BUDGET');
 
 /** An account held after its provider answered with a limit (Plan CG 3): the others go on sending. */
 export const accountPauseKey = (account: MailAccountNo): string => `mail:account-paused:${account}`;

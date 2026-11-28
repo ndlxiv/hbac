@@ -39,13 +39,13 @@ export function vietQrUrl(
  * account is not complete (bank, number, owner), so the mail says so instead of showing a broken picture.
  */
 export function payTo(
-  bank: { bankCode: string | null; bankNumber: string | null; bankOwner: string | null; bankName?: string | null },
+  bank: { bankCode: string | null; bankNumber: string | null; bankOwner: string | null },
   amount: number,
   content: string,
-): { qrUrl: string; bankName: string; bankCode: string; bankNumber: string; bankOwner: string; amount: number; content: string } | null {
+): { qrUrl: string; bankOwner: string; amount: number } | null {
   const code = String(bank.bankCode ?? '').trim();
   const number = String(bank.bankNumber ?? '').trim();
   const owner = String(bank.bankOwner ?? '').trim();
   if (!code || !number || !owner) return null;
-  return { qrUrl: vietQrUrl({ bankCode: code, bankNumber: number, bankOwner: owner }, amount, content), bankName: String(bank.bankName ?? '').trim(), bankCode: code, bankNumber: number, bankOwner: owner, amount, content };
+  return { qrUrl: vietQrUrl({ bankCode: code, bankNumber: number, bankOwner: owner }, amount, content), bankOwner: owner, amount };
 }

@@ -97,7 +97,6 @@ export interface MailSender {
 }
 
 export const MAIL_SENDER_LIMITS = { fromName: 80, replyTo: 254, signature: 600, reasonLine: 300 } as const;
-export const DEFAULT_MAIL_SENDER: MailSender = { account: null, fromName: '', replyTo: '', signature: '', reasonEnabled: true, reasonLine: '' };
 
 /** A sender as stored and used: an account that is one, a Reply-To that is an address, text cut to its limits. */
 export function sanitizeMailSender(raw: unknown): MailSender {

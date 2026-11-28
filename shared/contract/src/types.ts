@@ -305,23 +305,6 @@ export interface BillMailRound {
   paused?: string;
 }
 
-/**
- * A bill awaiting approval. `billId` remains a string in this read model;
- * other bill read models use a number for the same internal database key.
- */
-export interface PendingBill {
-  billId: string;
-  kind: BillKind;
-  tag: BillTag | null;
-  attachmentCount: number;
-  description: string;
-  total: number;
-  payerName: string;
-  date: string;
-  createdByName: string;
-  members: Array<{ name: string; amount: number }>;
-}
-
 export interface PendingPayment {
   billId: number;
   memberId: string;
@@ -340,7 +323,7 @@ export interface PendingPayment {
 /**
  * A bill the signed-in user created, in any state.
  *
- * Deliberately NOT an extension of PendingBill: getMyCreatedBills returns a
+ * Deliberately NOT an extension of a pending bill: getMyCreatedBills returns a
  * narrower row with no member breakdown, no payerName and no createdByName.
  * Modelling it as an extension would let a screen render fields the server
  * never sends.
@@ -480,28 +463,6 @@ export interface AttachmentFile {
   name: string;
   contentType: string;
   dataBase64: string;
-}
-
-/**
- * An approved reimbursement the club fund still owes, as the treasurer sees it:
- * with the transfer details into the requester's account (the one place a
- * member's bank details reach someone else, and only holders of bills.approve).
- */
-export interface Reimbursement {
-  billId: number;
-  description: string;
-  amount: number;
-  date: string;
-  requesterId: string;
-  requesterName: string;
-  bankCode: string;
-  bankNumber: string;
-  bankOwner: string;
-  /** '' when the requester has not filled in their bank details. */
-  qrUrl: string;
-  transferContent: string;
-  tag: BillTag | null;
-  attachmentCount: number;
 }
 
 export interface UnpaidDebtSummaryRow {

@@ -93,13 +93,10 @@ function button(label: string, href: string, accent: string = BRAND): string {
 
 /** Where the money goes, for a mail telling someone to transfer it (Plan CS). */
 export interface PayTo {
+  /** The VietQR picture, with the amount and the transfer's words already in it. */
   qrUrl: string;
-  bankName: string;
-  bankCode: string;
-  bankNumber: string;
   bankOwner: string;
   amount: number;
-  content: string;
 }
 
 /**
@@ -108,7 +105,7 @@ export interface PayTo {
  * word the same day. With no complete account the mail says so instead of showing a broken picture.
  */
 function payBlock(p: PayTo | null, whose: string): string {
-  if (!p || !p.bankNumber || !p.qrUrl) {
+  if (!p || !p.qrUrl) {
     return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;"><tr><td style="padding:14px 16px;background-color:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:14px;color:#92400e;">${escapeHtml(whose)} chưa cập nhật tài khoản ngân hàng trên HBAC Hub. Vui lòng liên hệ trực tiếp để chuyển khoản.</td></tr></table>`;
   }
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;border:1px solid ${LINE};border-radius:6px;border-collapse:separate;">
