@@ -2,6 +2,7 @@
 
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
+- **Plan CW:** Mỗi dialog một cỡ hợp với nội dung, nội dung giống nhau thì cùng cỡ (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CW" ngay dưới)
 - **Plan CV:** Gửi mail nhanh hơn: Cloudflare Email Service thành một loại tài khoản gửi, gửi song song (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CV" ngay dưới)
 - **Plan CU:** Màn Thông báo theo khung hub như các màn trong Nội dung (Tài liệu, Bài viết, Gửi mail) (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CU" ngay dưới)
 - **Plan CT:** Xem trước theo khung màn thật: máy tính 16:9, điện thoại 9:16, và xem toàn màn hình, ở soạn bài, phóng to bài và xem trước mail (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CT" ngay dưới)
@@ -103,6 +104,29 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan CW: Mỗi dialog một cỡ hợp với nội dung (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026)
+
+Anh: không phải modal hay popup nào cũng cần cả màn hình; cỡ theo nội dung, cái nào tương đồng mới cùng cỡ. Hiện `form` luôn chiếm cả màn hình điện thoại (kể cả một danh sách ngắn hay một ảnh để cắt), và nhiều dialog tự đặt chiều rộng (`max-w-md`, `max-w-lg`, `max-w-2xl`, `max-w-3xl`).
+
+| Loại (`Modal size`) | Nội dung | Máy tính | Điện thoại | Dialog |
+|---|---|---|---|---|
+| `confirm` | Một câu hỏi, hai nút | 28rem, cao theo nội dung | Thẻ giữa màn hình | Xác nhận chung, Xoá hẳn khoản, Xoá hẳn thành viên, Tiến độ gửi email |
+| `short` | 1 đến 4 trường | 28rem, cao theo nội dung | Sheet từ đáy, cao theo nội dung | Ngân hàng, Tạo/sửa ban, Hẹn giờ gửi, Rời CLB, Vai trò của một người, Sửa tên và email, Ảnh đại diện |
+| `list` (mới) | Danh sách để đọc hoặc chọn | 32rem, tối đa 80% màn hình, danh sách cuộn bên trong | Sheet từ đáy, tối đa 90% | Ai đã đọc, Thêm người vào ban, Mail lỗi của form, Danh sách tài liệu |
+| `form` | Nhiều trường, gõ nhiều | 40rem | Cả màn hình | Sự kiện, Dự án, Vai trò, Thêm/sửa form tự động, Nhập thành viên từ CSV |
+| `work` | Hai cột, tab, nhiều thao tác | 64 đến 80rem | Cả màn hình | Tạo/sửa công việc, Thư viện ảnh, Tạo đợt gửi, Báo cáo công nợ (hộp khoản, hộp công việc và Cài đặt đã ở cỡ này) |
+| `screen` | Khung thiết bị | Toàn màn hình | Toàn màn hình | Phóng to bài viết, Toàn màn hình của mail |
+
+- **Nguồn cỡ duy nhất:** mọi dialog lấy cỡ từ `Modal`, không đặt chiều rộng riêng.
+- **Dialog kiểu cũ:** những dialog còn dùng `useModal` mà dễ chuyển thì chuyển (Tiến độ gửi email).
+- **Test e2e** ở 1440 và 390 px:
+  - Mỗi loại đúng chiều rộng.
+  - Xác nhận, form ngắn và danh sách không chiếm cả màn hình điện thoại.
+  - Form dài và không gian làm việc thì chiếm cả màn hình điện thoại.
+  - Không tràn ngang.
 
 ---
 

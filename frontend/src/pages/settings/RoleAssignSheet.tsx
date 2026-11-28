@@ -44,9 +44,9 @@ export function RoleAssignSheet({ member, onClose }: { member: Member; onClose: 
   };
 
   return (
-    <Modal open onClose={onClose} label={`Vai trò của ${member.fullName}`} className="max-w-md modal-sheet max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
+    <Modal open onClose={onClose} size="short" label={`Vai trò của ${member.fullName}`}>
       <div
-        className="flex max-h-[85vh] flex-col"
+        className="flex min-h-0 flex-1 flex-col"
       >
         <div className="border-b border-slate-100 px-5 py-4 dark:border-navy-700">
           <p className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-100">

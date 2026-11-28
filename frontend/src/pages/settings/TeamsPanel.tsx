@@ -338,7 +338,7 @@ function AddPeople({ team, members, onClose }: { team: Team; members: Member[]; 
   };
 
   return (
-    <Modal open onClose={onClose} size="form" closedBy="closerequest" label={`Thêm người vào ban ${team.name}`}>
+    <Modal open onClose={onClose} size="list" closedBy="closerequest" label={`Thêm người vào ban ${team.name}`}>
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
         <p className="font-bold text-slate-800 dark:text-slate-100">Thêm người vào ban {team.name}</p>
         <button type="button" onClick={onClose} aria-label="Đóng" className={ui.iconButton}><X size={16} /></button>
