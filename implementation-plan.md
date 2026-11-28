@@ -2,6 +2,7 @@
 
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
+- **Plan CQ:** CI gọn hơn, trang Bài viết theo khung của Tài liệu, cuộn mượt khi soạn bài (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CQ" ngay dưới)
 - **Plan CP:** Giao diện tinh tế hơn: chi tiết khoản (chia cột, lịch sử dễ đọc, tên dài thành "xem thêm", lời nhắc ngắn), thanh dính và thanh nổi, thanh cuộn không đè góc (yêu cầu 28/11/2026, CHỜ DUYỆT; chi tiết ở mục "Plan CP" ngay dưới)
 - **Plan CO:** Rà soát kỹ toàn hệ thống: từng chi tiết giao diện, hiệu năng, bảo mật (yêu cầu 28/11/2026, CHỜ DUYỆT phần 2; phần 1 đã làm trên nhánh feat/plans-cl-cm-cn; chi tiết ở mục "Plan CO" ngay dưới)
 - **Plan CN:** Mỗi màn hình dẫn người dùng: "Việc của bạn" gom mọi việc chờ mình, thông báo đủ cho mọi thao tác chạm tới người khác, lỗi chỉ đúng ô, hộp thoại và màn hình đủ khổ (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026, ĐÃ LÀM 28/11/2026 trên nhánh feat/plans-cl-cm-cn (chưa lên staging); chi tiết ở mục "Plan CN" ngay dưới)
@@ -97,6 +98,77 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan CQ: CI gọn hơn, Bài viết theo khung Tài liệu, cuộn mượt khi soạn bài (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026)
+
+## 1. CI gọn hơn
+
+Đo được (run 28/11/2026): `check` 2 phút, `e2e` 14 phút, deploy 1 phút. Một thay đổi hiện chạy cả bộ **4 lần**: PR vào staging, push staging, PR staging → main, push main. Lên production vì vậy mất khoảng 16 phút cho đúng đoạn code đã thử ba lần.
+
+- **Push main:** không chạy CI nữa. Job đã từ chối mọi `main` khác `staging`, và staging đã qua CI trên đúng cây đó. Chỉ còn: so cây, build, migrate, deploy. Khoảng 16 phút xuống còn khoảng 2 phút.
+- **PR staging → main:** không chạy CI (`github.head_ref != 'staging'`). PR này chỉ để bấm duyệt.
+- **Push staging:** chỉ chạy `check` (typecheck, lint, unit, build, ngân sách bundle). e2e đã chạy trên PR, ngay trên mã đã gộp với staging. Khoảng 16 phút xuống còn khoảng 4 phút.
+- **PR vào staging:**
+  - Vẫn chạy đủ `check` và `e2e`, nhưng e2e chia 2 phần chạy song song (`--shard`). Dự kiến khoảng 14 phút xuống còn khoảng 8 phút.
+  - Bỏ qua khi PR chỉ đổi tài liệu (`**.md`, `docs/**`).
+- **Không đổi:**
+  - Chặn migration xoá hoặc dựng lại bảng.
+  - Mốc Time Travel trước khi migrate.
+  - Quy tắc `main` phải giống hệt `staging`.
+- **Sửa tài liệu cho khớp:** `.claude/rules/deploy.md` và CLAUDE.md đang ghi "Actions chưa từng chạy". Câu này đã sai, Actions chạy được từ PR #49.
+
+Cách thử: mở một PR thử, xem các job chạy đúng như trên, đo thời gian thật.
+
+## 2. Bài viết theo khung của Tài liệu
+
+Hiện tại: tab loại bài, viên lọc trạng thái, rồi một danh sách. Sau khi sửa, cùng khung với trang Tài liệu (`DocsPage`):
+
+- **Cột trái** (từ `lg`): các nhóm, mỗi nhóm có icon màu và số bài.
+  - Tất cả, Tin tức, Thông báo, Sự kiện.
+  - Bên dưới là mục "Trạng thái": Đã đăng, Hẹn giờ, Nháp.
+  - Bấm vào là lọc. Bộ lọc vẫn nằm trên địa chỉ trang như hiện nay (`?category=`, `?status=`), nên link cũ vẫn dùng được.
+- **Bên phải:**
+  - Hàng trên cùng: ô tìm, Thư viện ảnh, Viết bài mới.
+  - Phần "Đang chờ đăng": bài hẹn giờ và bài nháp, dạng thẻ, ảnh bìa nhỏ. Chỉ hiện khi không lọc, giống phần "Đã ghim" của Tài liệu.
+  - Sau đó mỗi bài một dòng, chia cột như Tài liệu: ảnh bìa, tiêu đề và đoạn tóm tắt, loại bài, trạng thái, ngày, ⋯.
+- **Giữ nguyên:** Chọn nhiều bài, phân trang, menu ⋯ (đăng, gỡ, chuyển loại, xoá).
+- **Điện thoại:** ô tìm, nút lọc và danh sách, như Tài liệu.
+- **Dùng chung với Tài liệu:**
+  - Tách cột nhóm thành một component chung (`HubNav`) cho cả hai trang, để hai trang không lệch nhau.
+  - Icon và màu từng loại bài đặt cạnh `CATEGORY_LOOK`.
+- **Test:**
+  - Unit cho phần lọc trong `posts-list.ts`.
+  - Sửa e2e hiện có của Bài viết.
+  - sweep (axe, tràn màn hình) ở 390 và 1280 px.
+
+## 3. Cuộn mượt khi soạn bài
+
+Hiện tại:
+- Ô Nội dung cao cố định 20 dòng (`rows={20}`) và tự cuộn bên trong.
+- Cột xem trước bên phải dính trên màn hình, chứa một iframe thu nhỏ bằng `transform: scale`, cao 1200 px, cao gần bằng màn hình.
+
+Khi cuộn ở cột trái, có hai lớp cuộn lồng nhau: ô Nội dung cuộn hết thì chuyển sang cuộn cả trang. Khung xem trước dính, đồng thời bị vẽ lại khi trang cuộn.
+
+Bước 1, đo trước khi sửa:
+- Ghi trace hiệu năng của Chrome khi cuộn cột trái ở 1440x900 với một bài dài.
+- Đếm số khung hình quá 16 ms và xem vị trí cột phải có nhảy không.
+- Ghi lại con số để so sau khi sửa.
+
+Bước 2, sửa giống trình soạn Tài liệu (đã mượt):
+- Ô Nội dung cao theo chữ (`field-sizing: content`), không còn cuộn bên trong. Cột trái cuộn cùng trang, không còn cuộn lồng nhau.
+- Cột xem trước dính, cao vừa màn hình, có thanh cuộn riêng (`overflow-y-auto`, `overscroll-contain`). Cuộn bên này không kéo theo bên kia.
+- Khung xem trước được cô lập (`contain: layout paint`), lớp thu nhỏ để trên GPU (`will-change: transform`), để cuộn trang không làm vẽ lại iframe.
+- Không đọc kích thước hay gán state nào khi cuộn.
+
+Bước 3: đo lại và so với bước 1. Thêm e2e giữ hai điều:
+- Ô Nội dung không tự cuộn bên trong.
+- Cột xem trước đứng yên khi cuộn cột trái.
+
+## Thứ tự và commit
+
+Mỗi mục một nhánh, một PR vào staging, mỗi việc một commit. Thứ tự: 1 (CI), 3 (cuộn, vì nhỏ và đo được), 2 (Bài viết).
 
 ---
 
