@@ -203,7 +203,7 @@ test('the trail stays at the top while a long document scrolls, and the list rea
     if (w > 1280) {
       const expected = await page.evaluate(() => {
         const line = document.querySelector('main')!.getBoundingClientRect().top + 96;
-        return [...document.querySelectorAll('article h2[id]')].filter((h) => h.getBoundingClientRect().top < line).pop()?.textContent?.replace('#', '').trim();
+        return Array.from(document.querySelectorAll('article h2[id]')).filter((h) => h.getBoundingClientRect().top < line).pop()?.textContent?.replace('#', '').trim();
       });
       await expect(page.getByRole('complementary', { name: 'Trên trang này' }).locator('[aria-current="location"]')).toHaveText(expected!);
     }
