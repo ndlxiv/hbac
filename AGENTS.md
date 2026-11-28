@@ -1275,8 +1275,8 @@ phones and Retina screens) and is shown only if the copies fail (`dropVariants`)
 A member's own picture, `members.avatar_key` (migration 0027), on `Member.avatarUrl`.
 **Only the member changes it** (`setMyAvatar` / `removeMyAvatar`, no member id
 argument; the account dialog's Hồ sơ and their own profile). The browser crops it in a
-circle (drag, slider, wheel, pinch; pure maths in `lib/avatar.ts`) to 256×256
-WebP; the server sniffs JPEG/PNG/WebP only, caps at 1 MB, stores
+circle (drag, slider, wheel, pinch; pure maths in `lib/avatar.ts`) to 512×512
+WebP (`AVATAR_SIZE`; 256 before Plan CX, and those keep their size); the server sniffs JPEG/PNG/WebP only, caps at 1 MB, stores
 `avatar/<sha256>.<ext>` and deletes a replaced picture from R2 once no member
 points at it.
 
@@ -1291,6 +1291,13 @@ points at it.
   rows but not its R2).
 - Public pages never show member pictures. The HBAAC page may show photos of judges and teams uploaded
   for it by editors (decided 30/09/2026, Plan AN), never avatars.
+- **A picture opens large, a name opens the profile (Plan CX, 29/11/2026).** On a profile, another member's picture
+  opens large (`AvatarZoom`, at its own size, so an old 256 px one does not blur); one's own through "Xem ảnh", since
+  pressing it changes it. `components/MemberLink` makes a name a link to `/members/<publicId>` from the members the
+  app already holds (`useProfileHref`, no request), plain text for someone not in the list and while rows are chosen:
+  a task's people, comments and history, a khoản's payer, creator, approver, shares and history (`BillDetail.createdById`,
+  `approvedById`, `BillTimelineEntry.byId`, `subjectId`), an announcement's sender and readers, an event's attendance,
+  Cài đặt → Thành viên. A profile shows what it always did; the email and Hoạt động keep their rules.
 
 ### Scheduled jobs
 
