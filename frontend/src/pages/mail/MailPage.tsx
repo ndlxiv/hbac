@@ -72,7 +72,7 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Modal open onClose={onClose} label="Tạo đợt gửi" className="max-w-3xl max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
+    <Modal open onClose={onClose} label="Tạo đợt gửi" className="max-w-3xl modal-sheet max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
       <form
         onSubmit={(e) => { e.preventDefault(); void submit(); }}
         className="flex max-h-[92dvh] flex-col"

@@ -50,8 +50,7 @@ export function Logs() {
 
   return (
     <div className={`${ui.page.manage} space-y-4`}>
-      <div className="flex items-center justify-end gap-3 sm:justify-between">
-        <p className="hidden min-w-0 text-sm text-slate-600 sm:block dark:text-slate-300">Việc đã diễn ra trên hệ thống, mới nhất ở trên.</p>
+      <div className="flex items-center justify-end">
         <button onClick={() => void refetch()} disabled={isFetching} className={`${ui.button.secondarySm} shrink-0`}>
           {isFetching && <RefreshCw size={14} className="animate-spin" aria-hidden />} Tải lại
         </button>

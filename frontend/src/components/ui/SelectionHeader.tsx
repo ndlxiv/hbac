@@ -39,9 +39,9 @@ export function SelectionHeader({
       role="toolbar"
       aria-label={`Chọn nhiều ${noun}`}
       data-testid="selection-header"
-      className="flex min-h-12 items-center gap-1 rounded-xl bg-brand-50 px-1.5 text-brand-800 dark:bg-navy-700 dark:text-brand-200"
+      className="flex min-h-12 items-center gap-1 rounded-xl bg-brand-50 pr-1.5 text-brand-800 dark:bg-navy-700 dark:text-brand-200"
     >
-      <SelectBox checked={checked} some={some} onChange={onToggleAll} label={`Chọn tất cả ${total} ${noun}`} disabled={total === 0} why="Không có ai để chọn" />
+      <SelectBox checked={checked} some={some} onChange={onToggleAll} label={`Chọn tất cả ${total} ${noun}`} disabled={total === 0} why="Không có ai để chọn" compact />
       <span className="min-w-0 flex-1 truncate text-sm font-bold" aria-live="polite">
         {count > 0 ? `${count} đã chọn` : hint ?? `Chọn ${noun}`}
       </span>

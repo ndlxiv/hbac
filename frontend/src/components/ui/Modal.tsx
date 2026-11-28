@@ -24,7 +24,7 @@ const BASE =
 export const MODAL_SIZE_CLASS: Record<ModalSize, string> = {
   confirm: 'w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] rounded-3xl max-w-md',
   // A form of two or three fields: a sheet from the foot on a phone, as tall as it needs; 28rem from sm.
-  short: 'mb-0 max-h-[90dvh] w-full max-w-none overflow-hidden rounded-t-3xl rounded-b-none open:flex open:flex-col sm:m-auto sm:w-[calc(100%-2rem)] sm:max-w-md sm:rounded-3xl',
+  short: 'modal-sheet max-h-[90dvh] w-full max-w-none overflow-hidden rounded-t-3xl rounded-b-none open:flex open:flex-col sm:w-[calc(100%-2rem)] sm:max-w-md sm:rounded-3xl',
   form: 'h-app max-h-none w-full max-w-none overflow-hidden rounded-none open:flex open:flex-col sm:h-auto sm:max-h-[calc(100dvh-4rem)] sm:w-[calc(100%-2rem)] sm:max-w-[40rem] sm:rounded-3xl',
   work: 'h-app max-h-none w-full max-w-none overflow-hidden rounded-none open:flex open:flex-col sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)] sm:rounded-3xl lg:h-[min(46rem,calc(100dvh-4rem))] lg:max-w-[80rem]',
 };

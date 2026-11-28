@@ -423,7 +423,7 @@ function BankSection({ banks }: { banks: Bank[] }) {
         <div className="space-y-4 pt-4 lg:pt-5">
         <FormError id={fe.formErrorId} message={fe.formError} />
         <SettingsCard label="Tài khoản nhận tiền" title="Tài khoản nhận tiền" footer={<SaveBar dirty={dirty} saving={saving} onSave={() => void save()} onReset={reset} testId="bank-save" />}>
-        <SettingsRow label="Chủ tài khoản" hint="Viết như trên thẻ, không dấu." htmlFor="acc-owner">
+        <SettingsRow label="Chủ tài khoản" htmlFor="acc-owner">
           <input {...fe.props('bankOwner')} value={owner} onChange={(e) => { setOwner(e.target.value); fe.touch('bankOwner'); }} placeholder="VD: NGUYEN VAN AN" className={ui.field} />
           <FieldError {...fe.slot('bankOwner')} />
         </SettingsRow>

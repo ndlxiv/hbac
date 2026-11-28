@@ -32,7 +32,7 @@ export function MemberActions({ member: m, isMe, canReset, onClose, onEdit, onRe
       open
       onClose={onClose}
       label={`Thao tác với ${m.fullName}`}
-      className="max-w-sm p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none"
+      className="max-w-sm p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] modal-sheet max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none"
       testId="member-actions"
     >
       <div className="flex items-center gap-3 border-b border-slate-100 px-3 py-3 dark:border-navy-700">

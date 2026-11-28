@@ -126,7 +126,7 @@ export function Approvals() {
         {/* The kinds of work done and the search in the list's head, as every list on the screens (Plan BD). */}
         {selection.active ? (
           <SelectionHeader
-            className="border-b border-slate-100 px-3 py-2 sm:px-4 dark:border-navy-700"
+            className="border-b border-slate-100 px-4 py-2 sm:px-5 dark:border-navy-700"
             count={selection.count}
             noun="khoản"
             total={sameKindIds.length}

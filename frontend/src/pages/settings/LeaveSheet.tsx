@@ -26,7 +26,7 @@ export function LeaveSheet({ member, onClose }: { member: Member; onClose: () =>
   };
 
   return (
-    <Modal open onClose={onClose} label={`${member.fullName} rời CLB`} className="max-w-md max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
+    <Modal open onClose={onClose} label={`${member.fullName} rời CLB`} className="max-w-md modal-sheet max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
       <div className="space-y-4 p-5">
         <p className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-100">
           <GraduationCap size={18} className="text-amber-500" /> Chuyển {member.fullName} thành cựu thành viên?
