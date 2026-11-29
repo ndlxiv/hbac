@@ -1,4 +1,5 @@
 import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
+import { DataTable } from '../../components/ui/DataTable';
 import { canCreateTask, canManageProject, TASK_STATUSES, TASK_STATUS_LABEL, type TaskCard, type TaskStatus } from '@hbac/contract';
 import { friendlyError } from '@hbac/contract';
 import { Archive, ArchiveRestore, Eye, Filter, History, Loader2, MessageSquare, Paperclip, Plus, Search, Users, SquareKanban, List } from 'lucide-react';
@@ -575,37 +576,44 @@ function TaskTable({ groups, names, today, onOpen, onWarm }: {
 }) {
   const rows = TASK_STATUSES.flatMap((s) => groups[s]);
   if (rows.length === 0) return <p className="rounded-2xl border border-dashed border-slate-200 py-14 text-center text-sm text-slate-500 dark:border-navy-700 dark:text-slate-400">Không có việc nào</p>;
-  return (
-    <div className={`${ui.card} !p-0 overflow-hidden`}>
-      <table className="w-full text-sm" data-testid="task-table">
-        <thead className="hidden lg:table-header-group">
-          <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-400">
-            <th scope="col" className="px-4 py-2.5">Việc</th>
-            {names && <th scope="col" className="px-4 py-2.5">Dự án</th>}
-            <th scope="col" className="px-4 py-2.5">Trạng thái</th>
-            <th scope="col" className="px-4 py-2.5">Hạn</th>
-            <th scope="col" className="px-4 py-2.5">Người làm</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100 dark:divide-navy-700">
-          {rows.map((c) => (
-            <tr key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 hover:bg-slate-50 lg:table-row lg:p-0 dark:hover:bg-navy-700/40">
-              <td className="w-full lg:w-auto lg:px-4 lg:py-3">
-                <button type="button" onClick={() => onOpen(c.id)} onFocus={() => onWarm(c.id)} onPointerEnter={() => onWarm(c.id)} className="text-left font-semibold text-slate-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-slate-100 dark:focus-visible:ring-brand-400">
+  const title = (c: (typeof rows)[number]) => (
+    <>
+      <button type="button" onClick={() => onOpen(c.id)} onFocus={() => onWarm(c.id)} onPointerEnter={() => onWarm(c.id)} className="text-left font-semibold text-slate-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-slate-100 dark:focus-visible:ring-brand-400">
                   {c.title}
                 </button>
-                <span className="ml-2 align-middle"><PriorityTag priority={c.priority} /></span>
-              </td>
-              {names && <td className="text-xs text-slate-500 lg:px-4 lg:py-3 lg:text-sm dark:text-slate-400">{names.get(c.projectId)}</td>}
-              <td className="lg:px-4 lg:py-3">
-                <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-bold ${STATUS_PILL[c.status]}`}>{TASK_STATUS_LABEL[c.status]}</span>
-              </td>
-              <td className="lg:px-4 lg:py-3">{c.dueDate ? <DueBadge date={c.dueDate} state={dueState(c, today)} today={today} /> : <span className="hidden text-slate-500 lg:inline">–</span>}</td>
-              <td className="ml-auto lg:ml-0 lg:px-4 lg:py-3"><Avatars people={c.assignees} /></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <span className="ml-2 align-middle"><PriorityTag priority={c.priority} /></span>
+    </>
+  );
+  const status = (c: (typeof rows)[number]) => <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-bold ${STATUS_PILL[c.status]}`}>{TASK_STATUS_LABEL[c.status]}</span>;
+  return (
+    <div className={`${ui.card} !p-0 overflow-hidden`}>
+      <DataTable
+        label="Danh sách việc"
+        testId="task-table"
+        rows={rows}
+        rowKey={(c) => c.id}
+        sticky={false}
+        // Below lg one line a task, wrapping: its title, then where it stands, when it is due and who.
+        cards={{
+          below: 'lg',
+          render: (c) => (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 hover:bg-slate-50 dark:hover:bg-navy-700/40">
+              <div className="w-full">{title(c)}</div>
+              {names && <span className="text-xs text-slate-500 dark:text-slate-400">{names.get(c.projectId)}</span>}
+              {status(c)}
+              {c.dueDate && <DueBadge date={c.dueDate} state={dueState(c, today)} today={today} />}
+              <span className="ml-auto"><Avatars people={c.assignees} /></span>
+            </div>
+          ),
+        }}
+        columns={[
+          { key: 'title', header: 'Việc', className: 'py-3', cell: (c) => title(c) },
+          names && { key: 'project', header: 'Dự án', className: 'py-3 text-slate-500 dark:text-slate-400', cell: (c: (typeof rows)[number]) => names.get(c.projectId) },
+          { key: 'status', header: 'Trạng thái', className: 'py-3', cell: (c) => status(c) },
+          { key: 'due', header: 'Hạn', className: 'py-3', cell: (c) => (c.dueDate ? <DueBadge date={c.dueDate} state={dueState(c, today)} today={today} /> : <span className="text-slate-500">–</span>) },
+          { key: 'who', header: 'Người làm', className: 'py-3', cell: (c) => <Avatars people={c.assignees} /> },
+        ]}
+      />
     </div>
   );
 }
