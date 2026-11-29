@@ -11,13 +11,15 @@ export interface CreateEntry {
   /** The screen it belongs to. */
   home: string;
   permission?: Permission;
+  /** Any one of these is enough. */
+  anyPermission?: Permission[];
 }
 
 const ENTRIES: CreateEntry[] = [
   { key: 'bill', label: 'Khoản thu chi', to: paths.create, icon: CircleDollarSign, home: paths.bills },
   { key: 'event', label: 'Sự kiện', to: `${paths.events}?new=1`, icon: CalendarPlus, home: paths.events, permission: 'events.manage' },
   { key: 'post', label: 'Bài viết', to: paths.postNew, icon: FileText, home: paths.posts, permission: 'posts.manage' },
-  { key: 'campaign', label: 'Đợt gửi mail', to: `${paths.mail}?new=1`, icon: Mail, home: paths.mail, permission: 'mail.campaigns' },
+  { key: 'campaign', label: 'Đợt gửi mail', to: `${paths.mail}?new=1`, icon: Mail, home: paths.mail, anyPermission: ['mail.campaigns', 'mail.draft'] },
   { key: 'doc', label: 'Tài liệu', to: paths.docNew, icon: BookMarked, home: paths.docs, permission: 'docs.manage' },
   { key: 'announcement', label: 'Thông báo', to: `${paths.notifications}?tab=sent&compose=1`, icon: Megaphone, home: paths.notifications, permission: 'notifications.send' },
 ];
@@ -27,7 +29,7 @@ const ENTRIES: CreateEntry[] = [
  * the screen they stand on first. One entry means no choice: the button goes straight there.
  */
 export function createEntries(can: (p: Permission) => boolean, pathname: string): CreateEntry[] {
-  const mine = ENTRIES.filter((e) => !e.permission || can(e.permission));
+  const mine = ENTRIES.filter((e) => (!e.permission || can(e.permission)) && (!e.anyPermission || e.anyPermission.some(can)));
   const here = mine.filter((e) => pathname === e.home || pathname.startsWith(`${e.home}/`));
   return [...here, ...mine.filter((e) => !here.includes(e))];
 }

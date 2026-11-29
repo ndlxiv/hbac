@@ -5,7 +5,7 @@ import {
 import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
-import { badRequest, notFound, fieldError } from '../lib/errors';
+import { badRequest, forbidden, notFound, fieldError } from '../lib/errors';
 import { accountName, mailProblem, mailSender, openMailSession } from '../mail/send';
 import { campaignLayout, compileMailBody, fillMailBody, mailText } from '../mail/render-markdown';
 import { compileHtmlBody, fillHtmlMail, htmlToText, markdownMailAsHtml, senderNotice } from '../mail/render-html';
@@ -73,6 +73,7 @@ interface CampaignRow {
   created_at: string;
   updated_at: string;
   created_by: number;
+  hidden_from_members?: number;
   /** Plan CL 5 (migration 0058). */
   approval_state?: 'requested' | 'approved' | 'rejected' | null;
   approval_note?: string;
@@ -122,13 +123,13 @@ const APPROVAL = `(SELECT x.full_name FROM members x WHERE x.id = c.approval_req
   (SELECT x.full_name FROM members x WHERE x.id = c.approval_by) AS approval_by_name`;
 const SELECT = `SELECT c.*, m.full_name AS created_by_name, (SELECT t.name FROM mail_templates t WHERE t.id = c.template_id) AS template_name, ${APPROVAL}, ${COUNTS}`;
 /** The list leaves out bodies (up to 100 KB each). */
-const SELECT_LIST = `SELECT c.id, c.public_id, c.name, c.subject, c.status, c.created_at, c.updated_at, c.paused_reason, c.scheduled_at, m.full_name AS created_by_name,
+const SELECT_LIST = `SELECT c.id, c.public_id, c.name, c.subject, c.status, c.created_at, c.updated_at, c.paused_reason, c.scheduled_at, c.created_by, c.hidden_from_members, m.full_name AS created_by_name,
   c.approval_state, c.approval_note, c.approval_requested_by, c.approval_at,
   (SELECT t.name FROM mail_templates t WHERE t.id = c.template_id) AS template_name, ${APPROVAL}, ${COUNTS}`;
 
 const toSummary = (r: CampaignRow): CampaignSummary => ({
   id: r.id, publicId: r.public_id, name: r.name, subject: r.subject, status: r.status, total: r.total, sent: r.sent, failed: r.failed, pending: r.pending,
-  createdAt: vnIso(r.created_at), createdByName: r.created_by_name,
+  createdAt: vnIso(r.created_at), createdByName: r.created_by_name, createdById: String(r.created_by), hiddenFromMembers: r.hidden_from_members === 1,
   updatedAt: vnIso(r.updated_at), lastSentAt: vnIso(r.last_sent), templateName: r.template_name,
   ...(r.paused_reason ? { pausedReason: r.paused_reason } : {}),
   scheduledAt: vnIso(r.scheduled_at),
@@ -137,10 +138,45 @@ const toSummary = (r: CampaignRow): CampaignSummary => ({
     : null,
 });
 
-async function row(env: Env, id: number, pendingOnly = false): Promise<CampaignRow> {
-  const r = await env.DB.prepare(`${SELECT} WHERE c.id = ?${pendingOnly ? " AND c.status = 'draft' AND c.approval_state = 'requested'" : ""}`).bind(id).first<CampaignRow>();
+/**
+ * Who reads which campaign (Plan DG B, 29/11/2026). A holder of mail.campaigns reads every one; anyone else reads their own
+ * and every sent one not hidden from members. Out of reach reads as "not there" (404), never "not yours".
+ */
+export interface MailViewer {
+  full: boolean;
+  memberId: number;
+}
+export const viewerOf = (me: Me): MailViewer => ({ full: can(me, 'mail.campaigns'), memberId: Number(me.memberId) });
+const SCOPE = " AND (c.created_by = ? OR (c.status != 'draft' AND c.hidden_from_members = 0))";
+
+/** Writing a campaign at all: mail.campaigns, or mail.draft for one's own (Plan DG B). */
+export function mustWriteMail(me: Me): MailViewer {
+  if (can(me, 'mail.campaigns') || can(me, 'mail.draft')) return viewerOf(me);
+  throw forbidden('Thiếu quyền soạn đợt gửi mail.');
+}
+
+/** One's own campaign, unless one holds mail.campaigns: anyone else's reads as not there. */
+export async function mustOwnCampaign(env: Env, v: MailViewer, id: number): Promise<void> {
+  if (v.full) return;
+  const r = await env.DB.prepare('SELECT created_by FROM mail_campaigns WHERE id = ?').bind(id).first<{ created_by: number }>();
+  if (!r || r.created_by !== v.memberId) throw notFound('Không tìm thấy đợt gửi.');
+}
+
+async function row(env: Env, id: number, viewer?: MailViewer): Promise<CampaignRow> {
+  const scoped = viewer && !viewer.full;
+  const st = env.DB.prepare(`${SELECT} WHERE c.id = ?${scoped ? SCOPE : ''}`);
+  const r = await (scoped ? st.bind(id, viewer.memberId) : st.bind(id)).first<CampaignRow>();
   if (!r) throw notFound('Không tìm thấy đợt gửi.');
   return r;
+}
+
+/** Shows or hides a sent campaign from the members (mail.campaigns, Plan DG B). */
+export async function setCampaignHidden(env: Env, actor: Me, id: number, hidden: unknown): Promise<CampaignSummary> {
+  const r = await row(env, id);
+  if (r.status === 'draft') throw badRequest('Đợt gửi chưa gửi: thành viên vốn không thấy.');
+  await env.DB.prepare("UPDATE mail_campaigns SET hidden_from_members = ?, updated_at = datetime('now', '+7 hours') WHERE id = ?").bind(hidden === true ? 1 : 0, id).run();
+  await logEvent(env.DB, 'INFO', hidden === true ? 'HIDE_CAMPAIGN' : 'SHOW_CAMPAIGN', `#${id} ${r.name}`, actor.fullName);
+  return toSummary(await row(env, id));
 }
 
 async function publicIdOf(env: Env, id: number): Promise<string> {
@@ -176,13 +212,14 @@ export async function htmlOnly<T extends { body: string; style?: MailStyle; form
   return { ...c, body: markdownMailAsHtml(c.body, sanitizeMailStyle(c.style), ctx.club, ctx.contact, ctx.base), style: sanitizeMailStyle(null), format: 'html' };
 }
 
-export async function listCampaigns(env: Env, pendingOnly = false): Promise<CampaignSummary[]> {
-  const { results } = await env.DB.prepare(`${SELECT_LIST}${pendingOnly ? " WHERE c.status = 'draft' AND c.approval_state = 'requested'" : ""} ORDER BY c.id DESC LIMIT 100`).all<CampaignRow>();
+export async function listCampaigns(env: Env, viewer: MailViewer): Promise<CampaignSummary[]> {
+  const st = env.DB.prepare(`${SELECT_LIST} WHERE 1 = 1${viewer.full ? '' : SCOPE} ORDER BY c.id DESC LIMIT 100`);
+  const { results } = await (viewer.full ? st : st.bind(viewer.memberId)).all<CampaignRow>();
   return results.map(toSummary);
 }
 
-export async function getCampaign(env: Env, id: number, pendingOnly = false): Promise<CampaignDetail> {
-  const [r, budget] = await Promise.all([row(env, id, pendingOnly), mailBudget(env)]);
+export async function getCampaign(env: Env, id: number, viewer: MailViewer): Promise<CampaignDetail> {
+  const [r, budget] = await Promise.all([row(env, id, viewer), mailBudget(env)]);
   const columns = JSON.parse(r.columns) as string[];
   return {
     ...toSummary(r),
@@ -204,9 +241,11 @@ export async function getCampaign(env: Env, id: number, pendingOnly = false): Pr
 const STATUSES: RecipientStatus[] = ['held', 'pending', 'sent', 'failed'];
 
 /** The recipient table (Plan AD): search by address or any value, filter by status, 50 a page. */
-export async function listCampaignRecipients(env: Env, id: number, query?: unknown, pendingOnly = false): Promise<CampaignRecipientsPage> {
+export async function listCampaignRecipients(env: Env, id: number, query: unknown, viewer: MailViewer): Promise<CampaignRecipientsPage> {
   const { q, status, offset } = (query && typeof query === 'object' ? query : {}) as Record<string, unknown>;
-  const r = await row(env, id, pendingOnly);
+  // The people it goes to are outside the club: their addresses only for mail.campaigns and for whoever wrote it.
+  await mustOwnCampaign(env, viewer, id);
+  const r = await row(env, id, viewer);
   const columns = JSON.parse(r.columns) as string[];
   const nameColumn = detectNameColumn(columns, r.email_column);
   const where = ['campaign_id = ?'];
@@ -275,13 +314,14 @@ async function approvalRequired(env: Env): Promise<boolean> {
 }
 
 /**
- * Plan CL 5: a draft goes out only if approved, or sent by a holder of mail.approve (their own needs nobody, decided
+ * Plan CL 5: a draft goes out only if approved, or sent by a holder of mail.campaigns (their own needs nobody, decided
  * 27/11/2026), or when the club asks for no approval. A paused campaign resumes freely: it went out already.
  */
 async function mustBeApproved(env: Env, actor: Me, r: CampaignRow): Promise<'approved' | 'self' | 'free'> {
   if (r.status !== 'draft' || !(await approvalRequired(env))) return 'free';
   if (r.approval_state === 'approved') return 'approved';
-  if (can(actor, 'mail.approve')) return 'self';
+  // mail.campaigns sends what it wrote and approves what others did (Plan DG B; mail.approve before).
+  if (can(actor, 'mail.campaigns')) return 'self';
   throw badRequest(r.approval_state === 'requested' ? 'Đợt gửi đang chờ duyệt; mail đi khi người duyệt bấm Duyệt.' : 'Đợt gửi cần được duyệt trước khi gửi. Bấm Gửi duyệt.');
 }
 
@@ -477,10 +517,12 @@ async function recipient(env: Env, campaignId: number, recipientId: unknown): Pr
 }
 
 /** The mail one recipient gets, with their place in the list and the ids either side for ‹ ›. */
-export async function previewCampaign(env: Env, id: number, recipientId?: unknown, pendingOnly = false): Promise<MailPreview> {
-  const r = await row(env, id, pendingOnly);
+export async function previewCampaign(env: Env, id: number, recipientId: unknown, viewer: MailViewer): Promise<MailPreview> {
+  const r = await row(env, id, viewer);
   const sender = senderOf(r);
-  const [rec, ctx, from] = await Promise.all([recipient(env, id, recipientId), mailContext(env), mailSender(env, sender.account ?? 1, sender.fromName)]);
+  // A member reading someone else's sent campaign sees the mail, never a recipient's values in it.
+  const mayFill = viewer.full || r.created_by === viewer.memberId;
+  const [rec, ctx, from] = await Promise.all([mayFill ? recipient(env, id, recipientId) : Promise.resolve(null), mailContext(env), mailSender(env, sender.account ?? 1, sender.fromName)]);
   const mail = composeCampaignMail({ ...r, sender }, rec ? (JSON.parse(rec.fields) as Record<string, string>) : {}, ctx);
   const reply = sender.replyTo ? { replyTo: sender.replyTo } : {};
   if (!rec) return { from, ...reply, to: '', subject: mail.subject, html: mail.html, recipientId: null, position: 0, total: 0, prevId: null, nextId: null };
@@ -685,7 +727,10 @@ export async function retryCampaign(env: Env, actor: Me, id: number, recipientId
 
 /** A copy of a campaign, content and list, as a new draft: for a mailing that repeats (Plan AD). */
 export async function duplicateCampaign(env: Env, actor: Me, id: number): Promise<{ id: number; publicId: string }> {
-  const r = await row(env, id);
+  const viewer = mustWriteMail(actor);
+  const r = await row(env, id, viewer);
+  // Someone else's sent campaign is copied without its list: their recipients are not the copier's to read (Plan DG B).
+  const withList = viewer.full || r.created_by === viewer.memberId;
   const name = `${r.name.slice(0, 105)} (bản sao)`;
   // A copy is a new draft, so it is written in HTML like every draft (Plan AZ).
   const content = await htmlOnly(env, { body: r.body, style: styleOf(r.style), format: mailFormat(r.format) });
@@ -693,9 +738,10 @@ export async function duplicateCampaign(env: Env, actor: Me, id: number): Promis
   const [created] = await env.DB.batch<{ id: number }>([
     env.DB.prepare(`INSERT INTO mail_campaigns (name, subject, body, style, format, template_id, columns, email_column, blank_counts, created_by, account, from_name, reply_to, signature, reason_enabled, reason_line)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
-      .bind(name, r.subject, content.body, JSON.stringify(content.style ?? {}), content.format, r.template_name ? r.template_id : null, r.columns, r.email_column, r.blank_counts ?? '{}', Number(actor.memberId), ...senderBinds(senderOf(r))),
-    env.DB.prepare('INSERT INTO mail_recipients (campaign_id, email, fields) SELECT last_insert_rowid(), email, fields FROM mail_recipients WHERE campaign_id = ? ORDER BY id')
-      .bind(id),
+      .bind(name, r.subject, content.body, JSON.stringify(content.style ?? {}), content.format, r.template_name ? r.template_id : null, withList ? r.columns : '[]', withList ? r.email_column : '', withList ? (r.blank_counts ?? '{}') : '{}', Number(actor.memberId), ...senderBinds(senderOf(r))),
+    ...(withList
+      ? [env.DB.prepare('INSERT INTO mail_recipients (campaign_id, email, fields) SELECT last_insert_rowid(), email, fields FROM mail_recipients WHERE campaign_id = ? ORDER BY id').bind(id)]
+      : []),
   ]);
   const newId = Number(created!.results[0]!.id);
   await logEvent(env.DB, 'INFO', 'DUPLICATE_CAMPAIGN', `#${id} → #${newId} ${r.name}`, actor.fullName);

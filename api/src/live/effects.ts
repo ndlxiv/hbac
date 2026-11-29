@@ -157,6 +157,7 @@ export const LIVE_EFFECTS = {
   requestCampaignApproval: CAMPAIGN,
   withdrawCampaignApproval: CAMPAIGN,
   decideCampaign: CAMPAIGN,
+  setCampaignHidden: CAMPAIGN,
   checkSheet: CHECK,
   setCampaignRecipientsFromSheet: CAMPAIGN,
   checkMailHtml: CHECK,
@@ -184,8 +185,9 @@ export const TOPIC_READERS: Record<LiveTopic, 'signin' | 'current' | string[]> =
   events: 'current',
   docs: 'current',
   announcements: ['notifications.send'],
-  mail: ['mail.campaigns'],
-  posts: ['posts.manage'],
+  // Every current member reads the sent campaigns and the articles' list (Plan DG B).
+  mail: 'current',
+  posts: 'current',
   settings: ['settings.manage'],
   analytics: ['analytics.manage'],
 };

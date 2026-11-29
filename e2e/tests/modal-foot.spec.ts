@@ -53,8 +53,14 @@ for (const [label, width, height] of [['computer', 1280, 800], ['phone', 390, 84
     const tick = page.locator('#mail-enabled');
     await expect(tick).toBeVisible();
     const row = tick.locator('xpath=ancestor::div[contains(@class,"grid")][1]');
+    // Measured once the section has finished loading: the row grows while its account settings arrive, and a single
+    // reading taken mid-way was off by 2 to 13 px (a test that failed now and then since Plan CW).
+    const offCentre = async () => {
+      const [t, r] = [(await tick.boundingBox())!, (await row.boundingBox())!];
+      return Math.abs(t.y + t.height / 2 - (r.y + r.height / 2));
+    };
+    await expect.poll(offCentre, { timeout: 5_000 }).toBeLessThanOrEqual(2);
     const [t, r] = [(await tick.boundingBox())!, (await row.boundingBox())!];
-    expect(Math.abs(t.y + t.height / 2 - (r.y + r.height / 2))).toBeLessThanOrEqual(2);
     expect(r.x + r.width - (t.x + t.width)).toBeLessThan(40);
     await row.screenshot({ path: info.outputPath('email-row.png') });
   });

@@ -1,3 +1,4 @@
+import { memberRoleStatements } from '../db/member-role';
 import type { Generation, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, Me, MemberProfile, Ok, RoleHistoryEntry } from '@hbac/contract';
 import { vnIso, formatMoney } from '@hbac/contract';
 import { currentGeneration, listGenerations, standingOf, standings } from '../db/generations';
@@ -213,6 +214,9 @@ export async function startNewGeneration(env: Env, me: Me, plan: HandoverPlan): 
   // Everyone still a member, newcomers and those staying, is in the new gen (Plan CD); leavers keep the gens they
   // were in. Last, once leavers are alumni and newcomers exist.
   stmts.push(currentGenForMembersStatement(db));
+  // And everyone still a member holds Thành viên (Plan DG B): newcomers get it, and a handover that left it out of
+  // someone's roles does not take it from them.
+  stmts.push(...memberRoleStatements(db));
 
   // All or nothing: a half-applied handover would leave two current gens, or
   // leavers still holding roles.
@@ -365,6 +369,8 @@ export async function setMemberStatus(env: Env, me: Me, memberId: string, status
     await env.DB.batch([
       env.DB.prepare("UPDATE members SET status = 'active', left_at = NULL, left_reason = '' WHERE id = ?").bind(Number(member.id)),
       currentGenForStatement(env.DB, Number(member.id)),
+      // And the role every member holds (Plan DG B).
+      ...memberRoleStatements(env.DB),
     ]);
     await logEvent(env.DB, 'INFO', 'MEMBER_RETURNED', member.fullName, me.fullName);
     await deliver(env, [Number(member.id)], {

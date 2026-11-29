@@ -51,9 +51,9 @@ test('holders follow positions, Ban and the people the club named', () => {
   assert.deepEqual(holders('Trưởng ban'), [3]);
   assert.deepEqual(holders('Phó ban'), [4, 6]);
   assert.deepEqual(holders('Phụ trách sự kiện'), [3, 4]);
-  assert.deepEqual(holders('Biên tập trang công khai'), [6]);
-  assert.deepEqual(holders('Phụ trách chuyên môn'), []);
-  // Handed out by hand: the chart decides nothing about it.
+  assert.deepEqual(holders('Phụ trách tài liệu'), []);
+  // Handed out by hand to a few people (Plan DG): the chart decides nothing about them.
+  assert.equal(holders('Đăng bài'), undefined);
   assert.equal(holders('Gửi mail'), undefined);
 });
 
@@ -62,6 +62,22 @@ test('every permission given is in the catalogue and grantable', async () => {
   const { matched } = matchMembers(parseOrgChart(CSV), members);
   assert.deepEqual(problems(cfg, matched, PERMISSIONS), []);
   for (const role of ROLES.filter((r) => !r.system)) assert.ok(!role.permissions.includes('settings.manage'), role.name);
+});
+
+test('every permission outside the core is in one role only (Plan DG)', () => {
+  const core = new Set(['Quản trị viên', 'Ban Chủ nhiệm', 'Thủ quỹ']);
+  const seen = new Map();
+  for (const role of ROLES.filter((r) => !core.has(r.name) && !r.system)) {
+    for (const p of role.permissions) {
+      // Trưởng ban and Phó ban share what any lead of a Ban does.
+      if (role.name === 'Phó ban' || role.name === 'Trưởng ban') continue;
+      assert.ok(!seen.has(p), `${p} in ${seen.get(p)} and ${role.name}`);
+      seen.set(p, role.name);
+    }
+  }
+  const ban = ROLES.find((r) => r.name === 'Ban Chủ nhiệm');
+  assert.ok(!ban.permissions.includes('reports.team'));
+  assert.ok(ROLES.find((r) => r.name === 'Thủ quỹ').permissions.includes('bills.viewAll'));
 });
 
 test('refuses a permission not in the catalogue, a named person not found, and no administrator left', () => {

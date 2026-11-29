@@ -447,10 +447,10 @@ describe('the creator is told when a campaign ends or stops by itself (Plan CN 2
   });
 });
 
-// Plan CL 5: a campaign written by someone who cannot approve waits for a holder of mail.approve.
+// Plan CL 5, Plan DG B: a campaign written by a holder of mail.draft waits for a holder of mail.campaigns, who approves and sends.
 describe('approval before sending', () => {
-  const writer = { memberId: '2', fullName: 'Bình', email: 'binh@x.vn', permissions: ['mail.campaigns'], roles: [] } as unknown as Me;
-  const approver = { memberId: '3', fullName: 'Chi', email: 'chi@x.vn', permissions: ['mail.campaigns', 'mail.approve'], roles: [] } as unknown as Me;
+  const writer = { memberId: '2', fullName: 'Bình', email: 'binh@x.vn', permissions: ['mail.draft'], roles: [] } as unknown as Me;
+  const approver = { memberId: '3', fullName: 'Chi', email: 'chi@x.vn', permissions: ['mail.campaigns'], roles: [] } as unknown as Me;
   const ready = () => {
     const t = setup();
     t.sql("INSERT INTO members (id, full_name, email, active) VALUES (2, 'Bình', 'binh@x.vn', 1), (3, 'Chi', 'chi@x.vn', 1)");
@@ -458,7 +458,7 @@ describe('approval before sending', () => {
     return t;
   };
 
-  it('a writer without mail.approve cannot send or schedule a draft; they ask, it locks, the approvers are told', async () => {
+  it('a writer with mail.draft only cannot send or schedule a draft; they ask, it locks, the approvers are told', async () => {
     const { env, statusOf } = ready();
     await expect(sendCampaign(env, writer, 7)).rejects.toThrow(/cần được duyệt/);
     const asked = await requestCampaignApproval(env, writer, 7);
