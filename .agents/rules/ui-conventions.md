@@ -45,6 +45,12 @@ nothing on the 39 member screens afterwards.
   native dialog closes too. A sheet or popover opened from a dialog is a native dialog itself (`BottomSheet`), or it
   is written inside the dialog: anything put in `document.body` lies under the top layer, covered and inert. A
   dialog's list choosing rows passes `useSelection` the `dialogRef` of its `Modal`.
+- **Every list of rows with columns is `DataTable`** (`components/ui/DataTable.tsx`, Plan CY 3, 29/11/2026, after eoffice's
+  `AppTable`): columns declared (`header`, `cell`, `align`, `width`, `hideBelow`, `sortKey`), a name read as its caption,
+  the head sticking while the page scrolls, sorting by a button in the header with `aria-sort` on the sorted column only,
+  loading, error and empty, and below a breakpoint the same rows as cards (`cards.render`). Choosing rows stays with the
+  selection kit: a column draws `SelectAvatar`, `rowProps` says chosen. `one-table.test.ts` refuses a hand-written
+  `<table>` outside content tables (a chart's figures, Markdown).
 - **Never put a `transform` animation on a wrapper of the page**: it becomes the box every
   `position: fixed` dialog inside is placed in (a task opened from its link sat at the foot
   of the board, CLS 1.0). `.tab-fade` is opacity only.

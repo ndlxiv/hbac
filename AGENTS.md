@@ -734,6 +734,12 @@ the phone's payer picker moved off the hand-made `useModal` overlays; `BottomShe
 so a ⋯ on a phone stands above the dialog it was opened from. Esc and a click outside only ask a `Modal` to close.
 `one-dialog.test.ts` holds it; `useModal` stays for two popovers anchored to their button.
 
+### One table (Plan CY 3, 29/11/2026)
+
+After eoffice's `AppTable`: every list of rows with columns is `DataTable` (`.agents/rules/ui-conventions.md`): Cài đặt →
+Thành viên and Ngân hàng, Nhật ký, Thống kê's members, the debt report, Cá nhân's debts, the CSV import's preview, the task
+list view. `one-table.test.ts` holds it; Markdown and a chart's figures keep their own tables.
+
 ### The sign-in screen (Plan BG, 18/10/2026)
 
 From lg the left half is the home page's own school of dolphins (`DolphinSchool`, Plan AP,
