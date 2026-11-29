@@ -37,7 +37,7 @@ export function DebtReportModal({ rows, onClose, onDownloaded }: Props) {
         {/* No top padding, so the sticky header sits flush and rows cannot peek above it. */}
         <div className="min-h-0 flex-1 overflow-y-auto pb-3">
           <DataTable
-            label="Công nợ từng thành viên"
+            label="Chưa thanh toán theo thành viên"
             rows={rows}
             rowKey={(r) => r.memberId}
             empty={<p className="py-6 text-sm text-slate-500 dark:text-slate-400">Không có khoản cần thanh toán nào</p>}
