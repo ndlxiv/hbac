@@ -1,3 +1,4 @@
+import { memberRoleStatements } from '../db/member-role';
 import { IMPORT_MAX_ROWS, isEmail, type Bank, type GenRef, type ImportMembersResult, type Me, type Member, type NewMemberInput } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import { getMemberById, listMembers } from '../db/members';
@@ -84,13 +85,15 @@ export async function addMember(env: Env, actor: Member, info: NewMemberInput): 
 
   let result: D1Result;
   try {
-    // No roles on creation: granting one is a separate, escalation-checked
-    // step (setMemberRoles), so adding a person can never also empower them.
+    // No role on creation but Thành viên, the one every member holds (Plan DG B): granting any other is a separate,
+    // escalation-checked step (setMemberRoles), so adding a person can never also empower them.
     // Joins the current gen, the same as someone added through a gen change.
     const [inserted] = await env.DB.batch([
       env.DB.prepare("INSERT INTO members (full_name, email, gen_id) VALUES (?, ?, (SELECT id FROM generations WHERE status = 'current'))").bind(fullName, email),
       // And the gen they join (Plan CD).
       joinGensStatement(env.DB),
+      // And the role every member holds (Plan DG B).
+      ...memberRoleStatements(env.DB),
     ]);
     result = inserted!;
   } catch (e) {
@@ -239,8 +242,8 @@ export async function addMembers(env: Env, actor: Member, rows: unknown): Promis
         ).bind(...part.flatMap((m) => [m.fullName, m.email])),
       );
     }
-    // And the gen they join (Plan CD), in the same batch.
-    statements.push(joinGensStatement(env.DB));
+    // And the gen they join (Plan CD), and the role every member holds (Plan DG B), in the same batch.
+    statements.push(joinGensStatement(env.DB), ...memberRoleStatements(env.DB));
     try {
       await env.DB.batch(statements);
     } catch (e) {
