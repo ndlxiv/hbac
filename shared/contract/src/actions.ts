@@ -255,10 +255,10 @@ export const ACTIONS = {
 
   // --- Articles (CMS) ---
   listAllPosts:         { method: 'GET',    path: '/posts',            args: [],                                 auth: 'session' },
-  getPostForEdit:       { method: 'GET',    path: '/posts/:postId',    args: ['postId'],                         auth: 'posts.manage' },
-  createPost:           { method: 'POST',   path: '/posts',            args: ['data'],                           auth: 'posts.manage' },
-  updatePost:           { method: 'PATCH',  path: '/posts/:postId',    args: ['postId', 'data'],                 auth: 'posts.manage' },
-  setPostStatus:        { method: 'POST',   path: '/posts/:postId/status', args: ['postId', 'published'],        auth: 'posts.manage' },
+  getPostForEdit:       { method: 'GET',    path: '/posts/:postId',    args: ['postId'],                         auth: 'session' },
+  createPost:           { method: 'POST',   path: '/posts',            args: ['data'],                           auth: 'session' },
+  updatePost:           { method: 'PATCH',  path: '/posts/:postId',    args: ['postId', 'data'],                 auth: 'session' },
+  setPostStatus:        { method: 'POST',   path: '/posts/:postId/status', args: ['postId', 'published'],        auth: 'session' },
   deletePost:           { method: 'DELETE', path: '/posts/:postId',    args: ['postId'],                         auth: 'posts.manage' },
   // Plan AB: mail to a list (mail.campaigns).
   listCampaigns:        { method: 'GET',    path: '/mail/campaigns',   args: [],                                 auth: 'session' },
@@ -280,8 +280,8 @@ export const ACTIONS = {
   listCampaignRecipients: { method: 'GET',  path: '/mail/campaigns/:campaignId/recipients', args: ['campaignId', 'query'], auth: 'session' },
   pauseCampaign:        { method: 'POST',   path: '/mail/campaigns/:campaignId/pause', args: ['campaignId'],     auth: 'mail.campaigns' },
   duplicateCampaign:    { method: 'POST',   path: '/mail/campaigns/:campaignId/duplicate', args: ['campaignId'], auth: 'session' },
-  sendCampaign:         { method: 'POST',   path: '/mail/campaigns/:campaignId/send', args: ['campaignId'],      auth: 'mail.campaigns' },
-  sendCampaignRound:    { method: 'POST',   path: '/mail/campaigns/:campaignId/round', args: ['campaignId'],     auth: 'mail.campaigns' },
+  sendCampaign:         { method: 'POST',   path: '/mail/campaigns/:campaignId/send', args: ['campaignId'],      auth: 'session' },
+  sendCampaignRound:    { method: 'POST',   path: '/mail/campaigns/:campaignId/round', args: ['campaignId'],     auth: 'session' },
   retryCampaign:        { method: 'POST',   path: '/mail/campaigns/:campaignId/retry', args: ['campaignId', 'recipientIds'], auth: 'mail.campaigns' },
   moveCampaignRest:     { method: 'POST',   path: '/mail/campaigns/:campaignId/rest', args: ['campaignId'],      auth: 'mail.campaigns' },
   scheduleCampaign:     { method: 'POST',   path: '/mail/campaigns/:campaignId/schedule', args: ['campaignId', 'at'], auth: 'mail.campaigns' },
@@ -310,18 +310,18 @@ export const ACTIONS = {
   listMailFormFailures: { method: 'GET',    path: '/mail/forms/:formId/failures', args: ['formId'],            auth: 'mail.campaigns' },
   retryMailForm:        { method: 'POST',   path: '/mail/forms/:formId/retry', args: ['formId'],               auth: 'mail.campaigns' },
   // Plan Z: publish on the hour, and the working copy kept on the server ('new' or a post id).
-  schedulePost:         { method: 'PATCH',  path: '/posts/:postId/schedule', args: ['postId', 'at'],             auth: 'posts.manage' },
-  getPostDraft:         { method: 'GET',    path: '/post-drafts/:postKey', args: ['postKey'],                    auth: 'posts.manage' },
-  savePostDraft:        { method: 'POST',   path: '/post-drafts/:postKey', args: ['postKey', 'data'],            auth: 'posts.manage' },
-  deletePostDraft:      { method: 'DELETE', path: '/post-drafts/:postKey', args: ['postKey'],                    auth: 'posts.manage' },
+  schedulePost:         { method: 'PATCH',  path: '/posts/:postId/schedule', args: ['postId', 'at'],             auth: 'session' },
+  getPostDraft:         { method: 'GET',    path: '/post-drafts/:postKey', args: ['postKey'],                    auth: 'session' },
+  savePostDraft:        { method: 'POST',   path: '/post-drafts/:postKey', args: ['postKey', 'data'],            auth: 'session' },
+  deletePostDraft:      { method: 'DELETE', path: '/post-drafts/:postKey', args: ['postKey'],                    auth: 'session' },
   getBillDraft:         { method: 'GET',    path: '/bill-draft',           args: [],                                  auth: 'session' },
   saveBillDraft:        { method: 'POST',   path: '/bill-draft',           args: ['data'],                           auth: 'session' },
   deleteBillDraft:      { method: 'DELETE', path: '/bill-draft',           args: [],                                  auth: 'session' },
 
   // --- Media: uploading and managing images. Serving them is NOT an action —
   //     it returns bytes, not JSON — see GET /api/public/media/* in index.ts. ---
-  uploadImage:          { method: 'POST',   path: '/media',            args: ['data'],                           auth: 'posts.manage' },
-  listMedia:            { method: 'GET',    path: '/media',            args: [],                                 auth: 'posts.manage' },
+  uploadImage:          { method: 'POST',   path: '/media',            args: ['data'],                           auth: 'session' },
+  listMedia:            { method: 'GET',    path: '/media',            args: [],                                 auth: 'session' },
   deleteMedia:          { method: 'DELETE', path: '/media/:mediaId',   args: ['mediaId'],                        auth: 'posts.manage' },
 
   // --- Banks offered in the member bank form and used for transfer QR codes ---
