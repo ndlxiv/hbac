@@ -14,6 +14,10 @@ describe('legacyPath — old Vietnamese URLs keep working', () => {
     ['/thong-bao', '/notifications'],
     ['/bai-viet', '/posts'],
     ['/noi-dung', '/site-content'],
+    // The removed Tuyển thành viên page (Plan DF): the home page, never '//x' (another site's address).
+    ['/join', '/'],
+    ['/join/', '/'],
+    ['/join//evil.example', '/'],
   ])('%s → %s', (from, to) => {
     expect(legacyPath(from)).toBe(to);
   });
@@ -26,7 +30,7 @@ describe('legacyPath — old Vietnamese URLs keep working', () => {
   );
 
   it('never maps a path onto another old path', () => {
-    for (const p of ['/tin-tuc', '/dang-nhap', '/create', '/thong-bao', '/bai-viet', '/noi-dung']) {
+    for (const p of ['/tin-tuc', '/dang-nhap', '/create', '/thong-bao', '/bai-viet', '/noi-dung', '/join']) {
       expect(legacyPath(legacyPath(p)!)).toBeNull();
     }
   });

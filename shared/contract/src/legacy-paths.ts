@@ -15,13 +15,16 @@ const RENAMES: ReadonlyArray<readonly [from: string, to: string]> = [
   ['/thong-bao', '/notifications'],
   ['/bai-viet', '/posts'],
   ['/noi-dung', '/site-content'],
+  // The Tuyển thành viên page was removed (Plan DF, 29/11/2026); its link lives on in mail and shared posts.
+  ['/join', '/'],
 ];
 
 /** The new path for an old one (sub-paths included), or null if it is not an old path. */
 export function legacyPath(pathname: string): string | null {
   for (const [from, to] of RENAMES) {
     if (pathname === from || pathname === `${from}/`) return to;
-    if (pathname.startsWith(`${from}/`)) return to + pathname.slice(from.length);
+    // A page folded into the home page takes no sub-path: '/' + '/x' would be '//x', another site's address.
+    if (pathname.startsWith(`${from}/`)) return to === '/' ? '/' : to + pathname.slice(from.length);
   }
   return null;
 }
