@@ -17,7 +17,7 @@ const {
   AppLayout, Portal, CreateBill, BillsPage, MemberProfilePage, Approvals, SettingsRedirect,
   NotificationsPage, Logs, StatsPage, PostsAdmin, PostEditorPage, MailPage, CampaignPage, GenerationsPage, HandoverWizard,
   EventsPage, EventDetailPage, PresentPage, CheckInPage, TasksPage, DocsPage, DocPage, DocEditor,
-  LoginScreen, NewsDetailPage, CompetitionPage, JoinPage,
+  LoginScreen, NewsDetailPage, CompetitionPage,
 } = pages;
 
 const guard = (node: React.ReactNode) => (
@@ -55,7 +55,6 @@ export const router = createBrowserRouter([
         element: guard(<NewsDetailPage />),
       },
       { path: publicPaths.competition.slice(1), element: guard(<CompetitionPage />) },
-      { path: publicPaths.join.slice(1), element: guard(<JoinPage />) },
     ],
   },
 

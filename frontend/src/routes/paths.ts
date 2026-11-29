@@ -21,7 +21,6 @@ export const publicPaths = {
   newsPage: '/news/pages/:page',
   newsDetail: '/news/:slug',
   competition: '/hbaac',
-  join: '/join',
   login: '/login',
 } as const;
 
@@ -112,5 +111,4 @@ export const navFor = (can: (p: Permission) => boolean, isAlumni = false): NavIt
 export const homeAnchors = [
   { id: 'about', label: 'Về HBAC' },
   { id: 'news', label: 'Tin tức' },
-  { id: 'join', label: 'Tuyển thành viên' },
 ] as const;

@@ -52,7 +52,7 @@ const SCREENS = (): Array<[string, string]> => [
   ['Gen', '/generations'], ['Thành viên', '/settings?tab=members'], ['Email', '/settings?tab=email'], ['Nhật ký', '/logs'],
 ];
 
-const PUBLIC: Array<[string, string]> = [['Trang chủ', '/'], ['Tin tức', '/news'], ['HBAAC', '/hbaac'], ['Tham gia', '/join'], ['Đăng nhập', '/login']];
+const PUBLIC: Array<[string, string]> = [['Trang chủ', '/'], ['Tin tức', '/news'], ['HBAAC', '/hbaac'], ['Đăng nhập', '/login']];
 
 /** What a screen must hold to: named, so a failure says which screen and which rule. */
 async function audit(page: Page, name: string): Promise<string[]> {

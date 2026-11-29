@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Env } from '../src/env';
-import { renderShellWithMeta } from '../src/seo';
+import { needsMeta, renderShellWithMeta } from '../src/seo';
 import { isSecondaryHost, robotsTxt, sitemapXml } from '../src/sitemap';
 
 /** A D1 stand-in: every query answers with `rows` (first() gives the first). */
@@ -129,27 +129,16 @@ describe('seo.ts: canonical address, structured data, noindex', () => {
   });
 });
 
-describe('/join follows the recruitment switch (decided 17/10/2026; fixed in the code since Plan CJ)', () => {
-  /** A D1 stand-in with no posts: the switch is the pages' fixed words, read from the contract. */
+describe('/join is gone (Plan DF, 29/11/2026)', () => {
   const env = {
     DB: { prepare: () => { const stmt = { bind: () => stmt, all: async () => ({ results: [] }), first: async () => null }; return stmt; } },
     PUBLIC_ORIGIN: 'https://hbac.io.vn',
   } as unknown as Env;
 
-  it('indexes and lists /join only while a round is open, as SITE_CONTENT says', async () => {
-    const { SITE_CONTENT } = await import('@hbac/contract');
-    const res = await renderShellWithMeta(env, new Request('https://hbac.io.vn/join'), shell());
-    const html = await res.text();
+  it('is neither in the sitemap nor a page worth rewriting', async () => {
     const xml = await (await sitemapXml(env, new URL('https://hbac.io.vn/sitemap.xml'))).text();
     expect(xml).toContain('<loc>https://hbac.io.vn/hbaac</loc>');
-    if (SITE_CONTENT.recruitment.enabled) {
-      expect(res.headers.get('X-Robots-Tag')).toBeNull();
-      expect(html).toContain('<title>Tuyển thành viên | ');
-      expect(xml).toContain('<loc>https://hbac.io.vn/join</loc>');
-    } else {
-      expect(res.headers.get('X-Robots-Tag')).toBe('noindex');
-      expect(html).toContain('<title>Đợt tuyển thành viên đã đóng | ');
-      expect(xml).not.toContain('/join');
-    }
+    expect(xml).not.toContain('/join');
+    expect(needsMeta('/join')).toBe(false);
   });
 });
