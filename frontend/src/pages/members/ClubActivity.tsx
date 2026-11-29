@@ -1,4 +1,5 @@
 import { foldText, type ActivityPeriod } from '@hbac/contract';
+import { DataTable } from '../../components/ui/DataTable';
 import { ArrowDown, ArrowUp, Download, Search } from 'lucide-react';
 import { useMemo, useState, type MutableRefObject } from 'react';
 import { Link } from 'react-router-dom';
@@ -76,6 +77,31 @@ export function ClubActivity({ scope = 'club', period, team, onClearTeam }: { sc
   const o = overview.data;
   const versus = compareLine(summary.attendance, o?.previousRate ?? null, period);
   const since = o ? (period === 'all' ? 'từ trước đến nay' : `${o.genName ? `${o.genName}, ` : ''}từ ${dayVN(o.from)}`) : '…';
+  // What each column shows in the table (the phone's cards say the same in their own layout).
+  const CELL: Record<string, (r: (typeof rows)[number]) => React.ReactNode> = {
+    'Thành viên': (r) => (
+      <span className="flex items-center gap-2.5">
+        <Avatar name={r.fullName} url={avatarOf(r.memberId)} className="h-7 w-7 text-xs" />
+        <Link to={`/members/${profileIds.get(r.memberId) ?? r.memberId}?tab=activity`} className="font-semibold text-slate-800 hover:text-brand-700 dark:text-slate-100">
+          {r.fullName}
+        </Link>
+      </span>
+    ),
+    Ban: (r) => banTag(r.teamId),
+    'Điểm danh': (r) => (
+      // The rate with its bar (as drawn): green from 80%.
+      <span className="flex items-center gap-2.5" title={`${r.attendance.present + r.attendance.late}/${r.attendance.invited}`}>
+        {/* No track while there is nothing to fill it; the space stays so the figures keep their column. */}
+        <span aria-hidden className={`hidden h-2 w-28 overflow-hidden rounded-full lg:block ${r.attendance.rate !== null ? 'bg-slate-100 dark:bg-navy-700' : ''}`}>
+          {r.attendance.rate !== null && <span className={`block h-full rounded-full ${r.attendance.rate >= 0.8 ? 'bg-emerald-500' : 'bg-brand-600'}`} style={{ width: `${Math.round(r.attendance.rate * 100)}%` }} />}
+        </span>
+        <span className={r.attendance.rate !== null ? 'text-sm font-semibold text-slate-800 dark:text-slate-100' : 'text-sm text-slate-500 dark:text-slate-400'}>{pct(r.attendance.rate)}</span>
+      </span>
+    ),
+    'Việc xong': (r) => <span className="text-slate-700 dark:text-slate-200">{r.tasks.done}/{r.tasks.assigned}</span>,
+    'Đúng hạn': (r) => <span className="text-slate-700 dark:text-slate-200">{pct(onTimeRate(r.tasks))}</span>,
+    'Chưa thanh toán': (r) => owes(r.owesNow),
+  };
 
   const exportCsv = () =>
     downloadCsv(`hoat-dong-${period}-${dateStamp()}.csv`, [
@@ -147,7 +173,7 @@ export function ClubActivity({ scope = 'club', period, team, onClearTeam }: { sc
         <>
         {/* A phone: one card per member, every figure labelled, sorted from a list (UX audit,
             17/10/2026: six columns scrolled sideways and names broke over two lines). */}
-        <div className="space-y-2 p-3 sm:hidden">
+        <div className="p-3 sm:hidden">
           <div className="flex items-center gap-1">
             <select
               value={sort.key}
@@ -168,10 +194,23 @@ export function ClubActivity({ scope = 'club', period, team, onClearTeam }: { sc
               {sort.desc ? <ArrowDown size={16} /> : <ArrowUp size={16} />}
             </button>
           </div>
-          {/* Each card carries its gap below it, so the row estimate is a whole step. */}
-          <ul ref={cardsRef} style={cardsMin ? { minHeight: cardsMin } : undefined}>
-            {paged.rows.map((r) => (
-              <li key={r.memberId} className="pb-2">
+        </div>
+        <DataTable
+          label="Từng thành viên"
+          rows={paged.rows}
+          rowKey={(r) => r.memberId}
+          minWidth="min-w-[640px]"
+          bodyRef={wide ? paged.listRef : undefined}
+          minHeight={wide ? (paged.minHeight ? paged.minHeight + 37 : undefined) : cardsMin}
+          sort={{ key: sort.key, desc: sort.desc, onSort: (key) => setSort((s) => ({ key: key as SortKey, desc: s.key === key ? !s.desc : key !== 'name' })) }}
+          // Each card carries its gap below it, so the row estimate is a whole step.
+          cards={{
+            below: 'sm',
+            divided: false,
+            className: 'px-3 pb-1',
+            ref: cardsRef,
+            render: (r) => (
+              <div className="pb-2">
                 <div className="rounded-xl border border-slate-100 p-3 dark:border-navy-700">
                 <Link to={`/members/${profileIds.get(r.memberId) ?? r.memberId}?tab=activity`} className="-m-1 flex min-h-11 items-center gap-2 rounded-xl p-1 hover:bg-slate-50 dark:hover:bg-navy-700/40">
                   <Avatar name={r.fullName} url={avatarOf(r.memberId)} className="h-8 w-8 text-xs" />
@@ -194,60 +233,18 @@ export function ClubActivity({ scope = 'club', period, team, onClearTeam }: { sc
                   ))}
                 </dl>
                 </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="hidden overflow-x-auto sm:block" style={paged.minHeight ? { minHeight: paged.minHeight + 37 } : undefined}>
-          <table className="w-full min-w-[640px] text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-400">
-              <tr>
-                {COLUMNS.map((c) => (
-                  <th key={c.label} scope="col" aria-sort={c.key && sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : undefined} className={`whitespace-nowrap px-4 py-2.5 font-medium ${c.right ? 'text-right' : ''}`}>
-                    {c.key === null ? c.label : (
-                    <button
-                      type="button"
-                      onClick={() => setSort((s) => ({ key: c.key!, desc: s.key === c.key ? !s.desc : c.key !== 'name' }))}
-                      className={`inline-flex items-center gap-1 hover:text-slate-700 dark:hover:text-slate-200 ${sort.key === c.key ? 'text-slate-700 dark:text-slate-200' : ''}`}
-                    >
-                      {c.label}
-                      {sort.key === c.key && (sort.desc ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}
-                    </button>
-                    )}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody ref={wide ? paged.listRef : undefined} className="tabular-nums">
-              {paged.rows.map((r) => (
-                <tr key={r.memberId} className="border-b border-slate-50 last:border-0 hover:bg-slate-50 dark:border-navy-700/50 dark:hover:bg-navy-700/40">
-                  <td className="px-4 py-2.5">
-                    <span className="flex items-center gap-2.5">
-                      <Avatar name={r.fullName} url={avatarOf(r.memberId)} className="h-7 w-7 text-xs" />
-                      <Link to={`/members/${profileIds.get(r.memberId) ?? r.memberId}?tab=activity`} className="font-semibold text-slate-800 hover:text-brand-700 dark:text-slate-100">
-                        {r.fullName}
-                      </Link>
-                    </span>
-                  </td>
-                  <td className="px-4 py-2.5">{banTag(r.teamId)}</td>
-                  <td className="px-4 py-2.5" title={`${r.attendance.present + r.attendance.late}/${r.attendance.invited}`}>
-                    {/* The rate with its bar (as drawn): green from 80%. */}
-                    <span className="flex items-center gap-2.5">
-                      {/* No track while there is nothing to fill it; the space stays so the figures keep their column. */}
-                      <span aria-hidden className={`hidden h-2 w-28 overflow-hidden rounded-full lg:block ${r.attendance.rate !== null ? 'bg-slate-100 dark:bg-navy-700' : ''}`}>
-                        {r.attendance.rate !== null && <span className={`block h-full rounded-full ${r.attendance.rate >= 0.8 ? 'bg-emerald-500' : 'bg-brand-600'}`} style={{ width: `${Math.round(r.attendance.rate * 100)}%` }} />}
-                      </span>
-                      <span className={r.attendance.rate !== null ? 'text-sm font-semibold text-slate-800 dark:text-slate-100' : 'text-sm text-slate-500 dark:text-slate-400'}>{pct(r.attendance.rate)}</span>
-                    </span>
-                  </td>
-                  <td className="px-4 py-2.5 text-slate-700 dark:text-slate-200">{r.tasks.done}/{r.tasks.assigned}</td>
-                  <td className="px-4 py-2.5 text-slate-700 dark:text-slate-200">{pct(onTimeRate(r.tasks))}</td>
-                  <td className="px-4 py-2.5 text-right">{owes(r.owesNow)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </div>
+            ),
+          }}
+          columns={COLUMNS.map((c) => ({
+            key: c.label,
+            header: c.label,
+            ...(c.key ? { sortKey: c.key } : {}),
+            ...(c.right ? { align: 'right' as const } : {}),
+            className: 'tabular-nums',
+            cell: CELL[c.label]!,
+          }))}
+        />
         <PageBar paged={paged} noun="thành viên" />
         </>
       )}
