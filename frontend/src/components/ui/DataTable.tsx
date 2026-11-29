@@ -97,7 +97,7 @@ export function DataTable<T>({
   /** Shown when there is no row. */
   empty?: ReactNode;
   /** Below `below`, the rows as cards drawn by `render` (a phone's list); the table from it. */
-  cards?: { below: keyof typeof SWITCH; render: (row: T) => ReactNode; className?: string; ref?: Ref<HTMLUListElement>; /** A line between cards (default); off for cards with their own border. */ divided?: boolean };
+  cards?: { below: keyof typeof SWITCH; render: (row: T) => ReactNode; className?: string; ref?: Ref<HTMLUListElement>; /** A line between cards (default); off for cards with their own border. */ divided?: boolean; /** On each card, in place of the row's. */ testId?: string };
   className?: string;
   testId?: string;
   /** On the table's body, where the rows are. */
@@ -182,14 +182,15 @@ export function DataTable<T>({
 
   return (
     <div ref={boxRef} className={className} data-testid={testId} style={minHeight ? { minHeight } : undefined}>
+      {/* The table first, then the cards: only one is shown, and the page reads the table's rows first. */}
+      <div className={cards ? SWITCH[cards.below].table : undefined}>{box}</div>
       {cards && (
         <ul ref={cards.ref} aria-label={label} className={`${cards.divided === false ? '' : 'divide-y divide-slate-100 dark:divide-navy-700'} ${SWITCH[cards.below].cards} ${cards.className ?? ''}`}>
           {rows.map((r, i) => (
-            <li key={rowKey(r, i)} data-testid={rowProps?.(r).testId}>{cards.render(r)}</li>
+            <li key={rowKey(r, i)} data-testid={cards.testId ?? rowProps?.(r).testId}>{cards.render(r)}</li>
           ))}
         </ul>
       )}
-      <div className={cards ? SWITCH[cards.below].table : undefined}>{box}</div>
     </div>
   );
 }

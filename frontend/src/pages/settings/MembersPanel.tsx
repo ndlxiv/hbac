@@ -1,5 +1,6 @@
 import { friendlyError, type ImportMembersResult, type Member } from '@hbac/contract';
-import { ArrowDown, ArrowUp, Loader2, MoreHorizontal, Upload, UserPlus } from 'lucide-react';
+import { DataTable } from '../../components/ui/DataTable';
+import { Loader2, MoreHorizontal, Upload, UserPlus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { getApi } from '../../api';
@@ -157,22 +158,6 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
     selection.replace(result.added.map((a) => a.memberId));
   };
 
-  const sortHeader = (key: SortKey, label: string, className = '') => {
-    const on = query.sort === key;
-    return (
-      <th className={`px-3 py-3 font-medium ${className}`} aria-sort={on ? (query.desc ? 'descending' : 'ascending') : 'none'}>
-        <button
-          type="button"
-          onClick={() => setQuery({ sort: key, desc: on ? !query.desc : false })}
-          className={`-mx-1 inline-flex items-center gap-1 rounded px-1 py-1 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:hover:text-slate-200 ${on ? 'text-slate-700 dark:text-slate-100' : ''}`}
-        >
-          {label}
-          {on && (query.desc ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}
-        </button>
-      </th>
-    );
-  };
-
   const actionButton = (m: Member) => (
     <button onClick={() => setActionMember(m)} title="Thao tác" aria-label={`Thao tác với ${m.fullName}`} className={ui.iconButton}>
       {busyId === m.memberId ? <Loader2 size={16} className="animate-spin" /> : <MoreHorizontal size={18} />}
@@ -225,74 +210,30 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
 
       {/* From xl: the table (Plan BD). Below it a list of rows: a tablet's 628 px could not hold the
           columns with real names and roles (02/10/2026), nor a laptop beside Cài đặt's column. */}
-      <div className="hidden xl:block" style={paged.minHeight ? { minHeight: paged.minHeight + 44 } : undefined}>
-        {/* Fixed widths (28/11/2026): the name column took half the table and pushed the rest to the far right. The name
-            takes what is left, so with fewer columns shown the ⋯ still sits at the right edge. */}
-        <table className="w-full table-fixed text-left text-sm">
-          <colgroup>
-            <col />
-            {showRoles && <col className="w-[30%]" />}
-            {showTeam && <col className="w-[15%]" />}
-            {showGen && <col className="w-[13%]" />}
-            {showState && <col className="w-[13%]" />}
-            <col className="w-14" />
-          </colgroup>
-          <thead className={`text-xs font-medium text-slate-500 dark:text-slate-400 ${selection.active ? '' : 'sticky top-0 z-10 bg-white shadow-[0_1px_0_0_theme(colors.slate.100)] dark:bg-navy-800 dark:shadow-[0_1px_0_0_theme(colors.navy.700)]'}`}>
-            <tr>
-              {sortHeader('name', 'Thành viên')}
-              {showRoles && sortHeader('roles', 'Vai trò')}
-              {showTeam && <th className="px-3 py-3 font-medium">Ban</th>}
-              {showGen && sortHeader('gen', 'Gen')}
-              {showState && sortHeader('status', 'Trạng thái')}
-              <th className="w-14 py-3 pl-3 pr-4 text-right font-medium"><span className="sr-only">Thao tác</span></th>
-            </tr>
-          </thead>
-          <tbody ref={wideTable ? paged.listRef : undefined}>
-            {shown.map((m) => (
-              <tr
-                key={m.memberId}
-                data-testid="member-row"
-                onClick={selection.active ? () => toggle(m.memberId) : undefined}
-                className={`border-t border-slate-100 dark:border-navy-700 ${selection.active ? 'cursor-pointer' : ''} ${selected.has(m.memberId) ? 'bg-brand-50/60 dark:bg-brand-500/10' : ''}`}
-              >
-                <td className="px-3 py-1.5">
-                  <span className="flex items-center gap-3">
-                    <SelectAvatar selecting={selection.active} canSelect checked={selected.has(m.memberId)} onChange={() => toggle(m.memberId)} label={`Chọn ${m.fullName}`}>
-                      <Avatar name={m.fullName} url={m.avatarUrl} className="h-8 w-8 text-xs" />
-                    </SelectAvatar>
-                    <span className="min-w-0">
-                      <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100"><MemberLink memberId={m.memberId} plain={selection.active}>{m.fullName}</MemberLink></span>
-                      {m.email && <span className="block truncate text-[13px] text-slate-500 dark:text-slate-400">{m.email}</span>}
-                    </span>
-                  </span>
-                </td>
-                {showRoles && <td className="px-3 py-1.5"><RolePills m={m} quiet /></td>}
-                {showTeam && <td className="px-3 py-1.5" data-testid="member-team">
-                  {teamName(m.teamId) ? <span className="text-slate-700 dark:text-slate-200">{teamName(m.teamId)}</span> : <span className="text-slate-500 dark:text-slate-400"><span aria-hidden>–</span><span className="sr-only">Chưa vào ban</span></span>}
-                </td>}
-                {showGen && <td className="px-3 py-1.5">{(m.genIds ?? []).length ? <GenChips chips={genLabels.ofIds(m.genIds)} /> : <span className="text-[13px] text-slate-500 dark:text-slate-400">Chưa có gen</span>}</td>}
-                {showState && <td className="px-3 py-1.5"><StateText m={m} quiet /></td>}
-                <td className="py-1.5 pl-3 pr-4 text-right">{!selection.active && actionButton(m)}</td>
-              </tr>
-            ))}
-            {rows.length === 0 && (
-              <tr className="border-t border-slate-100 dark:border-navy-700">
-                <td colSpan={2 + [showGen, showRoles, showTeam, showState].filter(Boolean).length} className="px-3 py-8 text-center text-slate-500 dark:text-slate-400">{empty}</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Below xl: one row per member, in the same card. */}
-      <div className="xl:hidden">
-        <ul ref={wideTable ? undefined : paged.listRef} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined}>
-          {shown.map((m) => (
-            <li
-              key={m.memberId}
-              data-testid="member-card"
+      <DataTable
+        label="Thành viên"
+        rows={shown}
+        rowKey={(m) => m.memberId}
+        // Fixed widths (28/11/2026): the name column took half the table and pushed the rest to the far right. The name
+        // takes what is left, so with fewer columns shown the ⋯ still sits at the right edge.
+        fixed
+        density="compact"
+        // While choosing, the bar of Chọn sticks in its place.
+        sticky={!selection.active}
+        bodyRef={wideTable ? paged.listRef : undefined}
+        minHeight={paged.minHeight ? paged.minHeight + (wideTable ? 44 : 0) : undefined}
+        empty={<p className="border-t border-slate-100 px-4 py-8 text-center text-sm text-slate-500 dark:border-navy-700 dark:text-slate-400">{empty}</p>}
+        sort={{ key: query.sort, desc: query.desc, onSort: (key) => setQuery({ sort: key as SortKey, desc: query.sort === key ? !query.desc : false }) }}
+        rowProps={(m) => ({ testId: 'member-row', selected: selected.has(m.memberId), ...(selection.active ? { onClick: () => toggle(m.memberId) } : {}) })}
+        // Below xl: one row per member, in the same card.
+        cards={{
+          below: 'xl',
+          testId: 'member-card',
+          ref: wideTable ? undefined : (paged.listRef as React.MutableRefObject<HTMLUListElement | null>),
+          render: (m) => (
+            <div
               onClick={selection.active ? () => toggle(m.memberId) : undefined}
-              className={`flex items-start gap-2 border-t border-slate-100 py-3 pl-3 pr-2 sm:pl-4 dark:border-navy-700 ${selection.active ? 'cursor-pointer' : ''} ${selected.has(m.memberId) ? 'bg-brand-50/60 dark:bg-brand-500/10' : ''}`}
+              className={`flex items-start gap-2 py-3 pl-3 pr-2 sm:pl-4 ${selection.active ? 'cursor-pointer' : ''} ${selected.has(m.memberId) ? 'bg-brand-50/60 dark:bg-brand-500/10' : ''}`}
             >
               <SelectAvatar selecting={selection.active} canSelect checked={selected.has(m.memberId)} onChange={() => toggle(m.memberId)} label={`Chọn ${m.fullName}`}>
                 <Avatar name={m.fullName} url={m.avatarUrl} className="h-9 w-9 text-sm" />
@@ -312,11 +253,42 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
                 </div>
               </div>
               {!selection.active && actionButton(m)}
-            </li>
-          ))}
-        </ul>
-        {rows.length === 0 && <p className="border-t border-slate-100 px-4 py-8 text-center text-sm text-slate-500 dark:border-navy-700 dark:text-slate-400">{empty}</p>}
-      </div>
+            </div>
+          ),
+        }}
+        columns={[
+          {
+            key: 'name',
+            header: 'Thành viên',
+            sortKey: 'name',
+            cell: (m) => (
+              <span className="flex items-center gap-3">
+                <SelectAvatar selecting={selection.active} canSelect checked={selected.has(m.memberId)} onChange={() => toggle(m.memberId)} label={`Chọn ${m.fullName}`}>
+                  <Avatar name={m.fullName} url={m.avatarUrl} className="h-8 w-8 text-xs" />
+                </SelectAvatar>
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100"><MemberLink memberId={m.memberId} plain={selection.active}>{m.fullName}</MemberLink></span>
+                  {m.email && <span className="block truncate text-[13px] text-slate-500 dark:text-slate-400">{m.email}</span>}
+                </span>
+              </span>
+            ),
+          },
+          showRoles && { key: 'roles', header: 'Vai trò', sortKey: 'roles', width: 'w-[30%]', cell: (m: Member) => <RolePills m={m} quiet /> },
+          showTeam && {
+            key: 'team',
+            header: 'Ban',
+            width: 'w-[15%]',
+            cell: (m: Member) => (
+              <span data-testid="member-team">
+                {teamName(m.teamId) ? <span className="text-slate-700 dark:text-slate-200">{teamName(m.teamId)}</span> : <span className="text-slate-500 dark:text-slate-400"><span aria-hidden>–</span><span className="sr-only">Chưa vào ban</span></span>}
+              </span>
+            ),
+          },
+          showGen && { key: 'gen', header: 'Gen', sortKey: 'gen', width: 'w-[13%]', cell: (m: Member) => ((m.genIds ?? []).length ? <GenChips chips={genLabels.ofIds(m.genIds)} /> : <span className="text-[13px] text-slate-500 dark:text-slate-400">Chưa có gen</span>) },
+          showState && { key: 'state', header: 'Trạng thái', sortKey: 'status', width: 'w-[13%]', cell: (m: Member) => <StateText m={m} quiet /> },
+          { key: 'actions', header: 'Thao tác', srHeader: true, align: 'right', width: 'w-14', className: 'pr-4', cell: (m: Member) => !selection.active && actionButton(m) },
+        ]}
+      />
 
       {/* What is shown, the rows per page and the pages (Plan BK). */}
       <div data-testid="member-count">
