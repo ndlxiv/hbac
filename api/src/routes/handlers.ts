@@ -35,7 +35,7 @@ import {
 import { deleteBillDraft, getBillDraft, saveBillDraft } from '../domain/bill-drafts';
 import { deletePostDraft, getPostDraft, savePostDraft } from '../domain/post-drafts';
 import {
-  createCampaign, decideCampaign, deleteCampaign, duplicateCampaign, requestCampaignApproval, withdrawCampaignApproval, moveCampaignRest, scheduleCampaign, unscheduleCampaign, getCampaign, listCampaignRecipients, mailBudget, listCampaigns, pauseCampaign, previewCampaign, retryCampaign, saveCampaign, sendCampaign, sendCampaignRound, sendCampaignTest, setCampaignRecipients,
+  createCampaign, decideCampaign, deleteCampaign, mustOwnCampaign, mustWriteMail, setCampaignHidden, viewerOf, duplicateCampaign, requestCampaignApproval, withdrawCampaignApproval, moveCampaignRest, scheduleCampaign, unscheduleCampaign, getCampaign, listCampaignRecipients, mailBudget, listCampaigns, pauseCampaign, previewCampaign, retryCampaign, saveCampaign, sendCampaign, sendCampaignRound, sendCampaignTest, setCampaignRecipients,
   setCampaignRecipientsFromSheet,
 } from '../domain/campaigns';
 import { getGoogleSettings, removeGoogleKey, saveGoogleKey, testGoogleSheet } from '../domain/google-settings';
@@ -78,10 +78,17 @@ async function eventIdFromRef(env: Env, ref: unknown): Promise<number> {
   return id;
 }
 
-function reviewOnly(member: ReturnType<typeof must>): boolean {
-  if (member.permissions.includes('mail.campaigns')) return false;
-  if (member.permissions.includes('mail.approve')) return true;
-  throw forbidden('Thiếu quyền xem đợt gửi mail.');
+/** Who reads which campaign (Plan DG B): every current member reads the sent ones; former members nothing. */
+function mailReader(member: ReturnType<typeof must>) {
+  if (member.status !== 'active') throw forbidden('Thiếu quyền xem đợt gửi mail.');
+  return viewerOf(member);
+}
+
+/** A write on one campaign: mail.campaigns on any, mail.draft on one's own (Plan DG B). */
+async function ownCampaign(env: Env, member: ReturnType<typeof must>, id: number) {
+  const v = mustWriteMail(member);
+  await mustOwnCampaign(env, v, id);
+  return v;
 }
 
 export const handlers: Record<ActionName, Handler> = {
@@ -107,7 +114,8 @@ export const handlers: Record<ActionName, Handler> = {
   deleteMedia: (env, m, [id]) => deleteMedia(env, must(m), Number(id)),
 
   // --- Articles (CMS) ---
-  listAllPosts: (env) => listAllPosts(env),
+  // Every current member reads the articles' list (Plan DG B); writing stays with posts.manage.
+  listAllPosts: (env, m) => { if (must(m).status !== 'active') throw forbidden('Thiếu quyền xem bài viết.'); return listAllPosts(env); },
   getPostForEdit: async (env, _m, [postId]) => {
     const id = await resolveRecordId(env.DB, 'posts', String(postId));
     if (id === null) throw notFound('Không tìm thấy bài viết.');
@@ -118,24 +126,24 @@ export const handlers: Record<ActionName, Handler> = {
   setPostStatus: (env, m, [postId, published]) => setPostStatus(env, must(m), Number(postId), Boolean(published)),
   deletePost: (env, m, [postId]) => deletePost(env, must(m), Number(postId)),
   schedulePost: (env, m, [postId, at]) => schedulePost(env, must(m), Number(postId), at),
-  listCampaigns: (env, m) => listCampaigns(env, reviewOnly(must(m))),
-  createCampaign: (env, m, [data]) => createCampaign(env, must(m), data),
+  listCampaigns: (env, m) => listCampaigns(env, mailReader(must(m))),
+  createCampaign: (env, m, [data]) => { mustWriteMail(must(m)); return createCampaign(env, must(m), data); },
   getCampaign: async (env, m, [ref]) => {
-    const pendingOnly = reviewOnly(must(m));
+    const viewer = mailReader(must(m));
     const id = await resolveRecordId(env.DB, 'mail_campaigns', String(ref));
     if (id === null) throw notFound('Không tìm thấy đợt gửi.');
-    return getCampaign(env, id, pendingOnly);
+    return getCampaign(env, id, viewer);
   },
   getMailBudget: async (env) => {
     const [budget, problem] = await Promise.all([mailBudget(env), mailProblem(env)]);
     return { ...budget, problem };
   },
-  saveCampaign: (env, _m, [id, data]) => saveCampaign(env, Number(id), data),
-  deleteCampaign: (env, m, [id]) => deleteCampaign(env, must(m), Number(id)),
-  setCampaignRecipients: (env, _m, [id, text, column]) => setCampaignRecipients(env, Number(id), text, column),
-  previewCampaign: (env, m, [id, recipientId]) => previewCampaign(env, Number(id), recipientId, reviewOnly(must(m))),
-  sendCampaignTest: async (env, m, [id, recipientId]) => { await limitPerMember(env, 'sendCampaignTest', must(m), LIMITS.sendCampaignTest); return sendCampaignTest(env, must(m), Number(id), recipientId); },
-  listCampaignRecipients: (env, m, [id, query]) => listCampaignRecipients(env, Number(id), query, reviewOnly(must(m))),
+  saveCampaign: async (env, m, [id, data]) => { await ownCampaign(env, must(m), Number(id)); return saveCampaign(env, Number(id), data); },
+  deleteCampaign: async (env, m, [id]) => { await ownCampaign(env, must(m), Number(id)); return deleteCampaign(env, must(m), Number(id)); },
+  setCampaignRecipients: async (env, m, [id, text, column]) => { await ownCampaign(env, must(m), Number(id)); return setCampaignRecipients(env, Number(id), text, column); },
+  previewCampaign: (env, m, [id, recipientId]) => previewCampaign(env, Number(id), recipientId, mailReader(must(m))),
+  sendCampaignTest: async (env, m, [id, recipientId]) => { await ownCampaign(env, must(m), Number(id)); await limitPerMember(env, 'sendCampaignTest', must(m), LIMITS.sendCampaignTest); return sendCampaignTest(env, must(m), Number(id), recipientId); },
+  listCampaignRecipients: (env, m, [id, query]) => listCampaignRecipients(env, Number(id), query, mailReader(must(m))),
   pauseCampaign: (env, m, [id]) => pauseCampaign(env, must(m), Number(id)),
   duplicateCampaign: (env, m, [id]) => duplicateCampaign(env, must(m), Number(id)),
   sendCampaignRound: (env, _m, [id]) => sendCampaignRound(env, Number(id)),
@@ -144,19 +152,21 @@ export const handlers: Record<ActionName, Handler> = {
   moveCampaignRest: (env, m, [id]) => moveCampaignRest(env, must(m), Number(id)),
   scheduleCampaign: (env, m, [id, at]) => scheduleCampaign(env, must(m), Number(id), at),
   unscheduleCampaign: (env, m, [id]) => unscheduleCampaign(env, must(m), Number(id)),
-  requestCampaignApproval: (env, m, [id]) => requestCampaignApproval(env, must(m), Number(id)),
-  withdrawCampaignApproval: (env, m, [id]) => withdrawCampaignApproval(env, must(m), Number(id)),
+  requestCampaignApproval: async (env, m, [id]) => { await ownCampaign(env, must(m), Number(id)); return requestCampaignApproval(env, must(m), Number(id)); },
+  withdrawCampaignApproval: async (env, m, [id]) => { await ownCampaign(env, must(m), Number(id)); return withdrawCampaignApproval(env, must(m), Number(id)); },
+  setCampaignHidden: (env, m, [id, hidden]) => setCampaignHidden(env, must(m), Number(id), hidden),
   decideCampaign: (env, m, [id, approve, note]) => decideCampaign(env, must(m), Number(id), approve === true, note),
-  getGoogleStatus: (env) => googleStatus(env),
+  getGoogleStatus: (env, m) => { mustWriteMail(must(m)); return googleStatus(env); },
   getGoogleSettings: (env) => getGoogleSettings(env),
   saveGoogleKey: (env, m, [key]) => saveGoogleKey(env, must(m), key),
   removeGoogleKey: (env, m) => removeGoogleKey(env, must(m)),
   testGoogleSheet: async (env, m, [url]) => { await limitPerMember(env, 'testGoogleSheet', must(m), LIMITS.testGoogleSheet); return testGoogleSheet(env, url); },
-  checkSheet: (env, _m, [url]) => checkSheet(env, url),
-  setCampaignRecipientsFromSheet: (env, _m, [id, url, column]) => setCampaignRecipientsFromSheet(env, Number(id), url, column),
-  checkMailHtml: (env, _m, [html]) => checkMailHtml(env, html),
-  convertMailToHtml: (env, _m, [data]) => convertMailToHtml(env, data),
-  listMailTemplates: (env) => listMailTemplates(env),
+  checkSheet: (env, m, [url]) => { mustWriteMail(must(m)); return checkSheet(env, url); },
+  setCampaignRecipientsFromSheet: async (env, m, [id, url, column]) => { await ownCampaign(env, must(m), Number(id)); return setCampaignRecipientsFromSheet(env, Number(id), url, column); },
+  checkMailHtml: (env, m, [html]) => { mustWriteMail(must(m)); return checkMailHtml(env, html); },
+  convertMailToHtml: (env, m, [data]) => { mustWriteMail(must(m)); return convertMailToHtml(env, data); },
+  // Read by whoever writes a campaign, to start from one (Plan DG B); changed by mail.campaigns only.
+  listMailTemplates: (env, m) => { mustWriteMail(must(m)); return listMailTemplates(env); },
   createMailTemplate: (env, m, [data]) => createMailTemplate(env, must(m), data),
   updateMailTemplate: (env, m, [id, data]) => updateMailTemplate(env, must(m), Number(id), data),
   deleteMailTemplate: (env, m, [id]) => deleteMailTemplate(env, must(m), Number(id)),

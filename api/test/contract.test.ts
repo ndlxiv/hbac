@@ -125,10 +125,13 @@ describe('permissions', () => {
     // A permission nothing checks is a checkbox that does nothing. Most gate an
     // action; tasks.manage (a manager of every project, Plan AS) is checked by the
     // task handlers against the record, and only there.
+    // mail.draft (Plan DG B) is checked by the mail handlers, on one's own campaigns.
     const used = new Set(ACTION_NAMES.map((n) => ACTIONS[n].auth));
-    expect(PERMISSION_NAMES.filter((p) => !used.has(p))).toEqual(['tasks.manage']);
+    expect(PERMISSION_NAMES.filter((p) => !used.has(p))).toEqual(['tasks.manage', 'mail.draft']);
     const tasks = readFileSync(new URL('../src/domain/tasks.ts', import.meta.url), 'utf8');
     expect(tasks).toContain("can(me, 'tasks.manage')");
+    const campaigns = readFileSync(new URL('../src/domain/campaigns.ts', import.meta.url), 'utf8');
+    expect(campaigns).toContain("can(me, 'mail.draft')");
   });
 
   it('keeps every inbox action at session level and scoped to the caller', () => {

@@ -82,6 +82,10 @@ describe('the table of live effects', () => {
         actions: 'editTaskComment deleteTaskComment',
       },
       {
+        reason: 'Hides or shows a sent campaign from the members (Plan DG B). Their lists read again; nobody is told.',
+        actions: 'setCampaignHidden',
+      },
+      {
         reason: 'Previews and validates input without delivering anything.',
         actions: 'previewHandover testGoogleSheet checkSheet checkMailHtml convertMailToHtml',
       },
@@ -130,10 +134,10 @@ describe('who is told', () => {
   function setup() {
     const db = sqliteD1();
     db.raw.exec(`INSERT INTO members (id, full_name, email, active, status) VALUES
-      (1, 'Gửi mail', 'a@x.vn', 1, 'active'), (2, 'Thành viên', 'b@x.vn', 1, 'active'),
+      (1, 'Gửi thông báo', 'a@x.vn', 1, 'active'), (2, 'Thành viên', 'b@x.vn', 1, 'active'),
       (3, 'Cựu', 'c@x.vn', 1, 'alumni'), (4, 'Bị khoá', 'd@x.vn', 0, 'active'), (5, 'Quản trị', 'e@x.vn', 1, 'active');
-      INSERT INTO roles (id, name, is_system) VALUES (70, 'Mail', 0);
-      INSERT INTO role_permissions (role_id, permission) VALUES (70, 'mail.campaigns');
+      INSERT INTO roles (id, name, is_system) VALUES (70, 'Thông báo', 0);
+      INSERT INTO role_permissions (role_id, permission) VALUES (70, 'notifications.send');
       INSERT INTO member_roles (member_id, role_id) VALUES (1, 70), (3, 70), (4, 70), (5, (SELECT id FROM roles WHERE is_system = 1));`);
     const who = (topics: Parameters<typeof readersSql>[0]) =>
       (db.raw.prepare(readersSql(topics)).all() as Array<{ id: number }>).map((r) => r.id).sort();
@@ -150,12 +154,15 @@ describe('who is told', () => {
   });
 
   it('a permission topic: its current holders and the system role, not a former or locked holder', () => {
-    expect(setup().who(['mail'])).toEqual([1, 5]);
+    expect(setup().who(['announcements'])).toEqual([1, 5]);
     expect(setup().who(['analytics'])).toEqual([5]);
+    // Every current member reads the sent campaigns and the articles (Plan DG B).
+    expect(setup().who(['mail'])).toEqual([1, 2, 5]);
+    expect(setup().who(['posts'])).toEqual([1, 2, 5]);
   });
 
   it('several topics: each person once', () => {
-    expect(setup().who(['mail', 'events'])).toEqual([1, 2, 5]);
+    expect(setup().who(['announcements', 'events'])).toEqual([1, 2, 5]);
   });
 
   it('sends the topics alone to the club hub, and nothing when the channel is off', async () => {
@@ -163,10 +170,10 @@ describe('who is told', () => {
     const sent: string[] = [];
     const hub = { fetch: async (_u: string, init: { body: string }) => void sent.push(init.body) };
     const env = { DB: db, TASK_HUB: { idFromName: () => 'club', get: () => hub } } as unknown as Env;
-    await pushStale(env, ['mail']);
-    expect(JSON.parse(sent[0]!)).toEqual([[1, '{"kind":"stale","topics":["mail"]}'], [5, '{"kind":"stale","topics":["mail"]}']]);
+    await pushStale(env, ['announcements']);
+    expect(JSON.parse(sent[0]!)).toEqual([[1, '{"kind":"stale","topics":["announcements"]}'], [5, '{"kind":"stale","topics":["announcements"]}']]);
     db.raw.exec("INSERT INTO system_config (key, value) VALUES ('TASKS_LIVE_ENABLED', 'false')");
-    await pushStale(env, ['mail']);
+    await pushStale(env, ['announcements']);
     expect(sent).toHaveLength(1);
   });
 });

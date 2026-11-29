@@ -18,6 +18,10 @@ export interface CampaignSummary {
   pending: number;
   createdAt: string;
   createdByName: string;
+  /** Who wrote it, so a screen knows one's own (Plan DG B). */
+  createdById: string;
+  /** A sent campaign hidden from the members by someone with mail.campaigns (Plan DG B). */
+  hiddenFromMembers: boolean;
   /** Plan BF, for the list's line ("Mẫu: Sự kiện · Gửi lúc 15:02 hôm nay"). */
   updatedAt: string;
   /** The last mail that went out, ISO; null before any. */
