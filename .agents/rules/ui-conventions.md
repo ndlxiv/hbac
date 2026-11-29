@@ -56,6 +56,9 @@ nothing on the 39 member screens afterwards.
   a phone keeps its own picker; Firefox keeps the system list). The closed field takes `ui.field` or a filter's classes as
   any field. Space opens it, Enter picks. `one-select.test.ts` refuses a bare `<select>`. A choice with search, pictures or
   actions (the payer, the project, ⋯) is its own picker, not this.
+- **Filter pills never hide behind what stands beside them** (Plan DE C, 29/11/2026): from `sm` they wrap. A list with
+  many states may leave out the empty ones (`hideEmpty`: never the first nor the chosen) and read short names with the
+  long one as `title`, as Thu/Chi does.
 - **Never put a `transform` animation on a wrapper of the page**: it becomes the box every
   `position: fixed` dialog inside is placed in (a task opened from its link sat at the foot
   of the board, CLS 1.0). `.tab-fade` is opacity only.

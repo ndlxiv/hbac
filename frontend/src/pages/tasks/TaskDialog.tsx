@@ -1,18 +1,19 @@
 import {
-  canEditTask, friendlyError, TASK_PRIORITY_LABEL, TASK_STATUS_LABEL, type Project, type TaskActivity, type TaskStatus,
+  canEditTask, claimProblem, friendlyError, TASK_PRIORITY_LABEL, TASK_STATUS_LABEL, type Project, type TaskActivity, type TaskStatus,
 } from '@hbac/contract';
 import type { LinkFailure } from '../../lib/public-link';
 import {
-  Archive, ArrowRight, CalendarClock, Check, Clock3, Eye, Flag, Loader2, PencilLine, Play, Plus, RotateCcw, Send, Trash2, Undo2, X, type LucideIcon,
+  Archive, ArrowRight, CalendarClock, Check, Clock3, Eye, Flag, Loader2, PencilLine, Play, Plus, RotateCcw, Send, Trash2, Undo2, UserPlus, X, type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useAuth } from '../../contexts/auth';
+import { CommentBox } from './CommentBox';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { vnClock } from '../../lib/format';
-import { useCommentTask, useDeleteTask, useTask, useTasks } from '../../services/queries';
+import { useClaimTask, useCommentTask, useDeleteTask, useTask, useTasks } from '../../services/queries';
 import { Avatar } from '../../components/ui/Avatar';
 import { useAvatarOf } from '../../services/queries';
 import type { HeldDetail } from '../../lib/task-changes';
@@ -64,7 +65,7 @@ function eventLook(a: TaskActivity): { icon: LucideIcon; tint: string; what: str
  * avatar for a comment, an icon for an event), a header line, and an optional
  * body box, so names, text and boxes line up down the whole list.
  */
-function ActivityLine({ a, continued }: { a: TaskActivity; continued: boolean }) {
+function ActivityLine({ a, continued, own }: { a: TaskActivity; continued: boolean; own: { taskId: number; me: string; archived: boolean } }) {
   const avatarOf = useAvatarOf();
   const comment = a.kind === 'comment';
   const look = comment ? null : eventLook(a);
@@ -74,7 +75,7 @@ function ActivityLine({ a, continued }: { a: TaskActivity; continued: boolean })
     return (
       <li data-testid="task-comment" data-continued="1" className="-mt-2 flex gap-3 pr-4" title={activityTime(a.at)}>
         <span className="w-7 shrink-0" />
-        <p className="min-w-0 flex-1 whitespace-pre-wrap break-words rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700 dark:bg-navy-900/60 dark:text-slate-200">{body}</p>
+        <CommentBox a={a} taskId={own.taskId} mine={a.by.memberId === own.me} archived={own.archived} />
       </li>
     );
   }
@@ -93,14 +94,12 @@ function ActivityLine({ a, continued }: { a: TaskActivity; continued: boolean })
           {look && <span>{look.what}</span>}
           <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400" title={vnClock(a.at)}>{activityTime(a.at)}</span>
         </p>
-        {body && (
-          <p
-            className={`mt-1 whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-sm text-slate-700 dark:text-slate-200 ${
-              comment ? 'bg-slate-50 dark:bg-navy-900/60' : 'bg-amber-50 dark:bg-amber-500/10'
-            }`}
-          >
-            {body}
-          </p>
+        {comment ? (
+          <div className="mt-1 flex">
+            <CommentBox a={a} taskId={own.taskId} mine={a.by.memberId === own.me} archived={own.archived} />
+          </div>
+        ) : (
+          body && <p className="mt-1 whitespace-pre-wrap break-words rounded-xl bg-amber-50 px-3 py-2 text-sm text-slate-700 dark:bg-amber-500/10 dark:text-slate-200">{body}</p>
         )}
       </div>
     </li>
@@ -245,6 +244,12 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
   const inline = { task: t, editable, patch, saving };
   const { moveTo, canMove, busy } = useTaskMover();
   const comment = useCommentTask();
+  // Nhận việc (Plan DE A): someone in the project takes a task nobody has yet.
+  const claim = useClaimTask();
+  const mayClaim =
+    !partial &&
+    Boolean(member) &&
+    claimProblem({ inProject: Boolean(project?.members.some((m) => m.memberId === member?.memberId)), assignees: t.assignees.length, status: t.status, archived: Boolean(project?.archivedAt) }) === null;
   const confirm = useConfirm();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
@@ -441,7 +446,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
           <Field label="Người được giao">
             <AssigneesField {...inline} project={project}>
               <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                {t.assignees.length > 0 && <Avatars people={t.assignees} />}
+                {t.assignees.length > 0 ? <Avatars people={t.assignees} /> : <span className="text-slate-500 dark:text-slate-400" data-testid="task-unassigned">Chưa giao</span>}
                 {/* Inside the field's own edit button a name cannot be a link; read-only, each opens the profile (Plan CX). */}
                 {editable ? (
                   <span className="break-words">{t.assignees.map((a) => a.fullName).join(', ')}</span>
@@ -454,6 +459,17 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
                 )}
               </span>
             </AssigneesField>
+            {mayClaim && (
+              <button
+                type="button"
+                disabled={claim.isPending}
+                onClick={() => claim.mutate(t.id, { onSuccess: () => toast.success('Đã nhận việc'), onError: (e) => { if (!handleAuthError(e)) toast.error(friendlyError(e)); } })}
+                className={`${ui.button.secondarySm} mt-2`}
+                data-testid="task-claim"
+              >
+                {claim.isPending ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <UserPlus size={15} aria-hidden />} Nhận việc
+              </button>
+            )}
           </Field>
           <Field label="Hạn chót">
             <DueField {...inline}>
@@ -507,7 +523,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
       <h3 className={SECTION}>Hoạt động</h3>
       <ul className="space-y-3">
         {groupActivity(detail.activity).map(({ a, continued }) => (
-          <ActivityLine key={a.id} a={a} continued={continued} />
+          <ActivityLine key={a.id} a={a} continued={continued} own={{ taskId: t.id, me: me ?? '', archived: Boolean(project?.archivedAt) }} />
         ))}
         {waiting.map((c, i) => {
           // Joined to the line above when that is mine too: a comment, confirmed or on its way.

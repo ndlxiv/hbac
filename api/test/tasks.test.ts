@@ -1,3 +1,4 @@
+import { claimProblem, commentChangeProblem } from '@hbac/contract';
 import { readFileSync } from 'node:fs';
 import { canCreateTask, canEditTask, canManageProject, taskAccess, taskLinkKind, taskMoveProblem, type TaskInput, type TaskStatus } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
@@ -70,9 +71,9 @@ describe('sanitizeTask', () => {
     expect(t.dueDate).toBeNull();
   });
 
-  it('refuses a missing title, nobody assigned, bad ids, bad dates and bad priorities', () => {
+  it('refuses a missing title, bad ids, bad dates and bad priorities; nobody assigned yet is allowed (Plan DE A)', () => {
     expect(() => sanitizeTask({ ...base, title: '  ' })).toThrow('tiêu đề');
-    expect(() => sanitizeTask({ ...base, assigneeIds: [] })).toThrow('ít nhất một người');
+    expect(sanitizeTask({ ...base, assigneeIds: [] }).assigneeIds).toEqual([]);
     expect(() => sanitizeTask({ ...base, assigneeIds: ['1 OR 1=1'] })).toThrow('không hợp lệ');
     expect(() => sanitizeTask({ ...base, dueDate: '2026-02-31' })).toThrow('Hạn chót');
     expect(() => sanitizeTask({ ...base, priority: 'urgent' })).toThrow('ưu tiên');
@@ -290,5 +291,39 @@ describe("D1's 100-parameter limit (01/10/2026)", () => {
     // updateTaskRow binds the task id and each assignee twice at most.
     expect(ASSIGNEES_MAX * 2 + 1).toBeLessThan(100);
     expect(PROJECT_MEMBERS_MAX).toBeGreaterThan(99);
+  });
+});
+
+describe('claimProblem (Plan DE A)', () => {
+  const t = { inProject: true, assignees: 0, status: 'todo' as const, archived: false };
+  it('lets someone in the project take a task nobody has, to do or being done', () => {
+    expect(claimProblem(t)).toBeNull();
+    expect(claimProblem({ ...t, status: 'doing' })).toBeNull();
+  });
+  it('refuses someone outside the project, a task someone has, one submitted or done, an archived project', () => {
+    expect(claimProblem({ ...t, inProject: false })).toMatch('trong dự án');
+    expect(claimProblem({ ...t, assignees: 1 })).toMatch('đã có người');
+    expect(claimProblem({ ...t, status: 'review' })).toMatch('đã nộp');
+    expect(claimProblem({ ...t, status: 'done' })).toMatch('đã nộp');
+    expect(claimProblem({ ...t, archived: true })).toMatch('lưu trữ');
+  });
+});
+
+describe('commentChangeProblem (Plan DE B)', () => {
+  const sent = '2026-11-29T10:00:00+07:00';
+  const at = Date.parse(sent);
+  const mine = { kind: 'comment' as const, mine: true, at: sent };
+  it('lets the writer edit within five minutes, to the second, and delete at any time', () => {
+    expect(commentChangeProblem('edit', mine, false, at + 60_000)).toBeNull();
+    expect(commentChangeProblem('edit', mine, false, at + 5 * 60_000)).toBeNull();
+    expect(commentChangeProblem('edit', mine, false, at + 5 * 60_000 + 1)).toMatch('5 phút');
+    expect(commentChangeProblem('delete', mine, false, at + 30 * 86_400_000)).toBeNull();
+  });
+  it('refuses someone else, a line of history, a missing line and an archived project', () => {
+    expect(commentChangeProblem('edit', { ...mine, mine: false }, false, at)).toMatch('người viết');
+    expect(commentChangeProblem('delete', { ...mine, mine: false }, false, at)).toMatch('người viết');
+    expect(commentChangeProblem('delete', { ...mine, kind: 'status' }, false, at)).toMatch('Không tìm thấy');
+    expect(commentChangeProblem('edit', null, false, at)).toMatch('Không tìm thấy');
+    expect(commentChangeProblem('delete', mine, true, at)).toMatch('lưu trữ');
   });
 });

@@ -86,6 +86,18 @@ describe('applyToDetail', () => {
     expect(d?.rev).toBe(10);
   });
 
+  it('replaces a comment edited in place and takes away one deleted (Plan DE B)', () => {
+    const two = applyToDetail(held(), saved(11, task({ commentCount: 1 }), line(5)))!;
+    const edited = applyToDetail(two, { kind: 'task', rev: 12, task: task({ commentCount: 1 }), activity: line(5, { body: 'Đã sửa', editedAt: '2026-09-29T10:02:00+07:00' }), replaced: true })!;
+    expect(edited.activity.map((a) => a.body)).toEqual(['Bình luận 1', 'Đã sửa']);
+    expect(edited.activity[1]!.editedAt).toBeTruthy();
+    const gone = applyToDetail(edited, { kind: 'task', rev: 13, task: task({ commentCount: 0 }), activity: null, removedActivityId: 5 })!;
+    expect(gone.activity.map((a) => a.id)).toEqual([1]);
+    expect(gone.task.commentCount).toBe(0);
+    // Pushed again after it was applied: nothing comes back.
+    expect(applyToDetail(gone, { kind: 'task', rev: 13, task: task({ commentCount: 0 }), activity: null, removedActivityId: 5 })!.activity.map((a) => a.id)).toEqual([1]);
+  });
+
   it('never doubles a line that was both answered and pushed', () => {
     const once = applyToDetail(held(), saved(11, task(), line(5)))!;
     expect(applyToDetail(once, saved(11, task(), line(5)))).toBe(once);

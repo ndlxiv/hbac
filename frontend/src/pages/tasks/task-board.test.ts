@@ -155,6 +155,7 @@ describe('refineCards', () => {
   const ids = (f: object) => refineCards(cards, { ...NO_FILTER, ...f }, '7', today).map((x: { id: number }) => x.id);
   it('keeps everything without a filter', () => expect(ids({})).toEqual([1, 2, 3, 4, 5, 6]));
   it('mine', () => expect(ids({ mine: true })).toEqual([1]));
+  it('nobody assigned yet (Plan DE A)', () => expect(ids({ unassigned: true })).toEqual([2, 3, 4, 5, 6]));
   it('high priority', () => expect(ids({ high: true })).toEqual([2]));
   it('due within a week or late, not finished', () => expect(ids({ dueSoon: true })).toEqual([3, 6]));
   it('filters add up', () => expect(ids({ high: true, dueSoon: true })).toEqual([]));

@@ -1429,6 +1429,32 @@ export function useMoveTask() {
   });
 }
 
+/** Nhận việc (Plan DE A): the answer goes into the board and the open task like any other change. */
+export function useClaimTask() {
+  const apply = useApplyTaskChange();
+  return useMutation({
+    mutationFn: (id: number) => api().claimTask(id),
+    onSuccess: (change) => void apply(change),
+  });
+}
+
+/** Its writer edits a comment (within five minutes) or deletes it (Plan DE B); the answer goes in like any change. */
+export function useEditTaskComment() {
+  const apply = useApplyTaskChange();
+  return useMutation({
+    mutationFn: ({ id, activityId, body }: { id: number; activityId: number; body: string }) => api().editTaskComment(id, activityId, body),
+    onSuccess: (change) => void apply(change),
+  });
+}
+
+export function useDeleteTaskComment() {
+  const apply = useApplyTaskChange();
+  return useMutation({
+    mutationFn: ({ id, activityId }: { id: number; activityId: number }) => api().deleteTaskComment(id, activityId),
+    onSuccess: (change) => void apply(change),
+  });
+}
+
 export function useCommentTask() {
   const apply = useApplyTaskChange();
   return useMutation({
