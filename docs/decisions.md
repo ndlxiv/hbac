@@ -720,8 +720,8 @@ The Apps Script hashing scheme was built from `Utilities.computeDigest`, the
 only primitive available there, and cannot be converted to PBKDF2. Every member
 re-sets their password through the OTP flow.
 
-This makes working email a hard prerequisite for cutover, which is stated at
-the top of `docs/migration.md`.
+This made working email a hard prerequisite for cutover (the cutover notes, `docs/migration.md`, were removed
+on 29/11/2026 once the move was long done).
 
 ## 2026-09-24 — The Google Sheet is kept, read-only
 
