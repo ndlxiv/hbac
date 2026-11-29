@@ -80,7 +80,7 @@ test('a confirmation is the native dialog: the page behind cannot be reached, Es
   // Huỷ starts with the focus: one Enter must never lock someone.
   await expect(ask.getByRole('button', { name: 'Huỷ' })).toBeFocused();
   // The top one: Cài đặt under it is a native dialog too (Plan CY 2).
-  expect(await page.evaluate(() => [...document.querySelectorAll('dialog:modal')].pop()?.getAttribute('role'))).toBe('alertdialog');
+  expect(await page.evaluate(() => Array.from(document.querySelectorAll('dialog:modal')).pop()?.getAttribute('role'))).toBe('alertdialog');
   await page.keyboard.press('Escape');
   await expect(ask).toHaveCount(0);
 });

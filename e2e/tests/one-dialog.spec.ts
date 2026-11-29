@@ -5,7 +5,7 @@ import { call, signIn } from '../support/harness';
 
 const today = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
 const topDialog = (page: import('@playwright/test').Page) =>
-  page.evaluate(() => [...document.querySelectorAll('dialog:modal')].map((d) => d.getAttribute('data-testid') ?? d.getAttribute('role') ?? ''));
+  page.evaluate(() => Array.from(document.querySelectorAll('dialog:modal')).map((d) => d.getAttribute('data-testid') ?? d.getAttribute('role') ?? ''));
 
 test('a khoản on a phone: its ⋯ sheet stands above the dialog, and Esc closes the sheet alone', async ({ page }) => {
   const bill = await call<{ billId: number }>('POST', '/bills', { data: { kind: 'split', description: 'Nước một khung CY', totalAmount: 90000, date: today(), paidByMemberId: '1', selectedMembers: ['1'], splitType: 1, sendEmail: false, customAmounts: {} } });
