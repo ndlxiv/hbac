@@ -1,5 +1,5 @@
 import { bankComplete, errorCodeOf, fieldOf, foldText, friendlyError, type BillDraftData, type BillKind, type Member, vnNowString, formatMoney } from '@hbac/contract';
-import { ArrowLeft, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, HandCoins, Landmark, Loader2, Pencil, Search, Users } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, HandCoins, Landmark, Loader2, Pencil, Search, Users } from 'lucide-react';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -760,7 +760,7 @@ export function CreateBill() {
             {kind === 'reimburse' && (
               <p className="flex items-start gap-2.5 rounded-xl bg-amber-50 px-3 py-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200" data-testid="reimburse-note">
                 <HandCoins size={18} className="mt-px shrink-0" />
-                <span>Quỹ CLB trả: sau khi được duyệt, Thủ quỹ chuyển khoản hoàn lại toàn bộ số tiền cho người ứng. Nên kèm minh chứng để người duyệt đối chiếu.</span>
+                <span>Sau khi duyệt, quỹ CLB chuyển lại toàn bộ cho người ứng; kèm minh chứng để người duyệt đối chiếu.</span>
               </p>
             )}
             <ReceiptPicker files={files} onChange={setFiles} />
@@ -793,10 +793,6 @@ export function CreateBill() {
         </p>
       )}
 
-      {/* Said once the account holds a copy; the line keeps its height so nothing moves when it fills. */}
-      <p role="status" aria-live="polite" data-testid="bill-draft-state" className={`-mb-2 h-4 text-xs ${draftSaved === 'failed' ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`}>
-        {draftSaved === 'failed' ? 'Chưa lưu được nháp, sẽ thử lại' : draftSaved ? `Đã lưu nháp lúc ${draftSaved.slice(11, 16)}` : ''}
-      </p>
 
       {/* Where one is, once: on a phone a bar per step, the done ones green, with the count. From md the numbered steps below say it. */}
       <div className="flex items-center gap-2 md:hidden" data-testid="bill-steps">
@@ -816,7 +812,7 @@ export function CreateBill() {
       </div>
 
       {/* The summary beside the steps from lg (Plan CN 5): from xl only, a laptop showed the form alone in a wide empty page. */}
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className={`grid items-start gap-5 ${step === 6 ? '' : 'lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_20rem]'}`}>
         <div className="flex min-w-0 flex-col gap-2.5">
           {steps.map((s, i) => {
             if (i < at) {
@@ -857,10 +853,42 @@ export function CreateBill() {
               </section>
             );
           })}
+        {/* Back and next, and what still stops this step: on the bottom edge of a phone, a flat strip at the foot on a computer,
+            as wide as the steps it moves through (Plan DA 8). */}
+        <BottomBar testId="bill-bar" className="md:!mx-0 md:!px-0">
+          <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
+            {/* What stops this step, else whether the draft is kept (Plan DA 5): said here once, where the eye goes when Tiếp is
+                off. "Bản nháp được giữ đến khi đóng tab" was not true any more: the account keeps it (Plan BO). */}
+            <p className={`${problem ? '' : 'max-md:hidden'} min-w-0 flex-1 truncate text-xs font-semibold md:text-sm ${problem ? 'text-slate-600 dark:text-slate-300' : draftSaved === 'failed' ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`} data-testid="bill-bar-status">
+              {step === 6 && needsApproval ? 'Khoản sẽ chờ duyệt trước khi có hiệu lực.' : problem ?? (
+                <span role="status" aria-live="polite" data-testid="bill-draft-state">
+                  {draftSaved === 'failed' ? 'Chưa lưu được nháp, sẽ thử lại' : draftSaved ? `Đã lưu nháp lúc ${draftSaved.slice(11, 16)}` : ''}
+                </span>
+              )}
+            </p>
+            <div className="flex gap-3">
+              {at > 0 && (
+                <button type="button" onClick={goBack} disabled={busy} aria-label="Quay lại" className={`${ui.button.secondary} w-[3.25rem] shrink-0 !px-0 md:w-auto md:!px-4`}>
+                  <ChevronLeft size={16} aria-hidden /> <span className="hidden md:inline">Quay lại</span>
+                </button>
+              )}
+              {step === 6 ? (
+                <button type="submit" disabled={missing !== null || busy} className={`${ui.button.primary} flex-1 md:flex-none md:px-6`} data-testid="bill-submit">
+                  {busy && <Loader2 size={16} className="animate-spin" />}
+                  {submitText}
+                </button>
+              ) : (
+                <button type="submit" disabled={problem !== null} title={problem ?? undefined} className={`${ui.button.primary} flex-1 md:flex-none md:px-5`} data-testid="bill-next">
+                  <span><span className="md:hidden">Tiếp:</span><span className="hidden md:inline">Tiếp tục:</span> {STEP_TITLE[next ?? 6]}</span> <ChevronRight size={16} aria-hidden />
+                </button>
+              )}
+            </div>
+          </div>
+        </BottomBar>
         </div>
 
         {/* The summary, on the right from xl. */}
-        <aside className="sticky top-4 hidden lg:block" aria-label="Tóm tắt">
+        <aside className={`sticky top-4 hidden ${step === 6 ? '' : 'lg:block'}`} aria-label="Tóm tắt">
           <div className={`${ui.card} space-y-4`} data-testid="bill-summary">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">Tóm tắt</h2>
@@ -875,7 +903,7 @@ export function CreateBill() {
                 ['Khoản chi', desc.trim() || '…'],
                 ['Người ứng', payerName || '…'],
                 [kind === 'split' ? 'Chia cho' : 'Ai trả', kind === 'split' ? `${selected.length} người` : 'Quỹ CLB'],
-                ...(even ? [['Mỗi người', even.each]] : []),
+                ...(even ? [['Mỗi người', even.each]] : mode === 2 && kind === 'split' && selected.length > 0 ? [['Đã chia', `${formatMoney([...each.values()].reduce((t, v) => t + v, 0))} / ${formatMoney(amount)}`]] : []),
               ].map(([k, v]) => (
                 <div key={k} className="flex items-start justify-between gap-3">
                   <dt className="shrink-0 text-slate-500 dark:text-slate-400">{k}</dt>
@@ -883,49 +911,10 @@ export function CreateBill() {
                 </div>
               ))}
             </dl>
-            {(even ?? line) && (
-              <p className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-sm ${line?.off ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300' : 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200'}`}>
-                <CheckCircle2 size={16} aria-hidden className="mt-0.5 shrink-0" /> {even?.text ?? line?.text}
-              </p>
-            )}
-            {missing ? (
-              <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">Còn thiếu: {missing}</p>
-            ) : (
-              needsApproval && (
-                <p className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                  <Clock size={13} className="shrink-0" /> Chờ duyệt trước khi có hiệu lực
-                </p>
-              )
-            )}
           </div>
         </aside>
       </div>
 
-      {/* Back and next, and what still stops this step: on the bottom edge of a phone, a flat strip at the foot on a computer. */}
-      <BottomBar testId="bill-bar">
-        <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
-          <p className={`${problem ? '' : 'max-md:hidden'} min-w-0 flex-1 truncate text-xs font-semibold md:text-sm ${problem ? 'text-slate-500 dark:text-slate-400' : line?.off ? 'text-rose-700 dark:text-rose-400' : 'text-slate-700 dark:text-slate-200'}`} data-testid="bill-bar-status">
-            {step === 6 ? (needsApproval ? 'Khoản sẽ chờ duyệt trước khi có hiệu lực.' : 'Bản nháp được giữ đến khi đóng tab.') : problem ?? 'Bản nháp được giữ đến khi đóng tab.'}
-          </p>
-          <div className="flex gap-3">
-            {at > 0 && (
-              <button type="button" onClick={goBack} disabled={busy} aria-label="Quay lại" className={`${ui.button.secondary} w-[3.25rem] shrink-0 !px-0 md:w-auto md:!px-4`}>
-                <ChevronLeft size={16} aria-hidden /> <span className="hidden md:inline">Quay lại</span>
-              </button>
-            )}
-            {step === 6 ? (
-              <button type="submit" disabled={missing !== null || busy} className={`${ui.button.primary} flex-1 md:flex-none md:px-6`} data-testid="bill-submit">
-                {busy && <Loader2 size={16} className="animate-spin" />}
-                {submitText}
-              </button>
-            ) : (
-              <button type="submit" disabled={problem !== null} title={problem ?? undefined} className={`${ui.button.primary} flex-1 md:flex-none md:px-5`} data-testid="bill-next">
-                <span><span className="md:hidden">Tiếp:</span><span className="hidden md:inline">Tiếp tục:</span> {STEP_TITLE[next ?? 6]}</span> <ChevronRight size={16} aria-hidden />
-              </button>
-            )}
-          </div>
-        </div>
-      </BottomBar>
     </form>
   );
 }
