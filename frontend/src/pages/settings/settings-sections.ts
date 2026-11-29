@@ -6,7 +6,7 @@ import type { Permission } from '@hbac/contract';
  * Material's list-detail and iOS Settings; a column of sections beside the open one on a computer,
  * the list itself on a phone, each section opening on its own screen.
  */
-export type SettingsKey = 'system' | 'email' | 'google' | 'banks' | 'members' | 'teams' | 'roles' | 'analytics';
+export type SettingsKey = 'system' | 'email' | 'google' | 'banks' | 'members' | 'teams' | 'roles' | 'grants' | 'analytics';
 
 export interface SettingsSection {
   key: SettingsKey;
@@ -29,6 +29,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     sections: [
       { key: 'members', label: 'Thành viên', hint: 'Danh sách, trạng thái, nhập CSV', needs: ['members.manage'] },
       { key: 'teams', label: 'Ban', hint: 'Các ban và người trong ban', about: 'Các ban và người trong từng ban. Ban chỉ để nhóm người, không cấp quyền.', needs: ['teams.manage'] },
+      { key: 'grants', label: 'Cấp tạm', hint: 'Đăng 1 bài, gửi 1 đợt mail', about: 'Cho một thành viên trong Ban đăng 1 bài hoặc gửi 1 đợt mail, trong 3 ngày; dùng xong thì quyền tự thu hồi.', needs: ['grants.post', 'grants.campaign'] },
       { key: 'roles', label: 'Vai trò và quyền', hint: 'Vai trò và quyền', about: 'Một người giữ được nhiều vai trò; quyền của họ là mọi quyền của các vai trò đó.', needs: ['roles.manage'] },
     ],
   },

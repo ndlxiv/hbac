@@ -1,4 +1,4 @@
-import { PERMISSIONS, friendlyError, isGrantable, type Permission, type RoleSummary } from '@hbac/contract';
+import { PERMISSIONS, PERMISSION_NAMES, friendlyError, isGrantable, type Permission, type RoleSummary } from '@hbac/contract';
 import { AlertTriangle, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../../contexts/auth';
@@ -12,6 +12,7 @@ import { MEMBER_PARAMS, withAccountDialog } from './account-dialog';
 import { grantBlockedReason, permissionGroups } from './role-grant';
 import * as ui from '../../components/ui/styles';
 import { Modal } from '../../components/ui/Modal';
+import { Select } from '../../components/ui/Select';
 import { MoreMenu } from '../../components/ui/MoreMenu';
 import { SettingsCard } from './settings-ui';
 import { SettingsActions } from './settings-actions';
@@ -201,6 +202,10 @@ function RoleEditor({ role, mine, onClose }: { role: RoleSummary | null; mine: r
   const [description, setDescription] = useState(role?.description ?? '');
   const [perms, setPerms] = useState<Set<Permission>>(() => new Set((role?.permissions ?? []).filter(isGrantable)));
   const locked = Boolean(role?.isSystem);
+  // What it adds for holders in a given Ban (Plan DG C): Trưởng ban in Truyền thông lends an article, for instance.
+  const teams = (useAppData().data?.teams ?? []).filter((t) => !t.archivedAt);
+  const [byBan, setByBan] = useState<Array<{ teamId: number; permission: Permission }>>(() => role?.teamPermissions ?? []);
+  const grantable = PERMISSION_NAMES.filter((p) => isGrantable(p) && mine.includes(p));
 
   const toggle = (p: Permission) =>
     setPerms((prev) => {
@@ -212,7 +217,7 @@ function RoleEditor({ role, mine, onClose }: { role: RoleSummary | null; mine: r
 
   const save = async () => {
     if (!name.trim()) return toast.error('Nhập tên vai trò');
-    const data = { name, description, permissions: [...perms] };
+    const data = { name, description, permissions: [...perms], ...(locked ? {} : { teamPermissions: byBan.filter((e) => e.teamId > 0) }) };
     try {
       if (role) await update.mutateAsync({ roleId: role.id, data });
       else await create.mutateAsync(data);
@@ -287,6 +292,30 @@ function RoleEditor({ role, mine, onClose }: { role: RoleSummary | null; mine: r
               </fieldset>
             ))}
           </div>
+
+          {!locked && (
+            <div className="space-y-2" data-testid="role-by-ban">
+              <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Thêm quyền khi ở Ban</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Người giữ vai trò này có thêm quyền dưới đây khi đang ở Ban đó. Ban không tự cấp quyền cho ai.</p>
+              {byBan.map((e, i) => (
+                <div key={i} className="flex flex-wrap items-center gap-2">
+                  <Select aria-label="Ban" value={String(e.teamId)} onChange={(ev) => setByBan((all) => all.map((x, j) => (j === i ? { ...x, teamId: Number(ev.target.value) } : x)))} className={`${ui.fieldBox} h-10 min-w-0 flex-1 py-0 pr-9`}>
+                    <option value="0">Chọn Ban</option>
+                    {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  </Select>
+                  <Select aria-label="Quyền" value={e.permission} onChange={(ev) => setByBan((all) => all.map((x, j) => (j === i ? { ...x, permission: ev.target.value as Permission } : x)))} className={`${ui.fieldBox} h-10 min-w-0 flex-1 py-0 pr-9`}>
+                    {grantable.map((p) => <option key={p} value={p}>{PERMISSIONS[p].label}</option>)}
+                  </Select>
+                  <button type="button" onClick={() => setByBan((all) => all.filter((_, j) => j !== i))} className={ui.button.secondarySm}>Bỏ</button>
+                </div>
+              ))}
+              {grantable.length > 0 && teams.length > 0 && (
+                <button type="button" onClick={() => setByBan((all) => [...all, { teamId: 0, permission: grantable[0]! }])} className={ui.button.secondarySm}>
+                  Thêm quyền theo Ban
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-navy-700">
