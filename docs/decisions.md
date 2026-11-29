@@ -10,6 +10,12 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 
 
+## 2026-11-29: No Tuyển thành viên page (Plan DF)
+
+- The /join page, its menu and footer links and the home page's recruiting strip are removed; the club announces
+  rounds on its Fanpage. Old links (`/join`, `/#join`, sent in mail and shared posts) land on the home page with a 301.
+- Kept: the "Đợt tuyển" period kind in Dữ liệu phân tích and the "Tuyển thành viên" mail template (club data).
+
 ## 2026-11-29: Roles without overlap; Thành viên and mail in two; one-time grants by role and Ban (Plan DG)
 
 - Outside the core (Quản trị viên, Ban Chủ nhiệm, Thủ quỹ) each permission sits in one role: Trưởng ban, Phó ban by
