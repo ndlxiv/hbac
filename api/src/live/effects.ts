@@ -105,6 +105,7 @@ export const LIVE_EFFECTS = {
   createTask: TASKS,
   updateTask: TASKS,
   deleteTask: TASKS,
+  claimTask: TASKS,
   moveTask: TASKS,
   commentTask: TASKS,
 

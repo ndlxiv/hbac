@@ -52,7 +52,7 @@ import {
   sendAnnouncement,
 } from '../domain/inbox';
 import {
-  archiveProject, commentTask, createProject, createTask, deleteProject, deleteTask, getTask, listProjectHistory, listTasks, moveTask, updateProject, updateTask,
+  archiveProject, claimTask, commentTask, createProject, createTask, deleteProject, deleteTask, getTask, listProjectHistory, listTasks, moveTask, updateProject, updateTask,
 } from '../domain/tasks';
 import { LIMITS, limitPerMember } from '../lib/limit';
 import { checkIn, createEvent, deleteEvent, getEvent, getMyAttendance, getMyUpcoming, listEvents, presentEvent, setAttendance, updateEvent } from '../domain/club-events';
@@ -308,6 +308,7 @@ export const handlers: Record<ActionName, Handler> = {
   createTask: (env, m, [projectId, data]) => createTask(env, must(m), Number(projectId), data),
   updateTask: (env, m, [id, data]) => updateTask(env, must(m), Number(id), data),
   deleteTask: (env, m, [id]) => deleteTask(env, must(m), Number(id)),
+  claimTask: (env, m, [id]) => claimTask(env, must(m), Number(id)),
   moveTask: (env, m, [id, move]) => moveTask(env, must(m), Number(id), move),
   commentTask: (env, m, [id, body]) => commentTask(env, must(m), Number(id), body),
 

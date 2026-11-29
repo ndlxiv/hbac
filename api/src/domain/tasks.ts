@@ -1,6 +1,6 @@
 import { checkTeamLead, idList } from './team-lead';
 import {
-  TASK_HISTORY_PAGE, canCreateTask, canEditTask, canManageProject, taskAccess, taskMoveProblem,
+  TASK_HISTORY_PAGE, canCreateTask, claimProblem, canEditTask, canManageProject, taskAccess, taskMoveProblem,
   type Me, type Ok, type Project, type ProjectInput, type ProjectRole, type Task, type TaskActivity,
   type TaskBoard, type TaskCard, type TaskDeleted, type TaskDetailPoll, type TaskHistoryPage, type TaskInput, type TaskLink, type TaskPerson, type TaskSaved, vnIso } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
@@ -396,6 +396,34 @@ export async function updateTask(env: Env, me: Me, id: number, raw: unknown): Pr
       await tell(env, staying, {
         kind: 'TASK_UPDATED', title: `Việc được sửa: ${input.title}`, body: `${me.fullName} sửa ${fields.join(', ')}.`, link: linkTo(row.public_id),
       });
+    }
+  });
+  return out;
+}
+
+/** Nhận việc (Plan DE A): someone in the project takes a task nobody has yet; its creator is told. */
+export async function claimTask(env: Env, me: Me, id: number): Promise<TaskSaved> {
+  mustBeCurrent(me);
+  const meId = Number(me.memberId);
+  const { row, assignees, access, members } = await context(env, me, id, { members: true, check: [meId] });
+  const problem = claimProblem({ inProject: members.some((m) => m.member_id === meId), assignees: assignees.length, status: row.status, archived: access.archived });
+  if (problem) throw badRequest(problem);
+  const before: TaskInput = {
+    title: row.title,
+    description: row.description,
+    assigneeIds: [],
+    dueDate: row.due_date,
+    priority: row.priority,
+    links: JSON.parse(row.links) as TaskLink[],
+  };
+  const input: TaskInput = { ...before, assigneeIds: [String(meId)] };
+  const names = new Map(members.map((m) => [String(m.member_id), m.full_name]));
+  const out = saved(await updateTaskRow(env.DB, id, input, meId, editSummary(before, input, names)));
+  pushTasks(env, out);
+  after(env, async () => {
+    await logEvent(env.DB, 'INFO', 'CLAIM_TASK', `#${id} "${row.title}"`, me.fullName);
+    if (row.created_by !== meId) {
+      await tell(env, [row.created_by], { kind: 'TASK_UPDATED', title: `${me.fullName} nhận việc: ${row.title}`, body: 'Việc chưa giao đã có người làm.', link: linkTo(row.public_id) });
     }
   });
   return out;

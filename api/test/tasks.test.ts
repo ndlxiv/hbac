@@ -1,3 +1,4 @@
+import { claimProblem } from '@hbac/contract';
 import { readFileSync } from 'node:fs';
 import { canCreateTask, canEditTask, canManageProject, taskAccess, taskLinkKind, taskMoveProblem, type TaskInput, type TaskStatus } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
@@ -290,5 +291,20 @@ describe("D1's 100-parameter limit (01/10/2026)", () => {
     // updateTaskRow binds the task id and each assignee twice at most.
     expect(ASSIGNEES_MAX * 2 + 1).toBeLessThan(100);
     expect(PROJECT_MEMBERS_MAX).toBeGreaterThan(99);
+  });
+});
+
+describe('claimProblem (Plan DE A)', () => {
+  const t = { inProject: true, assignees: 0, status: 'todo' as const, archived: false };
+  it('lets someone in the project take a task nobody has, to do or being done', () => {
+    expect(claimProblem(t)).toBeNull();
+    expect(claimProblem({ ...t, status: 'doing' })).toBeNull();
+  });
+  it('refuses someone outside the project, a task someone has, one submitted or done, an archived project', () => {
+    expect(claimProblem({ ...t, inProject: false })).toMatch('trong dự án');
+    expect(claimProblem({ ...t, assignees: 1 })).toMatch('đã có người');
+    expect(claimProblem({ ...t, status: 'review' })).toMatch('đã nộp');
+    expect(claimProblem({ ...t, status: 'done' })).toMatch('đã nộp');
+    expect(claimProblem({ ...t, archived: true })).toMatch('lưu trữ');
   });
 });

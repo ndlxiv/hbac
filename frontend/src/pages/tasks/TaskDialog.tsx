@@ -1,9 +1,9 @@
 import {
-  canEditTask, friendlyError, TASK_PRIORITY_LABEL, TASK_STATUS_LABEL, type Project, type TaskActivity, type TaskStatus,
+  canEditTask, claimProblem, friendlyError, TASK_PRIORITY_LABEL, TASK_STATUS_LABEL, type Project, type TaskActivity, type TaskStatus,
 } from '@hbac/contract';
 import type { LinkFailure } from '../../lib/public-link';
 import {
-  Archive, ArrowRight, CalendarClock, Check, Clock3, Eye, Flag, Loader2, PencilLine, Play, Plus, RotateCcw, Send, Trash2, Undo2, X, type LucideIcon,
+  Archive, ArrowRight, CalendarClock, Check, Clock3, Eye, Flag, Loader2, PencilLine, Play, Plus, RotateCcw, Send, Trash2, Undo2, UserPlus, X, type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useAuth } from '../../contexts/auth';
@@ -12,7 +12,7 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { vnClock } from '../../lib/format';
-import { useCommentTask, useDeleteTask, useTask, useTasks } from '../../services/queries';
+import { useClaimTask, useCommentTask, useDeleteTask, useTask, useTasks } from '../../services/queries';
 import { Avatar } from '../../components/ui/Avatar';
 import { useAvatarOf } from '../../services/queries';
 import type { HeldDetail } from '../../lib/task-changes';
@@ -245,6 +245,12 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
   const inline = { task: t, editable, patch, saving };
   const { moveTo, canMove, busy } = useTaskMover();
   const comment = useCommentTask();
+  // Nhận việc (Plan DE A): someone in the project takes a task nobody has yet.
+  const claim = useClaimTask();
+  const mayClaim =
+    !partial &&
+    Boolean(member) &&
+    claimProblem({ inProject: Boolean(project?.members.some((m) => m.memberId === member?.memberId)), assignees: t.assignees.length, status: t.status, archived: Boolean(project?.archivedAt) }) === null;
   const confirm = useConfirm();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
@@ -454,6 +460,17 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
                 )}
               </span>
             </AssigneesField>
+            {mayClaim && (
+              <button
+                type="button"
+                disabled={claim.isPending}
+                onClick={() => claim.mutate(t.id, { onSuccess: () => toast.success('Đã nhận việc'), onError: (e) => { if (!handleAuthError(e)) toast.error(friendlyError(e)); } })}
+                className={`${ui.button.secondarySm} mt-2`}
+                data-testid="task-claim"
+              >
+                {claim.isPending ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <UserPlus size={15} aria-hidden />} Nhận việc
+              </button>
+            )}
           </Field>
           <Field label="Hạn chót">
             <DueField {...inline}>

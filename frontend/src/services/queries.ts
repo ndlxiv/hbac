@@ -1429,6 +1429,15 @@ export function useMoveTask() {
   });
 }
 
+/** Nhận việc (Plan DE A): the answer goes into the board and the open task like any other change. */
+export function useClaimTask() {
+  const apply = useApplyTaskChange();
+  return useMutation({
+    mutationFn: (id: number) => api().claimTask(id),
+    onSuccess: (change) => void apply(change),
+  });
+}
+
 export function useCommentTask() {
   const apply = useApplyTaskChange();
   return useMutation({

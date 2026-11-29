@@ -52,6 +52,7 @@ describe('the table of live effects', () => {
       updateTask: 'New assignees, or the people waiting on a status change',
       moveTask: 'The assignees or reviewers affected by the new status',
       commentTask: 'Assignees and participants in the discussion, excluding the author',
+      claimTask: 'The task\'s creator, when someone else takes it (Plan DE A)',
       createDoc: 'Eligible readers if pinned or explicitly announced',
       updateDoc: 'Eligible readers if pinned or explicitly announced',
       sendTestEmail: 'The caller, with a configuration test email',

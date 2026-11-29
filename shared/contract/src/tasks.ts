@@ -114,6 +114,18 @@ export const canCreateTask = (role: ProjectRole | null, manageAll: boolean, arch
   !archived && (role !== null || manageAll);
 
 /**
+ * Take a task nobody has yet (Plan DE A, 29/11/2026): anyone in its project, while it is still to do or being done, on a
+ * project not archived. Null when they may, else why not, in words for the screen.
+ */
+export function claimProblem(t: { inProject: boolean; assignees: number; status: TaskStatus; archived: boolean }): string | null {
+  if (t.archived) return 'Dự án đã lưu trữ.';
+  if (!t.inProject) return 'Chỉ người trong dự án nhận được việc.';
+  if (t.assignees > 0) return 'Việc đã có người làm.';
+  if (t.status !== 'todo' && t.status !== 'doing') return 'Việc đã nộp hoặc đã xong.';
+  return null;
+}
+
+/**
  * Edit or delete a task: its reviewers always; its creator, while still in the
  * project, until it is submitted. Once in Chờ duyệt or Hoàn thành it is the
  * reviewers' alone, so nobody rewrites work that is being or has been approved.
