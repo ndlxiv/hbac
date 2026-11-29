@@ -46,3 +46,10 @@ The Apps Script version had to pass the token positionally — first for most
 actions, last for the older admin ones, inside the payload for createBill —
 because `doPost` could not read request headers. That is gone; do not
 reintroduce a token argument.
+
+**What may be done is a list the server hands out (Plan CY 1, 29/11/2026, after eoffice's available actions).** A screen
+offering actions on a record draws a list the server computed with the same rules the actions check
+(`BillDetail.actions`, `BillSplitDetail.actions`: code, label, `reason`, `blocked` with why), never booleans it puts
+together itself. The words live once in the contract (`bill-actions.ts`). The server still refuses on its own; the
+e2e `bill-actions.spec.ts` holds that what is out of the list is refused. A record's flags (`can*`) are kept one release
+after its list arrives, then removed.
