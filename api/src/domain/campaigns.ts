@@ -317,11 +317,12 @@ async function approvalRequired(env: Env): Promise<boolean> {
  * Plan CL 5: a draft goes out only if approved, or sent by a holder of mail.campaigns (their own needs nobody, decided
  * 27/11/2026), or when the club asks for no approval. A paused campaign resumes freely: it went out already.
  */
-async function mustBeApproved(env: Env, actor: Me, r: CampaignRow): Promise<'approved' | 'self' | 'free'> {
+async function mustBeApproved(env: Env, actor: Me, r: CampaignRow, granted = false): Promise<'approved' | 'self' | 'free'> {
   if (r.status !== 'draft' || !(await approvalRequired(env))) return 'free';
   if (r.approval_state === 'approved') return 'approved';
   // mail.campaigns sends what it wrote and approves what others did (Plan DG B; mail.approve before).
-  if (can(actor, 'mail.campaigns')) return 'self';
+  // So does someone lent one campaign (Plan DG C): the grant is the approval.
+  if (can(actor, 'mail.campaigns') || granted) return 'self';
   throw badRequest(r.approval_state === 'requested' ? 'Đợt gửi đang chờ duyệt; mail đi khi người duyệt bấm Duyệt.' : 'Đợt gửi cần được duyệt trước khi gửi. Bấm Gửi duyệt.');
 }
 
@@ -579,14 +580,14 @@ async function mustBeAbleToSend(env: Env, r: Parameters<typeof senderOf>[0]): Pr
  * the background. With nobody left to send to it is finished, never "Đang gửi" with nothing queued
  * (Plan CA: the queue would have nothing to finish it with).
  */
-export async function sendCampaign(env: Env, actor: Me, id: number): Promise<CampaignSummary> {
+export async function sendCampaign(env: Env, actor: Me, id: number, granted = false): Promise<CampaignSummary> {
   const r = await row(env, id);
   if (r.status === 'done') throw badRequest('Đợt gửi đã xong.');
   if (!r.subject.trim()) throw badRequest('Thiếu tiêu đề mail.');
   if (!r.body.trim()) throw badRequest('Thiếu nội dung mail.');
   if (r.total === 0) throw badRequest('Chưa có người nhận.');
   await mustBeAbleToSend(env, r);
-  const gate = await mustBeApproved(env, actor, r);
+  const gate = await mustBeApproved(env, actor, r, granted);
   await env.DB.batch([
     env.DB.prepare("UPDATE mail_recipients SET status = 'pending', claimed_at = NULL WHERE campaign_id = ? AND status = 'held'").bind(id),
     env.DB.prepare(

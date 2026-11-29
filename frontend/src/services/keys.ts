@@ -6,6 +6,8 @@
  * string literals across screens.
  */
 export const qk = {
+  // Plan DG C: one-time grants, the lender's list and one's own.
+  tempGrants: ['temp-grants'] as const,
   appData: ['app-data'] as const,
   myDebts: ['me', 'debts'] as const,
   myCreatedBills: ['me', 'bills'] as const,

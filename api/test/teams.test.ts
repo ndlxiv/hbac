@@ -5,14 +5,23 @@ import { describe, expect, it } from 'vitest';
 const src = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
 
 /**
- * Plan AL (decided 30/09/2026): roles alone carry permissions; a Ban (team)
- * only groups members. These hold the line in the code that decides access.
+ * Plan AL (decided 30/09/2026): roles alone carry permissions; a Ban (team) only groups members. Plan DG C (29/11/2026):
+ * a role may add a permission for those of its holders in a given Ban, read in one place, `db/role-ban.ts`, and only
+ * through a role the member holds. These hold the line in the code that decides access.
  */
 describe('a Ban grants nothing', () => {
   it('never reaches the files that decide who may do what', () => {
     for (const f of ['../src/domain/rbac.ts', '../src/domain/roles.ts', '../src/db/roles.ts', '../src/domain/auth.ts', '../src/index.ts']) {
       expect(src(f), f).not.toMatch(/team_members|teamId|team_id|\bteams\b/);
     }
+  });
+
+  it('adds to a role only, in one place', () => {
+    const roleBan = src('../src/db/role-ban.ts');
+    // Every row needs the role held (member_roles) and the current Ban row: a Ban alone grants nothing.
+    expect(roleBan).toMatch(/FROM member_roles mr\s+JOIN roles r ON r.id = mr.role_id\s+JOIN role_team_permissions/);
+    expect(roleBan).toContain('tm.left_at IS NULL');
+    expect(src('../src/db/roles.ts')).toContain('UNION ALL ${ROLE_IN_BAN_ACCESS}');
   });
 
   it('is not an input of the shared access rules', () => {

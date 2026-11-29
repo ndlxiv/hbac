@@ -7,7 +7,12 @@ import { signIn } from '../support/harness';
 /** The gap between the foot's last button and the dialog's bottom edge, in px. */
 async function footGap(dialog: Locator): Promise<number> {
   return dialog.evaluate((d) => {
-    const buttons = Array.from(d.querySelectorAll('button')).filter((b) => (b as HTMLElement).offsetParent);
+    // The foot's buttons: a button in the scrolling body (a long form's own) may sit below the fold on purpose.
+    const inBody = (b: Element) => {
+      for (let e = b.parentElement; e && e !== d; e = e.parentElement) if (/(auto|scroll)/.test(getComputedStyle(e).overflowY)) return true;
+      return false;
+    };
+    const buttons = Array.from(d.querySelectorAll('button')).filter((b) => (b as HTMLElement).offsetParent && !inBody(b));
     const last = buttons.reduce((a, b) => (b.getBoundingClientRect().bottom > a.getBoundingClientRect().bottom ? b : a));
     return d.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom;
   });

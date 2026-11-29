@@ -1,4 +1,5 @@
 import { friendlyError, templateVariables, type CampaignDetail, type CampaignSummary, type MailFormat, type MailStyle, type MailSender } from '@hbac/contract';
+import { useTempGrants } from '../../services/queries';
 import { Preview, Progress, ScheduleDialog, VarChip } from './CampaignParts';
 import { ArrowLeft, CalendarClock, CalendarX, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Eye, EyeOff, Loader2, Pause, Play, Pencil, RotateCcw, Send, Trash2, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -54,7 +55,9 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   const writer = full || can('mail.draft');
   const mine = c.createdById === member?.memberId;
   const approver = full;
-  const mustAsk = !full;
+  // One campaign lent for a while (Plan DG C): its writer sends their own without approval.
+  const lent = useTempGrants().data?.mine.some((g) => g.kind === 'campaign' && g.state === 'open' && (g.objectId === null || g.objectId === c.id)) ?? false;
+  const mustAsk = !full && !(lent && mine);
   const hide = async (hidden: boolean) => {
     setBusy('hide');
     try {

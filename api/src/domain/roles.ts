@@ -1,3 +1,5 @@
+import { setRoleTeamPermissionsStatements } from '../db/role-ban';
+import { sanitizeBanAdditions } from './role-ban';
 import type { Me, Ok, RoleSummary } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import { nameTaken } from '../db/names';
@@ -53,7 +55,9 @@ async function mustGetRole(env: Env, roleId: number): Promise<RoleSummary> {
 
 export async function createRole(env: Env, actor: Me, data: unknown): Promise<RoleSummary> {
   const input = sanitizeRoleInput(data);
-  assertCanGrant(actor, { ...input, isSystem: false });
+  // What it adds for holders in a given Ban (Plan DG C) goes through the same guard as what it grants.
+  const byBan = sanitizeBanAdditions((data as { teamPermissions?: unknown } | null)?.teamPermissions) ?? [];
+  assertCanGrant(actor, { ...input, permissions: [...input.permissions, ...byBan.map((e) => e.permission)], isSystem: false });
   await assertNameFree(env, input.name, null);
 
   let id: number;
@@ -66,12 +70,13 @@ export async function createRole(env: Env, actor: Me, data: unknown): Promise<Ro
     uniqueNameError(e);
   }
 
-  if (input.permissions.length > 0) {
-    await env.DB.batch(
-      input.permissions.map((p) =>
+  if (input.permissions.length > 0 || byBan.length > 0) {
+    await env.DB.batch([
+      ...input.permissions.map((p) =>
         env.DB.prepare('INSERT INTO role_permissions (role_id, permission) VALUES (?, ?)').bind(id, p),
       ),
-    );
+      ...setRoleTeamPermissionsStatements(env.DB, id, byBan),
+    ]);
   }
 
   await logEvent(env.DB, 'INFO', 'CREATE_ROLE', `${input.name} [${input.permissions.join(', ')}]`, actor.fullName);
@@ -81,11 +86,12 @@ export async function createRole(env: Env, actor: Me, data: unknown): Promise<Ro
 export async function updateRole(env: Env, actor: Me, roleId: number, data: unknown): Promise<RoleSummary> {
   const current = await mustGetRole(env, roleId);
   const input = sanitizeRoleInput(data);
+  const byBan = sanitizeBanAdditions((data as { teamPermissions?: unknown } | null)?.teamPermissions);
 
   // Reshaping a role changes what every holder may do, so the actor must
-  // cover both what it grants now and what it will grant after.
-  assertCanGrant(actor, current);
-  assertCanGrant(actor, { ...input, isSystem: current.isSystem });
+  // cover both what it grants now and what it will grant after, by Ban too (Plan DG C).
+  assertCanGrant(actor, { ...current, permissions: [...current.permissions, ...current.teamPermissions.map((e) => e.permission)] });
+  assertCanGrant(actor, { ...input, permissions: [...input.permissions, ...(byBan ?? []).map((e) => e.permission)], isSystem: current.isSystem });
   await assertNameFree(env, input.name, roleId);
 
   try {
@@ -100,6 +106,7 @@ export async function updateRole(env: Env, actor: Me, roleId: number, data: unkn
         statements.push(env.DB.prepare('INSERT INTO role_permissions (role_id, permission) VALUES (?, ?)').bind(roleId, p));
       }
     }
+    if (byBan) statements.push(...setRoleTeamPermissionsStatements(env.DB, roleId, byBan));
     await env.DB.batch(statements);
   } catch (e) {
     uniqueNameError(e);

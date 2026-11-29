@@ -1,3 +1,4 @@
+import type { TempGrantKind } from '@hbac/contract';
 import type {
   MailGroup,
   GenRef,
@@ -1494,4 +1495,26 @@ export function useDeleteDoc() {
 /** Cá nhân's "Sắp tới" (Plan BF): the caller's own next events and tasks due. */
 export function useMyUpcoming(enabled = true) {
   return useQuery({ queryKey: qk.myUpcoming, queryFn: () => api().getMyUpcoming(), enabled, staleTime: 60_000 });
+}
+
+// --- One-time grants (Plan DG C) ---
+
+export function useTempGrants() {
+  return useQuery({ queryKey: qk.tempGrants, queryFn: () => getApi().listTempGrants(), staleTime: 30_000 });
+}
+
+export function useGrantTemp() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ memberId, kind }: { memberId: string; kind: TempGrantKind }) => getApi().grantTemp(memberId, kind),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.tempGrants }),
+  });
+}
+
+export function useRevokeTemp() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => getApi().revokeTemp(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.tempGrants }),
+  });
 }

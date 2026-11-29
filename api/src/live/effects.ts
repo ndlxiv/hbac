@@ -158,6 +158,9 @@ export const LIVE_EFFECTS = {
   withdrawCampaignApproval: CAMPAIGN,
   decideCampaign: CAMPAIGN,
   setCampaignHidden: CAMPAIGN,
+  // Plan DG C: the grantee is told in their inbox; nothing else on screen moves.
+  grantTemp: none('the grantee is told in their inbox'),
+  revokeTemp: none('the grant only stops being usable'),
   checkSheet: CHECK,
   setCampaignRecipientsFromSheet: CAMPAIGN,
   checkMailHtml: CHECK,

@@ -10,6 +10,18 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 
 
+## 2026-11-29: Roles without overlap; Thành viên and mail in two; one-time grants by role and Ban (Plan DG)
+
+- Outside the core (Quản trị viên, Ban Chủ nhiệm, Thủ quỹ) each permission sits in one role: Trưởng ban, Phó ban by
+  position; Đăng bài (given to a few people by hand), Phụ trách sự kiện, Phụ trách tài liệu, Gửi mail by job.
+- Every current member holds **Thành viên** (`mail.draft`): writes a campaign and asks for approval. `mail.campaigns`
+  does everything, approves and sends ("Duyệt và gửi"), and hides a sent campaign from members. Every member reads the
+  sent campaigns (never their recipients) and the articles' list.
+- **A Ban may add a permission to a role, never grant one by itself** (changes the 30/09/2026 decision "a Ban only
+  groups"): `role_team_permissions`, read in one place (`db/role-ban.ts`), only for holders of the role who are in the
+  Ban now. Trưởng ban in Truyền thông lends **one article**, in Đối ngoại & Sự kiện **one campaign** (sent without
+  approval); Ban Chủ nhiệm lends both to anyone. A grant ends once used, after 3 days unused, or when taken back.
+
 ## 2026-11-27: The public pages' words are fixed in the code (Plan CJ)
 
 Asked on 27/11/2026 ("lược bỏ phần Nội dung trang cũng như bỏ phần quyền liên quan, phần nội dung hiển thị landing là
