@@ -1,10 +1,10 @@
-import { SHARE_STATUS_LABEL } from '@hbac/contract';
+import { SHARE_STATUS_LABEL, actionOf, mayDo } from '@hbac/contract';
 import type { BillDetail, BillSplitDetail, PaidStatus } from '@hbac/contract';
 import { formatCurrency } from '../../lib/format';
 
 /**
  * What a khoản's dialog asks of the person looking at it (Plan BV). The server says what the caller
- * may do (the `can*` flags); this only words it and gathers it. "Duyệt" is for a new khoản; a share
+ * may do (its `actions` list, Plan CY 1); this only words it and gathers it. "Duyệt" is for a new khoản; a share
  * the payer has been told is paid is "xác nhận".
  */
 
@@ -25,14 +25,16 @@ export interface BillWork {
   needsProof?: boolean;
 }
 
-export function workOf(bill: Pick<BillDetail, 'canApprove' | 'canReject' | 'approveBlocked' | 'canMarkReimbursed' | 'reimburseNeedsProof' | 'splits'>): BillWork {
+export function workOf(bill: Pick<BillDetail, 'actions' | 'splits'>): BillWork {
+  const approve = actionOf(bill.actions, 'approve');
+  const payBack = actionOf(bill.actions, 'payBack');
   return {
-    approve: bill.canApprove,
-    ...(bill.approveBlocked ? { approveBlocked: bill.approveBlocked } : {}),
-    reject: bill.canReject,
-    toConfirm: bill.splits.filter((s) => s.canReview),
-    refund: bill.canMarkReimbursed,
-    ...(bill.canMarkReimbursed && bill.reimburseNeedsProof ? { needsProof: true } : {}),
+    approve: mayDo(bill.actions, 'approve'),
+    ...(approve?.blocked ? { approveBlocked: approve.blocked } : {}),
+    reject: mayDo(bill.actions, 'reject'),
+    toConfirm: bill.splits.filter((s) => mayDo(s.actions, 'confirm')),
+    refund: mayDo(bill.actions, 'payBack'),
+    ...(payBack?.needsProof ? { needsProof: true } : {}),
   };
 }
 
@@ -63,5 +65,5 @@ export const settleManyWarning = (names: string[]): string =>
 
 /** The kind of action a share can take part in when several are chosen, or null when it has none: reported shares are confirmed, unreported ones recorded as cash. */
 export type ShareKind = 'report' | 'cash';
-export const shareKind = (s: Pick<BillSplitDetail, 'canReview' | 'canSettle'>): ShareKind | null => (s.canReview ? 'report' : s.canSettle ? 'cash' : null);
+export const shareKind = (s: Pick<BillSplitDetail, 'actions'>): ShareKind | null => (mayDo(s.actions, 'confirm') ? 'report' : mayDo(s.actions, 'settle') ? 'cash' : null);
 

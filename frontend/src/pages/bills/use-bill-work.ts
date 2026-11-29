@@ -1,4 +1,4 @@
-import { friendlyError, type BillDetail, type BillSplitDetail } from '@hbac/contract';
+import { actionOf, friendlyError, type BillDetail, type BillSplitDetail } from '@hbac/contract';
 import { useState } from 'react';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
@@ -239,7 +239,7 @@ export function useBillWork(bill: BillDetail | undefined) {
   const payBack = async () => {
     if (!bill) return;
     // The transfer goes in the record first (Plan AR): said here, the server refuses too.
-    if (bill.reimburseNeedsProof) {
+    if (actionOf(bill.actions, 'payBack')?.needsProof) {
       toast.info('Đính kèm ảnh giao dịch chuyển tiền ở mục Minh chứng trước, rồi bấm Đã hoàn tiền.');
       return;
     }

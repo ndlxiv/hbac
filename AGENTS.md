@@ -847,7 +847,9 @@ A reimbursement has no splits, so every member-debt query, all of which join
   `settlePayment` only records now. Never the payer's own share.
 - **Who approved is recorded (migration 0042)**: `bills.approved_by` and `approved_at`, back-filled
   from the log (`APPROVE_BILL`; the name only when exactly one member bears it). Đã xử lý counts only
-  what the person did themselves. `getBillDetail` carries the `can*` flags, the approver, the refund
+  what the person did themselves. `getBillDetail` carries what the caller may do as a list (`actions` on the khoản and on
+  each share, Plan CY 1: code, words, reason asked, blocked and why; `shared/contract/src/bill-actions.ts`), drawn by the
+  dialog as it comes, the old `can*` flags beside it for one release, the approver, the refund
   account (only when the viewer may pay back) and a timeline (`domain/bill-timeline.ts`).
 - **The khoản dialog (Plan BV, drawn again by Plan BW, 28/10/2026 after the BKO document dialog and
   Claude's own lists)** is wide (`lg:max-w-5xl`, a fixed height from lg so tabs never resize it). The title
