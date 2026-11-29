@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { pageItems } from '../../lib/pagination';
 import { PAGE_SIZES, parseSize } from '../../lib/paging';
 import type { Paged } from '../../hooks/use-paged';
+import { Select } from './Select';
 
 const step =
   'grid h-11 min-w-11 place-items-center rounded-lg px-2 text-sm font-semibold tabular-nums transition-colors sm:h-9 sm:min-w-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400';
@@ -30,7 +31,7 @@ export function PageBar({ paged, noun, note, className = '' }: { paged: Paged; n
         {picker && (
           <label htmlFor={id} className="flex items-center gap-2">
             <span>Số dòng</span>
-            <select
+            <Select
               id={id}
               value={String(size)}
               onChange={(e) => {
@@ -42,7 +43,7 @@ export function PageBar({ paged, noun, note, className = '' }: { paged: Paged; n
               {PAGE_SIZES.map((n) => (
                 <option key={n} value={n}>{n}</option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
         {pages > 1 && (
