@@ -3,18 +3,19 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } fr
 /**
  * A modal dialog on the browser's own `<dialog>` (Plan CC, modern-web-guidance "dialog"): `showModal()`
  * makes the page behind inert, keeps focus inside, closes on Esc and the back gesture, and gives focus
- * back to what opened it. So there is no focus trap, no `role="dialog"`, no Esc handler here; `useModal`
- * rebuilt all of that by hand and stays only until its last dialog moves over.
+ * back to what opened it. So there is no focus trap, no `role="dialog"`, no Esc handler here. Every dialog is one
+ * (Plan CY 2, 29/11/2026, held by `one-dialog.test.ts`); `useModal` stays only for popovers anchored to a button.
  *
- * Rendered while `open`; `onClose` hears every way it closes (Esc, the backdrop, a button calling it).
- * `[data-autofocus]` inside takes the focus when it opens, as with `useModal`: the safe action of a
+ * Rendered while `open`; `onClose` hears every request to close (Esc, the backdrop), and the owner closes it by
+ * rendering it closed or not at all.
+ * `[data-autofocus]` inside takes the focus when it opens: the safe action of a
  * destructive question, the first field of a form.
  */
-/** The three sizes of a dialog (Plan CN 4). */
 /**
  * A dialog's size follows what it shows (Plan CW, 28/11/2026), and dialogs that show the same kind of thing share one:
  * `confirm` a question and its buttons; `short` a form of one to four fields; `list` a list to read or pick from;
- * `form` a long form one types in; `work` two columns and tabs; `screen` a device preview. Only `form`, `work` and
+ * `form` a long form one types in; `work` two columns and tabs; `screen` a device preview; `sheet` a phone's short
+ * choice rising from the foot (BottomSheet). Only `form`, `work` and
  * `screen` take a phone's whole screen; the others are as tall as their content.
  */
 export type ModalSize = 'confirm' | 'short' | 'list' | 'form' | 'work' | 'screen' | 'sheet';

@@ -92,7 +92,7 @@ export function MoreMenu({ items, label = 'Thêm thao tác', triggerLabel }: { i
       ref={root}
       className="relative"
       onKeyDown={(e) => {
-        // A sheet answers the keyboard itself (useModal), and React brings its keys here through the portal.
+        // A sheet is a native dialog that answers the keyboard itself, and React brings its keys here through the tree.
         if (sheet) return;
         if (e.key === 'Escape' && open) {
           e.stopPropagation();
