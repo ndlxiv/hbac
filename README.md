@@ -36,8 +36,9 @@ HBAAC và khu thành viên (thu chi, sự kiện, công việc, tài liệu, g�
 
 **Công khai** (không cần đăng nhập)
 
-- Trang chủ CLB, tin tức theo chuyên mục, đăng ký tham gia (`/`, `/news`, `/join`)
-- Trang cuộc thi HBAAC (`/hbaac`), nội dung sửa trên web
+- Trang chủ CLB và tin tức theo chuyên mục (`/`, `/news`)
+- Trang cuộc thi HBAAC (`/hbaac`); chữ và ảnh của các trang công khai cố định trong code
+  (`shared/contract/src/site-content-data.ts`), đổi bằng một lần deploy
 - SEO cho trang một trang: thẻ meta và JSON-LD viết từ server, `robots.txt`, `sitemap.xml`, xem trước khi chia sẻ link
 
 **Khu thành viên** (đăng nhập, phân quyền theo vai trò)
@@ -47,11 +48,12 @@ HBAAC và khu thành viên (thu chi, sự kiện, công việc, tài liệu, g�
 | Cá nhân | Khoản cần trả, việc sắp tới, thông báo trong app (đẩy trực tiếp), hồ sơ, cài đặt tài khoản |
 | Thu chi | Tạo khoản (chia cho thành viên hoặc quỹ CLB hoàn), duyệt, mã VietQR, nhắc thanh toán, minh chứng, thống kê |
 | Hoạt động | Sự kiện và điểm danh bằng QR trực tiếp, công việc theo dự án (Kanban, cập nhật thời gian thực) |
-| Nội dung | Tài liệu nội bộ, bài viết cho trang tin, gửi mail hàng loạt (mẫu, hẹn giờ, Google Sheets, form tự động) |
-| Quản trị | Thành viên, Ban, vai trò và quyền, chuyển gen, nội dung trang công khai, dữ liệu phân tích, nhật ký |
+| Nội dung | Tài liệu nội bộ, bài viết cho trang tin, gửi mail hàng loạt (mẫu, hẹn giờ, duyệt, Google Sheets, form tự động, đọc và trả lời phản hồi trên web) |
+| Quản trị | Thành viên, Ban, vai trò và quyền, cấp tạm (đăng 1 bài, gửi 1 đợt mail), chuyển gen, dữ liệu phân tích, nhật ký |
 
 Quyền theo vai trò (RBAC): quản trị viên ghép quyền thành vai trò rồi gán cho thành viên; thay đổi có hiệu lực ngay,
-không cần đăng nhập lại.
+không cần đăng nhập lại. Ban chỉ để nhóm người; một vai trò có thể thêm quyền cho người giữ nó khi họ ở một Ban nhất
+định (ví dụ Trưởng ban Truyền thông cấp tạm đăng bài).
 
 ## Công nghệ
 
@@ -60,7 +62,7 @@ không cần đăng nhập lại.
 | Giao diện | React 18, TypeScript, Vite, Tailwind CSS 3, TanStack React Query, React Router |
 | API | Cloudflare Workers, Hono |
 | Dữ liệu | D1 (SQLite), KV, R2, Durable Objects |
-| Mail | SMTP qua `cloudflare:sockets` (cổng 465) hoặc Resend |
+| Mail | SMTP qua `cloudflare:sockets` (cổng 465), Cloudflare Email Service hoặc Resend; tài khoản chính và dự phòng |
 | Chống bot | Cloudflare Turnstile |
 | Kiểm thử | Vitest, Playwright, axe |
 | CI/CD | GitHub Actions, Wrangler |
@@ -73,7 +75,7 @@ flowchart LR
   subgraph Worker["Cloudflare Worker (hbac)"]
     Assets["[assets]: SPA React"]
     API["/api/*: Hono, route sinh từ hợp đồng"]
-    Cron["scheduled(): mỗi giờ và mỗi 5 phút"]
+    Cron["scheduled(): mỗi giờ và mỗi phút"]
   end
   API --> D1[("D1")]
   API --> KV[("KV")]
@@ -85,7 +87,7 @@ flowchart LR
 
 - **Hợp đồng API là trung tâm.** `shared/contract/src/actions.ts` khai báo mỗi action một lần (method, path, tham số,
   quyền). Client của frontend và route của Worker đều sinh từ đó; test chặn mọi chỗ lệch.
-- **Công khai và thành viên tách hẳn.** Phía công khai chỉ đọc `posts` và `site_content`, không bao giờ chạm dữ liệu
+- **Công khai và thành viên tách hẳn.** Phía công khai chỉ đọc `posts` (chữ các trang nằm trong code), không bao giờ chạm dữ liệu
   thành viên hay tiền (xem [`.agents/rules/public-surface.md`](.agents/rules/public-surface.md)).
 - **Giờ Việt Nam ở mọi nơi.** Thời điểm lưu theo giờ VN; mọi chuyển đổi nằm trong `shared/contract/src/time.ts`.
 
@@ -111,7 +113,7 @@ Chi tiết: [`docs/architecture.md`](docs/architecture.md) và [AGENTS.md](AGENT
 │   └── wrangler.toml
 ├── shared/contract/     hợp đồng API, kiểu dữ liệu, mã lỗi
 ├── e2e/                 Playwright chạy app thật ở máy
-├── tools/               ngân sách bundle, làm mới staging, công cụ một lần
+├── tools/               ngân sách bundle, làm mới staging, dựng vai trò CLB
 └── docs/                quyết định, kiến trúc, hướng dẫn
 ```
 
@@ -183,7 +185,7 @@ lực ngay, không cần deploy.
 | `api/test` | Vitest | Luật nghiệp vụ, phân quyền, hợp đồng API, ranh giới công khai, chia tiền, hàng đợi mail |
 | `frontend/src` | Vitest | Logic thuần của màn hình, chữ trên giao diện |
 | `e2e/tests` | Playwright, axe | Luồng thật trên Worker, D1 và KV ở máy; quét giao diện điện thoại và máy tính, sáng và tối |
-| `tools/*.test.mjs` | `node:test` | Công cụ di trú dữ liệu |
+| `tools/*.test.mjs` | `node:test` | Ngân sách bundle, thứ tự nạp dữ liệu khi làm mới staging, bảng vai trò CLB |
 
 ```bash
 npm run test
@@ -238,7 +240,8 @@ Người mới đọc [CONTRIBUTING.md](CONTRIBUTING.md) trước: quyền, nhá
 | [STATUS.md](STATUS.md) | Trạng thái hiện tại và việc tiếp theo |
 | [`implementation-plan.md`](implementation-plan.md) | Kế hoạch từng đợt |
 | [`docs/google-sheets.md`](docs/google-sheets.md) | Kết nối Google Sheets cho gửi mail |
-| [`docs/migration.md`](docs/migration.md) | Ghi chú lịch sử chuyển dữ liệu từ Google Sheets sang D1 |
+| [`docs/mail-replies.md`](docs/mail-replies.md) | Nhận và trả lời phản hồi mail trên web (Email Routing) |
+| [`docs/performance.md`](docs/performance.md) | Ngân sách kích thước và tốc độ |
 
 ## Giấy phép
 
