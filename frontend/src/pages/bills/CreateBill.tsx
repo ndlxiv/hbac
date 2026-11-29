@@ -72,7 +72,7 @@ const PersonRow = memo(function PersonRow({
               value={formatVnd(amount)}
               onChange={(e) => onAmount(m.memberId, toAmount(e.target.value))}
               placeholder="0"
-              className={`${ui.fieldBox} h-9 w-28 py-1.5 pr-7 text-right font-bold tabular-nums`}
+              className={`${ui.fieldBox} h-10 w-32 py-0 pr-7 text-right font-bold tabular-nums`}
             />
             <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500 dark:text-slate-400">đ</span>
           </span>
@@ -660,10 +660,34 @@ export function CreateBill() {
           m.memberId === me ? (m.memberId === payer ? 'Bạn, người ứng' : 'Bạn') : m.memberId === payer ? 'Người ứng' : (m.teamId ? teamName.get(m.teamId) : '') ?? '';
         return (
           <div className="flex min-w-0 flex-col gap-3">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              {teams.length > 0 ? (
-                <div role="group" aria-labelledby="bill-teams-label" className="no-scrollbar -mx-1 flex min-w-0 items-center gap-2 overflow-x-auto px-1 pb-0.5" data-testid="bill-teams">
-                  <span id="bill-teams-label" className="shrink-0 whitespace-nowrap text-xs font-semibold text-slate-600 dark:text-slate-300">Thêm cả ban</span>
+            {/* How it is split and who, on one row of one height (Plan DA 4); the Ban below, wrapping, never cut. */}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div role="radiogroup" aria-label="Cách chia" className="flex h-11 shrink-0 items-center rounded-xl bg-slate-100 p-1 dark:bg-navy-900">
+                {([
+                  [1, 'Chia đều'],
+                  [2, 'Tuỳ chỉnh'],
+                ] as const).map(([k, text]) => (
+                  <button key={k} type="button" role="radio" aria-checked={mode === k} onClick={() => setMode(k)} className={`h-9 flex-1 whitespace-nowrap !px-4 ${seg(mode === k)}`}>
+                    {text}
+                  </button>
+                ))}
+              </div>
+              <label className="relative block min-w-0 flex-1">
+                <span className="sr-only">Tìm thành viên</span>
+                <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+                <input
+                  type="search"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+                  placeholder="Tìm thành viên"
+                  className={`${FIELD} pl-9`}
+                />
+              </label>
+            </div>
+            {teams.length > 0 && (
+              <div role="group" aria-labelledby="bill-teams-label" className="flex flex-wrap items-center gap-2" data-testid="bill-teams">
+                <span id="bill-teams-label" className="whitespace-nowrap text-xs font-semibold text-slate-600 dark:text-slate-300">Thêm cả ban</span>
                   {teams.map((t) => (
                     <button
                       key={t.id}
@@ -671,7 +695,7 @@ export function CreateBill() {
                       aria-pressed={t.all}
                       onClick={() => setSelected((s) => toggleTeam(s, t))}
                       title={t.all ? `Bỏ cả ban ${t.name} khỏi khoản` : `Thêm cả ban ${t.name}`}
-                      className={`flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
+                      className={`flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
                         t.all
                           ? 'border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-500/40 dark:bg-brand-500/15 dark:text-brand-200'
                           : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700'
@@ -681,32 +705,8 @@ export function CreateBill() {
                       <span className="tabular-nums text-slate-500 dark:text-slate-400">{t.ids.length}</span>
                     </button>
                   ))}
-                </div>
-              ) : <span />}
-              <div role="radiogroup" aria-label="Cách chia" className="flex shrink-0 rounded-xl bg-slate-100 p-1 dark:bg-navy-900">
-                {([
-                  [1, 'Chia đều'],
-                  [2, 'Tuỳ chỉnh'],
-                ] as const).map(([k, text]) => (
-                  <button key={k} type="button" role="radio" aria-checked={mode === k} onClick={() => setMode(k)} className={`min-h-9 flex-1 whitespace-nowrap !px-4 ${seg(mode === k)}`}>
-                    {text}
-                  </button>
-                ))}
               </div>
-            </div>
-
-            <label className="relative block">
-              <span className="sr-only">Tìm thành viên</span>
-              <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-              <input
-                type="search"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
-                placeholder="Tìm thành viên"
-                className={`${FIELD} pl-9`}
-              />
-            </label>
+            )}
 
             {mode === 2 && picked.length > 0 && amount > 0 && (
               <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold ${line?.off ? 'bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-200' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'}`} data-testid="bill-remainder">
