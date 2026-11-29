@@ -8,7 +8,7 @@ import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAppData, useMemberAdmin, useRoles, useTeamAdmin } from '../../services/queries';
-import { useModal } from '../../hooks/use-modal';
+import { Modal } from '../../components/ui/Modal';
 
 interface Outcome {
   fullName: string;
@@ -188,14 +188,11 @@ export function MemberBulkBar({ selected, onClear, onExit, all, note }: { select
 }
 
 function RolePickSheet({ mode, count, onPick, onClose }: { mode: 'add' | 'remove'; count: number; onPick: (id: number, name: string) => void; onClose: () => void }) {
-  const dialogRef = useModal<HTMLDivElement>(onClose);
   const { data: roles, isPending } = useRoles();
   const [picked, setPicked] = useState<number | null>(null);
   const role = roles?.find((r) => r.id === picked);
   return (
-    <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={mode === 'add' ? 'Thêm vai trò' : 'Gỡ vai trò'} className="modal-in relative w-full max-w-sm space-y-3 rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+    <Modal open onClose={onClose} size="list" label={mode === 'add' ? 'Thêm vai trò' : 'Gỡ vai trò'} className="space-y-3 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <p className="font-bold text-slate-800 dark:text-slate-100">{mode === 'add' ? `Thêm vai trò cho ${count} người` : `Gỡ vai trò khỏi ${count} người`}</p>
         {isPending ? (
           <Loader2 size={20} className="mx-auto animate-spin text-brand-700 dark:text-brand-300" />
@@ -218,20 +215,16 @@ function RolePickSheet({ mode, count, onPick, onClose }: { mode: 'add' | 'remove
             {mode === 'add' ? 'Thêm' : 'Gỡ'}
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
 function TeamPickSheet({ count, onPick, onClose }: { count: number; onPick: (id: number, name: string) => void; onClose: () => void }) {
-  const dialogRef = useModal<HTMLDivElement>(onClose);
   const teams = (useAppData().data?.teams ?? []).filter((t) => !t.archivedAt);
   const [picked, setPicked] = useState<number | null>(null);
   const team = teams.find((t) => t.id === picked);
   return (
-    <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Chuyển vào ban" className="modal-in relative w-full max-w-sm space-y-3 rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+    <Modal open onClose={onClose} size="list" label="Chuyển vào ban" className="space-y-3 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <p className="font-bold text-slate-800 dark:text-slate-100">Chuyển {count} người vào ban</p>
         <div className="max-h-72 space-y-1 overflow-y-auto" role="radiogroup">
           {teams.map((t) => (
@@ -246,18 +239,14 @@ function TeamPickSheet({ count, onPick, onClose }: { count: number; onPick: (id:
           <button type="button" onClick={onClose} className={ui.button.secondary}>Huỷ</button>
           <button type="button" disabled={!team} onClick={() => team && onPick(team.id, team.name)} className={ui.button.primary}>Chuyển</button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
 function RunDialog({ run, onClose }: { run: Run; onClose: () => void }) {
-  const dialogRef = useModal<HTMLDivElement>(run.running ? undefined : onClose);
   const ok = run.done - run.failures.length;
   return (
-    <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={run.running ? undefined : onClose} />
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={run.title} aria-busy={run.running} className="modal-in relative w-full max-w-md space-y-3 rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl dark:bg-navy-800 sm:rounded-3xl" data-testid="bulk-run">
+    <Modal open onClose={onClose} closedBy={run.running ? 'none' : 'any'} size="short" label={run.title} className="space-y-3 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]" testId="bulk-run">
         <p className="font-bold text-slate-800 dark:text-slate-100">{run.title}</p>
         <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700">
           <div className="h-full rounded-full bg-brand-500 transition-[width]" style={{ width: `${run.total ? (run.done / run.total) * 100 : 100}%` }} />
@@ -278,7 +267,6 @@ function RunDialog({ run, onClose }: { run: Run; onClose: () => void }) {
         <button type="button" onClick={onClose} disabled={run.running} className={`${ui.button.secondary} w-full`}>
           {run.running ? <Loader2 size={16} className="animate-spin" /> : null} Đóng
         </button>
-      </div>
-    </div>
+    </Modal>
   );
 }
