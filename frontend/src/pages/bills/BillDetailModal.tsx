@@ -27,6 +27,7 @@ import { FieldError, FormError } from '../../components/ui/FieldError';
 import { MoreMenu, type MoreMenuItem } from '../../components/ui/MoreMenu';
 import { stageBadge } from './bill-stage';
 import { dayVN } from '../../lib/format';
+import { Select } from '../../components/ui/Select';
 
 /** The order the people are shown in: what waits on the advancer first, then who has not paid, then who has. */
 const PEOPLE_GROUPS: PaidStatus[] = ['PENDING', 'UNPAID', 'PAID'];
@@ -375,12 +376,12 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
                   <>
                   <div>
                     <label htmlFor="bill-edit-payer" className={ui.label}>Người ứng tiền</label>
-                    <select {...fe.props('payer')} value={payer} onChange={(e) => { setPayer(e.target.value); fe.touch('payer'); }} className={`${FIELD} pr-9`}>
+                    <Select {...fe.props('payer')} value={payer} onChange={(e) => { setPayer(e.target.value); fe.touch('payer'); }} className={`${FIELD} pr-9`}>
                       {/* A new payer needs a complete bank account; the one already on the bill may stay. */}
                       {members.filter((m) => m.bankReady || m.memberId === bill.payerId).map((m) => (
                         <option key={m.memberId} value={m.memberId}>{m.fullName}</option>
                       ))}
-                    </select>
+                    </Select>
                     <FieldError {...fe.slot('payer')} />
                   </div>
                   <div>
