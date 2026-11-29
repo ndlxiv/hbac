@@ -69,6 +69,7 @@ export function DataTable<T>({
   cards,
   className = '',
   testId,
+  bodyTestId,
 }: {
   /** What the table holds, read as its name (a caption seen by screen readers). */
   label: string;
@@ -99,6 +100,8 @@ export function DataTable<T>({
   cards?: { below: keyof typeof SWITCH; render: (row: T) => ReactNode; className?: string; ref?: Ref<HTMLUListElement> };
   className?: string;
   testId?: string;
+  /** On the table's body, where the rows are. */
+  bodyTestId?: string;
 }) {
   if (loading) return <Spinner />;
   if (error) return <>{error}</>;
@@ -145,7 +148,7 @@ export function DataTable<T>({
       >
         <tr>{cols.map(head)}</tr>
       </thead>
-      <tbody ref={bodyRef} className="divide-y divide-slate-100 dark:divide-navy-700">
+      <tbody ref={bodyRef} data-testid={bodyTestId} className="divide-y divide-slate-100 dark:divide-navy-700">
         {rows.map((r, i) => {
           const p = rowProps?.(r) ?? {};
           return (
