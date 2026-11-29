@@ -12,6 +12,7 @@ import { buildPlan, initialRoles, keyOfEmail, peopleInNewGen, type PersonKey, ty
 import * as ui from '../../components/ui/styles';
 import { BottomBar } from '../../components/ui/BottomBar';
 import { Spinner } from '../../components/ui/Spinner';
+import { Select } from '../../components/ui/Select';
 
 const STEPS = ['Gen mới', 'Thành viên mới', 'Ở lại / rời đi', 'Chuyển giao vai trò', 'Xem lại'] as const;
 
@@ -352,7 +353,7 @@ function StepRoles({
                 <label className="relative block">
                   <span className="sr-only">Thêm người giữ {r.name}</span>
                   <Plus size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-600 dark:text-slate-300" />
-                  <select value="" onChange={(e) => e.target.value && setHolder(e.target.value as PersonKey, r.id, true)} className="min-h-9 cursor-pointer appearance-none rounded-xl border-0 bg-slate-100 py-1.5 pl-8 pr-3 text-sm font-bold text-slate-700 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600">
+                  <Select value="" onChange={(e) => e.target.value && setHolder(e.target.value as PersonKey, r.id, true)} className="min-h-9 cursor-pointer appearance-none rounded-xl border-0 bg-slate-100 py-1.5 pl-8 pr-3 text-sm font-bold text-slate-700 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600">
                     <option value="">Thêm người giữ vai trò này</option>
                     {candidates.map((p) => (
                       <option key={p.key} value={p.key}>
@@ -360,7 +361,7 @@ function StepRoles({
                         {p.isNew ? ' (thành viên mới)' : ''}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
               )}
             </div>
