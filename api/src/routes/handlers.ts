@@ -1,3 +1,4 @@
+import { bindGrant, grantTemp, listTempGrants, openGrant, revokeTemp, useGrant } from '../domain/temp-grants';
 import { buildExportNow, createExportKey, createPeriod, deletePeriod, getExportStatus, listExportKeys, listPeriods, revokeExportKey, updatePeriod } from '../domain/analytics';
 import type { ActionName, Me } from '@hbac/contract';
 import { checkMemberDeletion, deleteMember } from '../domain/member-delete';
@@ -25,6 +26,7 @@ import { createDoc, deleteDoc, getDoc, listDocs, updateDoc } from '../domain/doc
 import { getMyMailPrefs, setMyMailPrefs } from '../domain/mail-prefs';
 import { getMyActions } from '../domain/my-actions';
 import { canReadBill, cancelBill, getBillDetail, updateBill } from '../domain/bill-edit';
+import { can } from '../domain/rbac';
 import { deleteBill } from '../domain/bill-delete';
 import { createBill, getMyCreatedBills, triggerBillAction } from '../domain/bills';
 import { sendBillMailRound } from '../domain/bill-mail';
@@ -91,7 +93,27 @@ async function ownCampaign(env: Env, member: ReturnType<typeof must>, id: number
   return v;
 }
 
+
+/**
+ * Writing articles (Plan DG C): posts.manage does everything; someone with an open one-time grant writes one article,
+ * edits only that one, and publishing or scheduling it ends the grant. `post` is 'new', an article id, or nothing (a
+ * picture for it). Null for posts.manage, else the grant in use.
+ */
+async function postAccess(env: Env, member: Me, post?: 'new' | number): Promise<{ grantId: number } | null> {
+  if (can(member, 'posts.manage')) return null;
+  const g = await openGrant(env, Number(member.memberId), 'post');
+  if (!g) throw forbidden('Thiếu quyền viết bài.');
+  if (post === 'new' && g.objectId !== null) throw forbidden('Lượt đăng bài đã dùng cho một bài.');
+  if (typeof post === 'number' && g.objectId !== post) throw notFound('Không tìm thấy bài viết.');
+  return { grantId: g.id };
+}
+const draftTarget = (key: unknown): 'new' | number => (String(key) === 'new' ? 'new' : Number(key));
+
 export const handlers: Record<ActionName, Handler> = {
+  // Plan DG C: one-time grants.
+  listTempGrants: (env, m) => listTempGrants(env, must(m)),
+  grantTemp: (env, m, [memberId, kind]) => grantTemp(env, must(m), memberId, kind),
+  revokeTemp: (env, m, [id]) => revokeTemp(env, must(m), Number(id)),
   resolvePublicLink: async (env, m, [table, ref]) => {
     // One answer for "no such record" and "not yours" (Plan CK): a 403 here would tell a stranger the khoản exists.
     const gone = () => new AppError('LINK_NOT_FOUND', 404);
@@ -109,23 +131,41 @@ export const handlers: Record<ActionName, Handler> = {
   // --- Site copy (editing) ---
 
   // --- Media ---
-  uploadImage: (env, m, [data]) => uploadImage(env, must(m), data),
-  listMedia: (env) => listMedia(env),
+  uploadImage: async (env, m, [data]) => { await postAccess(env, must(m)); return uploadImage(env, must(m), data); },
+  listMedia: async (env, m) => { await postAccess(env, must(m)); return listMedia(env); },
   deleteMedia: (env, m, [id]) => deleteMedia(env, must(m), Number(id)),
 
   // --- Articles (CMS) ---
   // Every current member reads the articles' list (Plan DG B); writing stays with posts.manage.
   listAllPosts: (env, m) => { if (must(m).status !== 'active') throw forbidden('Thiếu quyền xem bài viết.'); return listAllPosts(env); },
-  getPostForEdit: async (env, _m, [postId]) => {
+  getPostForEdit: async (env, m, [postId]) => {
     const id = await resolveRecordId(env.DB, 'posts', String(postId));
     if (id === null) throw notFound('Không tìm thấy bài viết.');
+    await postAccess(env, must(m), id);
     return getPostForEdit(env, id);
   },
-  createPost: (env, m, [data]) => createPost(env, must(m), data as never),
-  updatePost: (env, m, [postId, data]) => updatePost(env, must(m), Number(postId), data as never),
-  setPostStatus: (env, m, [postId, published]) => setPostStatus(env, must(m), Number(postId), Boolean(published)),
+  createPost: async (env, m, [data]) => {
+    const access = await postAccess(env, must(m), 'new');
+    const made = await createPost(env, must(m), data as never);
+    if (access) await bindGrant(env, access.grantId, made.id);
+    return made;
+  },
+  updatePost: async (env, m, [postId, data]) => { await postAccess(env, must(m), Number(postId)); return updatePost(env, must(m), Number(postId), data as never); },
+  setPostStatus: async (env, m, [postId, published]) => {
+    const access = await postAccess(env, must(m), Number(postId));
+    // Taking an article down is posts.manage's; a grant only publishes its one.
+    if (access && !published) throw forbidden('Chỉ người quản lý bài viết gỡ bài.');
+    const out = await setPostStatus(env, must(m), Number(postId), Boolean(published));
+    if (access) await useGrant(env, access.grantId, Number(postId));
+    return out;
+  },
   deletePost: (env, m, [postId]) => deletePost(env, must(m), Number(postId)),
-  schedulePost: (env, m, [postId, at]) => schedulePost(env, must(m), Number(postId), at),
+  schedulePost: async (env, m, [postId, at]) => {
+    const access = await postAccess(env, must(m), Number(postId));
+    const out = await schedulePost(env, must(m), Number(postId), at);
+    if (access) await useGrant(env, access.grantId, Number(postId));
+    return out;
+  },
   listCampaigns: (env, m) => listCampaigns(env, mailReader(must(m))),
   createCampaign: (env, m, [data]) => { mustWriteMail(must(m)); return createCampaign(env, must(m), data); },
   getCampaign: async (env, m, [ref]) => {
@@ -146,8 +186,27 @@ export const handlers: Record<ActionName, Handler> = {
   listCampaignRecipients: (env, m, [id, query]) => listCampaignRecipients(env, Number(id), query, mailReader(must(m))),
   pauseCampaign: (env, m, [id]) => pauseCampaign(env, must(m), Number(id)),
   duplicateCampaign: (env, m, [id]) => duplicateCampaign(env, must(m), Number(id)),
-  sendCampaignRound: (env, _m, [id]) => sendCampaignRound(env, Number(id)),
-  sendCampaign: (env, m, [id]) => sendCampaign(env, must(m), Number(id)),
+  // The screen of a campaign being sent asks for the next round: mail.campaigns, or whoever sent it with a grant (Plan DG C).
+  sendCampaignRound: async (env, m, [id]) => {
+    const me = must(m);
+    if (!can(me, 'mail.campaigns')) {
+      const lent = await env.DB.prepare("SELECT 1 FROM temp_grants WHERE member_id = ? AND kind = 'campaign' AND object_id = ? AND used_at IS NOT NULL").bind(Number(me.memberId), Number(id)).first();
+      if (!lent) throw forbidden('Thiếu quyền gửi mail.');
+    }
+    return sendCampaignRound(env, Number(id));
+  },
+  // mail.campaigns sends; someone lent one campaign sends their own one, without approval, and the grant ends (Plan DG C).
+  sendCampaign: async (env, m, [id]) => {
+    const me = must(m);
+    if (can(me, 'mail.campaigns')) return sendCampaign(env, me, Number(id));
+    const g = await openGrant(env, Number(me.memberId), 'campaign');
+    if (!g) throw forbidden('Thiếu quyền gửi mail. Bấm Gửi duyệt để người có quyền duyệt và gửi.');
+    await mustOwnCampaign(env, viewerOf(me), Number(id));
+    if (g.objectId !== null && g.objectId !== Number(id)) throw forbidden('Lượt gửi mail đã dùng cho một đợt khác.');
+    const out = await sendCampaign(env, me, Number(id), true);
+    await useGrant(env, g.id, Number(id));
+    return out;
+  },
   retryCampaign: (env, m, [id, ids]) => retryCampaign(env, must(m), Number(id), ids),
   moveCampaignRest: (env, m, [id]) => moveCampaignRest(env, must(m), Number(id)),
   scheduleCampaign: (env, m, [id, at]) => scheduleCampaign(env, must(m), Number(id), at),
@@ -177,9 +236,9 @@ export const handlers: Record<ActionName, Handler> = {
   checkMailFormNow: (env, _m, [id]) => checkMailFormNow(env, Number(id)),
   listMailFormFailures: (env, _m, [id]) => listMailFormFailures(env, Number(id)),
   retryMailForm: (env, m, [id]) => retryMailForm(env, must(m), Number(id)),
-  getPostDraft: (env, m, [postKey]) => getPostDraft(env, must(m), postKey),
-  savePostDraft: (env, m, [postKey, data]) => savePostDraft(env, must(m), postKey, data),
-  deletePostDraft: (env, m, [postKey]) => deletePostDraft(env, must(m), postKey),
+  getPostDraft: async (env, m, [postKey]) => { await postAccess(env, must(m), draftTarget(postKey)); return getPostDraft(env, must(m), postKey); },
+  savePostDraft: async (env, m, [postKey, data]) => { await postAccess(env, must(m), draftTarget(postKey)); return savePostDraft(env, must(m), postKey, data); },
+  deletePostDraft: async (env, m, [postKey]) => { await postAccess(env, must(m), draftTarget(postKey)); return deletePostDraft(env, must(m), postKey); },
   getBillDraft: (env, m) => getBillDraft(env, must(m)),
   saveBillDraft: (env, m, [data]) => saveBillDraft(env, must(m), data),
   deleteBillDraft: (env, m) => deleteBillDraft(env, must(m)),

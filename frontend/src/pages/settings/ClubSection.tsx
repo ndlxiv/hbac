@@ -14,6 +14,7 @@ import { RolesPanel } from './RolesPanel';
 import type { SettingsKey } from './settings-sections';
 import { SaveBar, SettingsCard, SettingsRow } from './settings-ui';
 import { TeamsPanel } from './TeamsPanel';
+import { GrantsPanel } from './GrantsPanel';
 
 // Plan AF: the Google connection, with its mail-queries hooks, only when its section opens.
 // Plan U: periods, export keys and the tables, only when its section opens.
@@ -41,6 +42,7 @@ export function ClubSection({ section }: { section: SettingsKey }) {
       )}
       {section === 'members' && <MembersPanel members={appData?.members ?? []} loading={!appData} onMembersChanged={onMembersChanged} />}
       {section === 'teams' && <TeamsPanel />}
+      {section === 'grants' && <GrantsPanel />}
       {section === 'roles' && <RolesPanel />}
     </div>
   );

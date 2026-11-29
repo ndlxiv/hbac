@@ -100,8 +100,9 @@ export const router = createBrowserRouter([
         // Every current member reads the list (Plan DG B); writing stays with posts.manage.
         element: guard(<RequireMember><PostsAdmin /></RequireMember>),
       },
-      { path: paths.postNew.slice(1), element: needs('posts.manage', <PostEditorPage />) },
-      { path: paths.postEdit.slice(1), element: needs('posts.manage', <PostEditorPage />) },
+      // posts.manage, or one article lent for a while (Plan DG C); the server decides which article.
+      { path: paths.postNew.slice(1), element: guard(<RequireMember><PostEditorPage /></RequireMember>) },
+      { path: paths.postEdit.slice(1), element: guard(<RequireMember><PostEditorPage /></RequireMember>) },
       // Every current member reads the sent campaigns, writes one with mail.draft, does all with mail.campaigns (Plan DG B);
       // the server shows each what they may read.
       { path: paths.mail.slice(1), element: guard(<RequireMember><MailPage /></RequireMember>) },

@@ -8,7 +8,7 @@ import { paths } from '../../routes/paths';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useAllPosts, useDeletePost, useSetPostStatus, useUpdatePost } from '../../services/queries';
+import { useAllPosts, useDeletePost, useSetPostStatus, useUpdatePost, useTempGrants } from '../../services/queries';
 import { MediaLibrary } from './MediaLibrary';
 import * as ui from '../../components/ui/styles';
 import { FilterPills } from '../../components/ui/FilterPills';
@@ -46,6 +46,8 @@ export function PostsAdmin() {
   // Every current member reads the list (Plan DG B); writing, publishing and the library stay with posts.manage.
   const { can } = useAuth();
   const writer = can('posts.manage');
+  // One article lent for a while (Plan DG C): Viết bài mới until it is written; the rest stays posts.manage's.
+  const lent = useTempGrants().data?.mine.find((g) => g.kind === 'post' && g.state === 'open' && g.objectId === null);
   const bulk = useBulkPosts();
 
   const list = posts ?? [];
@@ -181,6 +183,11 @@ export function PostsAdmin() {
             <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder="Tìm bài viết" aria-label="Tìm bài viết" enterKeyHint="search" className={`${ui.field} pl-9`} />
           </div>
           <FilterButton allKey={'all' as const} {...stateFilter} />
+          {!writer && lent && (
+            <button type="button" onClick={writeNew} className={`${ui.button.primary} ml-auto`} data-testid="post-lent-new">
+              <Pencil size={16} aria-hidden /> Viết bài mới
+            </button>
+          )}
           {writer && <div className="ml-auto flex shrink-0 items-center gap-2">
             <button type="button" onClick={() => setShowLibrary(true)} className={`${ui.button.secondary} hidden md:inline-flex`}>
               <Images size={16} aria-hidden /> Thư viện ảnh

@@ -1,6 +1,7 @@
 import { type Permission, type RoleRef, type RoleSummary } from '@hbac/contract';
 import { effectivePermissions } from '../domain/rbac';
 import { badRequest } from '../lib/errors';
+import { ROLE_IN_BAN_ACCESS, roleTeamPermissions } from './role-ban';
 
 /**
  * D1 access for roles. Every decision about what a role set ALLOWS is made by
@@ -16,6 +17,7 @@ interface RoleRow {
 
 /** Every role, with its permissions and how many members hold it. */
 export async function listRoleSummaries(db: D1Database): Promise<RoleSummary[]> {
+  const byBan = await roleTeamPermissions(db);
   const [roles, perms, counts] = (await db.batch([
     db.prepare('SELECT id, name, description, is_system FROM roles ORDER BY is_system DESC, name'),
     db.prepare('SELECT role_id, permission FROM role_permissions'),
@@ -35,6 +37,7 @@ export async function listRoleSummaries(db: D1Database): Promise<RoleSummary[]> 
     isSystem: r.is_system === 1,
     permissions: effectivePermissions([{ isSystem: r.is_system === 1, permissions: permsBy.get(r.id) ?? [] }]),
     memberCount: countBy.get(r.id) ?? 0,
+    teamPermissions: byBan.get(r.id) ?? [],
   }));
 }
 
@@ -60,12 +63,14 @@ export async function roleRefsByMember(db: D1Database): Promise<Map<number, Role
 }
 
 /** One member's roles and the permissions they add up to. Runs on every request. */
+// Plus what a role adds for holders in a given Ban now (Plan DG C, `role-ban.ts`, the one place a Ban touches access).
 const ACCESS_SQL = `SELECT r.id, r.name, r.is_system, rp.permission
        FROM member_roles mr
        JOIN roles r ON r.id = mr.role_id
        LEFT JOIN role_permissions rp ON rp.role_id = r.id
-       WHERE mr.member_id = ?
-       ORDER BY r.is_system DESC, r.name`;
+       WHERE mr.member_id = ?1
+       UNION ALL ${ROLE_IN_BAN_ACCESS}
+       ORDER BY 3 DESC, 2`;
 
 export type AccessRow = RoleRow & { permission: string | null };
 

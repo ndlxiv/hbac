@@ -53,6 +53,7 @@ describe('the table of live effects', () => {
       moveTask: 'The assignees or reviewers affected by the new status',
       commentTask: 'Assignees and participants in the discussion, excluding the author',
       claimTask: 'The task\'s creator, when someone else takes it (Plan DE A)',
+      grantTemp: 'The member given a one-time grant (Plan DG C)',
       createDoc: 'Eligible readers if pinned or explicitly announced',
       updateDoc: 'Eligible readers if pinned or explicitly announced',
       sendTestEmail: 'The caller, with a configuration test email',
@@ -84,6 +85,10 @@ describe('the table of live effects', () => {
       {
         reason: 'Hides or shows a sent campaign from the members (Plan DG B). Their lists read again; nobody is told.',
         actions: 'setCampaignHidden',
+      },
+      {
+        reason: 'Takes back a one-time grant (Plan DG C): it only stops being usable.',
+        actions: 'revokeTemp',
       },
       {
         reason: 'Previews and validates input without delivering anything.',
