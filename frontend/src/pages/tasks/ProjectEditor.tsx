@@ -15,6 +15,7 @@ import { TeamLeadPicker } from '../../components/TeamLeadPicker';
 import { projectMeta } from './task-board';
 import * as ui from '../../components/ui/styles';
 import { Modal } from '../../components/ui/Modal';
+import { Select } from '../../components/ui/Select';
 
 const FIELD = ui.field;
 const LABEL = ui.label;
@@ -284,7 +285,7 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
                     <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm thành viên" className={`${FIELD} pl-9`} />
                   </label>
                   {teams.length > 0 && (
-                    <select
+                    <Select
                       aria-label="Thêm cả ban"
                       value=""
                       disabled={!teamsConfirmed}
@@ -298,7 +299,7 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
                           {t.name} ({t.ids.length})
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   )}
                 </div>
                 <ul className="max-h-72 space-y-1.5 overflow-y-auto lg:max-h-[min(52dvh,30rem)]">

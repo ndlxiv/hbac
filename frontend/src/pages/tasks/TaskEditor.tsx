@@ -10,6 +10,7 @@ import { fold } from '../members/directory-filter';
 import * as ui from '../../components/ui/styles';
 import { Modal } from '../../components/ui/Modal';
 import { PRIORITY_TONE } from './TaskBits';
+import { Select } from '../../components/ui/Select';
 
 const FIELD = ui.field;
 const LABEL = ui.label;
@@ -97,7 +98,7 @@ export function TaskEditor({ project: given, choices, task, onClose, onSaved }: 
             {choices && (
               <div className="mb-4">
                 <label htmlFor="task-project" className={LABEL}>Dự án</label>
-                <select
+                <Select
                   id="task-project"
                   value={project?.id ?? ''}
                   onChange={(e) => {
@@ -109,7 +110,7 @@ export function TaskEditor({ project: given, choices, task, onClose, onSaved }: 
                   {choices.map((p) => (
                     <option key={p.id} value={p.id}>{p.name}</option>
                   ))}
-                </select>
+                </Select>
               </div>
             )}
             <label htmlFor="task-title" className={LABEL}>Tiêu đề</label>
