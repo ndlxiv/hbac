@@ -64,7 +64,6 @@ export function TaskEditor({ project: given, choices, task, onClose, onSaved }: 
     fe.clear();
     if (!project) return fe.fail(new ApiError('Chọn dự án.', 'project'));
     if (!title.trim()) return fe.fail(new ApiError('Nhập tiêu đề việc.', 'title'));
-    if (assigneeIds.length === 0) return fe.fail(new ApiError('Chọn ít nhất một người được giao.'));
     const cleanLinks = links.map((l) => ({ url: l.url.trim(), title: l.title.trim() })).filter((l) => l.url);
     if (cleanLinks.some((l) => !l.url.startsWith('https://'))) return fe.fail(new ApiError('Liên kết phải bắt đầu bằng https://'));
     const data: TaskInput = { title, description, assigneeIds, dueDate: dueDate || null, priority, links: cleanLinks };
@@ -151,7 +150,7 @@ export function TaskEditor({ project: given, choices, task, onClose, onSaved }: 
           </div>
 
           <div className="space-y-2 lg:col-start-2 lg:row-span-2 lg:row-start-2">
-            <p className={LABEL}>Người được giao {assigneeIds.length > 0 && <span className="text-brand-700 dark:text-brand-400">({assigneeIds.length})</span>}</p>
+            <p className={LABEL}>Người được giao {assigneeIds.length > 0 ? <span className="text-brand-700 dark:text-brand-400">({assigneeIds.length})</span> : <span className="font-normal text-slate-500 dark:text-slate-400">(để trống nếu chưa giao)</span>}</p>
             {assigneeIds.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
                 {assigneeIds.map((id) => (

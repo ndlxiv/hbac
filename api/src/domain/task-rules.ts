@@ -71,7 +71,7 @@ export function sanitizeTask(raw: unknown): TaskInput {
   if (!Array.isArray(d.assigneeIds)) throw badRequest('Chọn người được giao.');
   const assigneeIds = [...new Set(d.assigneeIds.map((x) => String(x)))];
   if (assigneeIds.some((x) => !/^\d+$/.test(x))) throw badRequest('Người được giao không hợp lệ.');
-  if (assigneeIds.length === 0) throw badRequest('Giao cho ít nhất một người.');
+  // No one yet is allowed (Plan DE A): a task can wait for someone to take it.
   if (assigneeIds.length > ASSIGNEES_MAX) throw badRequest(`Tối đa ${ASSIGNEES_MAX} người được giao.`);
   return { title, description, assigneeIds, dueDate: dueRaw || null, priority, links: sanitizeLinks(d.links) };
 }

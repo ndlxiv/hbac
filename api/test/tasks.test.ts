@@ -70,9 +70,9 @@ describe('sanitizeTask', () => {
     expect(t.dueDate).toBeNull();
   });
 
-  it('refuses a missing title, nobody assigned, bad ids, bad dates and bad priorities', () => {
+  it('refuses a missing title, bad ids, bad dates and bad priorities; nobody assigned yet is allowed (Plan DE A)', () => {
     expect(() => sanitizeTask({ ...base, title: '  ' })).toThrow('tiêu đề');
-    expect(() => sanitizeTask({ ...base, assigneeIds: [] })).toThrow('ít nhất một người');
+    expect(sanitizeTask({ ...base, assigneeIds: [] }).assigneeIds).toEqual([]);
     expect(() => sanitizeTask({ ...base, assigneeIds: ['1 OR 1=1'] })).toThrow('không hợp lệ');
     expect(() => sanitizeTask({ ...base, dueDate: '2026-02-31' })).toThrow('Hạn chót');
     expect(() => sanitizeTask({ ...base, priority: 'urgent' })).toThrow('ưu tiên');

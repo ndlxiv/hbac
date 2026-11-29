@@ -188,7 +188,6 @@ export function AssigneesField({ task, project, editable, patch, saving, childre
   children: React.ReactNode;
 }) {
   const { data: appData } = useAppData();
-  const toast = useToast();
   const [chosen, setChosen] = useState<string[] | null>(null);
   const chosenRef = useModal<HTMLDivElement>(() => setChosen(null), chosen !== null);
   const [q, setQ] = useState('');
@@ -214,7 +213,6 @@ export function AssigneesField({ task, project, editable, patch, saving, childre
   };
   const apply = async () => {
     if (!chosen) return;
-    if (chosen.length === 0) return toast.error('Chọn ít nhất một người được giao');
     const same = chosen.length === task.assignees.length && chosen.every((id) => task.assignees.some((a) => a.memberId === id));
     if (same || (await patch('assigneeIds', { assigneeIds: chosen }))) close();
   };
