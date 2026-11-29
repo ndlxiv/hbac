@@ -279,8 +279,8 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
       {/* The work size (Plan CY 2, after Plan CW): a phone's whole screen, a fixed height from lg so tabs never resize it. */}
       <Modal open onClose={onClose} size="work" label={billId === null ? 'Khoản' : `Khoản #${billId}`} dialogRef={dialogRef} testId="bill-dialog">
         {/* The head as the BKO dialog draws it: the title in the accent colour at the left, the round close at the right; the ⋯ menu beside it holds the rest. */}
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6 dark:border-navy-700">
-          <div className="min-w-0">
+        <div className="flex flex-wrap items-start justify-between gap-x-3 border-b border-slate-100 px-5 py-4 sm:px-6 dark:border-navy-700">
+          <div className="min-w-0 flex-1">
             <h2 tabIndex={-1} data-autofocus className="flex flex-wrap items-center gap-2 text-lg font-bold text-brand-700 outline-none dark:text-brand-300">
               {billId === null ? 'Khoản' : `Khoản #${billId}`}
               {bill && <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${chip!.cls}`}>{chip!.label}</span>}
@@ -290,27 +290,7 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
                 </span>
               )}
             </h2>
-            {bill && (
-              <>
-                <p className="mt-1 break-words text-base font-semibold text-slate-900 dark:text-slate-50">{bill.description}</p>
-                {/* What the Thông tin tab held, under the title where it is read first (Plan CP 3). */}
-                <dl className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:flex sm:flex-wrap sm:gap-x-5" data-testid="bill-facts">
-                  {([
-                    ['Tổng', money(bill.total)],
-                    ['Ngày chi', dayVN(bill.date)],
-                    ['Người ứng', bill.payerName, bill.payerId],
-                    ['Người tạo', bill.createdByName, bill.createdById],
-                    ...(bill.approvedByName ? [['Người duyệt', bill.approvedByName, bill.approvedById]] : []),
-                    ...(bill.tag ? [[bill.tag.kind === 'event' ? 'Sự kiện' : 'Dự án', bill.tag.name]] : []),
-                  ] as Array<[string, string, string?]>).map(([k, v, who]) => (
-                    <div key={k} className="flex min-w-0 gap-1.5">
-                      <dt className="shrink-0 text-slate-500 dark:text-slate-400">{k}</dt>
-                      <dd className={`min-w-0 truncate font-medium text-slate-800 dark:text-slate-100 ${k === 'Tổng' ? 'tabular-nums' : ''}`}>{who ? <MemberLink memberId={who}>{v}</MemberLink> : v}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </>
-            )}
+            {bill && <p className="mt-1 break-words text-base font-semibold text-slate-900 dark:text-slate-50">{bill.description}</p>}
           </div>
           <div className="-mt-1 flex shrink-0 items-center gap-1.5">
             {bill && !editing && menuItems.length > 0 && <MoreMenu label="Thao tác với khoản" items={menuItems} />}
@@ -322,6 +302,28 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
               <X size={18} aria-hidden />
             </button>
           </div>
+          {bill && (
+            <>
+              {/* What the Thông tin tab held, under the title where it is read first (Plan CP 3). Its own row under the head, the
+                  whole width: beside ⋯ and Đóng a phone had 240 px and cut every value (Plan DA 9). On a phone each label sits
+                  over its value, which wraps; from sm one line each, as before. */}
+              <dl className="mt-2 grid w-full grid-cols-2 gap-x-4 gap-y-2 text-sm sm:mt-1.5 sm:flex sm:flex-wrap sm:gap-x-5 sm:gap-y-1" data-testid="bill-facts">
+                {([
+                  ['Tổng', money(bill.total)],
+                  ['Ngày chi', dayVN(bill.date)],
+                  ['Người ứng', bill.payerName, bill.payerId],
+                  ['Người tạo', bill.createdByName, bill.createdById],
+                  ...(bill.approvedByName ? [['Người duyệt', bill.approvedByName, bill.approvedById]] : []),
+                  ...(bill.tag ? [[bill.tag.kind === 'event' ? 'Sự kiện' : 'Dự án', bill.tag.name]] : []),
+                ] as Array<[string, string, string?]>).map(([k, v, who]) => (
+                  <div key={k} className="flex min-w-0 flex-col sm:flex-row sm:gap-1.5">
+                    <dt className="shrink-0 text-xs text-slate-500 sm:text-sm dark:text-slate-400">{k}</dt>
+                    <dd className={`min-w-0 break-words font-medium text-slate-800 sm:truncate dark:text-slate-100 ${k === 'Tổng' ? 'tabular-nums' : ''}`}>{who ? <MemberLink memberId={who}>{v}</MemberLink> : v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          )}
         </div>
 
         {billId === null && failure ? (

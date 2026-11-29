@@ -2,6 +2,8 @@
 
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
+- **Plan DA:** Màn Tạo khoản gọn lại: ô và thẻ cùng cỡ, bố cục một kiểu trên máy tính và điện thoại, bỏ các dòng ghi chú thừa; thông tin khoản trên điện thoại không còn bị cắt chữ (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026; chi tiết ở mục "Plan DA" ngay dưới)
+- **Plan CZ:** Mọi menu chọn (`<select>`) về một component chung, danh sách xổ xuống vẽ theo giao diện HBAC thay vì của Windows (yêu cầu 29/11/2026, CHỜ DUYỆT; chi tiết ở mục "Plan CZ" ngay dưới)
 - **Plan CY:** Học từ eoffice và ediploma: nút thao tác do server quyết, một khung dialog và một khung bảng dùng chung, quy tắc dùng component có sẵn, e2e chạy song song (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026 mục 2, 1, 3; mục 4, 5 chưa làm; chi tiết ở mục "Plan CY" ngay dưới)
 - **Plan CX:** Bấm ảnh để xem phóng to, bấm tên ở công việc, khoản, thông báo để mở hồ sơ người đó (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026; chi tiết ở mục "Plan CX" ngay dưới)
 - **Plan CW:** Mỗi dialog một cỡ hợp với nội dung, nội dung giống nhau thì cùng cỡ (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CW" ngay dưới)
@@ -106,6 +108,109 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan DA: Màn Tạo khoản gọn và cùng cỡ (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026; làm mục 9 trước)
+
+Anh: sắp xếp lại UI các màn tạo bill cho các component cùng kích cỡ và chuẩn bố cục hơn, lược bỏ các note không cần thiết.
+
+**Đã xem** (ảnh chụp từng bước trên staging, 1440 và 390 px):
+
+- *Cỡ không đều.* Ô Số tiền cao 50 px (chữ to), Ngày chi 44, Nội dung 42, Gắn với 42. Ở bước Chia cho ai, các nút ban
+  (36 px), nút Chia đều / Tuỳ chỉnh (40), ô tìm (42) và ô số tiền của từng người (34) mỗi cái một cỡ; hàng ban bị cắt ngang
+  ("Đối ngoại & Sự kiện 3" mất nửa). Thẻ bước đã xong cao 60, bước sắp tới cao 60 nhưng có hai dòng, bước đang làm khác hẳn.
+  Hai thẻ Loại khoản cao theo chữ.
+- *Thứ tự khác nhau.* Máy tính: Số tiền và Ngày trên, Nội dung dưới; điện thoại: Nội dung trước.
+- *Ghi chú thừa.* Mỗi bước (cả 5 bước sắp tới) có một dòng giải thích dưới tên; "Ai đọc cũng biết khoản này là gì";
+  thanh dưới luôn ghi "Bản nháp được giữ đến khi đóng tab." (đã sai: nháp lưu cả trên tài khoản từ Plan BO); dòng "Đã lưu
+  nháp lúc" riêng ở đầu trang cạnh nhãn "Nháp" trong Tóm tắt; thẻ đã xong lặp "Bước 1:", "Bước 2:" trên mỗi dòng.
+- *Một điều nói ba lần.* Khi chia tuỳ chỉnh chưa khớp: dải vàng trong bước, ô đỏ "Còn thiếu" và ô vàng "Còn thiếu: Tổng
+  chia khác tổng khoản" trong Tóm tắt, cộng câu ở thanh dưới.
+- *Bước Xem lại* nhắc lại đúng Tóm tắt bên phải (tổng to, khoản, người ứng, cách chia) ngay cạnh nhau.
+
+**Làm:**
+
+1. **Một cỡ cho mọi ô**: ô nhập, ô ngày, ô chọn, ô tìm, chọn người ứng cao 44 px (`ui.field` thêm `h-11`); Số tiền giữ chữ
+   đậm màu brand nhưng cùng chiều cao. Nút nhóm (Chia đều / Tuỳ chỉnh), nút ban và ô số tiền từng người cao 40 px.
+2. **Một thứ tự cho mọi màn**: Nội dung chi (cả hàng), rồi Số tiền và Ngày chi cùng hàng (điện thoại: hai cột vẫn vừa,
+   ngày rút gọn), rồi Gắn với.
+3. **Thẻ bước một cỡ**: đã xong, sắp tới và tiêu đề bước đang làm cùng cao 56 px, cùng lề trái (số hoặc dấu tích 24 px).
+   Đã xong là một dòng "Khoản chi: Tiền sân cầu lông, 300.000 đ, 29/11" với Sửa ở phải, như điện thoại đang làm (bỏ dòng
+   "Bước N:"). Sắp tới chỉ còn tên. Hai thẻ Loại khoản bằng nhau, mô tả một dòng.
+4. **Bước Chia cho ai**: hàng 1 là Cách chia (Chia đều / Tuỳ chỉnh) bên trái và ô tìm bên phải cùng cao; hàng 2 là
+   "Thêm cả ban" với các nút ban xuống dòng khi hết chỗ, không cuộn ngang, không bị cắt. Mỗi người một hàng cao 56 px, ô
+   số tiền rộng cố định. Dải "Còn thiếu ... / Chia nốt" giữ (có nút làm việc), là chỗ duy nhất trong bước nói chuyện này.
+5. **Bỏ ghi chú**: dòng giải thích dưới tên mỗi bước; "Ai đọc cũng biết khoản này là gì"; "Bản nháp được giữ đến khi
+   đóng tab."; dòng "Đã lưu nháp lúc" ở đầu trang chuyển vào đầu Tóm tắt thay cho nhãn "Nháp" ("Đã lưu 14:05"). Giữ ghi
+   chú có ích: "(không bắt buộc)" ở Gắn với và Hoá đơn, ghi chú quỹ CLB hoàn ứng (rút còn một câu), lý do bị chặn.
+6. **Mỗi điều nói một lần**: Tóm tắt chỉ còn số (Tổng, Khoản chi, Người ứng, Chia cho, Mỗi người hoặc Đã chia x/y);
+   thứ còn thiếu chỉ nói ở thanh dưới, cạnh nút Tiếp (nơi người ta nhìn khi nút bị khoá). Bỏ hai ô "Còn thiếu" trong
+   Tóm tắt.
+7. **Bước Xem lại**: ẩn Tóm tắt bên phải (bước này đã là bản đầy đủ), các thẻ đã xong vẫn có Sửa. Thanh dưới chỉ còn
+   Quay lại và Tạo khoản, câu "Khoản sẽ chờ duyệt" chỉ khi cần duyệt.
+8. **Thanh dưới** trên máy tính rộng bằng cột form (không tràn sang cột Tóm tắt), dính đáy như nay.
+9. **Thông tin khoản trên điện thoại bị cắt chữ** (anh báo thêm cùng ngày; dialog khoản, không phải màn tạo). Dưới tên
+   khoản là hai cột "Tổng 20.000 đ | Ngày chi 28/11…", "Người ứng QA … | Người tạo QA …": nhãn và giá trị chung một dòng,
+   giá trị bị `truncate`, và cả khối nằm cạnh nút ⋯ và Đóng nên chỉ còn khoảng 240 px. Sửa: dưới `sm` khối thông tin
+   xuống hẳn một hàng riêng rộng hết dialog; mỗi ô là nhãn nhỏ ở trên, giá trị ở dưới, xuống dòng khi dài (không cắt);
+   vẫn hai cột. Từ `sm` giữ như nay. E2e ở 390 px: không phần tử nào trong `bill-facts` bị tràn (`scrollWidth >
+   clientWidth`), tên dài đọc đủ. Mục này nhỏ và độc lập, làm được trước các mục khác nếu anh duyệt riêng.
+
+Không đổi: các bước, luật, dữ liệu gửi đi, nháp, địa chỉ `?step=`. Mỗi mục một commit. Test: e2e Tạo khoản hiện có chạy
+lại (sửa những chỗ đọc chữ đã bỏ); thêm một e2e đo chiều cao các ô ở bước 2 và 4 (bằng nhau, 1440 và 390), không còn
+"Bản nháp được giữ", Tóm tắt không có "Còn thiếu", axe sạch. Chụp lại từng bước trước và sau để anh so.
+
+Một nhánh, một PR lên staging.
+
+---
+
+# Plan CZ: Một component cho menu chọn (yêu cầu 29/11/2026, CHỜ DUYỆT)
+
+Anh: các menu dropdown đều là kiểu mặc định, nhìn rất xấu trên PC Windows; đưa về một component chung.
+
+**Hiện trạng.** 25 chỗ `<select>` trong 19 file (lọc Thành viên, soạn bài, Form tự động, người nhận chiến dịch, sửa
+việc, dự án, Thống kê, lịch tự động, dữ liệu phân tích, Cài đặt, Thống kê thành viên, người gửi mail, phản hồi, Nhật
+ký, bàn giao gen, tạo khoản, dialog khoản, số dòng của `PageBar`, chọn ban dẫn đầu). Nút đóng đã được làm cho giống ô
+nhập (`index.css`: bỏ giao diện gốc, mũi tên riêng). Cái xấu là **danh sách xổ xuống**: trình duyệt giao cho hệ điều
+hành vẽ, nên trên Windows nó là hộp vuông, chữ hệ thống, viền xanh, không theo màu và chế độ tối của trang.
+
+**Hai cách, đề xuất cách 1.**
+
+1. **Giữ `<select>` thật, bật giao diện tuỳ biến của trình duyệt** (`appearance: base-select`, modern-web-guidance
+   "branded-select-styling"). Chrome và Edge từ 135, Safari từ 27 vẽ danh sách bằng CSS của mình: bo góc, bóng, chữ Be
+   Vietnam Pro, dấu tích ở mục đang chọn, nền tối theo chế độ tối, nằm ở top layer nên không bị dialog che. Bàn phím, trình
+   đọc màn hình, form và mọi `onChange` giữ nguyên vì vẫn là `<select>`. Firefox chưa hỗ trợ thì vẫn là danh sách hệ thống
+   như hôm nay (không hỏng gì). Gần như không thêm JavaScript.
+2. **Tự dựng một listbox** (nút + popover + định vị theo nút, tự lo bàn phím và ARIA). Giống nhau trên mọi trình duyệt kể
+   cả Firefox, nhưng phải tự làm lại những gì `<select>` có sẵn (gõ chữ để nhảy, phím mũi tên, Home/End, trình đọc màn
+   hình, form), nhiều mã hơn, dễ sai trợ năng, tăng bundle.
+
+PC trong CLB chủ yếu dùng Chrome hoặc Edge, nên cách 1 sửa đúng chỗ xấu với ít rủi ro nhất.
+
+**Làm (cách 1):**
+
+1. **`components/ui/Select.tsx`**: bọc `<select>` thật. Nhận mọi thuộc tính của `<select>`, thêm `options` (giá trị,
+   nhãn, có thể nhóm và vô hiệu) hoặc nhận `<option>` con như hiện nay, cỡ `md` (như ô nhập) và `sm` (thanh lọc, số dòng).
+   Lớp `hb-select` trong `index.css`: nút như `ui.field`; `::picker(select)` bo 14px, viền, bóng như `ui.popover`, cao tối
+   đa khoảng 20rem rồi cuộn; mục cao 40px, nền khi rê và khi chọn bằng bàn phím theo màu brand, `option::checkmark` màu
+   brand; chế độ tối đủ tương phản (axe). Mũi tên chung một kiểu. Danh sách rộng ít nhất bằng nút.
+2. **Chỉ bật giao diện tuỳ biến khi dùng chuột hoặc bút** (`@media (pointer: fine)`). Điện thoại và máy tính bảng giữ bộ
+   chọn hệ thống (bánh xe trên iPhone, danh sách to dễ bấm trên Android), như hướng dẫn khuyên.
+3. **Chuyển 25 chỗ sang `Select`**, mỗi nhóm màn một commit (Cài đặt, Gửi mail, Công việc, Thu/Chi, Thống kê và Nhật ký,
+   soạn bài, gen, `PageBar` và `TeamLeadPicker`). Không đổi giá trị, nhãn hay hành vi nào.
+4. **Test đọc mã**: không file nào ngoài `Select.tsx` viết `<select>`. **E2e** ở 1440 px: mở một menu (lọc Thành viên),
+   danh sách có `appearance: base-select`, nằm trong khung nhìn, chọn bằng chuột và bằng bàn phím (mũi tên, Enter) đổi
+   đúng giá trị, axe sạch cả sáng và tối; ở 390 px vẫn là bộ chọn hệ thống.
+5. **Tài liệu**: `.agents/rules/ui-conventions.md` (menu chọn là `Select`), AGENTS.md một đoạn.
+
+Không đụng: các bộ chọn tự dựng đã có (chọn người ứng, chọn dự án, menu ⋯, chọn người làm), vì chúng có tìm kiếm, ảnh
+hoặc hành động, không phải danh sách giá trị đơn giản.
+
+Kiểm tra trên Windows: Chrome vẽ danh sách `base-select` bằng CSS của trang nên giống nhau trên mọi hệ điều hành; mình
+chụp ở Chrome trên máy này. Anh xem lại trên một máy Windows ở staging trước khi lên production.
+
+Một nhánh, một PR lên staging.
 
 ---
 

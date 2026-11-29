@@ -1,5 +1,5 @@
 import { bankComplete, errorCodeOf, fieldOf, foldText, friendlyError, type BillDraftData, type BillKind, type Member, vnNowString, formatMoney } from '@hbac/contract';
-import { ArrowLeft, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, HandCoins, Landmark, Loader2, Pencil, Search, Users } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, HandCoins, Landmark, Loader2, Pencil, Search, Users } from 'lucide-react';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -72,7 +72,7 @@ const PersonRow = memo(function PersonRow({
               value={formatVnd(amount)}
               onChange={(e) => onAmount(m.memberId, toAmount(e.target.value))}
               placeholder="0"
-              className={`${ui.fieldBox} h-9 w-28 py-1.5 pr-7 text-right font-bold tabular-nums`}
+              className={`${ui.fieldBox} h-10 w-32 py-0 pr-7 text-right font-bold tabular-nums`}
             />
             <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500 dark:text-slate-400">đ</span>
           </span>
@@ -86,12 +86,15 @@ const PersonRow = memo(function PersonRow({
   );
 });
 
+/** Every field of the form one height (Plan DA 1): an input, a date, a choice, the search, the payer. */
+const FIELD = `${ui.field} h-11 py-0`;
+
 /** How many of the list show before "Xem thêm" (everyone ticked always shows). */
 const FIRST_SHOWN = 12;
 
 const KINDS: ReadonlyArray<{ key: BillKind; title: string; text: string; icon: typeof Users }> = [
-  { key: 'split', title: 'Chia cho thành viên', text: 'Mọi người trên khoản chuyển khoản cho người ứng', icon: Users },
-  { key: 'reimburse', title: 'Quỹ CLB hoàn ứng', text: 'Bạn chi cho CLB, quỹ hoàn lại sau khi duyệt', icon: HandCoins },
+  { key: 'split', title: 'Chia cho thành viên', text: 'Mỗi người chuyển phần của mình cho người ứng', icon: Users },
+  { key: 'reimburse', title: 'Quỹ CLB hoàn ứng', text: 'Quỹ CLB hoàn lại sau khi duyệt', icon: HandCoins },
 ];
 
 /** The main area scrolls, not the window (AppLayout): a new step starts at its top. */
@@ -552,14 +555,6 @@ export function CreateBill() {
   };
   /** A step done, on a phone: "Loại: Chia cho thành viên" (as drawn). */
   const SHORT: Record<BillStep, string> = { 1: 'Loại', 2: 'Khoản chi', 3: 'Người ứng', 4: 'Chia cho', 5: 'Hoá đơn', 6: '' };
-  const HINT: Record<BillStep, string> = {
-    1: 'Chia cho thành viên, hay quỹ CLB hoàn lại cho người ứng',
-    2: 'Khoản gì, bao nhiêu, ngày nào',
-    3: 'Mọi người chuyển tiền vào tài khoản của người này',
-    4: 'Chọn người cùng trả; người ứng có thể ở trong danh sách',
-    5: 'Ảnh hoặc PDF, không bắt buộc',
-    6: needsApproval ? 'Đọc lại trước khi gửi; khoản chờ duyệt rồi mới có hiệu lực' : 'Đọc lại trước khi tạo',
-  };
 
   /** The open step's own fields. */
   const body = (s: BillStep) => {
@@ -576,7 +571,7 @@ export function CreateBill() {
                   role="radio"
                   aria-checked={on}
                   onClick={() => setKind(key)}
-                  className={`flex items-start gap-3 rounded-2xl border-2 p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
+                  className={`flex h-full items-center gap-3 rounded-2xl border-2 p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
                     on ? 'border-brand-600 bg-brand-50 dark:border-brand-400 dark:bg-brand-500/10' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-navy-700 dark:bg-navy-800 dark:hover:border-navy-600'
                   }`}
                 >
@@ -593,9 +588,15 @@ export function CreateBill() {
           </div>
         );
       case 2:
+        // One order on every screen (Plan DA 2): what it is, then how much and when side by side, then what it is for.
         return (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-x-4">
+            <div className="col-span-2">
+              <label htmlFor="bill-desc" className={ui.label}>Nội dung chi <span aria-hidden className="text-rose-700 dark:text-rose-400">*</span></label>
+              <input {...fe.props('description')} value={desc} onChange={(e) => { setDesc(e.target.value); fe.touch('description'); }} maxLength={200} enterKeyHint="next" placeholder="Tiền sân, ăn uống, in ấn…" className={FIELD} />
+              <FieldError {...fe.slot('description')} />
+            </div>
+            <div className="min-w-0">
               <label htmlFor="bill-amount" className={ui.label}>Số tiền <span aria-hidden className="text-rose-700 dark:text-rose-400">*</span></label>
               <div className="relative">
                 <input
@@ -607,27 +608,21 @@ export function CreateBill() {
                   value={formatVnd(amount)}
                   onChange={(e) => setAmount(toAmount(e.target.value))}
                   placeholder="0"
-                  className={`${ui.field} pr-10 !text-xl font-bold tabular-nums text-brand-700 placeholder:text-slate-300 dark:text-brand-300 dark:placeholder:text-slate-600`}
+                  className={`${FIELD} pr-8 font-bold tabular-nums text-brand-700 placeholder:text-slate-300 dark:text-brand-300 dark:placeholder:text-slate-600`}
                 />
-                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-base font-bold text-slate-500 dark:text-slate-400">đ</span>
+                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-500 dark:text-slate-400">đ</span>
               </div>
               <FieldError {...fe.slot('amount')} />
             </div>
-            <div>
+            <div className="min-w-0">
               <label htmlFor="bill-date" className={ui.label}>Ngày chi</label>
-              <input {...fe.props('date')} type="date" value={date} onChange={(e) => { setDate(e.target.value); fe.touch('date'); }} className={ui.field} />
+              <input {...fe.props('date')} type="date" value={date} onChange={(e) => { setDate(e.target.value); fe.touch('date'); }} className={FIELD} />
               <FieldError {...fe.slot('date')} />
             </div>
-            <div className="max-sm:order-first sm:col-span-2">
-              <label htmlFor="bill-desc" className={ui.label}>Nội dung chi <span aria-hidden className="text-rose-700 dark:text-rose-400">*</span></label>
-              <input {...fe.props('description')} value={desc} onChange={(e) => { setDesc(e.target.value); fe.touch('description'); }} maxLength={200} enterKeyHint="next" placeholder="Tiền sân, ăn uống, in ấn…" className={ui.field} />
-              <FieldError {...fe.slot('description')} />
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Ai đọc cũng biết khoản này là gì</p>
-            </div>
             {(tags?.length ?? 0) > 0 && (
-              <div className="sm:col-span-2">
+              <div className="col-span-2">
                 <label htmlFor="bill-tag" className={ui.label}>Gắn với <span className="font-normal text-slate-500 dark:text-slate-400">(không bắt buộc)</span></label>
-                <select {...fe.props('tag')} value={tag} onChange={(e) => { setTag(e.target.value); fe.touch('tag'); }} className={`${ui.field} pr-9`}>
+                <select {...fe.props('tag')} value={tag} onChange={(e) => { setTag(e.target.value); fe.touch('tag'); }} className={`${FIELD} pr-9`}>
                   <option value="">Sự kiện hoặc dự án</option>
                   <optgroup label="Sự kiện">
                     {tags!.filter((t) => t.kind === 'event').map((t) => (
@@ -665,10 +660,34 @@ export function CreateBill() {
           m.memberId === me ? (m.memberId === payer ? 'Bạn, người ứng' : 'Bạn') : m.memberId === payer ? 'Người ứng' : (m.teamId ? teamName.get(m.teamId) : '') ?? '';
         return (
           <div className="flex min-w-0 flex-col gap-3">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              {teams.length > 0 ? (
-                <div role="group" aria-labelledby="bill-teams-label" className="no-scrollbar -mx-1 flex min-w-0 items-center gap-2 overflow-x-auto px-1 pb-0.5" data-testid="bill-teams">
-                  <span id="bill-teams-label" className="shrink-0 whitespace-nowrap text-xs font-semibold text-slate-600 dark:text-slate-300">Thêm cả ban</span>
+            {/* How it is split and who, on one row of one height (Plan DA 4); the Ban below, wrapping, never cut. */}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div role="radiogroup" aria-label="Cách chia" className="flex h-11 shrink-0 items-center rounded-xl bg-slate-100 p-1 dark:bg-navy-900">
+                {([
+                  [1, 'Chia đều'],
+                  [2, 'Tuỳ chỉnh'],
+                ] as const).map(([k, text]) => (
+                  <button key={k} type="button" role="radio" aria-checked={mode === k} onClick={() => setMode(k)} className={`h-9 flex-1 whitespace-nowrap !px-4 ${seg(mode === k)}`}>
+                    {text}
+                  </button>
+                ))}
+              </div>
+              <label className="relative block min-w-0 flex-1">
+                <span className="sr-only">Tìm thành viên</span>
+                <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+                <input
+                  type="search"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+                  placeholder="Tìm thành viên"
+                  className={`${FIELD} pl-9`}
+                />
+              </label>
+            </div>
+            {teams.length > 0 && (
+              <div role="group" aria-labelledby="bill-teams-label" className="flex flex-wrap items-center gap-2" data-testid="bill-teams">
+                <span id="bill-teams-label" className="whitespace-nowrap text-xs font-semibold text-slate-600 dark:text-slate-300">Thêm cả ban</span>
                   {teams.map((t) => (
                     <button
                       key={t.id}
@@ -676,7 +695,7 @@ export function CreateBill() {
                       aria-pressed={t.all}
                       onClick={() => setSelected((s) => toggleTeam(s, t))}
                       title={t.all ? `Bỏ cả ban ${t.name} khỏi khoản` : `Thêm cả ban ${t.name}`}
-                      className={`flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
+                      className={`flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
                         t.all
                           ? 'border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-500/40 dark:bg-brand-500/15 dark:text-brand-200'
                           : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700'
@@ -686,32 +705,8 @@ export function CreateBill() {
                       <span className="tabular-nums text-slate-500 dark:text-slate-400">{t.ids.length}</span>
                     </button>
                   ))}
-                </div>
-              ) : <span />}
-              <div role="radiogroup" aria-label="Cách chia" className="flex shrink-0 rounded-xl bg-slate-100 p-1 dark:bg-navy-900">
-                {([
-                  [1, 'Chia đều'],
-                  [2, 'Tuỳ chỉnh'],
-                ] as const).map(([k, text]) => (
-                  <button key={k} type="button" role="radio" aria-checked={mode === k} onClick={() => setMode(k)} className={`min-h-9 flex-1 whitespace-nowrap !px-4 ${seg(mode === k)}`}>
-                    {text}
-                  </button>
-                ))}
               </div>
-            </div>
-
-            <label className="relative block">
-              <span className="sr-only">Tìm thành viên</span>
-              <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-              <input
-                type="search"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
-                placeholder="Tìm thành viên (gõ không dấu cũng được)"
-                className={`${ui.field} pl-9`}
-              />
-            </label>
+            )}
 
             {mode === 2 && picked.length > 0 && amount > 0 && (
               <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold ${line?.off ? 'bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-200' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'}`} data-testid="bill-remainder">
@@ -765,7 +760,7 @@ export function CreateBill() {
             {kind === 'reimburse' && (
               <p className="flex items-start gap-2.5 rounded-xl bg-amber-50 px-3 py-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200" data-testid="reimburse-note">
                 <HandCoins size={18} className="mt-px shrink-0" />
-                <span>Quỹ CLB trả: sau khi được duyệt, Thủ quỹ chuyển khoản hoàn lại toàn bộ số tiền cho người ứng. Nên kèm minh chứng để người duyệt đối chiếu.</span>
+                <span>Sau khi duyệt, quỹ CLB chuyển lại toàn bộ cho người ứng; kèm minh chứng để người duyệt đối chiếu.</span>
               </p>
             )}
             <ReceiptPicker files={files} onChange={setFiles} />
@@ -798,10 +793,6 @@ export function CreateBill() {
         </p>
       )}
 
-      {/* Said once the account holds a copy; the line keeps its height so nothing moves when it fills. */}
-      <p role="status" aria-live="polite" data-testid="bill-draft-state" className={`-mb-2 h-4 text-xs ${draftSaved === 'failed' ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`}>
-        {draftSaved === 'failed' ? 'Chưa lưu được nháp, sẽ thử lại' : draftSaved ? `Đã lưu nháp lúc ${draftSaved.slice(11, 16)}` : ''}
-      </p>
 
       {/* Where one is, once: on a phone a bar per step, the done ones green, with the count. From md the numbered steps below say it. */}
       <div className="flex items-center gap-2 md:hidden" data-testid="bill-steps">
@@ -821,38 +812,28 @@ export function CreateBill() {
       </div>
 
       {/* The summary beside the steps from lg (Plan CN 5): from xl only, a laptop showed the form alone in a wide empty page. */}
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className={`grid items-start gap-5 ${step === 6 ? '' : 'lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_20rem]'}`}>
         <div className="flex min-w-0 flex-col gap-2.5">
           {steps.map((s, i) => {
             if (i < at) {
-              // Done: one line, with Sửa (the read-back step lists everything, so these fold away there on a phone).
-              return [
-                <div key={`${s}m`} className={`${step === 6 ? 'hidden' : 'flex'} items-center gap-2.5 rounded-2xl border border-slate-100 bg-white px-3.5 py-2.5 md:hidden dark:border-navy-700 dark:bg-navy-800`}>
+              // Done: one line with Sửa, the same on every screen (Plan DA 3). The read-back lists everything, so on a
+              // phone they fold away there.
+              return (
+                <div key={s} className={`${step === 6 ? 'hidden lg:flex' : 'flex'} min-h-14 items-center gap-3 rounded-2xl border border-slate-100 bg-white px-4 dark:border-navy-700 dark:bg-navy-800`} data-testid={`bill-done-${s}`}>
                   <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-700 text-white"><Check size={14} aria-hidden /></span>
-                  <p className="min-w-0 flex-1 truncate text-sm"><span className="text-slate-500 dark:text-slate-400">{SHORT[s]}:</span> <b className="text-slate-800 dark:text-slate-100">{doneText(s)}</b></p>
-                  <button type="button" onClick={() => goTo(s)} disabled={busy} aria-label={`Sửa ${STEP_TITLE[s].toLowerCase()}`} className="-my-2 py-2 text-sm font-bold text-brand-700 hover:underline dark:text-brand-300">Sửa</button>
-                </div>,
-                <div key={s} className={`${step === 6 ? 'hidden lg:flex' : 'hidden md:flex'} items-center gap-3 rounded-2xl border border-slate-100 bg-white px-4 py-3 dark:border-navy-700 dark:bg-navy-800`} data-testid={`bill-done-${s}`}>
-                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-700 text-white"><Check size={14} aria-hidden /></span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Bước {i + 1}: {STEP_TITLE[s]}</p>
-                    <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{doneText(s)}</p>
-                  </div>
-                  <button type="button" onClick={() => goTo(s)} disabled={busy} aria-label={`Sửa ${STEP_TITLE[s].toLowerCase()}`} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-bold text-brand-700 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 sm:min-h-9 dark:text-brand-300 dark:hover:bg-brand-500/10 dark:focus-visible:ring-brand-400">
-                    <Pencil size={14} aria-hidden /> Sửa
+                  <p className="min-w-0 flex-1 truncate text-sm"><span className="text-slate-500 dark:text-slate-400">{SHORT[s]}:</span> <b className="font-semibold text-slate-800 dark:text-slate-100">{doneText(s)}</b></p>
+                  <button type="button" onClick={() => goTo(s)} disabled={busy} aria-label={`Sửa ${STEP_TITLE[s].toLowerCase()}`} className="-mr-2 inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm font-bold text-brand-700 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-brand-300 dark:hover:bg-brand-500/10 dark:focus-visible:ring-brand-400">
+                    <Pencil size={14} aria-hidden className="hidden sm:block" /> Sửa
                   </button>
-                </div>,
-              ];
+                </div>
+              );
             }
             if (i > at) {
-              // Still ahead: named, greyed, from lg only (a phone shows the step it is on).
+              // Still ahead: its name only, greyed, from lg (a phone shows the step it is on).
               return (
-                <div key={s} className="hidden items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3 text-slate-500 lg:flex dark:border-navy-800 dark:bg-navy-900/40 dark:text-slate-400">
+                <div key={s} className="hidden min-h-14 items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50 px-4 text-sm font-semibold text-slate-500 lg:flex dark:border-navy-800 dark:bg-navy-900/40 dark:text-slate-400">
                   <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-slate-200 text-xs font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">{i + 1}</span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold">{STEP_TITLE[s]}</p>
-                    <p className="text-xs">{HINT[s]}</p>
-                  </div>
+                  {STEP_TITLE[s]}
                 </div>
               );
             }
@@ -864,21 +845,50 @@ export function CreateBill() {
                 className="max-md:order-last md:rounded-2xl md:border md:border-brand-200 md:bg-white md:shadow-[0_0_0_3px_theme(colors.brand.50)] dark:md:border-brand-500/40 dark:md:bg-navy-800 dark:md:shadow-none"
                 data-testid={`bill-step-${s}`}
               >
-                <div className="hidden items-start gap-3 px-5 pb-3 pt-4 md:flex">
+                <div className="hidden min-h-14 items-center gap-3 px-4 md:flex">
                   <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-700 text-xs font-bold text-white">{i + 1}</span>
-                  <div className="min-w-0">
-                    <h2 id="bill-step-title" data-step-title tabIndex={-1} className="text-base font-bold text-slate-800 focus:outline-none dark:text-slate-100">{STEP_TITLE[s]}</h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">{HINT[s]}</p>
-                  </div>
+                  <h2 id="bill-step-title" data-step-title tabIndex={-1} className="text-base font-bold text-slate-800 focus:outline-none dark:text-slate-100">{STEP_TITLE[s]}</h2>
                 </div>
-                <div className="pt-1 md:px-5 md:pb-5 md:pl-14 md:pt-0">{body(s)}</div>
+                <div className="pt-1 md:pb-5 md:pl-[3.25rem] md:pr-4 md:pt-1">{body(s)}</div>
               </section>
             );
           })}
+        {/* Back and next, and what still stops this step: on the bottom edge of a phone, a flat strip at the foot on a computer,
+            as wide as the steps it moves through (Plan DA 8). */}
+        <BottomBar testId="bill-bar" className="md:!mx-0 md:!px-0">
+          <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
+            {/* What stops this step, else whether the draft is kept (Plan DA 5): said here once, where the eye goes when Tiếp is
+                off. "Bản nháp được giữ đến khi đóng tab" was not true any more: the account keeps it (Plan BO). */}
+            <p className={`${problem ? '' : 'max-md:hidden'} min-w-0 flex-1 truncate text-xs font-semibold md:text-sm ${problem ? 'text-slate-600 dark:text-slate-300' : draftSaved === 'failed' ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`} data-testid="bill-bar-status">
+              {step === 6 && needsApproval ? 'Khoản sẽ chờ duyệt trước khi có hiệu lực.' : problem ?? (
+                <span role="status" aria-live="polite" data-testid="bill-draft-state">
+                  {draftSaved === 'failed' ? 'Chưa lưu được nháp, sẽ thử lại' : draftSaved ? `Đã lưu nháp lúc ${draftSaved.slice(11, 16)}` : ''}
+                </span>
+              )}
+            </p>
+            <div className="flex gap-3">
+              {at > 0 && (
+                <button type="button" onClick={goBack} disabled={busy} aria-label="Quay lại" className={`${ui.button.secondary} w-[3.25rem] shrink-0 !px-0 md:w-auto md:!px-4`}>
+                  <ChevronLeft size={16} aria-hidden /> <span className="hidden md:inline">Quay lại</span>
+                </button>
+              )}
+              {step === 6 ? (
+                <button type="submit" disabled={missing !== null || busy} className={`${ui.button.primary} flex-1 md:flex-none md:px-6`} data-testid="bill-submit">
+                  {busy && <Loader2 size={16} className="animate-spin" />}
+                  {submitText}
+                </button>
+              ) : (
+                <button type="submit" disabled={problem !== null} title={problem ?? undefined} className={`${ui.button.primary} flex-1 md:flex-none md:px-5`} data-testid="bill-next">
+                  <span><span className="md:hidden">Tiếp:</span><span className="hidden md:inline">Tiếp tục:</span> {STEP_TITLE[next ?? 6]}</span> <ChevronRight size={16} aria-hidden />
+                </button>
+              )}
+            </div>
+          </div>
+        </BottomBar>
         </div>
 
         {/* The summary, on the right from xl. */}
-        <aside className="sticky top-4 hidden lg:block" aria-label="Tóm tắt">
+        <aside className={`sticky top-4 hidden ${step === 6 ? '' : 'lg:block'}`} aria-label="Tóm tắt">
           <div className={`${ui.card} space-y-4`} data-testid="bill-summary">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">Tóm tắt</h2>
@@ -893,7 +903,7 @@ export function CreateBill() {
                 ['Khoản chi', desc.trim() || '…'],
                 ['Người ứng', payerName || '…'],
                 [kind === 'split' ? 'Chia cho' : 'Ai trả', kind === 'split' ? `${selected.length} người` : 'Quỹ CLB'],
-                ...(even ? [['Mỗi người', even.each]] : []),
+                ...(even ? [['Mỗi người', even.each]] : mode === 2 && kind === 'split' && selected.length > 0 ? [['Đã chia', `${formatMoney([...each.values()].reduce((t, v) => t + v, 0))} / ${formatMoney(amount)}`]] : []),
               ].map(([k, v]) => (
                 <div key={k} className="flex items-start justify-between gap-3">
                   <dt className="shrink-0 text-slate-500 dark:text-slate-400">{k}</dt>
@@ -901,49 +911,10 @@ export function CreateBill() {
                 </div>
               ))}
             </dl>
-            {(even ?? line) && (
-              <p className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-sm ${line?.off ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300' : 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200'}`}>
-                <CheckCircle2 size={16} aria-hidden className="mt-0.5 shrink-0" /> {even?.text ?? line?.text}
-              </p>
-            )}
-            {missing ? (
-              <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">Còn thiếu: {missing}</p>
-            ) : (
-              needsApproval && (
-                <p className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                  <Clock size={13} className="shrink-0" /> Chờ duyệt trước khi có hiệu lực
-                </p>
-              )
-            )}
           </div>
         </aside>
       </div>
 
-      {/* Back and next, and what still stops this step: on the bottom edge of a phone, a flat strip at the foot on a computer. */}
-      <BottomBar testId="bill-bar">
-        <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
-          <p className={`${problem ? '' : 'max-md:hidden'} min-w-0 flex-1 truncate text-xs font-semibold md:text-sm ${problem ? 'text-slate-500 dark:text-slate-400' : line?.off ? 'text-rose-700 dark:text-rose-400' : 'text-slate-700 dark:text-slate-200'}`} data-testid="bill-bar-status">
-            {step === 6 ? (needsApproval ? 'Khoản sẽ chờ duyệt trước khi có hiệu lực.' : 'Bản nháp được giữ đến khi đóng tab.') : problem ?? 'Bản nháp được giữ đến khi đóng tab.'}
-          </p>
-          <div className="flex gap-3">
-            {at > 0 && (
-              <button type="button" onClick={goBack} disabled={busy} aria-label="Quay lại" className={`${ui.button.secondary} w-[3.25rem] shrink-0 !px-0 md:w-auto md:!px-4`}>
-                <ChevronLeft size={16} aria-hidden /> <span className="hidden md:inline">Quay lại</span>
-              </button>
-            )}
-            {step === 6 ? (
-              <button type="submit" disabled={missing !== null || busy} className={`${ui.button.primary} flex-1 md:flex-none md:px-6`} data-testid="bill-submit">
-                {busy && <Loader2 size={16} className="animate-spin" />}
-                {submitText}
-              </button>
-            ) : (
-              <button type="submit" disabled={problem !== null} title={problem ?? undefined} className={`${ui.button.primary} flex-1 md:flex-none md:px-5`} data-testid="bill-next">
-                <span><span className="md:hidden">Tiếp:</span><span className="hidden md:inline">Tiếp tục:</span> {STEP_TITLE[next ?? 6]}</span> <ChevronRight size={16} aria-hidden />
-              </button>
-            )}
-          </div>
-        </div>
-      </BottomBar>
     </form>
   );
 }
