@@ -51,6 +51,11 @@ nothing on the 39 member screens afterwards.
   loading, error and empty, and below a breakpoint the same rows as cards (`cards.render`). Choosing rows stays with the
   selection kit: a column draws `SelectAvatar`, `rowProps` says chosen. `one-table.test.ts` refuses a hand-written
   `<table>` outside content tables (a chart's figures, Markdown).
+- **Every choice from a list is `Select`** (`components/ui/Select.tsx`, Plan CZ, 29/11/2026): the browser's `<select>`, its
+  open list drawn in the club's look by `hb-select` in `index.css` (`appearance: base-select`, with a mouse or a pen only, so
+  a phone keeps its own picker; Firefox keeps the system list). The closed field takes `ui.field` or a filter's classes as
+  any field. Space opens it, Enter picks. `one-select.test.ts` refuses a bare `<select>`. A choice with search, pictures or
+  actions (the payer, the project, ⋯) is its own picker, not this.
 - **Never put a `transform` animation on a wrapper of the page**: it becomes the box every
   `position: fixed` dialog inside is placed in (a task opened from its link sat at the foot
   of the board, CLS 1.0). `.tab-fade` is opacity only.

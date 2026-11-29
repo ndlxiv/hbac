@@ -740,6 +740,12 @@ After eoffice's `AppTable`: every list of rows with columns is `DataTable` (`.ag
 Thành viên and Ngân hàng, Nhật ký, Thống kê's members, the debt report, Cá nhân's debts, the CSV import's preview, the task
 list view. `one-table.test.ts` holds it; Markdown and a chart's figures keep their own tables.
 
+### One select (Plan CZ, 29/11/2026)
+
+Windows drew every `<select>`'s list as its own square box. Every choice from a list is now `Select`, whose list Chrome,
+Edge and Safari draw in the club's look (`hb-select`, `appearance: base-select`, with a mouse only); a phone keeps its own
+picker, Firefox the system list. `one-select.test.ts` holds it (`.agents/rules/ui-conventions.md`).
+
 ### The sign-in screen (Plan BG, 18/10/2026)
 
 From lg the left half is the home page's own school of dolphins (`DolphinSchool`, Plan AP,
