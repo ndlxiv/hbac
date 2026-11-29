@@ -93,8 +93,8 @@ const FIELD = `${ui.field} h-11 py-0`;
 const FIRST_SHOWN = 12;
 
 const KINDS: ReadonlyArray<{ key: BillKind; title: string; text: string; icon: typeof Users }> = [
-  { key: 'split', title: 'Chia cho thành viên', text: 'Mọi người trên khoản chuyển khoản cho người ứng', icon: Users },
-  { key: 'reimburse', title: 'Quỹ CLB hoàn ứng', text: 'Bạn chi cho CLB, quỹ hoàn lại sau khi duyệt', icon: HandCoins },
+  { key: 'split', title: 'Chia cho thành viên', text: 'Mỗi người chuyển phần của mình cho người ứng', icon: Users },
+  { key: 'reimburse', title: 'Quỹ CLB hoàn ứng', text: 'Quỹ CLB hoàn lại sau khi duyệt', icon: HandCoins },
 ];
 
 /** The main area scrolls, not the window (AppLayout): a new step starts at its top. */
@@ -555,14 +555,6 @@ export function CreateBill() {
   };
   /** A step done, on a phone: "Loại: Chia cho thành viên" (as drawn). */
   const SHORT: Record<BillStep, string> = { 1: 'Loại', 2: 'Khoản chi', 3: 'Người ứng', 4: 'Chia cho', 5: 'Hoá đơn', 6: '' };
-  const HINT: Record<BillStep, string> = {
-    1: 'Chia cho thành viên, hay quỹ CLB hoàn lại cho người ứng',
-    2: 'Khoản gì, bao nhiêu, ngày nào',
-    3: 'Mọi người chuyển tiền vào tài khoản của người này',
-    4: 'Chọn người cùng trả; người ứng có thể ở trong danh sách',
-    5: 'Ảnh hoặc PDF, không bắt buộc',
-    6: needsApproval ? 'Đọc lại trước khi gửi; khoản chờ duyệt rồi mới có hiệu lực' : 'Đọc lại trước khi tạo',
-  };
 
   /** The open step's own fields. */
   const body = (s: BillStep) => {
@@ -579,7 +571,7 @@ export function CreateBill() {
                   role="radio"
                   aria-checked={on}
                   onClick={() => setKind(key)}
-                  className={`flex items-start gap-3 rounded-2xl border-2 p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
+                  className={`flex h-full items-center gap-3 rounded-2xl border-2 p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
                     on ? 'border-brand-600 bg-brand-50 dark:border-brand-400 dark:bg-brand-500/10' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-navy-700 dark:bg-navy-800 dark:hover:border-navy-600'
                   }`}
                 >
@@ -828,34 +820,24 @@ export function CreateBill() {
         <div className="flex min-w-0 flex-col gap-2.5">
           {steps.map((s, i) => {
             if (i < at) {
-              // Done: one line, with Sửa (the read-back step lists everything, so these fold away there on a phone).
-              return [
-                <div key={`${s}m`} className={`${step === 6 ? 'hidden' : 'flex'} items-center gap-2.5 rounded-2xl border border-slate-100 bg-white px-3.5 py-2.5 md:hidden dark:border-navy-700 dark:bg-navy-800`}>
+              // Done: one line with Sửa, the same on every screen (Plan DA 3). The read-back lists everything, so on a
+              // phone they fold away there.
+              return (
+                <div key={s} className={`${step === 6 ? 'hidden lg:flex' : 'flex'} min-h-14 items-center gap-3 rounded-2xl border border-slate-100 bg-white px-4 dark:border-navy-700 dark:bg-navy-800`} data-testid={`bill-done-${s}`}>
                   <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-700 text-white"><Check size={14} aria-hidden /></span>
-                  <p className="min-w-0 flex-1 truncate text-sm"><span className="text-slate-500 dark:text-slate-400">{SHORT[s]}:</span> <b className="text-slate-800 dark:text-slate-100">{doneText(s)}</b></p>
-                  <button type="button" onClick={() => goTo(s)} disabled={busy} aria-label={`Sửa ${STEP_TITLE[s].toLowerCase()}`} className="-my-2 py-2 text-sm font-bold text-brand-700 hover:underline dark:text-brand-300">Sửa</button>
-                </div>,
-                <div key={s} className={`${step === 6 ? 'hidden lg:flex' : 'hidden md:flex'} items-center gap-3 rounded-2xl border border-slate-100 bg-white px-4 py-3 dark:border-navy-700 dark:bg-navy-800`} data-testid={`bill-done-${s}`}>
-                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-700 text-white"><Check size={14} aria-hidden /></span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Bước {i + 1}: {STEP_TITLE[s]}</p>
-                    <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{doneText(s)}</p>
-                  </div>
-                  <button type="button" onClick={() => goTo(s)} disabled={busy} aria-label={`Sửa ${STEP_TITLE[s].toLowerCase()}`} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-bold text-brand-700 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 sm:min-h-9 dark:text-brand-300 dark:hover:bg-brand-500/10 dark:focus-visible:ring-brand-400">
-                    <Pencil size={14} aria-hidden /> Sửa
+                  <p className="min-w-0 flex-1 truncate text-sm"><span className="text-slate-500 dark:text-slate-400">{SHORT[s]}:</span> <b className="font-semibold text-slate-800 dark:text-slate-100">{doneText(s)}</b></p>
+                  <button type="button" onClick={() => goTo(s)} disabled={busy} aria-label={`Sửa ${STEP_TITLE[s].toLowerCase()}`} className="-mr-2 inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm font-bold text-brand-700 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-brand-300 dark:hover:bg-brand-500/10 dark:focus-visible:ring-brand-400">
+                    <Pencil size={14} aria-hidden className="hidden sm:block" /> Sửa
                   </button>
-                </div>,
-              ];
+                </div>
+              );
             }
             if (i > at) {
-              // Still ahead: named, greyed, from lg only (a phone shows the step it is on).
+              // Still ahead: its name only, greyed, from lg (a phone shows the step it is on).
               return (
-                <div key={s} className="hidden items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3 text-slate-500 lg:flex dark:border-navy-800 dark:bg-navy-900/40 dark:text-slate-400">
+                <div key={s} className="hidden min-h-14 items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50 px-4 text-sm font-semibold text-slate-500 lg:flex dark:border-navy-800 dark:bg-navy-900/40 dark:text-slate-400">
                   <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-slate-200 text-xs font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">{i + 1}</span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold">{STEP_TITLE[s]}</p>
-                    <p className="text-xs">{HINT[s]}</p>
-                  </div>
+                  {STEP_TITLE[s]}
                 </div>
               );
             }
@@ -867,14 +849,11 @@ export function CreateBill() {
                 className="max-md:order-last md:rounded-2xl md:border md:border-brand-200 md:bg-white md:shadow-[0_0_0_3px_theme(colors.brand.50)] dark:md:border-brand-500/40 dark:md:bg-navy-800 dark:md:shadow-none"
                 data-testid={`bill-step-${s}`}
               >
-                <div className="hidden items-start gap-3 px-5 pb-3 pt-4 md:flex">
+                <div className="hidden min-h-14 items-center gap-3 px-4 md:flex">
                   <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-700 text-xs font-bold text-white">{i + 1}</span>
-                  <div className="min-w-0">
-                    <h2 id="bill-step-title" data-step-title tabIndex={-1} className="text-base font-bold text-slate-800 focus:outline-none dark:text-slate-100">{STEP_TITLE[s]}</h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">{HINT[s]}</p>
-                  </div>
+                  <h2 id="bill-step-title" data-step-title tabIndex={-1} className="text-base font-bold text-slate-800 focus:outline-none dark:text-slate-100">{STEP_TITLE[s]}</h2>
                 </div>
-                <div className="pt-1 md:px-5 md:pb-5 md:pl-14 md:pt-0">{body(s)}</div>
+                <div className="pt-1 md:pb-5 md:pl-[3.25rem] md:pr-4 md:pt-1">{body(s)}</div>
               </section>
             );
           })}
