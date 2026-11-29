@@ -669,3 +669,11 @@ dialog::backdrop {
     }
   }
 }
+
+/* A dialog's body takes the height of what it holds, then shrinks and scrolls at the dialog's limit (29/11/2026). Its
+   `flex-1` is `1 1 0%`, and in a dialog as tall as its content some browsers read that 0% as nothing: "Thêm người vào ban"
+   showed its title and buttons and no one to pick. `auto` reads the same everywhere. Columns only, never a row. */
+dialog:modal > .min-h-0.flex-1,
+dialog:modal .flex-col > .min-h-0.flex-1 {
+  flex-basis: auto;
+}
