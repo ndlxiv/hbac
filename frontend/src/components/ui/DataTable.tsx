@@ -61,6 +61,7 @@ export function DataTable<T>({
   minWidth,
   density = 'normal',
   bodyRef,
+  boxRef,
   minHeight,
   loading = false,
   error,
@@ -73,7 +74,7 @@ export function DataTable<T>({
   label: string;
   columns: ReadonlyArray<Column<T> | false | null | undefined>;
   rows: readonly T[];
-  rowKey: (row: T) => string | number;
+  rowKey: (row: T, index: number) => string | number;
   rowProps?: (row: T) => RowProps;
   sort?: { key: string; desc: boolean; onSort: (key: string) => void };
   /** The head sticks to the top of the page while it scrolls (off inside a box that scrolls sideways). */
@@ -85,6 +86,8 @@ export function DataTable<T>({
   density?: keyof typeof PAD;
   /** The table's body, for `usePaged` (pass it only while the table is the one shown; the cards take `cards.ref`). */
   bodyRef?: Ref<HTMLTableSectionElement>;
+  /** The box round the rows shown (cards or table), where `minHeight` holds: for `useTallest`. */
+  boxRef?: Ref<HTMLDivElement>;
   /** Keeps the height of a full page (`usePaged`'s `minHeight`), the head included. */
   minHeight?: number;
   loading?: boolean;
@@ -143,11 +146,11 @@ export function DataTable<T>({
         <tr>{cols.map(head)}</tr>
       </thead>
       <tbody ref={bodyRef} className="divide-y divide-slate-100 dark:divide-navy-700">
-        {rows.map((r) => {
+        {rows.map((r, i) => {
           const p = rowProps?.(r) ?? {};
           return (
             <tr
-              key={rowKey(r)}
+              key={rowKey(r, i)}
               id={p.id}
               data-testid={p.testId}
               onClick={p.onClick}
@@ -175,11 +178,11 @@ export function DataTable<T>({
   );
 
   return (
-    <div className={className} data-testid={testId} style={minHeight ? { minHeight } : undefined}>
+    <div ref={boxRef} className={className} data-testid={testId} style={minHeight ? { minHeight } : undefined}>
       {cards && (
         <ul ref={cards.ref} aria-label={label} className={`divide-y divide-slate-100 dark:divide-navy-700 ${SWITCH[cards.below].cards} ${cards.className ?? ''}`}>
-          {rows.map((r) => (
-            <li key={rowKey(r)} data-testid={rowProps?.(r).testId}>{cards.render(r)}</li>
+          {rows.map((r, i) => (
+            <li key={rowKey(r, i)} data-testid={rowProps?.(r).testId}>{cards.render(r)}</li>
           ))}
         </ul>
       )}
