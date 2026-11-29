@@ -113,6 +113,26 @@ export const canManageProject = (role: ProjectRole | null, manageAll: boolean) =
 export const canCreateTask = (role: ProjectRole | null, manageAll: boolean, archived = false) =>
   !archived && (role !== null || manageAll);
 
+/** A comment is edited within this many minutes of being sent; deleted at any time (Plan DE B, 29/11/2026). */
+export const COMMENT_EDIT_MINUTES = 5;
+
+/**
+ * May the caller edit or delete this line of a task's conversation? Only their own comment (never a line of history), on a
+ * project not archived; an edit only within `COMMENT_EDIT_MINUTES` of sending it. Null when they may, else why not.
+ */
+export function commentChangeProblem(
+  what: 'edit' | 'delete',
+  line: { kind: TaskActivityKind; mine: boolean; at: string } | null,
+  archived: boolean,
+  nowMs: number,
+): string | null {
+  if (!line || line.kind !== 'comment') return 'Không tìm thấy bình luận.';
+  if (!line.mine) return 'Chỉ người viết mới sửa hoặc xoá được bình luận.';
+  if (archived) return 'Dự án đã lưu trữ.';
+  if (what === 'edit' && nowMs - Date.parse(line.at) > COMMENT_EDIT_MINUTES * 60_000) return `Chỉ sửa được trong ${COMMENT_EDIT_MINUTES} phút sau khi gửi.`;
+  return null;
+}
+
 /**
  * Take a task nobody has yet (Plan DE A, 29/11/2026): anyone in its project, while it is still to do or being done, on a
  * project not archived. Null when they may, else why not, in words for the screen.
@@ -269,6 +289,8 @@ export interface TaskActivity {
   toStatus: TaskStatus | null;
   /** ISO instant. */
   at: string;
+  /** When its writer last edited it (a comment, within five minutes of sending it, Plan DE B). */
+  editedAt?: string;
 }
 
 export interface TaskDetail {
@@ -295,6 +317,10 @@ export interface TaskSaved {
   rev: number;
   task: Task;
   activity: TaskActivity | null;
+  /** `activity` is a comment edited in place: it replaces the line of its id (Plan DE B). */
+  replaced?: boolean;
+  /** A comment its writer deleted: the line of this id goes (Plan DE B). */
+  removedActivityId?: number;
 }
 export interface TaskDeleted {
   kind: 'deleted';

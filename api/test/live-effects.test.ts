@@ -78,6 +78,10 @@ describe('the table of live effects', () => {
         actions: 'setMyAvatar removeMyAvatar uploadBillAttachment deleteBillAttachment addMember addMembers deleteMember setMemberStatus updateGeneration createRole updateRole deleteRole deleteAnnouncement presentEvent checkIn createTeam updateTeam archiveTeam deleteTeam createPeriod updatePeriod deletePeriod createExportKey revokeExportKey buildExportNow deleteProject archiveProject deleteTask deleteDoc updateSettings toggleReminderTrigger createBank updateBank deleteBank saveGoogleKey removeGoogleKey updateMailSettings removeMailAccount setMailAccountOrder createPost updatePost setPostStatus deletePost uploadImage deleteMedia',
       },
       {
+        reason: 'Its writer edits or deletes their own comment (Plan DE B). Open screens get the change; nobody is told.',
+        actions: 'editTaskComment deleteTaskComment',
+      },
+      {
         reason: 'Previews and validates input without delivering anything.',
         actions: 'previewHandover testGoogleSheet checkSheet checkMailHtml convertMailToHtml',
       },

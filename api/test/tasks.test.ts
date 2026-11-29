@@ -1,4 +1,4 @@
-import { claimProblem } from '@hbac/contract';
+import { claimProblem, commentChangeProblem } from '@hbac/contract';
 import { readFileSync } from 'node:fs';
 import { canCreateTask, canEditTask, canManageProject, taskAccess, taskLinkKind, taskMoveProblem, type TaskInput, type TaskStatus } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
@@ -306,5 +306,24 @@ describe('claimProblem (Plan DE A)', () => {
     expect(claimProblem({ ...t, status: 'review' })).toMatch('đã nộp');
     expect(claimProblem({ ...t, status: 'done' })).toMatch('đã nộp');
     expect(claimProblem({ ...t, archived: true })).toMatch('lưu trữ');
+  });
+});
+
+describe('commentChangeProblem (Plan DE B)', () => {
+  const sent = '2026-11-29T10:00:00+07:00';
+  const at = Date.parse(sent);
+  const mine = { kind: 'comment' as const, mine: true, at: sent };
+  it('lets the writer edit within five minutes, to the second, and delete at any time', () => {
+    expect(commentChangeProblem('edit', mine, false, at + 60_000)).toBeNull();
+    expect(commentChangeProblem('edit', mine, false, at + 5 * 60_000)).toBeNull();
+    expect(commentChangeProblem('edit', mine, false, at + 5 * 60_000 + 1)).toMatch('5 phút');
+    expect(commentChangeProblem('delete', mine, false, at + 30 * 86_400_000)).toBeNull();
+  });
+  it('refuses someone else, a line of history, a missing line and an archived project', () => {
+    expect(commentChangeProblem('edit', { ...mine, mine: false }, false, at)).toMatch('người viết');
+    expect(commentChangeProblem('delete', { ...mine, mine: false }, false, at)).toMatch('người viết');
+    expect(commentChangeProblem('delete', { ...mine, kind: 'status' }, false, at)).toMatch('Không tìm thấy');
+    expect(commentChangeProblem('edit', null, false, at)).toMatch('Không tìm thấy');
+    expect(commentChangeProblem('delete', mine, true, at)).toMatch('lưu trữ');
   });
 });
