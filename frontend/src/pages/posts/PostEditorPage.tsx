@@ -1,4 +1,5 @@
 import { ApiError, POST_CATEGORY_LABELS, friendlyError, type AdminPost, type PostCategory, type PostInput } from '@hbac/contract';
+import { Modal } from '../../components/ui/Modal';
 import { MarkdownToolbar, ToolButton, ToolDivider, markdownShortcut, useMarkdownApply } from '../../components/MarkdownToolbar';
 import { AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowLeft, CalendarClock, Eye, ImagePlus, Images, Link2, CheckCircle2, Copy, ExternalLink, Loader2, MessageSquareText, Pencil, Scaling, Send, Trash2, X } from 'lucide-react';
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
@@ -25,7 +26,6 @@ const Preview = memo(PostPreview);
 import { useImageUploader } from './use-image-uploader';
 import { Spinner } from '../../components/ui/Spinner';
 import { Tabs } from '../../components/ui/Tabs';
-import { useModal } from '../../hooks/use-modal';
 import { useFieldErrors } from '../../hooks/use-field-errors';
 import { FieldError, FormError } from '../../components/ui/FieldError';
 
@@ -68,15 +68,11 @@ const whenLabel = (iso: string) => {
 const vnTomorrow = () => new Date(Date.now() + 7 * 3600_000 + 86_400_000).toISOString().slice(0, 10);
 
 function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  const dialogRef = useModal<HTMLDivElement>(onClose);
   return (
-    <div className="fixed inset-0 z-[120] flex items-end justify-center p-0 sm:items-center sm:p-4" ref={dialogRef} role="dialog" aria-modal="true" aria-label={title}>
-      <div className="overlay-in absolute inset-0 bg-navy-950/50" onClick={onClose} />
-      <div className="modal-in relative w-full max-w-md space-y-4 rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
-        <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">{title}</h3>
-        {children}
-      </div>
-    </div>
+    <Modal open onClose={onClose} size="short" label={title} className="space-y-4 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">{title}</h3>
+      {children}
+    </Modal>
   );
 }
 
@@ -668,7 +664,6 @@ export function PostEditorPage() {
  * it as visitors see it. "Ở lại" keeps the editor open for a correction.
  */
 function PublishedDialog({ slug, title, onView, onList, onClose }: { slug: string; title: string; onView: () => void; onList: () => void; onClose: () => void }) {
-  const dialogRef = useModal<HTMLDivElement>(onClose);
   const toast = useToast();
   const url = `${window.location.origin}${publicPaths.news}/${slug}`;
   const copy = async () => {
@@ -680,10 +675,7 @@ function PublishedDialog({ slug, title, onView, onList, onClose }: { slug: strin
     }
   };
   return (
-    <div className="fixed inset-0 z-[120] flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="published-title" data-testid="published-dialog"
-        className="modal-in relative w-full max-w-md space-y-4 rounded-t-3xl bg-white p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+    <Modal open onClose={onClose} size="confirm" labelledBy="published-title" testId="published-dialog" className="space-y-4 p-6 text-center">
         <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
           <CheckCircle2 size={26} />
         </span>
@@ -703,7 +695,6 @@ function PublishedDialog({ slug, title, onView, onList, onClose }: { slug: strin
             <button type="button" onClick={onClose} className={ui.button.secondary}>Ở lại</button>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
