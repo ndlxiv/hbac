@@ -65,6 +65,7 @@ export interface ActivityRow {
   from_status: TaskStatus | null;
   to_status: TaskStatus | null;
   created_at: string;
+  edited_at: string | null;
 }
 
 const SELECT_TASK = `
@@ -123,7 +124,7 @@ export interface WrittenTask {
 }
 
 const SELECT_ACTIVITY = `
-  SELECT a.id, a.kind, a.member_id, m.full_name, a.body, a.from_status, a.to_status, a.created_at
+  SELECT a.id, a.kind, a.member_id, m.full_name, a.body, a.from_status, a.to_status, a.created_at, a.edited_at
   FROM task_activity a JOIN members m ON m.id = a.member_id`;
 
 /** `idSql` is `?` (bound to `id`) or an expression the batch computes, like the id just inserted. */
@@ -444,7 +445,8 @@ export async function insertTask(db: D1Database, projectId: number, t: TaskInput
     db
       .prepare('INSERT INTO tasks (project_id, title, description, priority, due_date, links, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .bind(projectId, t.title, t.description, t.priority, t.dueDate, JSON.stringify(t.links), createdBy),
-    db.prepare(`INSERT INTO task_assignees (task_id, member_id, assigned_at) VALUES ${ids.map(() => `(${NEW_ID}, ?, datetime('now', '+7 hours'))`).join(', ')}`).bind(...ids),
+    // Nobody yet is allowed (Plan DE A): an INSERT with no row is no SQL at all.
+    ...(ids.length ? [db.prepare(`INSERT INTO task_assignees (task_id, member_id, assigned_at) VALUES ${ids.map(() => `(${NEW_ID}, ?, datetime('now', '+7 hours'))`).join(', ')}`).bind(...ids)] : []),
     db.prepare(`INSERT INTO task_activity (task_id, member_id, kind) VALUES (${NEW_ID}, ?, 'created')`).bind(createdBy),
     bump(db),
     ...readBack(db, NEW_ID, null, true),
@@ -462,12 +464,13 @@ export async function updateTaskRow(db: D1Database, id: number, t: TaskInput, by
          WHERE id = ?`,
       )
       .bind(t.title, t.description, t.priority, t.dueDate, JSON.stringify(t.links), id),
-    db
-      .prepare(`DELETE FROM task_assignees WHERE task_id = ? AND member_id NOT IN (${ids.map(() => '?').join(', ')})`)
-      .bind(id, ...ids),
-    db
-      .prepare(`INSERT OR IGNORE INTO task_assignees (task_id, member_id, assigned_at) VALUES ${ids.map(() => "(?, ?, datetime('now', '+7 hours'))").join(', ')}`)
-      .bind(...ids.flatMap((m) => [id, m])),
+    // Nobody left is allowed (Plan DE A): then every row goes, and there is nothing to insert.
+    ids.length
+      ? db.prepare(`DELETE FROM task_assignees WHERE task_id = ? AND member_id NOT IN (${ids.map(() => '?').join(', ')})`).bind(id, ...ids)
+      : db.prepare('DELETE FROM task_assignees WHERE task_id = ?').bind(id),
+    ...(ids.length
+      ? [db.prepare(`INSERT OR IGNORE INTO task_assignees (task_id, member_id, assigned_at) VALUES ${ids.map(() => "(?, ?, datetime('now', '+7 hours'))").join(', ')}`).bind(...ids.flatMap((m) => [id, m]))]
+      : []),
     bump(db),
   ];
   if (summary) {
@@ -530,6 +533,35 @@ export async function insertComment(db: D1Database, taskId: number, by: number, 
   return written(res, true);
 }
 
+/** One line of a task's conversation, for deciding whether its writer may edit or delete it (Plan DE B). */
+export async function commentLine(db: D1Database, taskId: number, activityId: number): Promise<{ kind: TaskActivityKind; member_id: number; created_at: string } | null> {
+  return db.prepare('SELECT kind, member_id, created_at FROM task_activity WHERE id = ? AND task_id = ?').bind(activityId, taskId).first();
+}
+
+/** A comment's new words, in one batch with the board's number and the line read back (Plan DE B). */
+export async function updateCommentRow(db: D1Database, taskId: number, activityId: number, body: string): Promise<WrittenTask> {
+  const res = await db.batch([
+    db.prepare("UPDATE task_activity SET body = ?, edited_at = datetime('now', '+7 hours') WHERE id = ? AND task_id = ? AND kind = 'comment'").bind(body, activityId, taskId),
+    db.prepare("UPDATE tasks SET updated_at = datetime('now', '+7 hours') WHERE id = ?").bind(taskId),
+    bump(db),
+    db.prepare(`${SELECT_ACTIVITY} WHERE a.id = ?`).bind(activityId),
+    ...readBack(db, '?', taskId, false),
+  ]);
+  const line = ((res[res.length - 5]?.results ?? [])[0] as ActivityRow | undefined) ?? null;
+  return { ...written(res, false), activity: line };
+}
+
+/** A comment taken away by its writer, the task's count with it (Plan DE B). Comments are kept nowhere else: an archived task's copy leaves them out too. */
+export async function deleteCommentRow(db: D1Database, taskId: number, activityId: number): Promise<WrittenTask> {
+  const res = await db.batch([
+    db.prepare("DELETE FROM task_activity WHERE id = ? AND task_id = ? AND kind = 'comment'").bind(activityId, taskId),
+    db.prepare("UPDATE tasks SET updated_at = datetime('now', '+7 hours'), comment_count = MAX(comment_count - 1, 0) WHERE id = ?").bind(taskId),
+    bump(db),
+    ...readBack(db, '?', taskId, false),
+  ]);
+  return written(res, false);
+}
+
 /** Removes the task and, by cascade, its assignees and timeline; answers the board's new number. */
 export async function deleteTaskRow(db: D1Database, id: number, actorId: number | null = null): Promise<number> {
   const copy = await archiveStatement(db, 'task', id, {
@@ -545,19 +577,26 @@ export async function deleteTaskRow(db: D1Database, id: number, actorId: number 
 export async function tasksDueOn(db: D1Database, date: string): Promise<Array<{ id: number; public_id: string; title: string; member_id: number }>> {
   const { results } = await db
     .prepare(
-      `SELECT t.id, t.public_id, t.title, ta.member_id
+      // Who hears it: the task's people, or its creator while nobody has it (Plan DE A).
+      `WITH who AS (
+         SELECT ta.task_id, ta.member_id FROM task_assignees ta JOIN tasks t ON t.id = ta.task_id WHERE t.due_date = ?
+         UNION ALL
+         SELECT t.id, t.created_by FROM tasks t
+         WHERE t.due_date = ? AND NOT EXISTS (SELECT 1 FROM task_assignees x WHERE x.task_id = t.id)
+       )
+       SELECT t.id, t.public_id, t.title, w.member_id
        FROM tasks t JOIN projects p ON p.id = t.project_id AND p.archived_at IS NULL
-            JOIN task_assignees ta ON ta.task_id = t.id JOIN members m ON m.id = ta.member_id
+            JOIN who w ON w.task_id = t.id JOIN members m ON m.id = w.member_id
        WHERE t.due_date = ? AND t.status IN ('todo', 'doing') AND m.active = 1 AND m.status = 'active'
          -- A cron run is not exactly-once (retries, a manual run): whoever was
          -- reminded of this task in the last 20 hours is not reminded again.
          AND NOT EXISTS (
            SELECT 1 FROM notifications n
-           WHERE n.member_id = ta.member_id AND n.kind = 'TASK_DUE'
+           WHERE n.member_id = w.member_id AND n.kind = 'TASK_DUE'
              AND n.link IN ('/tasks?task=' || t.id, '/tasks?task=' || t.public_id)
              AND n.created_at > datetime('now', '+7 hours', '-20 hours'))`,
     )
-    .bind(date)
+    .bind(date, date, date)
     .all<{ id: number; public_id: string; title: string; member_id: number }>();
   return results;
 }

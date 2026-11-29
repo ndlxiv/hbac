@@ -52,6 +52,7 @@ describe('the table of live effects', () => {
       updateTask: 'New assignees, or the people waiting on a status change',
       moveTask: 'The assignees or reviewers affected by the new status',
       commentTask: 'Assignees and participants in the discussion, excluding the author',
+      claimTask: 'The task\'s creator, when someone else takes it (Plan DE A)',
       createDoc: 'Eligible readers if pinned or explicitly announced',
       updateDoc: 'Eligible readers if pinned or explicitly announced',
       sendTestEmail: 'The caller, with a configuration test email',
@@ -75,6 +76,10 @@ describe('the table of live effects', () => {
       {
         reason: 'Updates shared records or configuration. The refreshed view carries the change.',
         actions: 'setMyAvatar removeMyAvatar uploadBillAttachment deleteBillAttachment addMember addMembers deleteMember setMemberStatus updateGeneration createRole updateRole deleteRole deleteAnnouncement presentEvent checkIn createTeam updateTeam archiveTeam deleteTeam createPeriod updatePeriod deletePeriod createExportKey revokeExportKey buildExportNow deleteProject archiveProject deleteTask deleteDoc updateSettings toggleReminderTrigger createBank updateBank deleteBank saveGoogleKey removeGoogleKey updateMailSettings removeMailAccount setMailAccountOrder createPost updatePost setPostStatus deletePost uploadImage deleteMedia',
+      },
+      {
+        reason: 'Its writer edits or deletes their own comment (Plan DE B). Open screens get the change; nobody is told.',
+        actions: 'editTaskComment deleteTaskComment',
       },
       {
         reason: 'Previews and validates input without delivering anything.',

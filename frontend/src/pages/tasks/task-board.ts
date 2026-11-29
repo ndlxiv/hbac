@@ -42,14 +42,15 @@ export function dueLabel(date: string, today: string): { text: string; tone: 'la
   return { text: shortDate(date), tone: 'later' };
 }
 
-/** What Lọc narrows the board to (Plan BF): mine only, high priority only, due within a week or late. */
+/** What Lọc narrows the board to (Plan BF): mine only, nobody's yet (Plan DE A), high priority only, due within a week or late. */
 export interface CardFilter {
   mine: boolean;
+  unassigned: boolean;
   high: boolean;
   dueSoon: boolean;
 }
-export const NO_FILTER: CardFilter = { mine: false, high: false, dueSoon: false };
-export const filterCount = (f: CardFilter) => Number(f.mine) + Number(f.high) + Number(f.dueSoon);
+export const NO_FILTER: CardFilter = { mine: false, unassigned: false, high: false, dueSoon: false };
+export const filterCount = (f: CardFilter) => Number(f.mine) + Number(f.unassigned) + Number(f.high) + Number(f.dueSoon);
 
 export function refineCards(cards: readonly TaskCard[], f: CardFilter, meId: string, today: string): TaskCard[] {
   if (!filterCount(f)) return [...cards];
@@ -57,6 +58,7 @@ export function refineCards(cards: readonly TaskCard[], f: CardFilter, meId: str
   return cards.filter(
     (c) =>
       (!f.mine || c.assignees.some((a) => a.memberId === meId)) &&
+      (!f.unassigned || c.assignees.length === 0) &&
       (!f.high || c.priority === 'high') &&
       (!f.dueSoon || (c.status !== 'done' && c.dueDate !== null && c.dueDate <= week)),
   );

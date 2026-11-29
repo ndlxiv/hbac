@@ -77,6 +77,12 @@ export function Avatars({ people, max = 3 }: { people: TaskPerson[]; max?: numbe
   );
 }
 
+/** A task's people, or "Chưa giao" while nobody has it (Plan DE A2). */
+export function Assignees({ people }: { people: TaskPerson[] }) {
+  if (people.length === 0) return <span className="text-xs font-medium text-slate-500 dark:text-slate-400" data-testid="task-unassigned">Chưa giao</span>;
+  return <Avatars people={people} />;
+}
+
 const DUE_TINT = {
   late: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
   soon: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',

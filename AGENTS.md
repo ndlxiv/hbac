@@ -584,6 +584,14 @@ Anyone in a project adds tasks, as in Trello, Asana or Jira (Plan AS, decided
 01/10/2026); its creator edits or deletes one while it is in Cần làm or Đang
 làm, and once submitted it is the reviewers' (`canCreateTask`, `canEditTask`).
 
+**A task may have nobody yet (Plan DE A, 29/11/2026).** It is made or left without assignees and reads "Chưa giao";
+Lọc offers "Chưa giao cho ai"; anyone in the project takes it with **Nhận việc** while it is to do or being done
+(`claimProblem`, `claimTask`), and its creator is told; coming due, it reminds its creator. **A comment's writer edits it
+within five minutes and deletes it at any time** (Plan DE B, `commentChangeProblem`, `editTaskComment`,
+`deleteTaskComment`, migration 0065 `task_activity.edited_at`): "đã sửa" beside it, open screens apply both
+(`TaskSaved.replaced`, `removedActivityId`), nobody is told, and a deleted comment is gone (comments are kept in no
+archive copy, as an archived task's copy leaves them out).
+
 - A project is a **team's** ("Dự án ban": belongs to the gen it was made in)
   or an **event / joint project** (optional start and end dates). When the gen
   changes, or an event is over, its managers are offered **archiving**
@@ -739,6 +747,12 @@ so a ⋯ on a phone stands above the dialog it was opened from. Esc and a click 
 After eoffice's `AppTable`: every list of rows with columns is `DataTable` (`.agents/rules/ui-conventions.md`): Cài đặt →
 Thành viên and Ngân hàng, Nhật ký, Thống kê's members, the debt report, Cá nhân's debts, the CSV import's preview, the task
 list view. `one-table.test.ts` holds it; Markdown and a chart's figures keep their own tables.
+
+### One select (Plan CZ, 29/11/2026)
+
+Windows drew every `<select>`'s list as its own square box. Every choice from a list is now `Select`, whose list Chrome,
+Edge and Safari draw in the club's look (`hb-select`, `appearance: base-select`, with a mouse only); a phone keeps its own
+picker, Firefox the system list. `one-select.test.ts` holds it (`.agents/rules/ui-conventions.md`).
 
 ### The sign-in screen (Plan BG, 18/10/2026)
 

@@ -71,9 +71,23 @@ export function applyToDetail(detail: HeldDetail, change: TaskChange): HeldDetai
   if (change.kind === 'deleted') return change.taskId === detail.task.id ? null : detail;
   if (change.task.id !== detail.task.id) return detail;
   const seen = detail.applied ?? detail.rev;
-  const activity = withLine(detail.activity, change.activity);
+  // A comment edited in place replaces its line; one deleted goes (Plan DE B).
+  const activity =
+    change.removedActivityId !== undefined
+      ? withoutLine(detail.activity, change.removedActivityId)
+      : change.replaced && change.activity
+        ? replaceLine(detail.activity, change.activity)
+        : withLine(detail.activity, change.activity);
   if (change.rev <= seen) return activity === detail.activity ? detail : { ...detail, activity };
   return { ...detail, task: change.task, activity, applied: change.rev };
+}
+
+function withoutLine(lines: TaskActivity[], id: number): TaskActivity[] {
+  return lines.some((a) => a.id === id) ? lines.filter((a) => a.id !== id) : lines;
+}
+
+function replaceLine(lines: TaskActivity[], line: TaskActivity): TaskActivity[] {
+  return lines.some((a) => a.id === line.id) ? lines.map((a) => (a.id === line.id ? line : a)) : lines;
 }
 
 function withLine(lines: TaskActivity[], line: TaskActivity | null): TaskActivity[] {

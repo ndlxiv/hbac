@@ -206,6 +206,9 @@ export const ACTIONS = {
   createTask:           { method: 'POST',   path: '/projects/:projectId/tasks',         args: ['projectId', 'data'],        auth: 'session' },
   updateTask:           { method: 'PATCH',  path: '/tasks/:taskId',                     args: ['taskId', 'data'],           auth: 'session' },
   deleteTask:           { method: 'DELETE', path: '/tasks/:taskId',                     args: ['taskId'],                   auth: 'session' },
+  claimTask:            { method: 'POST',   path: '/tasks/:taskId/claim',               args: ['taskId'],                   auth: 'session' },
+  editTaskComment:      { method: 'PATCH',  path: '/tasks/:taskId/comments/:activityId', args: ['taskId', 'activityId', 'body'], auth: 'session' },
+  deleteTaskComment:    { method: 'DELETE', path: '/tasks/:taskId/comments/:activityId', args: ['taskId', 'activityId'],   auth: 'session' },
   moveTask:             { method: 'POST',   path: '/tasks/:taskId/status',              args: ['taskId', 'move'],           auth: 'session' },
   commentTask:          { method: 'POST',   path: '/tasks/:taskId/comments',            args: ['taskId', 'body'],           auth: 'session' },
 
@@ -489,6 +492,9 @@ export interface ApiSignatures {
   createTask: [[projectId: number, data: TaskInput], TaskSaved];
   updateTask: [[taskId: number, data: TaskInput], TaskSaved];
   deleteTask: [[taskId: number], TaskDeleted];
+  claimTask: [[taskId: number], TaskSaved];
+  editTaskComment: [[taskId: number, activityId: number, body: string], TaskSaved];
+  deleteTaskComment: [[taskId: number, activityId: number], TaskSaved];
   moveTask: [[taskId: number, move: TaskMove], TaskSaved];
   commentTask: [[taskId: number, body: string], TaskSaved];
 

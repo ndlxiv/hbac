@@ -580,3 +580,100 @@ dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
 }
+
+/* Every choice from a list (Plan CZ, `components/ui/Select.tsx`): the open list in the club's look where the browser lets
+   a page draw it, with a mouse or a pen only, so a phone keeps its own picker. Elsewhere (Firefox, older browsers) the
+   system's list, as before. The closed field keeps its chevron from the base layer; the browser's own arrow is hidden. */
+@media (pointer: fine) {
+  @supports (appearance: base-select) {
+    select.hb-select,
+    select.hb-select::picker(select) {
+      appearance: base-select;
+    }
+    select.hb-select {
+      align-items: center;
+    }
+    select.hb-select::picker-icon {
+      display: none;
+    }
+    select.hb-select::picker(select) {
+      margin-block: 6px;
+      padding: 6px;
+      min-inline-size: anchor-size(inline);
+      max-block-size: min(20rem, 60dvh);
+      overflow-y: auto;
+      border: 1px solid theme('colors.slate.200');
+      border-radius: 14px;
+      background: theme('colors.white');
+      box-shadow: 0 12px 32px -8px rgb(15 23 42 / 0.25);
+      font-family: inherit;
+    }
+    select.hb-select option {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-block-size: 40px;
+      padding: 0.5rem 0.75rem;
+      border-radius: 10px;
+      font-size: 0.875rem;
+      color: theme('colors.slate.700');
+      cursor: pointer;
+    }
+    select.hb-select option:hover,
+    select.hb-select option:focus-visible {
+      background: theme('colors.brand.50');
+      color: theme('colors.brand.800');
+      outline: none;
+    }
+    select.hb-select option:checked {
+      font-weight: 600;
+      color: theme('colors.brand.700');
+    }
+    select.hb-select option::checkmark {
+      order: 1;
+      margin-inline-start: auto;
+      color: theme('colors.brand.700');
+    }
+    select.hb-select option:disabled {
+      color: theme('colors.slate.400');
+      cursor: not-allowed;
+    }
+    select.hb-select optgroup {
+      padding-block-start: 0.25rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: theme('colors.slate.500');
+    }
+    select.hb-select optgroup option {
+      font-weight: 400;
+    }
+    .dark select.hb-select::picker(select) {
+      border-color: theme('colors.navy.600');
+      background: theme('colors.navy.800');
+      box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.6);
+    }
+    .dark select.hb-select option {
+      color: theme('colors.slate.200');
+    }
+    .dark select.hb-select option:hover,
+    .dark select.hb-select option:focus-visible {
+      background: rgb(14 165 233 / 0.15);
+      color: theme('colors.white');
+    }
+    .dark select.hb-select option:checked,
+    .dark select.hb-select option::checkmark {
+      color: theme('colors.brand.300');
+    }
+    .dark select.hb-select optgroup {
+      color: theme('colors.slate.400');
+    }
+  }
+}
+
+/* A dialog's body takes the height of what it holds, then shrinks and scrolls at the dialog's limit (29/11/2026). Its
+   `flex-1` is `1 1 0%`, and in a dialog as tall as its content some browsers read that 0% as nothing: "Thêm người vào ban"
+   showed its title and buttons and no one to pick. `auto` reads the same everywhere. Columns only, never a row. */
+dialog:modal > .min-h-0.flex-1,
+dialog:modal .flex-col > .min-h-0.flex-1 {
+  flex-basis: auto;
+}

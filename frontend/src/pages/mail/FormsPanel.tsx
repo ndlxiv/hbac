@@ -15,6 +15,7 @@ import { useCheckSheet, useGoogleStatus, useMailFormAction, useMailFormFailures,
 import { Spinner } from '../../components/ui/Spinner';
 import { useAppData } from '../../services/queries';
 import { HtmlBodyEditor, useHtmlOnly } from './MailBodyHtml';
+import { Select } from '../../components/ui/Select';
 
 const when = (iso: string | null) => {
   const m = iso && /^\d{4}-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso);
@@ -125,17 +126,17 @@ function FormDialog({ form, onClose }: { form: MailForm | null; onClose: () => v
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label htmlFor="form-email-col" className={ui.label}>Cột email người điền</label>
-                <select id="form-email-col" value={f.emailColumn} onChange={(e) => set({ emailColumn: e.target.value })} className={`${ui.field} pr-9`}>
+                <Select id="form-email-col" value={f.emailColumn} onChange={(e) => set({ emailColumn: e.target.value })} className={`${ui.field} pr-9`}>
                   <option value="">(không có)</option>
                   {columns.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
+                </Select>
               </div>
               <div>
                 <label htmlFor="form-name-col" className={ui.label}>Cột tên (không bắt buộc)</label>
-                <select id="form-name-col" value={f.nameColumn} onChange={(e) => set({ nameColumn: e.target.value })} className={`${ui.field} pr-9`}>
+                <Select id="form-name-col" value={f.nameColumn} onChange={(e) => set({ nameColumn: e.target.value })} className={`${ui.field} pr-9`}>
                   <option value="">(không có)</option>
                   {columns.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
+                </Select>
               </div>
             </div>
           )}

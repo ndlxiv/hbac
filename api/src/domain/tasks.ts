@@ -1,13 +1,13 @@
 import { checkTeamLead, idList } from './team-lead';
 import {
-  TASK_HISTORY_PAGE, canCreateTask, canEditTask, canManageProject, taskAccess, taskMoveProblem,
+  TASK_HISTORY_PAGE, canCreateTask, claimProblem, commentChangeProblem, canEditTask, canManageProject, taskAccess, taskMoveProblem,
   type Me, type Ok, type Project, type ProjectInput, type ProjectRole, type Task, type TaskActivity,
   type TaskBoard, type TaskCard, type TaskDeleted, type TaskDetailPoll, type TaskHistoryPage, type TaskInput, type TaskLink, type TaskPerson, type TaskSaved, vnIso } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import { nameTaken } from '../db/names';
 import {
-  boardRev, commenterIds, currentMemberIds, deleteProjectRow, deleteTaskRow, getProjectRow, getTaskRow, insertComment,
+  boardRev, commenterIds, commentLine, currentMemberIds, deleteCommentRow, deleteProjectRow, deleteTaskRow, updateCommentRow, getProjectRow, getTaskRow, insertComment,
   BOARD_LIMIT, historyRows, insertProject, insertTask, listActivity, listTaskRows, moveTaskRow, openAssignments, projectContext, projectManagerIds,
   setProjectArchived, taskContext, tasksDueOn, updateProjectRow, updateTaskRow,
   type ActivityRow, type AssigneeRow, type ProjectMemberRow, type ProjectRow, type TaskRow, type WrittenTask,
@@ -66,6 +66,7 @@ function toActivity(a: ActivityRow): TaskActivity {
     fromStatus: a.from_status,
     toStatus: a.to_status,
     at: iso(a.created_at),
+    ...(a.edited_at ? { editedAt: iso(a.edited_at) } : {}),
   };
 }
 
@@ -401,6 +402,34 @@ export async function updateTask(env: Env, me: Me, id: number, raw: unknown): Pr
   return out;
 }
 
+/** Nhận việc (Plan DE A): someone in the project takes a task nobody has yet; its creator is told. */
+export async function claimTask(env: Env, me: Me, id: number): Promise<TaskSaved> {
+  mustBeCurrent(me);
+  const meId = Number(me.memberId);
+  const { row, assignees, access, members } = await context(env, me, id, { members: true, check: [meId] });
+  const problem = claimProblem({ inProject: members.some((m) => m.member_id === meId), assignees: assignees.length, status: row.status, archived: access.archived });
+  if (problem) throw badRequest(problem);
+  const before: TaskInput = {
+    title: row.title,
+    description: row.description,
+    assigneeIds: [],
+    dueDate: row.due_date,
+    priority: row.priority,
+    links: JSON.parse(row.links) as TaskLink[],
+  };
+  const input: TaskInput = { ...before, assigneeIds: [String(meId)] };
+  const names = new Map(members.map((m) => [String(m.member_id), m.full_name]));
+  const out = saved(await updateTaskRow(env.DB, id, input, meId, editSummary(before, input, names)));
+  pushTasks(env, out);
+  after(env, async () => {
+    await logEvent(env.DB, 'INFO', 'CLAIM_TASK', `#${id} "${row.title}"`, me.fullName);
+    if (row.created_by !== meId) {
+      await tell(env, [row.created_by], { kind: 'TASK_UPDATED', title: `${me.fullName} nhận việc: ${row.title}`, body: 'Việc chưa giao đã có người làm.', link: linkTo(row.public_id) });
+    }
+  });
+  return out;
+}
+
 export async function deleteTask(env: Env, me: Me, id: number): Promise<TaskDeleted> {
   mustBeCurrent(me);
   const { row, assignees, access } = await context(env, me, id);
@@ -481,6 +510,33 @@ export async function commentTask(env: Env, me: Me, id: number, raw: unknown): P
     const concerned = [...new Set([row.created_by, ...assignees.map((a) => a.member_id), ...commenters])].filter((m) => m !== meId);
     if (concerned.length) await tell(env, concerned, { kind: 'TASK_COMMENT', title: `${me.fullName} bình luận: ${row.title}`, body: clip(body), link: linkTo(row.public_id) });
   });
+  return out;
+}
+
+/** Its writer edits their comment within five minutes of sending it (Plan DE B); nobody is told, open screens see it. */
+export async function editTaskComment(env: Env, me: Me, id: number, activityId: number, raw: unknown): Promise<TaskSaved> {
+  mustBeCurrent(me);
+  const body = sanitizeComment(raw);
+  const { access } = await context(env, me, id);
+  const line = await commentLine(env.DB, id, activityId);
+  const problem = commentChangeProblem('edit', line && { kind: line.kind, mine: line.member_id === Number(me.memberId), at: iso(line.created_at) }, access.archived, Date.now());
+  if (problem) throw badRequest(problem);
+  const out: TaskSaved = { ...saved(await updateCommentRow(env.DB, id, activityId, body)), replaced: true };
+  pushTasks(env, out);
+  after(env, () => logEvent(env.DB, 'INFO', 'EDIT_TASK_COMMENT', `#${id} bình luận ${activityId}`, me.fullName));
+  return out;
+}
+
+/** Its writer deletes their comment, at any time (Plan DE B); nobody is told, open screens see it go. */
+export async function deleteTaskComment(env: Env, me: Me, id: number, activityId: number): Promise<TaskSaved> {
+  mustBeCurrent(me);
+  const { access } = await context(env, me, id);
+  const line = await commentLine(env.DB, id, activityId);
+  const problem = commentChangeProblem('delete', line && { kind: line.kind, mine: line.member_id === Number(me.memberId), at: iso(line.created_at) }, access.archived, Date.now());
+  if (problem) throw badRequest(problem);
+  const out: TaskSaved = { ...saved(await deleteCommentRow(env.DB, id, activityId)), removedActivityId: activityId };
+  pushTasks(env, out);
+  after(env, () => logEvent(env.DB, 'INFO', 'DELETE_TASK_COMMENT', `#${id} bình luận ${activityId}`, me.fullName));
   return out;
 }
 

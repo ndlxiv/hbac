@@ -14,6 +14,7 @@ import { Spinner } from '../../components/ui/Spinner';
 import { useMailBudget } from '../../services/mail-queries';
 import { SettingsActions } from './settings-actions';
 import { SaveBar, SettingsCard, SettingsRow } from './settings-ui';
+import { Select } from '../../components/ui/Select';
 
 const GMAIL_HOST = 'smtp.gmail.com';
 /** A stored secret is never shown: the field stays empty, and leaving it empty keeps it. */
@@ -118,7 +119,7 @@ function SystemSenderCard({ accounts }: { accounts: Array<{ account: number; fro
     <SettingsCard label="Thư hệ thống" footer={<SaveBar dirty={dirty} saving={save.isPending} onSave={() => void submit()} onReset={() => { setAccount(savedAccount); setName(savedName); errors.clear(); }} />}>
       <FormError id={errors.formErrorId} message={errors.formError} />
       <SettingsRow label="Gửi từ" hint="Mã đăng nhập, thông báo, mail khoản. Tài khoản này hết lượt thì gửi tiếp từ tài khoản khác." htmlFor="system-account">
-        <select {...errors.props('MAIL_SYSTEM_ACCOUNT')} value={account} onChange={(e) => { setAccount(e.target.value); errors.touch('MAIL_SYSTEM_ACCOUNT'); }} className={`${ui.field} pr-9`} data-testid="system-account">
+        <Select {...errors.props('MAIL_SYSTEM_ACCOUNT')} value={account} onChange={(e) => { setAccount(e.target.value); errors.touch('MAIL_SYSTEM_ACCOUNT'); }} className={`${ui.field} pr-9`} data-testid="system-account">
           <option value="">Theo thứ tự tài khoản (tài khoản chính trước)</option>
           {accounts.map((a, i) => {
             const remaining = budget?.accounts?.find((item) => item.account === a.account)?.left;
@@ -129,7 +130,7 @@ function SystemSenderCard({ accounts }: { accounts: Array<{ account: number; fro
               </option>
             );
           })}
-        </select>
+        </Select>
         <FieldError {...errors.slot('MAIL_SYSTEM_ACCOUNT')} />
         {gone && <p role="alert" className="mt-1.5 text-[13px] text-amber-700 dark:text-amber-300">Tài khoản đã chọn trước đây không còn; thư hệ thống đang gửi theo thứ tự.</p>}
       </SettingsRow>

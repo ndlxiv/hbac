@@ -17,6 +17,7 @@ import { PageBar } from '../../components/ui/PageBar';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { usePaged } from '../../hooks/use-paged';
 import { useTallest } from '../../hooks/use-tallest';
+import { Select } from '../../components/ui/Select';
 
 const TONE: Record<ReturnType<typeof rateTone>, string> = {
   good: 'text-emerald-700 dark:text-emerald-400',
@@ -175,7 +176,7 @@ export function ClubActivity({ scope = 'club', period, team, onClearTeam }: { sc
             17/10/2026: six columns scrolled sideways and names broke over two lines). */}
         <div className="p-3 sm:hidden">
           <div className="flex items-center gap-1">
-            <select
+            <Select
               value={sort.key}
               onChange={(e) => setSort({ key: e.target.value as SortKey, desc: e.target.value !== 'name' })}
               aria-label="Sắp xếp theo"
@@ -184,7 +185,7 @@ export function ClubActivity({ scope = 'club', period, team, onClearTeam }: { sc
               {SORTS.map((c) => (
                 <option key={c.key} value={c.key}>Xếp: {c.label}</option>
               ))}
-            </select>
+            </Select>
             <button
               type="button"
               onClick={() => setSort((s) => ({ ...s, desc: !s.desc }))}
