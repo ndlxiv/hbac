@@ -111,7 +111,8 @@ export function BillsPage() {
     label: 'Lọc theo trạng thái',
     value: stage,
     onChange: (k: typeof stage) => setFilter('stage', k),
-    items: STAGE_FILTERS.map((f) => ({ key: f.key, label: f.label, short: f.short, count: counts[f.key] })),
+    // The short name on every screen, the long one on hover (Plan DE C): seven long names did not fit beside the search.
+    items: STAGE_FILTERS.map((f) => ({ key: f.key, label: f.short ?? f.label, ...(f.short ? { title: f.label } : {}), count: counts[f.key] })),
   };
   const filtered = stage !== 'all' || q.trim() !== '';
 
@@ -183,7 +184,7 @@ export function BillsPage() {
           ) : (
           <div className="sticky top-0 z-10 bg-white dark:bg-navy-800 flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 2xl:flex-row 2xl:items-center dark:border-navy-700">
             {/* One row only where the pills and the search both fit; at 1280 px the search hid the last pills. */}
-            <FilterPills className="hidden sm:flex" {...stageFilter} />
+            <FilterPills className="hidden sm:flex 2xl:min-w-0 2xl:flex-1" hideEmpty {...stageFilter} />
             <div className="flex items-center gap-2 2xl:ml-auto">
               <div className="relative min-w-0 flex-1 2xl:w-72 2xl:flex-none">
                 <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
