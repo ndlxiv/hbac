@@ -13,7 +13,7 @@ import { useToast } from '../../contexts/toast';
 import { type AccountDialogState } from '../../hooks/use-account-dialog';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useMediaQuery } from '../../hooks/use-media-query';
-import { useModal } from '../../hooks/use-modal';
+import { Modal } from '../../components/ui/Modal';
 import { useFieldErrors } from '../../hooks/use-field-errors';
 import { FieldError, FormError } from '../../components/ui/FieldError';
 import { useAdoptProfile, useAppData, useGenChipsOf, useMyMailPrefs, useSetMyAvatar, useSetMyMailPrefs } from '../../services/queries';
@@ -100,7 +100,6 @@ export function AccountDialog() {
     });
   };
 
-  const ref = useModal<HTMLDivElement>(close, view !== undefined);
   // Moving between the list and a section on a phone: the new heading is read out.
   const heading = useRef<HTMLHeadingElement>(null);
   const first = useRef(true);
@@ -154,16 +153,17 @@ export function AccountDialog() {
       );
     };
     return (
-      <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
-        <div className="overlay-in absolute inset-0 bg-slate-900/45 dark:bg-navy-950/70" onClick={close} />
-        <div
-          ref={ref}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="account-dialog-title"
-          className={`modal-in relative flex h-[min(52rem,calc(100dvh-3rem))] w-full overflow-hidden rounded-3xl bg-white shadow-[0_24px_64px_-12px_rgba(15,23,42,0.35)] dark:bg-navy-800 ${groups.length > 0 ? 'max-w-[80rem]' : 'max-w-[60rem]'}`}
-          data-testid="account-dialog"
-        >
+      // The work size (Plan CY 2), keeping what Plan BI settled for this one: 52rem tall, and 60rem wide for someone
+      // with no club section, whose one column would stand in a mostly empty frame.
+      <Modal
+        open
+        onClose={close}
+        size="work"
+        labelledBy="account-dialog-title"
+        className={`lg:!h-[min(52rem,calc(100dvh-3rem))] ${groups.length > 0 ? '' : 'lg:!max-w-[60rem]'}`}
+        testId="account-dialog"
+      >
+        <div className="flex min-h-0 flex-1">
           <nav aria-label="Mục cài đặt" className="flex w-[15.5rem] shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-slate-50 px-3 py-6 dark:border-navy-700 dark:bg-navy-900">
             <h2 id="account-dialog-title" className="mx-3 mb-4 text-xl font-bold text-slate-900 dark:text-white">Cài đặt</h2>
             {groups.length > 0 && <p className={`${groupHead} !pt-0`}>Tài khoản</p>}
@@ -193,7 +193,7 @@ export function AccountDialog() {
             {body}
           </section>
         </div>
-      </div>
+      </Modal>
     );
   }
 
@@ -216,14 +216,7 @@ export function AccountDialog() {
   };
   const listBox = 'divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:divide-navy-700 dark:border-navy-700 dark:bg-navy-800';
   return (
-    <div
-      ref={ref}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="account-dialog-title"
-      className={`fixed inset-0 z-[100] flex flex-col ${view ? 'bg-white dark:bg-navy-800' : 'bg-slate-50 dark:bg-navy-950'}`}
-      data-testid="account-dialog"
-    >
+    <Modal open onClose={close} size="work" labelledBy="account-dialog-title" className={view ? '' : '!bg-slate-50 dark:!bg-navy-950'} testId="account-dialog">
       <div className="flex h-14 shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-2 dark:border-navy-700 dark:bg-navy-800">
         {view && (
           <button type="button" onClick={() => (depth > 1 ? navigate(-1) : go(MENU))} aria-label="Quay lại danh sách cài đặt" className={ui.iconButton}>
@@ -272,7 +265,7 @@ export function AccountDialog() {
           </button>
         </div>
       )}
-    </div>
+    </Modal>
   );
 }
 
