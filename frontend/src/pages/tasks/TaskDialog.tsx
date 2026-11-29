@@ -441,7 +441,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
           <Field label="Người được giao">
             <AssigneesField {...inline} project={project}>
               <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                {t.assignees.length > 0 && <Avatars people={t.assignees} />}
+                {t.assignees.length > 0 ? <Avatars people={t.assignees} /> : <span className="text-slate-500 dark:text-slate-400" data-testid="task-unassigned">Chưa giao</span>}
                 {/* Inside the field's own edit button a name cannot be a link; read-only, each opens the profile (Plan CX). */}
                 {editable ? (
                   <span className="break-words">{t.assignees.map((a) => a.fullName).join(', ')}</span>

@@ -13,7 +13,7 @@ import { readKeptTaskRefs } from '../../lib/task-store';
 import { ProjectEditor, useProjectArchiver } from './ProjectEditor';
 import { ProjectPicker } from './ProjectPicker';
 import { archiveHint, dueState, filterCards, filterCount, groupByStatus, NO_FILTER, projectMeta, refineCards, vnToday, withHistory, type CardFilter, type View } from './task-board';
-import { Avatars, DueBadge, PriorityTag, STATUS_PILL } from './TaskBits';
+import { Avatars, DueBadge, PriorityTag, STATUS_PILL, Assignees } from './TaskBits';
 import { TaskDialog } from './TaskDialog';
 import { TaskEditor } from './TaskEditor';
 import { useTaskMover } from './use-task-mover';
@@ -79,7 +79,7 @@ const Card = memo(function Card({ card, projectName, today, dragging, locked, on
           </span>
         )}
         <span className="ml-auto">
-          <Avatars people={card.assignees} />
+          <Assignees people={card.assignees} />
         </span>
       </span>
     </button>
@@ -552,6 +552,7 @@ function FilterMenu({ value, onChange, mineOption }: { value: CardFilter; onChan
       {open && (
         <div role="group" aria-label="Lọc việc" className={`absolute right-0 top-full z-40 mt-2 w-64 ${ui.popover}`}>
           {mineOption && box('mine', 'Việc giao cho tôi')}
+          {mineOption && box('unassigned', 'Chưa giao cho ai')}
           {box('high', 'Ưu tiên cao')}
           {box('dueSoon', 'Hạn trong 7 ngày hoặc quá hạn')}
           {n > 0 && (
@@ -602,7 +603,7 @@ function TaskTable({ groups, names, today, onOpen, onWarm }: {
               {names && <span className="text-xs text-slate-500 dark:text-slate-400">{names.get(c.projectId)}</span>}
               {status(c)}
               {c.dueDate && <DueBadge date={c.dueDate} state={dueState(c, today)} today={today} />}
-              <span className="ml-auto"><Avatars people={c.assignees} /></span>
+              <span className="ml-auto"><Assignees people={c.assignees} /></span>
             </div>
           ),
         }}
@@ -611,7 +612,7 @@ function TaskTable({ groups, names, today, onOpen, onWarm }: {
           names && { key: 'project', header: 'Dự án', className: 'py-3 text-slate-500 dark:text-slate-400', cell: (c: (typeof rows)[number]) => names.get(c.projectId) },
           { key: 'status', header: 'Trạng thái', className: 'py-3', cell: (c) => status(c) },
           { key: 'due', header: 'Hạn', className: 'py-3', cell: (c) => (c.dueDate ? <DueBadge date={c.dueDate} state={dueState(c, today)} today={today} /> : <span className="text-slate-500">–</span>) },
-          { key: 'who', header: 'Người làm', className: 'py-3', cell: (c) => <Avatars people={c.assignees} /> },
+          { key: 'who', header: 'Người làm', className: 'py-3', cell: (c) => <Assignees people={c.assignees} /> },
         ]}
       />
     </div>
