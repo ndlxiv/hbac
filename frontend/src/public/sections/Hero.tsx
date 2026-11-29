@@ -1,24 +1,12 @@
-import { registrationState, vnDayMonth, SITE_RECRUITMENT } from '@hbac/contract';
-import { ArrowRight, ChevronDown, Megaphone } from 'lucide-react';
+import { ArrowRight, ChevronDown } from 'lucide-react';
 import { Suspense } from 'react';
-import { Link } from 'react-router-dom';
-import { publicPaths } from '../../routes/paths';
-import { useNow } from '../../hooks/use-now';
 import { lazyOptional } from '../../lib/lazy-optional';
 import { SocialButtons } from '../components/SocialLinks';
-
-/** The words this part shows (Plan CJ: fixed in the code, only these on the home page's first load). */
-const PAGE_WORDS = { recruitment: SITE_RECRUITMENT };
 
 // The school of dolphins (Plan AP) comes with its own small chunk, after the page.
 const DolphinSchool = lazyOptional(() => import('../dolphins/DolphinSchool'));
 
 export function Hero() {
-  const content = PAGE_WORDS;
-  const now = useNow();
-  const r = content?.recruitment;
-  // While a round is open (or about to open), a strip above the badge leads to /join.
-  const round = r?.enabled ? registrationState(r.opensAt, r.closesAt, now) : null;
   // The first screen is the hero and nothing else: it fills the viewport below
   // the header, content centred, so the next section starts below the fold
   // rather than peeking in.
@@ -37,19 +25,6 @@ export function Hero() {
           out so the first screen stays one screen on phones and tablets. */}
       <div className="relative mx-auto grid w-full max-w-[1328px] items-center gap-12 px-4 py-16 md:px-6 md:py-20 lg:grid-cols-[1.05fr_1fr]">
         <div>
-          {r && (round === 'open' || round === 'before') && (
-            <Link
-              to={publicPaths.join}
-              data-testid="join-strip"
-              className="mb-6 flex w-fit items-center gap-2 rounded-full bg-brand-400/15 py-1.5 pl-2 pr-3 text-sm font-semibold text-white ring-1 ring-brand-300/40 transition-colors hover:bg-brand-400/25"
-            >
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-400 text-navy-900">
-                <Megaphone size={13} />
-              </span>
-              {round === 'open' ? `Đang tuyển thành viên ${r.season}, hạn nộp ${vnDayMonth(r.closesAt)}` : `Sắp mở đơn tuyển thành viên ${r.season} từ ${vnDayMonth(r.opensAt)}`}
-              <ArrowRight size={14} />
-            </Link>
-          )}
 
           <h1 className="max-w-3xl text-balance text-[40px] font-extrabold leading-[1.08] tracking-[-0.02em] text-white sm:text-5xl md:text-6xl lg:text-[56px] xl:text-[68px]">
             Biến dữ liệu thành

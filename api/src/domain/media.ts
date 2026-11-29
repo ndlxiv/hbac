@@ -31,7 +31,6 @@ const SITE_PAGE_NAMES: Record<string, string> = {
   competition: 'Trang HBAAC',
   about: 'Trang chủ',
   activities: 'Trang chủ',
-  recruitment: 'Trang Tuyển thành viên',
 };
 
 /** Posts, and pages of the public site, that reference a key. */

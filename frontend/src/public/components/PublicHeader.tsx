@@ -1,4 +1,4 @@
-import { SITE_RECRUITMENT, HBAAC_KEY_VISUAL } from '@hbac/contract';
+import { HBAAC_KEY_VISUAL } from '@hbac/contract';
 import { LogIn, Menu, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -9,16 +9,16 @@ import { homeAnchors, paths, publicPaths } from '../../routes/paths';
 import { warmHbaac } from '../hbaac-warm';
 
 /** The words this part shows (Plan CJ: fixed in the code, only these on the home page's first load). */
-const PAGE_WORDS = { recruitment: SITE_RECRUITMENT, competition: { keyVisual: HBAAC_KEY_VISUAL } };
+const PAGE_WORDS = { competition: { keyVisual: HBAAC_KEY_VISUAL } };
 
 /**
- * A menu entry. "Tin tức" and "Tuyển thành viên" open their own pages; the
+ * A menu entry. "Tin tức" opens its own page; the
  * others are sections of the home page. Always a router Link, never a plain <a href="/#…">: from
  * another page that would reload the whole site, which is what made moving
  * between pages feel like pressing F5. PublicLayout scrolls to the hash.
  */
 function NavTarget({ id, ...rest }: { id: string } & Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'href'>) {
-  const to = id === 'news' ? publicPaths.news : id === 'join' ? publicPaths.join : { pathname: publicPaths.home, hash: `#${id}` };
+  const to = id === 'news' ? publicPaths.news : { pathname: publicPaths.home, hash: `#${id}` };
   return <Link to={to} {...rest} />;
 }
 
@@ -46,8 +46,7 @@ export function PublicHeader() {
   const warmLogin = () => void (token ? loaders.AppLayout() : loaders.LoginScreen()).catch(() => undefined);
   const content = PAGE_WORDS;
 
-  // The recruitment link only exists while its section does.
-  const anchors = homeAnchors.filter((a) => a.id !== 'join' || Boolean(content?.recruitment.enabled));
+  const anchors = homeAnchors;
 
   const onHome = pathname === publicPaths.home;
   // Links to the HBAAC page fetch it ahead and open it inside a view transition (Plan AO).
@@ -101,7 +100,7 @@ export function PublicHeader() {
     return () => io.disconnect();
   }, [onHome, content]);
 
-  const current = onHome ? activeId : pathname.startsWith(publicPaths.news) ? 'news' : pathname === publicPaths.join ? 'join' : null;
+  const current = onHome ? activeId : pathname.startsWith(publicPaths.news) ? 'news' : null;
 
   // A thin underline slides in on hover and stays under the current section.
   // Sizes match the HBAAC page's header (Plan AO), so moving between the two

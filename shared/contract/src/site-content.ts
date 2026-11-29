@@ -45,22 +45,6 @@ export interface TimelineStep {
   detail?: string;
 }
 
-export interface RecruitmentContent {
-  /** Off outside the recruiting season: the section and its menu link disappear. */
-  enabled: boolean;
-  season: string;
-  intro: string;
-  applyUrl: string;
-  opensAt: string;
-  closesAt: string;
-  steps: TimelineStep[];
-  /** What a member gets: cards on the /join page. Up to MAX_BENEFITS; empty hides the part. */
-  benefits: Highlight[];
-  /** Who the club is looking for: short lines. Up to MAX_AUDIENCE; empty hides the part. */
-  audience: string[];
-  faq: FaqItem[];
-}
-
 export interface Highlight {
   title: string;
   body: string;
@@ -210,7 +194,6 @@ export interface CompetitionContent {
 export interface SiteContent {
   about: AboutContent;
   activities: ActivitiesContent;
-  recruitment: RecruitmentContent;
   competition: CompetitionContent;
 }
 

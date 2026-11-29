@@ -45,7 +45,6 @@ export const loaders = {
   /** Renders Markdown, so it carries the markdown chunk. */
   NewsDetailPage: pick(() => import('../public/NewsDetailPage'), 'NewsDetailPage'),
   CompetitionPage: pick(() => import('../public/CompetitionPage'), 'CompetitionPage'),
-  JoinPage: pick(() => import('../public/JoinPage'), 'JoinPage'),
 };
 
 export type PageName = keyof typeof loaders;
@@ -65,7 +64,7 @@ let publicPrefetched = false;
 export function prefetchPublicPages(): void {
   if (publicPrefetched || typeof window === 'undefined') return;
   publicPrefetched = true;
-  const run = () => (['CompetitionPage', 'JoinPage'] as PageName[]).forEach((name) => void loaders[name]().catch(() => undefined));
+  const run = () => (['CompetitionPage'] as PageName[]).forEach((name) => void loaders[name]().catch(() => undefined));
   const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
   if (idle) idle(run, { timeout: 4000 });
   else setTimeout(run, 2000);

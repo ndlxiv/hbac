@@ -52,9 +52,8 @@ invariant in this codebase.
 6. **`/robots.txt` and `/sitemap.xml` are the other hand-registered public
    routes** (`api/src/sitemap.ts`, text not JSON). The sitemap reads `posts`
    and nothing else, published rows only, and only slugs and dates; a test
-   asserts its only `FROM` is `posts`. Whether /join is listed follows the
-   recruitment switch in the pages' fixed words (`SITE_CONTENT`, Plan CJ; before it `site_content` only,
-   decided 17/10/2026).
+   asserts its only `FROM` is `posts`. /join is gone (Plan DF, 29/11/2026): it
+   answers 301 to the home page.
 
 7. **The password-reset link is the one public action that writes** (Plan AG,
    decided 29/09/2026): `resetPasswordWithLink` reads KV by the link's hash and
@@ -122,7 +121,7 @@ That is allowed, but it should be a decision someone made on purpose.
 
 ## Content on public pages
 
-Landing, Tuyển thành viên and HBAAC copy (figures, activities, recruitment round, competition schedule, prizes, FAQ) is
+Landing and HBAAC copy (figures, activities, competition schedule, prizes, FAQ) is
 **fixed in the code** since Plan CJ (27/11/2026): `SITE_CONTENT` in `shared/contract/src/site-content-data.ts`, taken
 from what production showed that day. It is no longer edited on the web: no table, no permission (`site.manage` went),
 no public action reads it. To change it, edit the file and deploy.

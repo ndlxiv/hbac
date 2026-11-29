@@ -1,4 +1,3 @@
-import { SITE_CONTENT } from '@hbac/contract';
 import type { Env } from './env';
 
 /**
@@ -6,13 +5,11 @@ import type { Env } from './env';
  *
  * Public and outside the contract (they are text, not JSON), like the media
  * route. The sitemap reads the posts table and nothing else, and only what is
- * already public: published slugs and their dates (rules/public-surface.md). Whether
- * /join is listed follows the recruitment switch in the pages' fixed words (Plan CJ): a closed round's page is not one
- * to index.
+ * already public: published slugs and their dates (rules/public-surface.md).
  */
 
 /** Public pages that are not articles. */
-const STATIC_PATHS = ['/', '/news', '/hbaac', '/join'];
+const STATIC_PATHS = ['/', '/news', '/hbaac'];
 
 /**
  * The member area and the sign-in screen: never worth crawling. They are also
@@ -70,9 +67,8 @@ export async function sitemapXml(env: Env, url: URL): Promise<Response> {
   const entry = (path: string, lastmod: string | null) =>
     `  <url><loc>${xmlEscape(origin + path)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`;
   const newest = day(results[0]?.published_at ?? null);
-  const recruiting = SITE_CONTENT.recruitment.enabled;
   const urls = [
-    ...STATIC_PATHS.filter((p) => p !== '/join' || recruiting).map((p) => entry(p, p === '/' || p === '/news' ? newest : null)),
+    ...STATIC_PATHS.map((p) => entry(p, p === '/' || p === '/news' ? newest : null)),
     ...results.map((r) => entry(`/news/${encodeURIComponent(r.slug)}`, day(r.updated_at ?? r.published_at))),
   ];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;

@@ -161,10 +161,10 @@ navigates itself.
 
 ### Paths
 
-Page paths are English: `/`, `/news`, `/news/pages/:n`, `/news/:slug`, `/hbaac`, `/join`, `/login`, and in
+Page paths are English: `/`, `/news`, `/news/pages/:n`, `/news/:slug`, `/hbaac`, `/login`, and in
 the member area `/portal`, `/bills` (Thu/Chi, the list), `/create-bill`, `/approvals`, `/notifications`, `/dashboard` (Thống kê),
 `/posts`, `/settings` (only redirects: Cài đặt is the dialog `?settings=<section>` over any screen, Plan BY; `/settings?tab=` and `/site-content`, in mail and links already out, land in it over Cá nhân), `/dashboard`, `/logs`, `/events`, `/tasks`, `/docs`. Landing anchors
-are `#about #activities #news #contact` (`#join` now redirects to `/join`); the news filter is
+are `#about #activities #news #contact` (the Tuyển thành viên page and `#join` were removed by Plan DF, 29/11/2026: `/join` answers 301 to `/`, `#join` stays home); the news filter is
 `/news?category=news|announcements|events`.
 
 The Vietnamese paths used before 26/09/2026 are still out there (shared links,

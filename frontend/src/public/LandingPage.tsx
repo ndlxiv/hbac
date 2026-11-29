@@ -32,8 +32,8 @@ export function LandingPage() {
     const id = decodeURIComponent(hash.slice(1));
     const target = LEGACY_ANCHORS[id] ?? (id || null);
     if (!target) return;
-    // Recruitment moved to a page of its own (27/09/2026).
-    if (target === 'join') return void navigate('/join', { replace: true });
+    // Recruitment had a page of its own (27/09/2026), removed by Plan DF (29/11/2026): the home page's top.
+    if (target === 'join') return void navigate({ hash: '' }, { replace: true });
     if (target !== id) navigate({ hash: target }, { replace: true });
     let tries = 0;
     const timer = setInterval(() => {
