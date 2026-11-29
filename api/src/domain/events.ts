@@ -490,7 +490,7 @@ export function campaignPaused(env: Env, c: CampaignFacts, why: string): Promise
 /** Plan CL 5: a campaign asks for approval; every holder of mail.approve but the one asking hears of it. */
 export function campaignPending(env: Env, c: CampaignFacts & { requestedBy: number; requestedByName: string; total: number }): Promise<void> {
   return safely(env, `campaignPending ${c.publicId}`, async () => {
-    await deliver(env, except(await activeHoldersOf(env.DB, 'mail.approve'), c.requestedBy), {
+    await deliver(env, except(await activeHoldersOf(env.DB, 'mail.campaigns'), c.requestedBy), {
       kind: 'CAMPAIGN_PENDING',
       title: `Đợt gửi chờ duyệt: ${c.name}`,
       body: `${c.requestedByName} soạn, gửi tới ${c.total} người. Xem nội dung rồi duyệt hoặc từ chối.`,
@@ -511,7 +511,7 @@ export function campaignDecided(env: Env, c: CampaignFacts & { requestedBy: numb
 /** Plan CL 5 (decided 27/11/2026): an approver sends their own campaign without approval; the other approvers are told. */
 export function campaignSelfSent(env: Env, c: CampaignFacts & { by: string; actorId: string; total: number }): Promise<void> {
   return safely(env, `campaignSelfSent ${c.publicId}`, async () => {
-    await deliver(env, except(await activeHoldersOf(env.DB, 'mail.approve'), c.actorId), {
+    await deliver(env, except(await activeHoldersOf(env.DB, 'mail.campaigns'), c.actorId), {
       kind: 'CAMPAIGN_SELF_SENT',
       title: `${c.by} tự gửi đợt: ${c.name}`,
       body: `Gửi tới ${c.total} người, không qua duyệt vì người gửi có quyền duyệt.`,

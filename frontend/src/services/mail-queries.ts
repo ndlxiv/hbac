@@ -14,9 +14,8 @@ import { qk } from './keys';
 const api = () => getApi();
 
 export function useCampaigns() {
-  const { can } = useAuth();
-  // An approver who only reviews reads the list too: the server gives them the campaigns waiting for approval.
-  return useQuery({ queryKey: qk.campaigns, queryFn: () => api().listCampaigns(), enabled: can('mail.campaigns') || can('mail.approve') });
+  // Every current member reads the list (Plan DG B): the server gives each what they may read.
+  return useQuery({ queryKey: qk.campaigns, queryFn: () => api().listCampaigns() });
 }
 
 /** The rolling day's sending budget, over the campaign list (Plan BF). Moves with every send, so read again each minute. */
@@ -32,12 +31,11 @@ export function useMailBudget() {
  * so is one waiting for its hour.
  */
 export function useCampaign(id: string | number, fast = false) {
-  const { can } = useAuth();
   return useQuery({
     queryKey: qk.campaign(id),
     queryFn: () => api().getCampaign(id),
     // An approver who only reviews opens what waits for them too (Plan CL 5); the server refuses the rest.
-    enabled: (can('mail.campaigns') || can('mail.approve')) && Boolean(id),
+    enabled: Boolean(id),
     refetchInterval: (q) => {
       const status = q.state.data?.status;
       if (status === 'sending') return spreadFor(fast ? 3_000 : 15_000, q.state.dataUpdatedAt);
@@ -100,8 +98,10 @@ export function useCampaignAction() {
   const invalidate = useInvalidateCampaign();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (v: { id: number; action: 'test' | 'send' | 'retry' | 'pause' | 'duplicate' | 'rest' | 'schedule' | 'unschedule' | 'delete' | 'request' | 'withdraw' | 'approve' | 'reject'; recipientId?: number | null; recipientIds?: number[]; at?: string; note?: string }) => {
+    mutationFn: async (v: { id: number; action: 'test' | 'send' | 'retry' | 'pause' | 'duplicate' | 'rest' | 'schedule' | 'unschedule' | 'delete' | 'request' | 'withdraw' | 'approve' | 'reject' | 'hide' | 'show'; recipientId?: number | null; recipientIds?: number[]; at?: string; note?: string }) => {
       // Plan CL 5: ask for approval, take it back, and an approver's decision.
+      // Plan DG B: a sent campaign hidden from the members, or shown again.
+      if (v.action === 'hide' || v.action === 'show') return api().setCampaignHidden(v.id, v.action === 'hide');
       if (v.action === 'request') return api().requestCampaignApproval(v.id);
       if (v.action === 'withdraw') return api().withdrawCampaignApproval(v.id);
       if (v.action === 'approve') return api().decideCampaign(v.id, true, '');
@@ -130,7 +130,7 @@ export function useCampaignAction() {
 
 export function useGoogleStatus() {
   const { can } = useAuth();
-  return useQuery({ queryKey: qk.googleStatus, queryFn: () => api().getGoogleStatus(), enabled: can('mail.campaigns'), staleTime: 5 * 60_000 });
+  return useQuery({ queryKey: qk.googleStatus, queryFn: () => api().getGoogleStatus(), enabled: can('mail.campaigns') || can('mail.draft'), staleTime: 5 * 60_000 });
 }
 
 export function useCheckSheet() {
@@ -197,7 +197,7 @@ export function useTestGoogleSheet() {
 /** The club's mail templates (Plan AM): read once, rarely change. */
 export function useMailTemplates() {
   const { can } = useAuth();
-  return useQuery({ queryKey: qk.mailTemplates, queryFn: () => api().listMailTemplates(), enabled: can('mail.campaigns'), staleTime: 5 * 60_000 });
+  return useQuery({ queryKey: qk.mailTemplates, queryFn: () => api().listMailTemplates(), enabled: can('mail.campaigns') || can('mail.draft'), staleTime: 5 * 60_000 });
 }
 
 /** Create (id null) or edit a template; the list on screen takes the answer, no second read. */

@@ -97,13 +97,15 @@ export const router = createBrowserRouter([
       },
       {
         path: paths.posts.slice(1),
-        element: needs('posts.manage', <PostsAdmin />),
+        // Every current member reads the list (Plan DG B); writing stays with posts.manage.
+        element: guard(<RequireMember><PostsAdmin /></RequireMember>),
       },
       { path: paths.postNew.slice(1), element: needs('posts.manage', <PostEditorPage />) },
       { path: paths.postEdit.slice(1), element: needs('posts.manage', <PostEditorPage />) },
-      // An approver without mail.campaigns reviews what waits for them (Plan CL 5); the server shows them only that.
-      { path: paths.mail.slice(1), element: needs(['mail.campaigns', 'mail.approve'], <MailPage />) },
-      { path: paths.campaign.slice(1), element: needs(['mail.campaigns', 'mail.approve'], <CampaignPage />) },
+      // Every current member reads the sent campaigns, writes one with mail.draft, does all with mail.campaigns (Plan DG B);
+      // the server shows each what they may read.
+      { path: paths.mail.slice(1), element: guard(<RequireMember><MailPage /></RequireMember>) },
+      { path: paths.campaign.slice(1), element: guard(<RequireMember><CampaignPage /></RequireMember>) },
       { path: paths.logs.slice(1), element: needs('logs.view', <Logs />) },
       {
         path: paths.generations.slice(1),

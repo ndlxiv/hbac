@@ -107,13 +107,14 @@ export const PERMISSIONS = {
     group: 'Nội dung',
   },
   'mail.campaigns': {
-    label: 'Gửi mail hàng loạt',
-    description: 'Soạn và gửi mail theo danh sách hoặc Google Sheet (người ngoài CLB), cài mail tự động khi có người điền form.',
+    label: 'Gửi mail',
+    description: 'Mọi việc của Gửi mail: soạn và gửi theo danh sách hoặc Google Sheet (người ngoài CLB), duyệt và gửi đợt người khác soạn, ẩn đợt đã gửi khỏi thành viên, mẫu mail, form tự động, phản hồi. Đợt mình soạn gửi luôn.',
     group: 'Nội dung',
   },
-  'mail.approve': {
-    label: 'Duyệt đợt gửi mail',
-    description: 'Duyệt hoặc từ chối đợt gửi người khác soạn; đợt mình soạn thì gửi luôn không cần duyệt.',
+  // Plan DG B (29/11/2026): replaces mail.approve, whose approving is now part of mail.campaigns.
+  'mail.draft': {
+    label: 'Soạn đợt gửi mail',
+    description: 'Soạn một đợt gửi và gửi lên để người có quyền Gửi mail duyệt và gửi; xem mẫu mail. Không gửi thật.',
     group: 'Nội dung',
   },
   'notifications.send': {

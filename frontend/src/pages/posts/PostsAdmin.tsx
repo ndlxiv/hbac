@@ -1,4 +1,5 @@
 import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
+import { useAuth } from '../../contexts/auth';
 import { POST_CATEGORY_LABELS, friendlyError, type AdminPost, type PostCategory, type PostInput } from '@hbac/contract';
 import { CalendarDays, CheckCircle2, Clock, ExternalLink, Eye, EyeOff, Images, Library, Megaphone, Newspaper, PenLine, Pencil, Search, Trash2, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -42,6 +43,9 @@ export function PostsAdmin() {
   const [showLibrary, setShowLibrary] = useState(false);
   // Chọn (Plan BW): several articles at once, whatever their state.
   const selection = useSelection<number>();
+  // Every current member reads the list (Plan DG B); writing, publishing and the library stay with posts.manage.
+  const { can } = useAuth();
+  const writer = can('posts.manage');
   const bulk = useBulkPosts();
 
   const list = posts ?? [];
@@ -177,7 +181,7 @@ export function PostsAdmin() {
             <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder="Tìm bài viết" aria-label="Tìm bài viết" enterKeyHint="search" className={`${ui.field} pl-9`} />
           </div>
           <FilterButton allKey={'all' as const} {...stateFilter} />
-          <div className="ml-auto flex shrink-0 items-center gap-2">
+          {writer && <div className="ml-auto flex shrink-0 items-center gap-2">
             <button type="button" onClick={() => setShowLibrary(true)} className={`${ui.button.secondary} hidden md:inline-flex`}>
               <Images size={16} aria-hidden /> Thư viện ảnh
             </button>
@@ -188,7 +192,7 @@ export function PostsAdmin() {
             <div className="md:hidden">
               <MoreMenu label="Thao tác khác với bài viết" items={[{ label: 'Thư viện ảnh', icon: Images, onClick: () => setShowLibrary(true) }]} />
             </div>
-          </div>
+          </div>}
         </div>
 
         {/* Below lg, where the column is not: the kinds as tabs, the states as pills from sm (a phone has Lọc). */}
@@ -205,7 +209,7 @@ export function PostsAdmin() {
         ) : isError && !posts ? (
           <ErrorState detail="Chưa tải được danh sách bài viết." retry={() => void refetch()} />
         ) : list.length === 0 ? (
-          <EmptyState title="Chưa có bài viết nào." action={<button type="button" className={ui.button.primary} onClick={writeNew}>Viết bài đầu tiên</button>} />
+          <EmptyState title="Chưa có bài viết nào." action={writer ? <button type="button" className={ui.button.primary} onClick={writeNew}>Viết bài đầu tiên</button> : undefined} />
         ) : shown.length === 0 ? (
           <EmptyState title="Không có bài nào khớp" detail="Thử bỏ bộ lọc hoặc dùng từ khoá khác."
             action={<button type="button" onClick={() => setParams({}, { replace: true })} className={ui.button.secondarySm}>Bỏ lọc</button>} />
@@ -218,7 +222,7 @@ export function PostsAdmin() {
                     <Clock size={14} aria-hidden className="text-amber-700 dark:text-amber-300" /> Đang chờ đăng
                   </h2>
                   {/* Every article is a card: Chọn stands here, and choosing lays them all out as rows. */}
-                  {rest.length === 0 && <SelectToggle quiet active={false} onEnter={selection.enter} onExit={selection.exit} label="Chọn nhiều bài để xử lý cùng lúc" />}
+                  {writer && rest.length === 0 && <SelectToggle quiet active={false} onEnter={selection.enter} onExit={selection.exit} label="Chọn nhiều bài để xử lý cùng lúc" />}
                 </div>
                 <ul className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3" data-testid="posts-pending">
                   {pending.map((p) => {
@@ -271,7 +275,7 @@ export function PostsAdmin() {
                     <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">
                       {filtering ? `${shown.length} bài` : pending.length ? 'Bài khác' : 'Tất cả bài viết'}
                     </h2>
-                    <SelectToggle quiet active={false} onEnter={selection.enter} onExit={selection.exit} label="Chọn nhiều bài để xử lý cùng lúc" />
+                    {writer && <SelectToggle quiet active={false} onEnter={selection.enter} onExit={selection.exit} label="Chọn nhiều bài để xử lý cùng lúc" />}
                   </div>
                 )}
                 {/* The first row carries an unseen top line like the others, so a page's height is rows times the first row's (Plan BK). */}
@@ -296,7 +300,7 @@ export function PostsAdmin() {
                           ) : (
                             // The whole row opens the article (as a document's row does): the title's press area is stretched over it
                             // (after:inset-0), so it stays one button for the keyboard; the ⋯ sits above it.
-                            <button type="button" onClick={() => edit(p)} className="block max-w-full truncate text-left text-sm font-bold text-slate-800 after:absolute after:inset-0 after:content-[''] hover:text-brand-700 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand-600 dark:text-slate-100 dark:hover:text-brand-300 dark:focus-visible:after:ring-brand-400">
+                            <button type="button" onClick={() => (writer ? edit(p) : published && window.open(`/news/${p.slug}`, '_blank', 'noopener'))} disabled={!writer && !published} className="block max-w-full truncate text-left text-sm font-bold disabled:cursor-default text-slate-800 after:absolute after:inset-0 after:content-[''] hover:text-brand-700 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand-600 dark:text-slate-100 dark:hover:text-brand-300 dark:focus-visible:after:ring-brand-400">
                               {p.title}
                             </button>
                           )}
@@ -309,11 +313,11 @@ export function PostsAdmin() {
                         <span className="hidden w-24 shrink-0 text-sm text-slate-600 2xl:block dark:text-slate-300">{POST_CATEGORY_LABELS[p.category]}</span>
                         <span className="hidden w-32 shrink-0 2xl:block"><StateChip post={p} /></span>
                         <span className="hidden w-24 shrink-0 text-right text-xs tabular-nums text-slate-500 2xl:block dark:text-slate-400">{published && p.publishedAt ? shortDate(p.publishedAt) : ''}</span>
-                        {!selection.active && (
+                        {!selection.active && (writer || published) && (
                           <div className="relative z-[1]">
                           <MoreMenu
                             label={`Thao tác với bài "${p.title}"`}
-                            items={[
+                            items={!writer ? (published ? [{ label: 'Xem bài', icon: ExternalLink, onClick: () => window.open(`/news/${p.slug}`, '_blank', 'noopener') }] : []) : [
                               { label: 'Sửa', icon: Pencil, onClick: () => edit(p) },
                               { label: published ? 'Gỡ xuống nháp' : 'Đăng bài', icon: published ? EyeOff : Eye, disabled: busy, onClick: () => void togglePublish(p) },
                               ...(published ? [{ label: 'Xem bài', icon: ExternalLink, onClick: () => window.open(`/news/${p.slug}`, '_blank', 'noopener') }] : []),

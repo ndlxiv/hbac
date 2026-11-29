@@ -249,7 +249,7 @@ export const ACTIONS = {
   getUnpaidDebtSummary: { method: 'GET',   path: '/reports/unpaid-debts', args: [],                                 auth: 'reports.view' },
 
   // --- Articles (CMS) ---
-  listAllPosts:         { method: 'GET',    path: '/posts',            args: [],                                 auth: 'posts.manage' },
+  listAllPosts:         { method: 'GET',    path: '/posts',            args: [],                                 auth: 'session' },
   getPostForEdit:       { method: 'GET',    path: '/posts/:postId',    args: ['postId'],                         auth: 'posts.manage' },
   createPost:           { method: 'POST',   path: '/posts',            args: ['data'],                           auth: 'posts.manage' },
   updatePost:           { method: 'PATCH',  path: '/posts/:postId',    args: ['postId', 'data'],                 auth: 'posts.manage' },
@@ -257,7 +257,7 @@ export const ACTIONS = {
   deletePost:           { method: 'DELETE', path: '/posts/:postId',    args: ['postId'],                         auth: 'posts.manage' },
   // Plan AB: mail to a list (mail.campaigns).
   listCampaigns:        { method: 'GET',    path: '/mail/campaigns',   args: [],                                 auth: 'session' },
-  createCampaign:       { method: 'POST',   path: '/mail/campaigns',   args: ['data'],                           auth: 'mail.campaigns' },
+  createCampaign:       { method: 'POST',   path: '/mail/campaigns',   args: ['data'],                           auth: 'session' },
   getCampaign:          { method: 'GET',    path: '/mail/campaigns/:campaignId', args: ['campaignId'],           auth: 'session' },
   getMailBudget:        { method: 'GET',    path: '/mail/budget',      args: [],                                 auth: 'mail.campaigns' },
   listMailThreads:      { method: 'GET',    path: '/mail/threads',     args: ['archived'],                                 auth: 'mail.campaigns' },
@@ -266,15 +266,15 @@ export const ACTIONS = {
   archiveMailThread:    { method: 'PATCH',  path: '/mail/threads/:threadId/archive', args: ['threadId', 'archived'], auth: 'mail.campaigns' },
   replyMailThread:      { method: 'POST',   path: '/mail/threads/:threadId/reply', args: ['threadId', 'text', 'account'],   auth: 'mail.campaigns' },
   getMailThreadFile:    { method: 'GET',    path: '/mail/threads/:threadId/files/:messageId/:index', args: ['threadId', 'messageId', 'index'], auth: 'mail.campaigns' },
-  saveCampaign:         { method: 'PATCH',  path: '/mail/campaigns/:campaignId', args: ['campaignId', 'data'],   auth: 'mail.campaigns' },
-  deleteCampaign:       { method: 'DELETE', path: '/mail/campaigns/:campaignId', args: ['campaignId'],           auth: 'mail.campaigns' },
-  setCampaignRecipients:{ method: 'POST',   path: '/mail/campaigns/:campaignId/recipients', args: ['campaignId', 'text', 'emailColumn'], auth: 'mail.campaigns' },
+  saveCampaign:         { method: 'PATCH',  path: '/mail/campaigns/:campaignId', args: ['campaignId', 'data'],   auth: 'session' },
+  deleteCampaign:       { method: 'DELETE', path: '/mail/campaigns/:campaignId', args: ['campaignId'],           auth: 'session' },
+  setCampaignRecipients:{ method: 'POST',   path: '/mail/campaigns/:campaignId/recipients', args: ['campaignId', 'text', 'emailColumn'], auth: 'session' },
   previewCampaign:      { method: 'GET',    path: '/mail/campaigns/:campaignId/preview', args: ['campaignId', 'recipientId'], auth: 'session' },
-  sendCampaignTest:     { method: 'POST',   path: '/mail/campaigns/:campaignId/test', args: ['campaignId', 'recipientId'], auth: 'mail.campaigns' },
+  sendCampaignTest:     { method: 'POST',   path: '/mail/campaigns/:campaignId/test', args: ['campaignId', 'recipientId'], auth: 'session' },
   // Plan AD: the recipient table, pausing a send, and a copy for a repeat mailing.
   listCampaignRecipients: { method: 'GET',  path: '/mail/campaigns/:campaignId/recipients', args: ['campaignId', 'query'], auth: 'session' },
   pauseCampaign:        { method: 'POST',   path: '/mail/campaigns/:campaignId/pause', args: ['campaignId'],     auth: 'mail.campaigns' },
-  duplicateCampaign:    { method: 'POST',   path: '/mail/campaigns/:campaignId/duplicate', args: ['campaignId'], auth: 'mail.campaigns' },
+  duplicateCampaign:    { method: 'POST',   path: '/mail/campaigns/:campaignId/duplicate', args: ['campaignId'], auth: 'session' },
   sendCampaign:         { method: 'POST',   path: '/mail/campaigns/:campaignId/send', args: ['campaignId'],      auth: 'mail.campaigns' },
   sendCampaignRound:    { method: 'POST',   path: '/mail/campaigns/:campaignId/round', args: ['campaignId'],     auth: 'mail.campaigns' },
   retryCampaign:        { method: 'POST',   path: '/mail/campaigns/:campaignId/retry', args: ['campaignId', 'recipientIds'], auth: 'mail.campaigns' },
@@ -282,17 +282,18 @@ export const ACTIONS = {
   scheduleCampaign:     { method: 'POST',   path: '/mail/campaigns/:campaignId/schedule', args: ['campaignId', 'at'], auth: 'mail.campaigns' },
   unscheduleCampaign:   { method: 'POST',   path: '/mail/campaigns/:campaignId/unschedule', args: ['campaignId'], auth: 'mail.campaigns' },
   /** Plan CL 5: ask for approval, take the request back, and an approver's decision (refusal with why). */
-  requestCampaignApproval: { method: 'POST', path: '/mail/campaigns/:campaignId/approval', args: ['campaignId'], auth: 'mail.campaigns' },
-  withdrawCampaignApproval: { method: 'DELETE', path: '/mail/campaigns/:campaignId/approval', args: ['campaignId'], auth: 'mail.campaigns' },
-  decideCampaign:       { method: 'POST',   path: '/mail/campaigns/:campaignId/decision', args: ['campaignId', 'approve', 'note'], auth: 'mail.approve' },
+  requestCampaignApproval: { method: 'POST', path: '/mail/campaigns/:campaignId/approval', args: ['campaignId'], auth: 'session' },
+  withdrawCampaignApproval: { method: 'DELETE', path: '/mail/campaigns/:campaignId/approval', args: ['campaignId'], auth: 'session' },
+  decideCampaign:       { method: 'POST',   path: '/mail/campaigns/:campaignId/decision', args: ['campaignId', 'approve', 'note'], auth: 'mail.campaigns' },
+  setCampaignHidden:    { method: 'PATCH',  path: '/mail/campaigns/:campaignId/hidden', args: ['campaignId', 'hidden'], auth: 'mail.campaigns' },
   // Plan AB part 2: Google Sheets and forms that mail by themselves.
-  getGoogleStatus:      { method: 'GET',    path: '/mail/google',      args: [],                                 auth: 'mail.campaigns' },
-  checkSheet:           { method: 'POST',   path: '/mail/sheet-check', args: ['url'],                            auth: 'mail.campaigns' },
-  setCampaignRecipientsFromSheet: { method: 'POST', path: '/mail/campaigns/:campaignId/recipients-sheet', args: ['campaignId', 'url', 'emailColumn'], auth: 'mail.campaigns' },
+  getGoogleStatus:      { method: 'GET',    path: '/mail/google',      args: [],                                 auth: 'session' },
+  checkSheet:           { method: 'POST',   path: '/mail/sheet-check', args: ['url'],                            auth: 'session' },
+  setCampaignRecipientsFromSheet: { method: 'POST', path: '/mail/campaigns/:campaignId/recipients-sheet', args: ['campaignId', 'url', 'emailColumn'], auth: 'session' },
   // Plan AM: the club's own starting points, kept on the web.
-  checkMailHtml:        { method: 'POST',   path: '/mail/html-check',  args: ['html'],                           auth: 'mail.campaigns' },
-  convertMailToHtml:    { method: 'POST',   path: '/mail/html-convert', args: ['data'],                          auth: 'mail.campaigns' },
-  listMailTemplates:    { method: 'GET',    path: '/mail/templates',   args: [],                                 auth: 'mail.campaigns' },
+  checkMailHtml:        { method: 'POST',   path: '/mail/html-check',  args: ['html'],                           auth: 'session' },
+  convertMailToHtml:    { method: 'POST',   path: '/mail/html-convert', args: ['data'],                          auth: 'session' },
+  listMailTemplates:    { method: 'GET',    path: '/mail/templates',   args: [],                                 auth: 'session' },
   createMailTemplate:   { method: 'POST',   path: '/mail/templates',   args: ['data'],                           auth: 'mail.campaigns' },
   updateMailTemplate:   { method: 'PATCH',  path: '/mail/templates/:templateId', args: ['templateId', 'data'],   auth: 'mail.campaigns' },
   deleteMailTemplate:   { method: 'DELETE', path: '/mail/templates/:templateId', args: ['templateId'],           auth: 'mail.campaigns' },
@@ -391,6 +392,7 @@ export interface ApiSignatures {
   unscheduleCampaign: [[campaignId: number], CampaignSummary];
   requestCampaignApproval: [[campaignId: number], CampaignSummary];
   withdrawCampaignApproval: [[campaignId: number], CampaignSummary];
+  setCampaignHidden: [[campaignId: number, hidden: boolean], CampaignSummary];
   decideCampaign: [[campaignId: number, approve: boolean, note?: string], CampaignSummary];
   getGoogleStatus: [[], GoogleStatus];
   checkSheet: [[url: string], SheetCheck];
