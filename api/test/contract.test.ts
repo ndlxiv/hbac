@@ -127,11 +127,14 @@ describe('permissions', () => {
     // task handlers against the record, and only there.
     // mail.draft (Plan DG B) is checked by the mail handlers, on one's own campaigns.
     const used = new Set(ACTION_NAMES.map((n) => ACTIONS[n].auth));
-    expect(PERMISSION_NAMES.filter((p) => !used.has(p))).toEqual(['tasks.manage', 'mail.draft']);
+    expect(PERMISSION_NAMES.filter((p) => !used.has(p))).toEqual(['tasks.manage', 'mail.draft', 'grants.post', 'grants.campaign']);
     const tasks = readFileSync(new URL('../src/domain/tasks.ts', import.meta.url), 'utf8');
     expect(tasks).toContain("can(me, 'tasks.manage')");
     const campaigns = readFileSync(new URL('../src/domain/campaigns.ts', import.meta.url), 'utf8');
     expect(campaigns).toContain("can(me, 'mail.draft')");
+    // grants.post and grants.campaign (Plan DG C) are checked by the grant handlers, kind by kind.
+    const grants = readFileSync(new URL('../src/domain/temp-grants.ts', import.meta.url), 'utf8');
+    expect(grants).toContain('can(me, TEMP_GRANT_PERMISSION[kind])');
   });
 
   it('keeps every inbox action at session level and scoped to the caller', () => {

@@ -15,6 +15,7 @@
  * argument.
  */
 
+import type { TempGrant, TempGrantKind, TempGrantList } from './temp-grants.js';
 import type { MemberDeletion, AppData, Bank, BankAdminRow, BankInput, BankUpdate, BillAction, BillActionResult, BillDetail, BillMailRound, CreateBillInput, CreateBillResult, DashboardData, LogFilter, LogsResult, MailSettings, MailSettingsInput, MailTestResult, ImportMembersResult, Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok, PasswordResetRound, AdminPost, MyApprovals, MyApprovalsQuery, PasswordChanged, PendingCounts, PendingPayment, PostCategory, BillDraftData, Me, PostDraftData, PostInput, PostListResult, PublicPostDetail, ServerBillDraft, ServerPostDraft, Session, Settings, UnpaidDebtSummaryRow, UnsettledShare, UpdateBillInput, AttachmentFile, BillAttachment, BillTag, UploadAttachmentInput } from './types.js';
 import type { Permission, RoleInput, RoleSummary } from './permissions.js';
 import type { MyAction } from './my-actions.js';
@@ -146,6 +147,10 @@ export const ACTIONS = {
   createRole:           { method: 'POST',   path: '/roles',              args: ['data'],                           auth: 'roles.manage' },
   updateRole:           { method: 'PATCH',  path: '/roles/:roleId',      args: ['roleId', 'data'],                 auth: 'roles.manage' },
   deleteRole:           { method: 'DELETE', path: '/roles/:roleId',      args: ['roleId'],                         auth: 'roles.manage' },
+  // Plan DG C: one-time grants; who may give which is decided by the record (permission, Ban).
+  listTempGrants:       { method: 'GET',    path: '/grants',             args: [],                                 auth: 'session' },
+  grantTemp:            { method: 'POST',   path: '/grants',             args: ['memberId', 'kind'],               auth: 'session' },
+  revokeTemp:           { method: 'DELETE', path: '/grants/:grantId',    args: ['grantId'],                        auth: 'session' },
 
   // --- Notifications: the caller's own inbox. Every query is scoped to the
   //     caller in SQL; there is no way to name another member's inbox. ---
@@ -512,6 +517,9 @@ export interface ApiSignatures {
   createRole: [[data: RoleInput], RoleSummary];
   updateRole: [[roleId: number, data: RoleInput], RoleSummary];
   deleteRole: [[roleId: number], Ok];
+  listTempGrants: [[], TempGrantList];
+  grantTemp: [[memberId: string, kind: TempGrantKind], TempGrant];
+  revokeTemp: [[grantId: number], TempGrant];
   addMember: [[info: NewMemberInput], Member];
   setMemberActive: [[memberId: string, active: boolean], Ok];
   /** genIds (Plan CD): every gen they were in, corrected by hand; absent leaves them as they are. */

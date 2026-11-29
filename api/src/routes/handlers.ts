@@ -1,3 +1,4 @@
+import { grantTemp, listTempGrants, revokeTemp } from '../domain/temp-grants';
 import { buildExportNow, createExportKey, createPeriod, deletePeriod, getExportStatus, listExportKeys, listPeriods, revokeExportKey, updatePeriod } from '../domain/analytics';
 import type { ActionName, Me } from '@hbac/contract';
 import { checkMemberDeletion, deleteMember } from '../domain/member-delete';
@@ -92,6 +93,10 @@ async function ownCampaign(env: Env, member: ReturnType<typeof must>, id: number
 }
 
 export const handlers: Record<ActionName, Handler> = {
+  // Plan DG C: one-time grants.
+  listTempGrants: (env, m) => listTempGrants(env, must(m)),
+  grantTemp: (env, m, [memberId, kind]) => grantTemp(env, must(m), memberId, kind),
+  revokeTemp: (env, m, [id]) => revokeTemp(env, must(m), Number(id)),
   resolvePublicLink: async (env, m, [table, ref]) => {
     // One answer for "no such record" and "not yours" (Plan CK): a 403 here would tell a stranger the khoản exists.
     const gone = () => new AppError('LINK_NOT_FOUND', 404);

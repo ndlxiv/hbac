@@ -28,3 +28,4 @@ export * from './labels.js';
 export * from './analytics.js';
 export * from './my-actions.js';
 export * from './bill-actions.js';
+export * from './temp-grants.js';

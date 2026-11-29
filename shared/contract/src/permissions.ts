@@ -117,6 +117,17 @@ export const PERMISSIONS = {
     description: 'Soạn một đợt gửi và gửi lên để người có quyền Gửi mail duyệt và gửi; xem mẫu mail. Không gửi thật.',
     group: 'Nội dung',
   },
+  // Plan DG C (29/11/2026): a lead lets one of their Ban write one article or send one campaign; taken back once used.
+  'grants.post': {
+    label: 'Cấp tạm đăng bài',
+    description: 'Cho một thành viên trong Ban của mình viết và đăng đúng một bài; hết hạn sau 3 ngày nếu chưa dùng, thu hồi lúc nào cũng được. Ai quản lý thành viên thì cấp cho mọi thành viên.',
+    group: 'Nội dung',
+  },
+  'grants.campaign': {
+    label: 'Cấp tạm gửi mail',
+    description: 'Cho một thành viên trong Ban của mình soạn và gửi thẳng đúng một đợt mail, không qua duyệt; hết hạn sau 3 ngày nếu chưa dùng. Ai quản lý thành viên thì cấp cho mọi thành viên.',
+    group: 'Nội dung',
+  },
   'notifications.send': {
     label: 'Gửi thông báo',
     description: 'Soạn và gửi thông báo cho cả CLB, theo ban, theo vai trò hoặc từng người.',
@@ -167,10 +178,14 @@ export interface RoleSummary extends RoleRef {
   /** For the system role this is always the full catalogue. */
   permissions: Permission[];
   memberCount: number;
+  /** Permissions it adds only for holders who are in a given Ban now (Plan DG C). */
+  teamPermissions: Array<{ teamId: number; permission: Permission }>;
 }
 
 export interface RoleInput {
   name: string;
   description: string;
   permissions: Permission[];
+  /** Permissions added only for holders in a given Ban (Plan DG C); left as they are when absent. */
+  teamPermissions?: Array<{ teamId: number; permission: Permission }>;
 }
