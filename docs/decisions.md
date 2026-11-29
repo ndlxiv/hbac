@@ -10,6 +10,11 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 
 
+## 2026-11-29: An article has one way back, to Tin tức
+
+Asked by the user: "Về trang chủ" beside "Tin tức" was two back buttons. An article keeps only "Tin tức"; the header's
+logo goes home. This narrows Plan BR (27/10/2026) for articles; the news list and the HBAAC page keep "Về trang chủ".
+
 ## 2026-11-29: No Tuyển thành viên page (Plan DF)
 
 - The /join page, its menu and footer links and the home page's recruiting strip are removed; the club announces
