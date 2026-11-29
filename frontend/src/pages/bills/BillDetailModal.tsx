@@ -1,6 +1,6 @@
 import { friendlyError, type BillAction, type BillMailKind, type BillMailRound, type PaidStatus, formatMoney } from '@hbac/contract';
 import { Ban, Bell, Check, HandCoins, Loader2, Mail, Pencil, Save, Trash2, Undo2, X, XCircle } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
@@ -22,7 +22,7 @@ import * as ui from '../../components/ui/styles';
 import type { LinkFailure } from '../../lib/public-link';
 import { Avatar } from '../../components/ui/Avatar';
 import { MemberLink } from '../../components/MemberLink';
-import { useModal } from '../../hooks/use-modal';
+import { Modal } from '../../components/ui/Modal';
 import { useFieldErrors } from '../../hooks/use-field-errors';
 import { FieldError, FormError } from '../../components/ui/FieldError';
 import { MoreMenu, type MoreMenuItem } from '../../components/ui/MoreMenu';
@@ -49,7 +49,7 @@ const retryKind = (rounds: BillMailRound[] | undefined): BillMailKind => (rounds
  * dialog still opens and says so, as it does when the khoản itself answers 404.
  */
 export function BillDetailModal({ billId, failure = null, onClose }: { billId: number | null; failure?: LinkFailure | null; onClose: () => void }) {
-  const dialogRef = useModal<HTMLDivElement>(onClose);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const { data: bill, isPending: reading } = useBillDetail(billId);
   // A query that never runs stays pending: with no khoản to read there is nothing to wait for.
   const isPending = billId !== null && reading;
@@ -275,9 +275,9 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
   };
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/50 backdrop-blur-sm" onClick={onClose} />
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={billId === null ? 'Khoản' : `Khoản #${billId}`} className="modal-in relative flex max-h-[94vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[90vh] sm:min-h-[30rem] sm:max-w-3xl sm:rounded-3xl lg:h-[min(46rem,90vh)] lg:max-w-5xl dark:bg-navy-800">
+    <>
+      {/* The work size (Plan CY 2, after Plan CW): a phone's whole screen, a fixed height from lg so tabs never resize it. */}
+      <Modal open onClose={onClose} size="work" label={billId === null ? 'Khoản' : `Khoản #${billId}`} dialogRef={dialogRef} testId="bill-dialog">
         {/* The head as the BKO dialog draws it: the title in the accent colour at the left, the round close at the right; the ⋯ menu beside it holds the rest. */}
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6 dark:border-navy-700">
           <div className="min-w-0">
@@ -535,7 +535,7 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
           </div>
         )}
         {bill && !editing && work && <BillWorkFooter work={work} doing={doing} />}
-      </div>
+      </Modal>
       {bill && deleting && (
         <DeleteBillDialog
           facts={{ billId: bill.billId, description: bill.description, total: bill.total, people: bill.splits.length, paid: bill.splits.filter((x) => x.paidStatus === 'PAID').length, reimbursed: bill.kind === 'reimburse' && bill.status === 'DONE' }}
@@ -543,6 +543,6 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
           onDeleted={onClose}
         />
       )}
-    </div>
+    </>
   );
 }
