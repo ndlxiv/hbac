@@ -1,6 +1,9 @@
 import { useEffect, useRef } from 'react';
 
 /**
+ * For a popover anchored to its button only (the sidebar's Thêm, a task's people): every dialog over the screen is
+ * the native `Modal` (Plan CY 2, `one-dialog.test.ts`).
+ *
  * What a modal dialog owes the keyboard (WAI-ARIA APG, dialog pattern; UX audit 17/10/2026):
  * focus moves into it when it opens (to `[data-autofocus]`, else its first field or button,
  * else the dialog itself), Tab and Shift+Tab go round inside it, Esc closes it, and closing

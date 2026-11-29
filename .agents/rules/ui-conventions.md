@@ -28,18 +28,23 @@ nothing on the 39 member screens afterwards.
   On a grey bar (`bg-slate-100`) unselected words are `slate-600`.
 - **Focus.** Rings are solid: `focus-visible:ring-2 ring-brand-600 dark:ring-brand-400`
   (fields: border and `ring-1` in `brand-600`). A ring at 60 % opacity was 1.9:1.
-- **A new dialog is `Modal`** (`components/ui/Modal.tsx`, Plan CC): the browser's own `<dialog>` opened with
-  `showModal()`, which makes the page behind inert, keeps focus inside, closes on Esc and the back gesture and
-  gives focus back to the opener (modern-web-guidance "dialog"). Write none of that by hand: no `role="dialog"`,
-  no `aria-modal`, no focus trap, no Esc handler. `data-autofocus` picks where focus starts; a confirmation of
-  something that cannot be undone starts on Huỷ. `closedBy`: `any` (Esc and a click outside, the default),
-  `closerequest` (Esc only: a form with typed work), `none` (only the page closes it, e.g. while sending).
-  Toasts are a manual popover, so they show above it.
-- **Older dialogs still use `useModal`** (`hooks/use-modal.ts`, the same promises built by hand) until they move
-  over. They move from the leaves inward: a native dialog sits in the top layer, so a `useModal` dialog opened
-  from inside one would be covered and inert. Moved: the confirmation, Thành viên's actions, edit, rời CLB, vai
-  trò and CSV import, Gửi mail's new campaign, schedule, form and form failures. `useModal` gives Esc and Tab to
-  a native dialog open above it.
+- **Every dialog is `Modal`** (`components/ui/Modal.tsx`, Plan CC; every one since Plan CY 2, 29/11/2026): the
+  browser's own `<dialog>` opened with `showModal()`, which makes the page behind inert, keeps focus inside, closes
+  on Esc and the back gesture and gives focus back to the opener (modern-web-guidance "dialog"). Write none of that
+  by hand: no `role="dialog"`, no `aria-modal`, no focus trap, no Esc handler, no overlay `div`. `data-autofocus`
+  picks where focus starts; a confirmation of something that cannot be undone starts on Huỷ. `closedBy`: `any` (Esc
+  and a click outside, the default), `closerequest` (Esc only: a form with typed work), `none` (only the page closes
+  it, e.g. while sending). Esc and a click outside only **ask** (`onClose`): the owner closes it by rendering it
+  closed, so one that asks first (Cài đặt with unsaved changes) can stay. Toasts are a manual popover, so they show
+  above it.
+- **Every `Modal` says its `size`** (Plan CW: `confirm`, `short`, `list`, `form`, `work`, `screen`, `sheet`) and sets no
+  width of its own; a dialog that needs another one says why beside it (Cài đặt keeps Plan BI's 52rem and 60rem).
+  `one-dialog.test.ts` reads the source: a `Modal` without `size`, a hand-made `aria-modal` overlay, or `useModal`
+  outside the two popovers anchored to their button (the sidebar's Thêm, a task's people) fails it.
+- **Inside a dialog, an Esc handled in place calls `preventDefault`** (an inline edit cancelled, a menu closed), or the
+  native dialog closes too. A sheet or popover opened from a dialog is a native dialog itself (`BottomSheet`), or it
+  is written inside the dialog: anything put in `document.body` lies under the top layer, covered and inert. A
+  dialog's list choosing rows passes `useSelection` the `dialogRef` of its `Modal`.
 - **Never put a `transform` animation on a wrapper of the page**: it becomes the box every
   `position: fixed` dialog inside is placed in (a task opened from its link sat at the foot
   of the board, CLS 1.0). `.tab-fade` is opacity only.

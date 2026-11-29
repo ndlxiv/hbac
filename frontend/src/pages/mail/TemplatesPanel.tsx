@@ -1,4 +1,5 @@
 import { friendlyError, starterMailHtml, templateVariables, type MailFormat, type MailStyle, type MailTemplate } from '@hbac/contract';
+import { Modal } from '../../components/ui/Modal';
 import { LayoutTemplate, Loader2, Pencil, Plus, Send, Trash2, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { MoreMenu } from '../../components/ui/MoreMenu';
@@ -12,7 +13,6 @@ import { useCreateCampaign, useDeleteMailTemplate, useMailTemplates, useSaveMail
 import { useAppData } from '../../services/queries';
 import * as ui from '../../components/ui/styles';
 import { Spinner } from '../../components/ui/Spinner';
-import { useModal } from '../../hooks/use-modal';
 
 /**
  * The club's mail templates (Plan AM): what a campaign or a form's
@@ -105,7 +105,6 @@ export function TemplatesPanel() {
  * written out in HTML.
  */
 export function TemplateEditor({ template, initial, onClose }: { template: MailTemplate | null; initial?: { subject: string; body: string; style?: MailStyle; format?: MailFormat }; onClose: () => void }) {
-  const dialogRef = useModal<HTMLFormElement>(onClose);
   const save = useSaveMailTemplate();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
@@ -130,16 +129,13 @@ export function TemplateEditor({ template, initial, onClose }: { template: MailT
   };
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/50" onClick={onClose} />
+    <Modal open onClose={onClose} size="work" label={template ? 'Sửa mẫu mail' : 'Tạo mẫu mail'}>
       <form
-        ref={dialogRef} role="dialog" aria-modal="true"
-        aria-label={template ? 'Sửa mẫu mail' : 'Tạo mẫu mail'}
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
         }}
-        className={`modal-in relative flex max-h-[92dvh] w-full flex-col gap-3 overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-navy-800 sm:rounded-3xl max-w-4xl`}
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
       >
         <div className="flex items-center justify-between gap-2">
           <p className="text-base font-bold text-slate-800 dark:text-slate-100">{template ? 'Sửa mẫu mail' : 'Tạo mẫu mail'}</p>
@@ -164,6 +160,6 @@ export function TemplateEditor({ template, initial, onClose }: { template: MailT
           <button type="submit" disabled={save.isPending} className={ui.button.primary}>{template ? 'Lưu mẫu' : 'Tạo mẫu'}</button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 }

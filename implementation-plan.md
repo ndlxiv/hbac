@@ -2,6 +2,7 @@
 
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
+- **Plan CY:** Học từ eoffice và ediploma: nút thao tác do server quyết, một khung dialog và một khung bảng dùng chung, quy tắc dùng component có sẵn, e2e chạy song song (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026 mục 2, 1, 3; mục 4, 5 chưa làm; chi tiết ở mục "Plan CY" ngay dưới)
 - **Plan CX:** Bấm ảnh để xem phóng to, bấm tên ở công việc, khoản, thông báo để mở hồ sơ người đó (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026; chi tiết ở mục "Plan CX" ngay dưới)
 - **Plan CW:** Mỗi dialog một cỡ hợp với nội dung, nội dung giống nhau thì cùng cỡ (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CW" ngay dưới)
 - **Plan CV:** Gửi mail nhanh hơn: Cloudflare Email Service thành một loại tài khoản gửi, gửi song song (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CV" ngay dưới)
@@ -105,6 +106,55 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan CY: Học từ eoffice và ediploma (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026 mục 2, 1, 3)
+
+Anh: cho agent phân tích ediploma-v5 và eoffice-v3 (nhất là FE của eoffice), xem cái nào hợp với các vấn đề của HBAC.
+
+**Hai hệ thống dùng gì.** eoffice-v3: Vue 3.5 + PrimeVue 4 + Tailwind 4, TanStack Query, Pinia, client API sinh từ
+OpenAPI, vee-validate + zod, SSE và FCM cho thông báo; backend Kotlin Spring Boot 4 + Postgres. Không có e2e cho FE,
+6 file test, không dark mode. ediploma-v5: React 18 + MUI 6, React Query, react-hook-form + yup, i18next, OIDC;
+backend Kotlin Spring Boot 3 + Spring Batch (gửi mail theo lô), iText (bằng PDF), Playwright chạy trên staging.
+
+**HBAC đã hơn ở:** cỡ dialog theo loại (`ModalSize`), hợp đồng API dùng chung cho cả hai phía (tốt hơn sinh từ
+OpenAPI), trợ năng (axe trong e2e), dark mode, bộ e2e lớn. Hàng đợi mail đã có đủ những gì Spring Batch của ediploma
+làm (trạng thái từng người nhận, giành dòng, dừng khi hết hạn mức, chuyển tài khoản, Cloudflare gửi song song), và
+mẫu chọn nhà cung cấp mail vốn đã lấy từ ediploma. Không lấy: Vue/PrimeVue, OpenAPI, i18n, chữ ký số, theme theo đơn vị.
+
+**Lấy về (theo giá trị trên công sức):**
+
+1. **Nút thao tác do server quyết (từ eoffice `useGetAvailableActions`, `ProcessButtonsOD`).** Khoản hiện mang 11 cờ
+   `can*` rời (`canApprove`, `canReject`, `canMarkReimbursed`…) và màn tự ghép. Thay bằng `actions: BillAction[]`
+   (mỗi mục: mã, nhãn, có cần lý do, lý do bị chặn nếu có) do server tính từ cùng các luật hiện nay; dialog khoản,
+   Duyệt và thanh dưới chỉ vẽ những gì có trong danh sách. Giữ các cờ cũ một bản phát hành rồi bỏ. Test: mỗi vai trò
+   (người tạo, người ứng, người duyệt, chi quỹ, cựu thành viên) thấy đúng bộ nút, server từ chối mọi nút không có
+   trong danh sách. Cỡ: vừa.
+2. **Một khung dialog (eoffice ghi rõ trong DESIGN.md; HBAC làm tốt hơn nhưng chưa xong).** 10 màn còn dùng `useModal`
+   cũ cho dialog thật (dialog khoản, dialog việc, Cài đặt, hoá đơn, Mẫu mail, soạn bài, Cá nhân, chọn người ứng, thanh
+   chọn thành viên); 4 chỗ `<Modal>` không ghi `size`. Chuyển hết sang `Modal` với `size`, rồi thêm test đọc mã: mọi
+   `<Modal>` phải có `size`, không file nào ngoài menu và bottom sheet gọi `useModal`. Cỡ: nhỏ đến vừa.
+3. **Một khung bảng dùng chung (từ eoffice `AppTable`).** 7 màn tự viết `<table>` (Thành viên, Ngân hàng, Nhật ký,
+   Thống kê thành viên, báo cáo nợ, Cá nhân, nhập danh sách) và mỗi màn tự lo đầu bảng dính, chọn nhiều, trống, đang
+   tải, phân trang. Làm `DataTable` (cột khai báo, ô tuỳ biến, đầu dính sẵn, `SelectionHeader` và `SelectAvatar` có
+   sẵn, trạng thái trống, đang tải, lỗi, `PageBar`, trên điện thoại thành danh sách thẻ), chuyển từng màn sang, mỗi màn
+   một commit. Không thêm thư viện. Cỡ: vừa đến lớn.
+4. **Quy tắc "dùng component có sẵn trước" (từ eoffice DESIGN.md, PRODUCT.md).** Thêm vào `.agents/rules/ui-conventions.md`
+   danh mục component dùng chung (Modal và các cỡ, DataTable, HubNav và các lớp HUB_*, SelectionHeader, BottomSheet,
+   MemberLink, StatePanel…) và luật: không viết lại markup đã có, không tự đặt chiều rộng dialog, component mới phải
+   nói vì sao cái cũ không dùng được. Cỡ: nhỏ.
+5. **E2e chạy song song (ediploma chạy `fullyParallel`).** HBAC đang `workers: 1`, `fullyParallel: false`, 2 shard.
+   Cho mỗi worker dữ liệu riêng (email và tên có hậu tố theo worker, không test nào đọc dữ liệu chung mà không lọc),
+   rồi tăng lên 2 đến 3 worker mỗi shard; chuyển các kiểm tra thuần logic còn trong e2e xuống Vitest. Đo thời gian CI
+   trước và sau. Cỡ: vừa.
+
+Để sau (nhỏ, làm khi đụng tới): cuộn tới ô lỗi đầu tiên cho mọi form (eoffice `formAutoScroll`), phân trang theo con trỏ
+cho Nhật ký, một hàm `notify(activity)` gửi ra các kênh (eoffice `DelegatingNotifier`).
+
+Đề xuất thứ tự: 4, 2, 1, 3, 5. Mỗi mục một nhánh và PR riêng lên staging.
+
+**Anh duyệt (29/11/2026): mục 2, rồi 1, rồi 3.** Mục 4 và 5 chưa làm.
 
 ---
 
