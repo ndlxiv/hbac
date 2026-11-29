@@ -3,7 +3,7 @@
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
 - **Plan DA:** Màn Tạo khoản gọn lại: ô và thẻ cùng cỡ, bố cục một kiểu trên máy tính và điện thoại, bỏ các dòng ghi chú thừa; thông tin khoản trên điện thoại không còn bị cắt chữ (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026; chi tiết ở mục "Plan DA" ngay dưới)
-- **Plan CZ:** Mọi menu chọn (`<select>`) về một component chung, danh sách xổ xuống vẽ theo giao diện HBAC thay vì của Windows (yêu cầu 29/11/2026, CHỜ DUYỆT; chi tiết ở mục "Plan CZ" ngay dưới)
+- **Plan CZ:** Mọi menu chọn (`<select>`) về một component chung, danh sách xổ xuống vẽ theo giao diện HBAC thay vì của Windows (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026, cách 1; chi tiết ở mục "Plan CZ" ngay dưới)
 - **Plan CY:** Học từ eoffice và ediploma: nút thao tác do server quyết, một khung dialog và một khung bảng dùng chung, quy tắc dùng component có sẵn, e2e chạy song song (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026 mục 2, 1, 3; mục 4, 5 chưa làm; chi tiết ở mục "Plan CY" ngay dưới)
 - **Plan CX:** Bấm ảnh để xem phóng to, bấm tên ở công việc, khoản, thông báo để mở hồ sơ người đó (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026; chi tiết ở mục "Plan CX" ngay dưới)
 - **Plan CW:** Mỗi dialog một cỡ hợp với nội dung, nội dung giống nhau thì cùng cỡ (yêu cầu 28/11/2026, ĐÃ DUYỆT 28/11/2026; chi tiết ở mục "Plan CW" ngay dưới)
@@ -165,7 +165,7 @@ Một nhánh, một PR lên staging.
 
 ---
 
-# Plan CZ: Một component cho menu chọn (yêu cầu 29/11/2026, CHỜ DUYỆT)
+# Plan CZ: Một component cho menu chọn (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026, cách 1)
 
 Anh: các menu dropdown đều là kiểu mặc định, nhìn rất xấu trên PC Windows; đưa về một component chung.
 
