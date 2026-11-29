@@ -445,7 +445,8 @@ export async function insertTask(db: D1Database, projectId: number, t: TaskInput
     db
       .prepare('INSERT INTO tasks (project_id, title, description, priority, due_date, links, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .bind(projectId, t.title, t.description, t.priority, t.dueDate, JSON.stringify(t.links), createdBy),
-    db.prepare(`INSERT INTO task_assignees (task_id, member_id, assigned_at) VALUES ${ids.map(() => `(${NEW_ID}, ?, datetime('now', '+7 hours'))`).join(', ')}`).bind(...ids),
+    // Nobody yet is allowed (Plan DE A): an INSERT with no row is no SQL at all.
+    ...(ids.length ? [db.prepare(`INSERT INTO task_assignees (task_id, member_id, assigned_at) VALUES ${ids.map(() => `(${NEW_ID}, ?, datetime('now', '+7 hours'))`).join(', ')}`).bind(...ids)] : []),
     db.prepare(`INSERT INTO task_activity (task_id, member_id, kind) VALUES (${NEW_ID}, ?, 'created')`).bind(createdBy),
     bump(db),
     ...readBack(db, NEW_ID, null, true),
@@ -463,12 +464,13 @@ export async function updateTaskRow(db: D1Database, id: number, t: TaskInput, by
          WHERE id = ?`,
       )
       .bind(t.title, t.description, t.priority, t.dueDate, JSON.stringify(t.links), id),
-    db
-      .prepare(`DELETE FROM task_assignees WHERE task_id = ? AND member_id NOT IN (${ids.map(() => '?').join(', ')})`)
-      .bind(id, ...ids),
-    db
-      .prepare(`INSERT OR IGNORE INTO task_assignees (task_id, member_id, assigned_at) VALUES ${ids.map(() => "(?, ?, datetime('now', '+7 hours'))").join(', ')}`)
-      .bind(...ids.flatMap((m) => [id, m])),
+    // Nobody left is allowed (Plan DE A): then every row goes, and there is nothing to insert.
+    ids.length
+      ? db.prepare(`DELETE FROM task_assignees WHERE task_id = ? AND member_id NOT IN (${ids.map(() => '?').join(', ')})`).bind(id, ...ids)
+      : db.prepare('DELETE FROM task_assignees WHERE task_id = ?').bind(id),
+    ...(ids.length
+      ? [db.prepare(`INSERT OR IGNORE INTO task_assignees (task_id, member_id, assigned_at) VALUES ${ids.map(() => "(?, ?, datetime('now', '+7 hours'))").join(', ')}`).bind(...ids.flatMap((m) => [id, m]))]
+      : []),
     bump(db),
   ];
   if (summary) {
