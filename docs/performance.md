@@ -114,3 +114,6 @@ bill tải riêng, chỉ khi dùng.
 
 20/11/2026: nâng từ 145 lên 146 KB (Plan CE, AR, BE). Trang đầu 145,0 KB: đăng xuất khi phiên hết hạn ở nơi khác
 (`lib/session-lost.ts` trong bộ đệm truy vấn), cách viết tiền chung `formatMoney` và nhãn trạng thái một nguồn trong contract.
+
+29/11/2026: nâng từ 146 lên 147 KB (Plan CY 2). Trang đầu 146,1 KB: mọi dialog là `Modal` gốc, giờ tự lo Esc và việc
+đóng trước khi rời trang, và bottom sheet cũng thành `Modal`.

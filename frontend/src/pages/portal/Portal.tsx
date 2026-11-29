@@ -1,4 +1,6 @@
 import { friendlyError, vnDate } from '@hbac/contract';
+import { DataTable } from '../../components/ui/DataTable';
+import { Modal } from '../../components/ui/Modal';
 import type { DebtItem } from '@hbac/contract';
 import { PayGroups } from './PayGroups';
 import { MyActions } from './MyActions';
@@ -14,7 +16,6 @@ import { useToast } from '../../contexts/toast';
 import { useAccountDialog } from '../../hooks/use-account-dialog';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { dayVN, formatCurrency } from '../../lib/format';
-import { useModal } from '../../hooks/use-modal';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { usePaged } from '../../hooks/use-paged';
 import { useTallest } from '../../hooks/use-tallest';
@@ -357,31 +358,31 @@ export function Portal() {
             </>
           ) : (
             <>
-              <div style={paged.minHeight ? { minHeight: paged.minHeight + 37 } : undefined}>
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-400">
-                    <th scope="col" className="px-4 py-2.5">Khoản</th>
-                    <th scope="col" className="px-4 py-2.5">Trạng thái</th>
-                    <th scope="col" className="px-4 py-2.5 text-right">Số tiền</th>
-                    <th scope="col" className="px-4 py-2.5"><span className="sr-only">Thao tác</span></th>
-                  </tr>
-                </thead>
-                <tbody ref={wide ? paged.listRef : undefined} className="divide-y divide-slate-100 dark:divide-navy-700">
-                  {paged.rows.map((item) => (
-                    <tr key={item.billId} id={'portal-bill-' + item.billId} className={ring(item.billId)}>
-                      <td className="px-4 py-3">
+              <DataTable
+                label="Khoản cần thanh toán"
+                rows={paged.rows}
+                rowKey={(item) => item.billId}
+                bodyRef={wide ? paged.listRef : undefined}
+                minHeight={paged.minHeight ? paged.minHeight + 37 : undefined}
+                sticky={false}
+                rowProps={(item) => ({ id: `portal-bill-${item.billId}`, className: ring(item.billId) })}
+                columns={[
+                  {
+                    key: 'bill',
+                    header: 'Khoản',
+                    className: 'py-3',
+                    cell: (item) => (
+                      <>
                         <button type="button" onClick={() => setOpenBill(item.billId)} aria-label={`Xem chi tiết và lịch sử khoản #${item.billId}`} className="text-left font-semibold text-slate-800 hover:text-brand-700 hover:underline dark:text-slate-100 dark:hover:text-brand-300">{item.description}</button>
                         <p className="text-xs text-slate-500 dark:text-slate-400">{who(item)}</p>
-                      </td>
-                      <td className="px-4 py-3">{stateChip(item)}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right font-bold tabular-nums text-slate-800 dark:text-slate-100">{formatCurrency(item.amount)}</td>
-                      <td className="px-4 py-3 text-right">{actions(item)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              </div>
+                      </>
+                    ),
+                  },
+                  { key: 'state', header: 'Trạng thái', className: 'py-3', cell: (item) => stateChip(item) },
+                  { key: 'amount', header: 'Số tiền', align: 'right', className: 'whitespace-nowrap py-3 font-bold tabular-nums text-slate-800 dark:text-slate-100', cell: (item) => formatCurrency(item.amount) },
+                  { key: 'actions', header: 'Thao tác', srHeader: true, align: 'right', className: 'py-3', cell: (item) => actions(item) },
+                ]}
+              />
               {/* The pages (Plan BK), then the way to every bill of mine, which stands alone when one page has no bar (Plan BX). */}
               <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 border-t border-slate-100 pr-5 text-xs text-slate-500 dark:border-navy-700 dark:text-slate-400">
                 <PageBar paged={paged} noun="khoản" className="min-w-0 flex-1 !border-t-0 !pl-5" />
@@ -501,18 +502,10 @@ interface Transfer {
 }
 
 function QrDialog({ item, onClose }: { item: Transfer; onClose: () => void }) {
-  const ref = useModal<HTMLDivElement>(onClose);
   const bank = item.bank;
   return (
-    <div className="overlay-in fixed inset-0 z-[160] flex items-end justify-center bg-navy-950/60 p-0 sm:items-center sm:p-4" onClick={onClose}>
-      <div
-        ref={ref}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="qr-title"
-        onClick={(e) => e.stopPropagation()}
-        className="modal-in max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-sm sm:rounded-3xl dark:bg-navy-800"
-      >
+    <Modal open onClose={onClose} size="short" labelledBy="qr-title" testId="qr-dialog">
+      <div className="min-h-0 flex-1 overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 id="qr-title" className="text-lg font-bold text-slate-800 dark:text-slate-100">Chuyển {formatCurrency(item.amount)}</h2>
@@ -540,6 +533,6 @@ function QrDialog({ item, onClose }: { item: Transfer; onClose: () => void }) {
           </p>
         )}
       </div>
-    </div>
+    </Modal>
   );
 }

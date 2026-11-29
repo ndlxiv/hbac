@@ -1,11 +1,16 @@
-import type { BillDetail, BillSplitDetail } from '@hbac/contract';
+import { billActions, shareActions, type BillDetail, type BillSplitDetail } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
 import { SHARE_LABEL, hasWork, settleWarning, workOf, workSentence } from './bill-work';
 
-const split = (o: Partial<BillSplitDetail>): BillSplitDetail => ({ memberId: '2', memberName: 'An', amount: 100, paidStatus: 'UNPAID', ...o });
-const bill = (o: Partial<BillDetail> = {}) => ({
-  canApprove: false, canReject: false, canMarkReimbursed: false, splits: [], total: 300, payerName: 'Ứng', createdByName: 'Bình', ...o,
-}) as unknown as BillDetail;
+// The lists are built as the server builds them (Plan CY 1), from the flags each case sets.
+const split = (o: Partial<BillSplitDetail>): BillSplitDetail => {
+  const s = { memberId: '2', memberName: 'An', amount: 100, paidStatus: 'UNPAID' as const, ...o };
+  return { ...s, actions: shareActions(s) };
+};
+const bill = (o: Partial<BillDetail> = {}) => {
+  const b = { canApprove: false, canReject: false, canMarkReimbursed: false, splits: [], total: 300, payerName: 'Ứng', createdByName: 'Bình', ...o } as unknown as BillDetail;
+  return { ...b, actions: billActions(b, { canDelete: false }) };
+};
 
 describe('what a khoản asks of the viewer', () => {
   it('nothing for a viewer with no flag set', () => {

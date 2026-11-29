@@ -92,7 +92,7 @@ function ConfirmDialog({ state, inputValue, setInputValue, confirmDisabled, onCa
 }) {
   const tone = state.danger ? ui.button.danger : state.success ? ui.button.success : ui.button.primary;
   return (
-    <Modal open onClose={onCancel} role="alertdialog" labelledBy="confirm-title" describedBy="confirm-message">
+    <Modal open onClose={onCancel} size="confirm" role="alertdialog" labelledBy="confirm-title" describedBy="confirm-message">
       <div>
         <div className="flex items-start justify-between gap-4 px-6 pb-2 pt-6">
           <div className="flex min-w-0 items-start gap-3">

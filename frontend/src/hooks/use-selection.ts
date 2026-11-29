@@ -5,10 +5,13 @@ import { escLeavesChoosing, prune, toggleAll, toggleKey, type Key } from '../lib
  * The state of "Chọn" on a list (Plan BN): off until the person presses Chọn; then every row can be
  * ticked and the bar of actions appears while at least one is. Esc leaves the mode.
  *
- * `within` is the dialog the list sits in (its `useModal` ref), or nothing for a list on a page. Esc
+ * `within` is the dialog the list sits in (the `dialogRef` of its `Modal`), or nothing for a list on a page. Esc
  * answers only when that is the top dialog, so a confirmation opened over the list is closed by its
  * own Esc and never takes the choice away, and a dialog is closed by the Esc after leaving the mode.
  */
+/** Every dialog open, in the order of the page: native ones (`Modal`, `BottomSheet`) and the rest. */
+export const OPEN_DIALOGS = 'dialog[open], [aria-modal="true"]';
+
 export function useSelection<K extends Key>(within?: RefObject<HTMLElement | null>) {
   const [active, setActive] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<K>>(() => new Set());
@@ -35,7 +38,7 @@ export function useSelection<K extends Key>(within?: RefObject<HTMLElement | nul
     const onKey = (e: KeyboardEvent) => {
       // An Esc inside an open ⋯ menu closes the menu alone; leaving the mode is the next one.
       const inMenu = !!(e.target as Element | null)?.closest?.('[role="menu"]');
-      const dialogs = [...document.querySelectorAll('[aria-modal="true"]')];
+      const dialogs = [...document.querySelectorAll(OPEN_DIALOGS)];
       if (!escLeavesChoosing({ key: e.key, defaultPrevented: e.defaultPrevented, inMenu }, dialogs, holder.current?.current ?? null)) return;
       e.preventDefault();
       exit();

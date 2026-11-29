@@ -726,6 +726,20 @@ campaign list (Tạm dừng / Gửi tiếp N đợt) and a campaign's recipient 
 `retryCampaign` takes the ids named, up to 50, and puts exactly those failed ones back; held ones stay held,
 and a paused campaign keeps them held until Gửi tiếp). `selection-lists.test.ts` holds the pattern.
 
+### One dialog frame (Plan CY 2, 29/11/2026)
+
+After eoffice's "Common Component First": every dialog is the native `Modal` with a `size` (`.agents/rules/ui-conventions.md`).
+The khoản's, the task's, Cài đặt, a receipt, the transfer QR, a mail template, the post editor's, the bulk pickers and
+the phone's payer picker moved off the hand-made `useModal` overlays; `BottomSheet` is a native dialog (`size="sheet"`),
+so a ⋯ on a phone stands above the dialog it was opened from. Esc and a click outside only ask a `Modal` to close.
+`one-dialog.test.ts` holds it; `useModal` stays for two popovers anchored to their button.
+
+### One table (Plan CY 3, 29/11/2026)
+
+After eoffice's `AppTable`: every list of rows with columns is `DataTable` (`.agents/rules/ui-conventions.md`): Cài đặt →
+Thành viên and Ngân hàng, Nhật ký, Thống kê's members, the debt report, Cá nhân's debts, the CSV import's preview, the task
+list view. `one-table.test.ts` holds it; Markdown and a chart's figures keep their own tables.
+
 ### The sign-in screen (Plan BG, 18/10/2026)
 
 From lg the left half is the home page's own school of dolphins (`DolphinSchool`, Plan AP,
@@ -839,7 +853,9 @@ A reimbursement has no splits, so every member-debt query, all of which join
   `settlePayment` only records now. Never the payer's own share.
 - **Who approved is recorded (migration 0042)**: `bills.approved_by` and `approved_at`, back-filled
   from the log (`APPROVE_BILL`; the name only when exactly one member bears it). Đã xử lý counts only
-  what the person did themselves. `getBillDetail` carries the `can*` flags, the approver, the refund
+  what the person did themselves. `getBillDetail` carries what the caller may do as a list (`actions` on the khoản and on
+  each share, Plan CY 1: code, words, reason asked, blocked and why; `shared/contract/src/bill-actions.ts`), drawn by the
+  dialog as it comes, the old `can*` flags beside it for one release, the approver, the refund
   account (only when the viewer may pay back) and a timeline (`domain/bill-timeline.ts`).
 - **The khoản dialog (Plan BV, drawn again by Plan BW, 28/10/2026 after the BKO document dialog and
   Claude's own lists)** is wide (`lg:max-w-5xl`, a fixed height from lg so tabs never resize it). The title

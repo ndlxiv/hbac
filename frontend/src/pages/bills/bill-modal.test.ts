@@ -1,3 +1,4 @@
+import { billActions, shareActions } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
 
 // The khoản's dialog and the bar of choosing several people (Plan BW, 27/10/2026), held by reading the
@@ -16,11 +17,25 @@ describe('the khoản dialog', () => {
   const modal = src('BillDetailModal.tsx');
 
   it('keeps Sửa, Nhắc, Gửi lại and Huỷ in the ⋯ menu, not as buttons of the foot', () => {
-    for (const label of ["'Sửa khoản'", "'Gửi lại thông báo'", "'Huỷ khoản'", 'Nhắc ${unpaid} người chưa trả']) expect(modal).toContain(label);
+    // The words come with the server's list (Plan CY 1); the dialog maps each code to its icon and what it does.
+    const labels = billActions(
+      { status: 'OPEN', canApprove: false, canReject: false, canMarkReimbursed: false, canEditFully: true, canEditBasics: true, canCancel: true, canRemind: true, canResend: true, canRetryMail: false, canAttach: false, splits: [{ paidStatus: 'UNPAID' }] },
+      { canDelete: false },
+    ).map((a) => a.label);
+    expect(labels).toEqual(['Sửa khoản', 'Nhắc 1 người chưa trả', 'Gửi lại thông báo', 'Huỷ khoản']);
+    for (const code of ['edit:', 'remind:', 'resend:', 'cancel:']) expect(modal).toContain(code);
+    expect(modal).toContain('(bill?.actions ?? []).flatMap');
     // Not a button drawn in the dialog: they are items of `menuItems`.
     expect(modal).not.toMatch(/<button[^>]*>\s*<Pencil/);
     expect(modal).not.toMatch(/<button[^>]*>[^<]*<Bell/);
     expect(modal).not.toContain('data-testid="bill-mail"');
+  });
+
+  it("reads what may be done from the server's list, never from the flags (Plan CY 1)", () => {
+    for (const f of ['BillDetailModal.tsx', 'BillWork.tsx', 'BillSidePanel.tsx']) {
+      expect(src(f), f).not.toMatch(/\b(bill|s)\.can[A-Z]\w*/);
+      expect(src(f), f).not.toMatch(/can\('bills\.delete'\)/);
+    }
   });
 
   it('has a foot only to save an edit or to decide on the whole khoản', () => {
@@ -30,8 +45,9 @@ describe('the khoản dialog', () => {
   });
 
   it('puts one light "Xác nhận" on a waiting row and the refusal in its ⋯ menu', () => {
-    expect(modal).toContain('Xác nhận\n');
-    expect(modal).toMatch(/label: 'Chưa nhận được'[^}]*danger: true/);
+    expect(shareActions({ canReview: true }).map((a) => a.label)).toEqual(['Xác nhận', 'Chưa nhận được']);
+    expect(modal).toContain('{confirmable.label}');
+    expect(modal).toMatch(/refuse: \{ icon: XCircle, danger: true/);
     expect(modal).not.toContain('ui.button.primarySm'); // no filled button on a row
   });
 

@@ -572,6 +572,10 @@ dialog:modal {
     margin-bottom: 0 !important;
   }
 }
+/* A bottom sheet (`sheet` in Modal.tsx) stands on the foot at every width. */
+dialog.dialog-foot:modal {
+  margin-bottom: 0 !important;
+}
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;

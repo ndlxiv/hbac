@@ -1,10 +1,9 @@
-import { friendlyError, type BillAction, type BillMailKind, type BillMailRound, type PaidStatus, formatMoney } from '@hbac/contract';
+import { actionOf, friendlyError, type BillAction, type BillActionCode, type BillMailKind, type ShareActionCode, type BillMailRound, type PaidStatus, formatMoney } from '@hbac/contract';
 import { Ban, Bell, Check, HandCoins, Loader2, Mail, Pencil, Save, Trash2, Undo2, X, XCircle } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useAuth } from '../../contexts/auth';
 import { DeleteBillDialog } from './DeleteBillDialog';
 import { useAppData, useAvatarOf, useBillAction, useBillDetail, useBillMailSender, useCancelBill, useUpdateBill } from '../../services/queries';
 import { claimedWhen } from '../approvals/approval-groups';
@@ -22,7 +21,7 @@ import * as ui from '../../components/ui/styles';
 import type { LinkFailure } from '../../lib/public-link';
 import { Avatar } from '../../components/ui/Avatar';
 import { MemberLink } from '../../components/MemberLink';
-import { useModal } from '../../hooks/use-modal';
+import { Modal } from '../../components/ui/Modal';
 import { useFieldErrors } from '../../hooks/use-field-errors';
 import { FieldError, FormError } from '../../components/ui/FieldError';
 import { MoreMenu, type MoreMenuItem } from '../../components/ui/MoreMenu';
@@ -49,11 +48,10 @@ const retryKind = (rounds: BillMailRound[] | undefined): BillMailKind => (rounds
  * dialog still opens and says so, as it does when the khoản itself answers 404.
  */
 export function BillDetailModal({ billId, failure = null, onClose }: { billId: number | null; failure?: LinkFailure | null; onClose: () => void }) {
-  const dialogRef = useModal<HTMLDivElement>(onClose);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const { data: bill, isPending: reading } = useBillDetail(billId);
   // A query that never runs stays pending: with no khoản to read there is nothing to wait for.
   const isPending = billId !== null && reading;
-  const { can } = useAuth();
   // Xoá vĩnh viễn (Plan CG): administrators only, its own dialog over this one.
   const [deleting, setDeleting] = useState(false);
   // Chọn (Plan BN): several people at once, all of one kind (reported shares to confirm, or unreported ones to record).
@@ -135,7 +133,8 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
       ? Number(amount) === bill.total
       : Number(amount) === bill.total && payer === bill.payerId && selected.length === before.length && selected.every((id) => before.includes(id));
     // Changed figures on an approved bill send it back to approval, whoever edits it (Plan AR): say so first.
-    const reapproval = bill.canEditFully && !sameMoney && bill.status === 'OPEN';
+    const full = actionOf(bill.actions, 'edit')?.scope === 'full';
+    const reapproval = full && !sameMoney && bill.status === 'OPEN';
     if (
       reapproval &&
       !(await confirm('Đổi số tiền, người ứng hoặc người chia sẽ đưa khoản về chờ duyệt lại. Tiếp tục?', {
@@ -146,9 +145,9 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
       return;
     }
     // Unchanged figures travel as a description/date edit, so a custom split is never re-split.
-    const data = bill.canEditFully && !sameMoney && reimburse
+    const data = full && !sameMoney && reimburse
       ? { description: desc, date, totalAmount: Number(amount) }
-      : bill.canEditFully && !sameMoney
+      : full && !sameMoney
       ? {
           description: desc,
           date,
@@ -193,31 +192,26 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
     }
   };
 
-  const unpaid = bill ? bill.splits.filter((x) => x.paidStatus === 'UNPAID').length : 0;
   const chip = bill ? stageBadge(bill.kind, bill.status) : null;
 
-  /** The khoản's own ⋯ menu: everything done now and then, so the dialog keeps no row of buttons at its foot. */
-  const menuItems: MoreMenuItem[] = bill
-    ? [
-        // A rejected khoản is edited and sent for approval again (Plan AR).
-        ...(bill.canEditBasics ? [{ label: bill.status === 'REJECTED' ? 'Sửa và gửi duyệt lại' : 'Sửa khoản', icon: Pencil, onClick: () => setEditing(true), ...(!bill.canEditFully && bill.lockedReason ? { hint: bill.lockedReason } : {}) }] : []),
-        ...(!bill.canEditBasics && bill.lockedReason && bill.status !== 'CANCELLED' ? [{ label: 'Sửa khoản', icon: Pencil, disabled: true, hint: bill.lockedReason, onClick: () => undefined }] : []),
-        ...(bill.canUndoReimburse ? [{ label: 'Hoàn tác đã hoàn tiền', icon: Undo2, danger: true, disabled: doing.busy !== null, onClick: () => void doing.undoPayBack() }] : []),
-        ...(bill.canRemind
-          ? [{
-              label: unpaid > 0 ? `Nhắc ${unpaid} người chưa trả` : 'Nhắc người chưa trả',
-              icon: Bell,
-              disabled: Boolean(bill.remindBlocked) || mail.isPending || unpaid === 0,
-              ...(bill.remindBlocked ? { hint: bill.remindBlocked } : unpaid === 0 ? { hint: 'Mọi người đã trả hoặc đã báo thanh toán' } : {}),
-              onClick: () => void sendMail('REMIND_UNPAID'),
-            }]
-          : []),
-        ...(bill.canResend ? [{ label: 'Gửi lại thông báo', icon: Mail, disabled: mail.isPending, onClick: () => void sendMail('RESEND_ALL') }] : []),
-        ...(bill.canCancel ? [{ label: 'Huỷ khoản', icon: Ban, danger: true, disabled: cancel.isPending, onClick: () => void handleCancel() }] : []),
-        // Last, apart from Huỷ khoản: it cannot be undone.
-        ...(can('bills.delete') ? [{ label: 'Xoá vĩnh viễn', icon: Trash2, danger: true, hint: 'Xoá cả lịch sử, không khôi phục được', onClick: () => setDeleting(true) }] : []),
-      ]
-    : [];
+  /**
+   * The khoản's own ⋯ menu: everything done now and then, so the dialog keeps no row of buttons at its foot. It draws
+   * the server's list (Plan CY 1) and nothing else; only the icons and what a press does live here.
+   */
+  const MENU: Partial<Record<BillActionCode, { icon: MoreMenuItem['icon']; danger?: boolean; busy?: boolean; run: () => void }>> = {
+    edit: { icon: Pencil, run: () => setEditing(true) },
+    undoPayBack: { icon: Undo2, danger: true, busy: doing.busy !== null, run: () => void doing.undoPayBack() },
+    remind: { icon: Bell, busy: mail.isPending, run: () => void sendMail('REMIND_UNPAID') },
+    resend: { icon: Mail, busy: mail.isPending, run: () => void sendMail('RESEND_ALL') },
+    cancel: { icon: Ban, danger: true, busy: cancel.isPending, run: () => void handleCancel() },
+    delete: { icon: Trash2, danger: true, run: () => setDeleting(true) },
+  };
+  const menuItems: MoreMenuItem[] = (bill?.actions ?? []).flatMap((a) => {
+    const m = MENU[a.code];
+    if (!m) return [];
+    const hint = a.blocked ?? a.hint;
+    return [{ label: a.label, icon: m.icon, ...(m.danger ? { danger: true } : {}), disabled: Boolean(a.blocked) || Boolean(m.busy), ...(hint ? { hint } : {}), onClick: a.blocked ? () => undefined : m.run }];
+  });
 
   const people = bill?.splits ?? [];
   const hasToConfirm = work ? work.toConfirm.length > 0 : false;
@@ -230,12 +224,18 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
     const picking = selection.active && open && kind !== null;
     // Why a row cannot be ticked now: the kind chosen first rules the other out.
     const why = kind === 'cash' ? 'Chưa báo thanh toán, không chọn cùng' : 'Đã báo thanh toán, không chọn cùng';
-    const menu: MoreMenuItem[] = [
-      ...(s.canSettle ? [{ label: 'Ghi đã nhận tiền', icon: HandCoins, disabled: doing.busy !== null, onClick: () => void doing.settleShare(s) }] : []),
-      ...(s.canReview ? [{ label: 'Chưa nhận được', icon: XCircle, danger: true, disabled: doing.busy !== null, onClick: () => void doing.refuseShare(s) }] : []),
-      ...(s.canRevoke ? [{ label: 'Thu hồi xác nhận', icon: Undo2, danger: true, disabled: doing.busy !== null, onClick: () => void doing.revokeShare(s) }] : []),
-      ...(s.canSettleOnBehalf ? [{ label: 'Ghi nhận thay người ứng', icon: HandCoins, disabled: doing.busy !== null, onClick: () => void doing.settleOnBehalf(s) }] : []),
-    ];
+    // The row's ⋯ holds the share's actions but Xác nhận, which is its own button (Plan BV).
+    const SHARE: Partial<Record<ShareActionCode, { icon: MoreMenuItem['icon']; danger?: boolean; run: () => void }>> = {
+      settle: { icon: HandCoins, run: () => void doing.settleShare(s) },
+      refuse: { icon: XCircle, danger: true, run: () => void doing.refuseShare(s) },
+      revoke: { icon: Undo2, danger: true, run: () => void doing.revokeShare(s) },
+      settleOnBehalf: { icon: HandCoins, run: () => void doing.settleOnBehalf(s) },
+    };
+    const menu: MoreMenuItem[] = s.actions.flatMap((a) => {
+      const m = SHARE[a.code];
+      return m ? [{ label: a.label, icon: m.icon, ...(m.danger ? { danger: true } : {}), disabled: doing.busy !== null || Boolean(a.blocked), ...(a.blocked ? { hint: a.blocked } : {}), onClick: m.run }] : [];
+    });
+    const confirmable = actionOf(s.actions, 'confirm');
     const sub = s.memberId === bill.payerId ? 'Người ứng' : s.paidStatus === 'PENDING' && s.claimedAt ? `Báo ${claimedWhen(s.claimedAt, Date.now())}` : '';
     return (
       <li
@@ -260,11 +260,11 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
           })()}
         </div>
         <span className="hidden text-sm font-bold tabular-nums text-slate-800 sm:inline dark:text-slate-100">{money(s.amount)}</span>
-        {!selection.active && (s.canReview || menu.length > 0) && (
+        {!selection.active && (confirmable || menu.length > 0) && (
           <div className="flex shrink-0 items-center gap-1">
-            {s.canReview && (
+            {confirmable && (
               <button type="button" onClick={() => void doing.confirmShare(s)} disabled={doing.busy !== null} className={ROW_BUTTON} aria-label={`Xác nhận đã nhận tiền của ${s.memberName}`}>
-                {doing.busy === `ok:${s.memberId}` ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Check size={16} aria-hidden />} Xác nhận
+                {doing.busy === `ok:${s.memberId}` ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Check size={16} aria-hidden />} {confirmable.label}
               </button>
             )}
             {menu.length > 0 && <MoreMenu label={`Thao tác với phần của ${s.memberName}`} items={menu} />}
@@ -275,9 +275,9 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
   };
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/50 backdrop-blur-sm" onClick={onClose} />
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={billId === null ? 'Khoản' : `Khoản #${billId}`} className="modal-in relative flex max-h-[94vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[90vh] sm:min-h-[30rem] sm:max-w-3xl sm:rounded-3xl lg:h-[min(46rem,90vh)] lg:max-w-5xl dark:bg-navy-800">
+    <>
+      {/* The work size (Plan CY 2, after Plan CW): a phone's whole screen, a fixed height from lg so tabs never resize it. */}
+      <Modal open onClose={onClose} size="work" label={billId === null ? 'Khoản' : `Khoản #${billId}`} dialogRef={dialogRef} testId="bill-dialog">
         {/* The head as the BKO dialog draws it: the title in the accent colour at the left, the round close at the right; the ⋯ menu beside it holds the rest. */}
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6 dark:border-navy-700">
           <div className="min-w-0">
@@ -356,7 +356,7 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
                 <FieldError {...fe.slot('date')} />
               </div>
 
-              {bill.canEditFully ? (
+              {actionOf(bill.actions, 'edit')?.scope === 'full' ? (
                 <>
                   <div>
                     <label htmlFor="bill-edit-amount" className={ui.label}>Số tiền</label>
@@ -535,7 +535,7 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
           </div>
         )}
         {bill && !editing && work && <BillWorkFooter work={work} doing={doing} />}
-      </div>
+      </Modal>
       {bill && deleting && (
         <DeleteBillDialog
           facts={{ billId: bill.billId, description: bill.description, total: bill.total, people: bill.splits.length, paid: bill.splits.filter((x) => x.paidStatus === 'PAID').length, reimbursed: bill.kind === 'reimburse' && bill.status === 'DONE' }}
@@ -543,6 +543,6 @@ export function BillDetailModal({ billId, failure = null, onClose }: { billId: n
           onDeleted={onClose}
         />
       )}
-    </div>
+    </>
   );
 }

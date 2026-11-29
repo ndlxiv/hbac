@@ -116,6 +116,8 @@ export function TitleField({ task, editable, patch, saving }: { task: Task; edit
           if (e.key === 'Enter' && !e.nativeEvent.isComposing) void commit();
           if (e.key === 'Escape') {
             e.stopPropagation();
+            // Also keeps the dialog around it open (a native dialog closes on an Esc nobody prevented).
+            e.preventDefault();
             setDraft(null);
           }
         }}
@@ -157,6 +159,8 @@ export function DescriptionField({ task, editable, patch, saving }: { task: Task
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void commit();
             if (e.key === 'Escape') {
               e.stopPropagation();
+              // Also keeps the dialog around it open (a native dialog closes on an Esc nobody prevented).
+              e.preventDefault();
               setDraft(null);
             }
           }}
@@ -235,6 +239,8 @@ export function AssigneesField({ task, project, editable, patch, saving, childre
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
               e.stopPropagation();
+              // Also keeps the dialog around it open (a native dialog closes on an Esc nobody prevented).
+              e.preventDefault();
               close();
             }
           }}
@@ -300,6 +306,8 @@ export function DueField({ task, editable, patch, saving, children }: { task: Ta
             if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) void commit(draft);
             if (e.key === 'Escape') {
               e.stopPropagation();
+              // Also keeps the dialog around it open (a native dialog closes on an Esc nobody prevented).
+              e.preventDefault();
               setDraft(null);
             }
           }}
@@ -402,6 +410,8 @@ export function LinksField({ task, editable, patch, saving }: { task: Task; edit
             if (e.key === 'Enter' && !e.nativeEvent.isComposing) void add();
             if (e.key === 'Escape') {
               e.stopPropagation();
+              // Also keeps the dialog around it open (a native dialog closes on an Esc nobody prevented).
+              e.preventDefault();
               setAdding(null);
             }
           }}
