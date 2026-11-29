@@ -1,4 +1,5 @@
 import type { UnpaidDebtSummaryRow } from '@hbac/contract';
+import { DataTable } from '../../components/ui/DataTable';
 import { FileText, Save, X } from 'lucide-react';
 import { downloadDebtCsv } from './debt-csv';
 import { formatCurrency } from '../../lib/format';
@@ -34,29 +35,17 @@ export function DebtReportModal({ rows, onClose, onDownloaded }: Props) {
         </div>
 
         {/* No top padding, so the sticky header sits flush and rows cannot peek above it. */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-3">
-          {rows.length === 0 ? (
-            <p className="py-6 text-sm text-slate-500 dark:text-slate-400">Không có khoản cần thanh toán nào</p>
-          ) : (
-            <table className="w-full text-left text-sm">
-              <thead className="sticky top-0 z-10 bg-white text-xs font-medium text-slate-500 dark:text-slate-400 shadow-[0_1px_0_0_rgb(241,245,249)] dark:bg-navy-800 dark:shadow-[0_1px_0_0_rgb(30,41,59)]">
-                <tr>
-                  <th className="py-2.5 font-semibold">Thành viên</th>
-                  <th className="py-2.5 text-right font-semibold">Tổng chưa thanh toán</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.memberId} className="border-t border-slate-50 dark:border-navy-700/50">
-                    <td className="py-2 pr-2 text-slate-700 dark:text-slate-200">{r.fullName}</td>
-                    <td className="py-2 text-right font-bold text-rose-600 dark:text-rose-400">
-                      {formatCurrency(r.totalDebt)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+        <div className="min-h-0 flex-1 overflow-y-auto pb-3">
+          <DataTable
+            label="Chưa thanh toán theo thành viên"
+            rows={rows}
+            rowKey={(r) => r.memberId}
+            empty={<p className="py-6 text-sm text-slate-500 dark:text-slate-400">Không có khoản cần thanh toán nào</p>}
+            columns={[
+              { key: 'name', header: 'Thành viên', className: 'text-slate-700 dark:text-slate-200', cell: (r) => r.fullName },
+              { key: 'debt', header: 'Tổng chưa thanh toán', align: 'right', className: 'font-bold text-rose-600 dark:text-rose-400', cell: (r) => formatCurrency(r.totalDebt) },
+            ]}
+          />
         </div>
 
         <div className="shrink-0 border-t border-slate-100 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-navy-700">

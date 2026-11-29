@@ -1,4 +1,5 @@
 import { friendlyError, type ImportMembersResult, type Member } from '@hbac/contract';
+import { DataTable } from '../../components/ui/DataTable';
 import { Modal } from '../../components/ui/Modal';
 import { Download, FileUp, Loader2, UserPlus } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
@@ -114,24 +115,19 @@ export function ImportMembersDialog({ members, onClose, onAdded }: {
               )}
               {rows.length > 0 && (
                 <div className="rounded-xl border border-slate-100 dark:border-navy-700">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 text-slate-500 dark:bg-navy-900 dark:text-slate-400">
-                      <tr>
-                        <th className="px-3 py-2 font-semibold">Dòng</th>
-                        <th className="px-3 py-2 font-semibold">{CSV_HEADERS[0]}</th>
-                        <th className="px-3 py-2 font-semibold">{CSV_HEADERS[1]}</th>
-                      </tr>
-                    </thead>
-                    <tbody data-testid="import-rows">
-                      {rows.map((r) => (
-                        <tr key={r.line} className="border-t border-slate-50 text-slate-700 dark:border-navy-700/50 dark:text-slate-200">
-                          <td className="px-3 py-1.5 tabular-nums text-slate-500 dark:text-slate-400">{r.line}</td>
-                          <td className="px-3 py-1.5">{r.fullName}</td>
-                          <td className="break-all px-3 py-1.5">{r.email}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                  <DataTable
+                    label="Dòng sẽ thêm"
+                    rows={rows}
+                    rowKey={(r) => r.line}
+                    density="compact"
+                    sticky={false}
+                    bodyTestId="import-rows"
+                    columns={[
+                      { key: 'line', header: 'Dòng', className: 'tabular-nums text-xs text-slate-500 dark:text-slate-400', cell: (r) => r.line },
+                      { key: 'name', header: CSV_HEADERS[0], className: 'text-xs text-slate-700 dark:text-slate-200', cell: (r) => r.fullName },
+                      { key: 'email', header: CSV_HEADERS[1], className: 'break-all text-xs text-slate-700 dark:text-slate-200', cell: (r) => r.email },
+                    ]}
+                  />
                 </div>
               )}
             </>

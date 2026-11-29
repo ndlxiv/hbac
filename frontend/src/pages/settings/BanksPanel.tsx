@@ -7,7 +7,7 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { fold } from '../members/directory-filter';
 import { useBanksAdmin, useCreateBank, useDeleteBank, useUpdateBank } from '../../services/queries';
 import * as ui from '../../components/ui/styles';
-import { Spinner } from '../../components/ui/Spinner';
+import { DataTable } from '../../components/ui/DataTable';
 import { MoreMenu } from '../../components/ui/MoreMenu';
 import { Modal } from '../../components/ui/Modal';
 import { SettingsActions } from './settings-actions';
@@ -72,54 +72,49 @@ export function BanksPanel() {
           </div>
         </div>
 
-        {isPending && <Spinner />}
-        {!isPending && shown.length === 0 && (
-          <p className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-            {banks?.length ? 'Không có ngân hàng nào khớp.' : 'Chưa có ngân hàng nào. Thành viên sẽ không chọn được ngân hàng cho tài khoản của mình.'}
-          </p>
-        )}
-
-        {shown.length > 0 && (
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs text-slate-500 dark:bg-navy-900/60 dark:text-slate-400">
-              <tr>
-                <th scope="col" className="py-2.5 pl-4 pr-3 font-semibold sm:pl-6">Mã</th>
-                <th scope="col" className="px-3 py-2.5 font-semibold">Tên</th>
-                <th scope="col" className="hidden px-3 py-2.5 font-semibold sm:table-cell">BIN</th>
-                <th scope="col" className="px-3 py-2.5 text-right font-semibold">Đang dùng</th>
-                <th scope="col" className="w-14 py-2.5 pl-2 pr-3 sm:pr-4"><span className="sr-only">Thao tác</span></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-navy-700">
-              {shown.map((b) => (
-                <tr key={b.code} data-testid="bank-row">
-                  <td className="py-2 pl-4 pr-3 font-mono text-xs font-bold text-slate-900 sm:pl-6 dark:text-slate-100">{b.code}</td>
-                  <td className="px-3 py-2 text-slate-700 dark:text-slate-200">{b.name}</td>
-                  <td className="hidden px-3 py-2 font-mono text-xs text-slate-500 sm:table-cell dark:text-slate-400">{b.vietqrId || '-'}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-slate-600 dark:text-slate-300">{b.memberCount}</td>
-                  <td className="py-1 pl-2 pr-3 text-right sm:pr-4">
-                    {deleting === b.code ? (
-                      <span className="inline-grid h-10 w-10 place-items-center text-slate-500 dark:text-slate-400">
-                        <Loader2 size={16} className="animate-spin" aria-label={`Đang xoá ${b.code}`} />
-                      </span>
-                    ) : (
-                      <span className="inline-flex">
-                        <MoreMenu
-                          label={`Thao tác với ${b.code}`}
-                          items={[
-                            { label: 'Sửa', icon: Pencil, onClick: () => setEditing(b) },
-                            // Kept enabled so pressing it says why: a disabled menu item cannot.
-                            { label: 'Xoá', icon: Trash2, danger: true, onClick: () => (b.memberCount > 0 ? refuseInUse(b) : void remove(b)) },
-                          ]}
-                        />
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+        <DataTable
+          label="Ngân hàng"
+          loading={isPending}
+          rows={shown}
+          rowKey={(b) => b.code}
+          rowProps={() => ({ testId: 'bank-row' })}
+          empty={
+            <p className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+              {banks?.length ? 'Không có ngân hàng nào khớp.' : 'Chưa có ngân hàng nào. Thành viên sẽ không chọn được ngân hàng cho tài khoản của mình.'}
+            </p>
+          }
+          columns={[
+            { key: 'code', header: 'Mã', cell: (b) => b.code, className: 'pl-4 font-mono text-xs font-bold text-slate-900 sm:pl-6 dark:text-slate-100' },
+            { key: 'name', header: 'Tên', cell: (b) => b.name, className: 'text-slate-700 dark:text-slate-200' },
+            { key: 'bin', header: 'BIN', hideBelow: 'sm', cell: (b) => b.vietqrId || '-', className: 'font-mono text-xs text-slate-500 dark:text-slate-400' },
+            { key: 'used', header: 'Đang dùng', align: 'right', cell: (b) => b.memberCount, className: 'tabular-nums text-slate-600 dark:text-slate-300' },
+            {
+              key: 'actions',
+              header: 'Thao tác',
+              srHeader: true,
+              align: 'right',
+              width: 'w-14',
+              className: '!py-1 sm:pr-4',
+              cell: (b) =>
+                deleting === b.code ? (
+                  <span className="inline-grid h-10 w-10 place-items-center text-slate-500 dark:text-slate-400">
+                    <Loader2 size={16} className="animate-spin" aria-label={`Đang xoá ${b.code}`} />
+                  </span>
+                ) : (
+                  <span className="inline-flex">
+                    <MoreMenu
+                      label={`Thao tác với ${b.code}`}
+                      items={[
+                        { label: 'Sửa', icon: Pencil, onClick: () => setEditing(b) },
+                        // Kept enabled so pressing it says why: a disabled menu item cannot.
+                        { label: 'Xoá', icon: Trash2, danger: true, onClick: () => (b.memberCount > 0 ? refuseInUse(b) : void remove(b)) },
+                      ]}
+                    />
+                  </span>
+                ),
+            },
+          ]}
+        />
       </section>
 
       {editing && <BankEditor bank={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
