@@ -2,6 +2,7 @@
 
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
+- **Plan DE:** Ba phần gộp làm một: việc chưa giao cho ai và nhận việc (A), sửa trong 5 phút và xoá bình luận của mình (B), bớt nút lọc và không nút nào bị che (C) (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026; chi tiết ở mục "Plan DE" ngay dưới)
 - **Plan DA:** Màn Tạo khoản gọn lại: ô và thẻ cùng cỡ, bố cục một kiểu trên máy tính và điện thoại, bỏ các dòng ghi chú thừa; thông tin khoản trên điện thoại không còn bị cắt chữ (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026; chi tiết ở mục "Plan DA" ngay dưới)
 - **Plan CZ:** Mọi menu chọn (`<select>`) về một component chung, danh sách xổ xuống vẽ theo giao diện HBAC thay vì của Windows (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026, cách 1; chi tiết ở mục "Plan CZ" ngay dưới)
 - **Plan CY:** Học từ eoffice và ediploma: nút thao tác do server quyết, một khung dialog và một khung bảng dùng chung, quy tắc dùng component có sẵn, e2e chạy song song (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026 mục 2, 1, 3; mục 4, 5 chưa làm; chi tiết ở mục "Plan CY" ngay dưới)
@@ -108,6 +109,110 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan DE: Việc chưa giao, bình luận sửa và xoá, nút lọc gọn (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026)
+
+Anh: gộp ba plan viết riêng (DD, DB, DC) vào một và làm. Theo đề xuất: xoá bình luận bất cứ lúc nào, có Nhận việc và nhắc
+hạn người tạo việc chưa giao. Một nhánh, mỗi mục một commit, một PR lên staging.
+
+## Phần A: Việc chưa giao cho ai (Plan DD)
+
+Anh: cho phép tạo task nhưng chưa gắn assign.
+
+**Hiện trạng.** Server bắt buộc ít nhất một người được giao (`sanitizeTask`, `task-rules.ts`: "Giao cho ít nhất một người."),
+form tạo việc và ô sửa người được giao cũng chặn. Việc không còn ai thật ra đã có: người rời CLB được gỡ khỏi việc chưa xong,
+việc đó còn lại không người làm. Chỉ người được giao hoặc người duyệt (quản lý dự án, `tasks.manage`) chuyển cột được
+(`taskMoveProblem`); nhắc hạn lúc 9 giờ chỉ gửi cho người được giao.
+
+**Làm:**
+
+1. **Luật** (contract và server): `assigneeIds` được rỗng khi tạo và khi sửa (bỏ hai chỗ chặn ở server, form tạo việc và ô
+   sửa người được giao). Mọi luật khác giữ nguyên: người được giao vẫn phải là thành viên dự án, tối đa như cũ.
+2. **Hiện "Chưa giao"**: thẻ trên bảng, dòng ở dạng Danh sách và dialog việc ghi "Chưa giao" (chữ xám, không avatar) thay
+   cho chỗ trống. Bảng có thêm lọc "Chưa giao" trong menu Lọc, để quản lý dự án thấy việc chưa ai nhận.
+3. **Nhận việc**: thành viên dự án thấy nút "Nhận việc" trên việc chưa giao (dialog việc), bấm là tự giao cho mình (cùng
+   action sửa người được giao, server kiểm tra người nhận là chính mình, việc chưa giao, còn ở Cần làm hoặc Đang làm). Báo cho
+   người tạo việc trong app. Không nhận được việc đã có người (khi đó vẫn như nay: người tạo hoặc quản lý giao lại).
+4. **Ai chuyển cột việc chưa giao**: như nay, người duyệt (quản lý dự án, `tasks.manage`); người tạo việc còn sửa được khi
+   việc ở Cần làm, Đang làm như luật hiện tại. Thành viên khác nhận việc trước rồi mới chuyển.
+5. **Nhắc hạn**: việc chưa giao sắp đến hạn nhắc người tạo việc (thay vì không ai), một lần như hiện nay.
+6. **Việc của tôi** giữ nguyên (chỉ việc giao cho mình); số việc trên menu không đếm việc chưa giao.
+7. **Test**: unit cho luật (tạo rỗng, sửa về rỗng, nhận việc: thành viên dự án được, người ngoài dự án không, việc đã có người
+   không, việc đã nộp không). E2e: tạo việc không chọn ai thì tạo được và thẻ ghi "Chưa giao"; một thành viên mở và bấm
+   Nhận việc, thẻ đổi sang tên họ trên màn khác ngay (realtime); lọc Chưa giao; axe, 1440 và 390. Tài liệu trong AGENTS.md
+   (bảng quyền của Projects and tasks).
+
+Không cần migration. Một nhánh, mỗi mục một commit, một PR lên staging.
+
+---
+
+## Phần C: Bớt nút lọc, không nút nào bị che (Plan DC)
+
+Anh (ảnh Thu/Chi, Khoản của tôi): nhiều filter quá và đang bị che mất.
+
+**Vì sao.** Thu/Chi có 7 nút trạng thái (Tất cả, Chờ duyệt, Đang thu hoặc chờ hoàn, Còn người chưa thanh toán, Đã xong, Bị từ
+chối, Đã huỷ). Từ 1536 px chúng xếp chung một hàng với ô tìm; hàng nút cuộn ngang và mờ dần ở mép, nên "Bị từ chối" và
+"Đã huỷ" nằm khuất sau ô tìm, không ai biết mà cuộn. Hầu hết các nút đếm 0.
+
+**Làm:**
+
+1. **Ẩn nút đếm 0** (trừ Tất cả và nút đang chọn): ai có 1 khoản thì chỉ thấy Tất cả và trạng thái của khoản đó. Một nút chỉ
+   hiện khi bấm vào ra ít nhất một dòng. Áp cho `FilterPills` ở mọi màn có đếm (Gửi mail, Bài viết, Tài liệu, Điểm danh,
+   Thành viên…), qua một tuỳ chọn bật mặc định cho Thu/Chi và tắt nơi nào số 0 vẫn có ý nghĩa (sẽ xem từng màn).
+2. **Nhãn ngắn ở mọi cỡ màn** khi có: "Đang xử lý", "Chưa thanh toán", "Từ chối" (hiện chỉ dùng trên điện thoại). Nhãn dài
+   vẫn là tên đọc cho trình đọc màn hình và hiện khi rê chuột.
+3. **Không bao giờ bị che**: từ `sm` hàng nút xuống dòng khi hết chỗ thay vì cuộn ngang ngầm; ô tìm chỉ đứng cùng hàng khi
+   cả hàng nút vừa, nếu không thì xuống hàng riêng (đo bằng container query, không theo một mốc màn cố định).
+4. **Test**: e2e Thu/Chi ở 1280, 1536, 1920 với đủ 7 trạng thái có dữ liệu: mọi nút nằm trọn trong khung, không nút nào bị
+   ô tìm đè (so hộp bao); với một khoản chỉ có Tất cả và một nút; axe. Unit cho luật ẩn nút.
+
+Một nhánh, mỗi mục một commit, một PR lên staging.
+
+---
+
+## Phần B: Sửa và xoá bình luận của mình trong việc (Plan DB)
+
+Anh: cho phép xoá và chỉnh sửa bình luận của mình trên task; chỉ chỉnh sửa trong 5 phút.
+
+**Hiện trạng.** Bình luận là một dòng `task_activity` (kind `comment`), cùng bảng với lịch sử; `tasks.comment_count` đếm
+chúng. Mỗi lần ghi vào việc đẩy bản sửa đổi của bảng việc lên một (`task_board.rev`) và đẩy `TaskChange` cho mọi màn đang
+mở (Plan AJ); một test giữ điều đó. Bình luận báo cho người của việc trong app (`TASK_COMMENT`, chỉ vào chuông, không hiện
+pop-up). Hiện không có cách sửa hay xoá.
+
+**Luật (một hàm thuần trong contract, server dùng để quyết, màn hình dùng để hiện nút):**
+
+- Chỉ **người viết**, chỉ **bình luận** (không phải dòng lịch sử), việc **chưa lưu trữ**, người đó còn là thành viên hiện tại.
+- **Sửa: trong 5 phút** kể từ lúc gửi (tính theo giờ server). Quá 5 phút nút Sửa không còn; server từ chối với lời "Chỉ sửa
+  được trong 5 phút sau khi gửi.". Nội dung mới theo cùng luật như khi gửi (không rỗng, độ dài tối đa như hiện nay).
+- **Xoá: bất cứ lúc nào** (đề xuất; anh muốn giới hạn thì nói). Hỏi lại một câu trước khi xoá.
+- Quản lý dự án hay quản trị viên **không** sửa, xoá bình luận của người khác (anh nói "của mình"; nếu cần quyền gỡ bình
+  luận của người khác thì làm sau).
+
+**Làm:**
+
+1. **Migration 0065**: `task_activity.edited_at` (giờ Việt Nam, rỗng nếu chưa sửa). Xoá là xoá thật dòng bình luận, nhưng
+   **bản sao** vào `archived_records` trước trong cùng batch như mọi thứ bị xoá (Plan U); sửa cũng lưu bản cũ vào đó, để
+   không mất gì cho dữ liệu phân tích.
+2. **API** (`shared/contract`): `editTaskComment` (PATCH `/tasks/:taskId/comments/:activityId`, `body`) và
+   `deleteTaskComment` (DELETE cùng đường), `session`. Mỗi cái là một batch: kiểm tra luật, ghi (xoá thì giảm
+   `comment_count`), đẩy `task_board.rev` lên một, đọc lại. `TaskActivity` có thêm `editedAt?`. Hai loại `TaskChange` mới:
+   `comment` (một dòng đã sửa) và `commentDeleted` (id dòng bị xoá), đẩy realtime cho các màn đang mở và áp vào ngay
+   (`lib/task-changes.ts`), như bình luận mới. Không gửi thông báo cho ai; thông báo đã gửi trước đó giữ nguyên chữ cũ.
+   Nhật ký ghi `EDIT_TASK_COMMENT`, `DELETE_TASK_COMMENT`. `live/effects.ts` ghi hai action này.
+3. **Màn hình** (dialog việc, phần Hoạt động): bình luận của mình có nút ⋯ (Sửa khi còn trong 5 phút, Xoá). Sửa ngay tại
+   chỗ: ô nhập thay cho chữ, Enter lưu, Ctrl/Shift+Enter xuống dòng, Esc huỷ (không đóng dialog), gõ tiếng Việt không bị
+   gửi giữa chừng. Bình luận đã sửa có chữ nhỏ "đã sửa" cạnh giờ. Nút Sửa tự biến mất khi hết 5 phút dù đang mở. Xoá: hỏi
+   "Xoá bình luận này?", xong thì dòng biến mất, nhóm bình luận liên tiếp của cùng người vẫn liền mạch. Trên điện thoại ⋯ là
+   bottom sheet.
+4. **Test**: unit cho luật (người viết, dòng lịch sử, việc lưu trữ, cựu thành viên, đúng 5 phút, quá 5 phút). E2e: gửi rồi
+   sửa trong 5 phút (một màn khác đang mở thấy ngay chữ mới và "đã sửa"), giả lập quá 5 phút (đặt `created_at` lùi lại) thì
+   không còn Sửa và server từ chối; xoá (màn khác thấy biến mất, số bình luận giảm); người khác không thấy ⋯ và server từ
+   chối sửa, xoá bình luận không phải của mình; axe, 1440 và 390.
+5. **Tài liệu**: đoạn "Projects and tasks" trong AGENTS.md.
+
+Một nhánh, mỗi mục một commit, một PR lên staging.
 
 ---
 
