@@ -11,6 +11,7 @@ import {
 } from '../../services/analytics-queries';
 import { SettingsCard, SettingsRow } from './settings-ui';
 import { TABLE_ABOUT, METRICS, dayText, kb, when } from './analytics-text';
+import { Select } from '../../components/ui/Select';
 
 /**
  * Cài đặt → Dữ liệu phân tích (Plan U, parts 2 and 3): the periods the club declares, the keys that read the
@@ -213,9 +214,9 @@ function PeriodsCard() {
           </div>
           <div>
             <label htmlFor="period-kind" className={ui.label}>Loại</label>
-            <select id="period-kind" value={editing.data.kind} onChange={(e) => set({ kind: e.target.value as PeriodKind })} className={ui.field}>
+            <Select id="period-kind" value={editing.data.kind} onChange={(e) => set({ kind: e.target.value as PeriodKind })} className={ui.field}>
               {PERIOD_KINDS.map((k) => <option key={k} value={k}>{PERIOD_KIND_LABEL[k]}</option>)}
-            </select>
+            </Select>
           </div>
           <div>
             <label htmlFor="period-start" className={ui.label}>Từ ngày</label>
