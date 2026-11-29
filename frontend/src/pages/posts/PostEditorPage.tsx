@@ -28,6 +28,7 @@ import { Spinner } from '../../components/ui/Spinner';
 import { Tabs } from '../../components/ui/Tabs';
 import { useFieldErrors } from '../../hooks/use-field-errors';
 import { FieldError, FormError } from '../../components/ui/FieldError';
+import { Select } from '../../components/ui/Select';
 
 const CATEGORIES: PostCategory[] = ['tin-tuc', 'thong-bao', 'su-kien'];
 const EXCERPT_MAX = 400;
@@ -418,9 +419,9 @@ function Editor({ post }: { post: AdminPost | null }) {
             <div className="grid gap-3 sm:grid-cols-[11rem_minmax(0,1fr)]">
               <div>
                 <label htmlFor="post-cat" className={ui.label}>Chuyên mục</label>
-                <select id="post-cat" value={draft.category} onChange={(e) => set({ category: e.target.value as PostCategory })} className={`${ui.field} pr-9`}>
+                <Select id="post-cat" value={draft.category} onChange={(e) => set({ category: e.target.value as PostCategory })} className={`${ui.field} pr-9`}>
                   {CATEGORIES.map((c) => <option key={c} value={c}>{POST_CATEGORY_LABELS[c]}</option>)}
-                </select>
+                </Select>
               </div>
               <div>
                 <label htmlFor="post-slug" className={ui.label}>Đường dẫn</label>
@@ -630,9 +631,9 @@ function ScheduleDialog({ busy, onClose, onSubmit }: { busy: boolean; onClose: (
         </div>
         <div>
           <label htmlFor="schedule-hour" className={ui.label}>Giờ</label>
-          <select id="schedule-hour" value={hour} onChange={(e) => setHour(e.target.value)} className={`${ui.field} pr-9`}>
+          <Select id="schedule-hour" value={hour} onChange={(e) => setHour(e.target.value)} className={`${ui.field} pr-9`}>
             {Array.from({ length: 24 }, (_, h) => <option key={h} value={String(h)}>{`${String(h).padStart(2, '0')}:00`}</option>)}
-          </select>
+          </Select>
         </div>
       </div>
       <div className="flex gap-2">

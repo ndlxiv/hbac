@@ -2,6 +2,7 @@ import type { TeamLead } from '@hbac/contract';
 import { useMemo } from 'react';
 import { useAppData } from '../services/queries';
 import * as ui from './ui/styles';
+import { Select } from './ui/Select';
 
 /**
  * Which Ban leads an event or a project, and which others take part (Plan U). A label for the club's reports: it
@@ -31,12 +32,12 @@ export function TeamLeadPicker({ value, onChange, idPrefix }: { value: TeamLead;
     <div className="space-y-3">
       <div>
         <label htmlFor={`${idPrefix}-team`} className={ui.label}>Ban chủ trì</label>
-        <select id={`${idPrefix}-team`} value={value.teamId ?? ''} onChange={(e) => setLead(e.target.value)} className={ui.field}>
+        <Select id={`${idPrefix}-team`} value={value.teamId ?? ''} onChange={(e) => setLead(e.target.value)} className={ui.field}>
           <option value="">Không ghi</option>
           {teams.map((t) => (
             <option key={t.id} value={t.id}>{t.name}</option>
           ))}
-        </select>
+        </Select>
       </div>
       <fieldset>
         <legend className={ui.label}>Ban phối hợp</legend>

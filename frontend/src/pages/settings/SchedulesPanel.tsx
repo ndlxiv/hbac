@@ -6,6 +6,7 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useScheduleRuns, useUpdateSettings } from '../../services/queries';
 import { formatRun, scheduleForm, scheduleChanges, type ScheduleForm } from './schedule-form';
+import { Select } from '../../components/ui/Select';
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
@@ -27,11 +28,11 @@ export function Switch({ on, label, onChange, disabled = false }: { on: boolean;
 
 function HourSelect({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
   return (
-    <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={`${ui.field} pr-9`}>
+    <Select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={`${ui.field} pr-9`}>
       {HOURS.map((h) => (
         <option key={h} value={String(h)}>{`${String(h).padStart(2, '0')}:00`}</option>
       ))}
-    </select>
+    </Select>
   );
 }
 

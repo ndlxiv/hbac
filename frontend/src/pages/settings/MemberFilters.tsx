@@ -5,6 +5,7 @@ import { FilterPills } from '../../components/ui/FilterPills';
 import * as ui from '../../components/ui/styles';
 import { FILTER, SORT_LABEL, STATES, STATE_SHORT } from './member-bits';
 import { STATE_LABEL, type SortKey, type TableQuery } from './member-table';
+import { Select } from '../../components/ui/Select';
 
 /**
  * The members list's head (Plan BJ, as drawn; its own file since Plan CC): the state as pills with their
@@ -65,36 +66,36 @@ export function MemberFilters({ query, setQuery, stateCounts, loading, teams, ro
         </div>
         <div id="member-more-filters" className={`${moreFilters ? 'grid' : 'hidden'} w-full grid-cols-2 gap-2 sm:ml-auto sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:justify-end`}>
           <label htmlFor="member-filter-team" className="sr-only">Lọc theo ban</label>
-          <select id="member-filter-team" value={query.team} onChange={(e) => { setQuery({ team: e.target.value }); }} className={`${FILTER} sm:w-32`}>
+          <Select id="member-filter-team" value={query.team} onChange={(e) => { setQuery({ team: e.target.value }); }} className={`${FILTER} sm:w-32`}>
             <option value="all">Mọi ban</option>
             <option value="none">Chưa có ban</option>
             {teams.map((t) => (
               <option key={t.id} value={String(t.id)}>{t.name}{t.archivedAt ? ' (đã lưu trữ)' : ''}</option>
             ))}
-          </select>
+          </Select>
           <label htmlFor="member-filter-role" className="sr-only">Lọc theo vai trò</label>
-          <select id="member-filter-role" value={query.role} onChange={(e) => { setQuery({ role: e.target.value }); }} className={`${FILTER} sm:w-36`}>
+          <Select id="member-filter-role" value={query.role} onChange={(e) => { setQuery({ role: e.target.value }); }} className={`${FILTER} sm:w-36`}>
             <option value="all">Mọi vai trò</option>
             <option value="none">Không có vai trò</option>
             {roles.map(([id, name]) => (
               <option key={id} value={String(id)}>{name}</option>
             ))}
-          </select>
+          </Select>
           <label htmlFor="member-filter-gen" className="sr-only">Lọc theo gen</label>
-          <select id="member-filter-gen" value={query.gen} onChange={(e) => { setQuery({ gen: e.target.value }); }} className={`${FILTER} sm:w-28`}>
+          <Select id="member-filter-gen" value={query.gen} onChange={(e) => { setQuery({ gen: e.target.value }); }} className={`${FILTER} sm:w-28`}>
             <option value="all">Mọi gen</option>
             {gens.map((g) => (
               <option key={g.id} value={g.id}>{g.name}</option>
             ))}
-          </select>
+          </Select>
           {/* The order, on a phone only: from xl the table's headings sort. */}
           <span className="flex items-center gap-1 xl:hidden">
             <label htmlFor="member-sort" className="sr-only">Sắp xếp theo</label>
-            <select id="member-sort" value={query.sort} onChange={(e) => setQuery({ sort: e.target.value as SortKey })} className={`${FILTER} min-w-0 flex-1`}>
+            <Select id="member-sort" value={query.sort} onChange={(e) => setQuery({ sort: e.target.value as SortKey })} className={`${FILTER} min-w-0 flex-1`}>
               {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => (
                 <option key={k} value={k}>Xếp: {SORT_LABEL[k]}</option>
               ))}
-            </select>
+            </Select>
             <button type="button" onClick={() => setQuery({ desc: !query.desc })} aria-label={query.desc ? 'Xếp xuôi' : 'Xếp ngược'} className={`${ui.iconButton} shrink-0`}>
               {query.desc ? <ArrowDown size={16} /> : <ArrowUp size={16} />}
             </button>

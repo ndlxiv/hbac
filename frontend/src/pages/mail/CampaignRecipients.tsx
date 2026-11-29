@@ -14,6 +14,7 @@ import { allIn, someIn } from '../../lib/selection';
 import { retryable, retryWhy } from './recipient-bulk';
 import { retriedMessage } from './campaign-list';
 import { useCampaignAction, useCampaignRecipients, useGoogleStatus, useSetCampaignRecipients, useSetCampaignRecipientsFromSheet } from '../../services/mail-queries';
+import { Select } from '../../components/ui/Select';
 
 type Source = 'paste' | 'csv' | 'sheet';
 
@@ -58,9 +59,9 @@ function ListReport({ c, loader }: { c: CampaignDetail; loader: ReturnType<typeo
       {c.columns.length > 1 && last && (
         <label className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
           Cột email
-          <select value={c.emailColumn} onChange={(e) => void load(last, e.target.value)} disabled={busy} className={`${ui.fieldBox} w-48 pr-8 text-xs`}>
+          <Select value={c.emailColumn} onChange={(e) => void load(last, e.target.value)} disabled={busy} className={`${ui.fieldBox} w-48 pr-8 text-xs`}>
             {c.columns.map((col) => <option key={col} value={col}>{col}</option>)}
-          </select>
+          </Select>
         </label>
       )}
       {result && result.skipped.length > 0 && (
@@ -299,9 +300,9 @@ function RecipientTable({ c, poll, previewId, onPreview }: { c: CampaignDetail; 
           <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Tìm email, tên…" aria-label="Tìm người nhận" className={`${ui.field} pl-9 text-sm`} />
         </div>
         {c.status !== 'draft' && (
-          <select value={status} onChange={(e) => { setStatus(e.target.value as RecipientStatus | ''); setOffset(0); }} aria-label="Lọc theo trạng thái" className={`${ui.fieldBox} pr-8 text-sm sm:w-36`}>
+          <Select value={status} onChange={(e) => { setStatus(e.target.value as RecipientStatus | ''); setOffset(0); }} aria-label="Lọc theo trạng thái" className={`${ui.fieldBox} pr-8 text-sm sm:w-36`}>
             {FILTERS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-          </select>
+          </Select>
         )}
         {failedIds.length > 0 && <SelectToggle quiet active={false} onEnter={selection.enter} onExit={selection.exit} label="Chọn người gửi lỗi để gửi lại" />}
       </div>

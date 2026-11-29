@@ -24,6 +24,7 @@ import { AvatarEditor } from './AvatarEditor';
 import { SectionHead } from './settings-actions';
 import { SaveBar, SettingsCard, SettingsRow } from './settings-ui';
 import { visibleGroups, type SettingsKey } from './settings-sections';
+import { Select } from '../../components/ui/Select';
 
 const ICONS: Record<AccountSectionKey | SettingsKey, LucideIcon> = {
   profile: UserRound,
@@ -422,14 +423,14 @@ function BankSection({ banks }: { banks: Bank[] }) {
         </SettingsRow>
         <SettingsRow label="Ngân hàng" htmlFor="acc-bank">
           {banks.length > 0 ? (
-            <select {...fe.props('bankCode')} value={code} onChange={(e) => { setCode(e.target.value); fe.touch('bankCode'); }} className={`${ui.field} pr-9`}>
+            <Select {...fe.props('bankCode')} value={code} onChange={(e) => { setCode(e.target.value); fe.touch('bankCode'); }} className={`${ui.field} pr-9`}>
               <option value="">Chọn ngân hàng</option>
               {banks.map((b) => (
                 <option key={b.code} value={b.code}>
                   {b.name} ({b.code})
                 </option>
               ))}
-            </select>
+            </Select>
           ) : (
             <input {...fe.props('bankCode')} value={code} onChange={(e) => { setCode(e.target.value); fe.touch('bankCode'); }} placeholder="Mã ngân hàng (VD: 970423)" className={ui.field} />
           )}

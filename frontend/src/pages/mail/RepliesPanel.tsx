@@ -11,6 +11,7 @@ import { useMediaQuery } from '../../hooks/use-media-query';
 import { useArchiveMailThread, useMailBudget, useMailThread, useMailThreads, useReadMailThread, useReplyMailThread, downloadMailThreadFile } from '../../services/mail-queries';
 import { MailFrame } from './MailFrame';
 import { Tabs } from '../../components/ui/Tabs';
+import { Select } from '../../components/ui/Select';
 
 const when = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
 
@@ -151,13 +152,13 @@ function ThreadView({ id, onBack, onArchived }: { id: number; onBack?: () => voi
         <div className="flex flex-wrap items-end justify-between gap-2">
           <label className="min-w-0 space-y-1">
             <span className={ui.label}>Gửi từ</span>
-            <select value={account} onChange={(e) => { setAccount(e.target.value); setProblem(''); }} className={ui.field}>
+            <Select value={account} onChange={(e) => { setAccount(e.target.value); setProblem(''); }} className={ui.field}>
               <option value="default">{data.thread.campaignId ? 'Theo tài khoản của đợt gửi' : 'Tự chọn theo thứ tự'}</option>
               {data.thread.campaignId && <option value="auto">Tự chọn theo thứ tự</option>}
               {budget?.accounts?.filter((a) => a.address && a.enabled !== false).map((a) => (
                 <option key={a.account} value={String(a.account)}>{a.address} ({a.left} mail còn lại)</option>
               ))}
-            </select>
+            </Select>
           </label>
           <button type="button" onClick={() => void send()} disabled={!text.trim() || reply.isPending} className={ui.button.primary}>
             {reply.isPending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} aria-hidden />} Gửi trả lời

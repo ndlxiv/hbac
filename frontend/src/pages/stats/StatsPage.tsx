@@ -11,6 +11,7 @@ import { DebtReportModal } from '../dashboard/DebtReportModal';
 import { Spinner } from '../../components/ui/Spinner';
 import * as ui from '../../components/ui/styles';
 import { Tabs, type TabItem } from '../../components/ui/Tabs';
+import { Select } from '../../components/ui/Select';
 
 // The fund figures pull in the charts (the biggest chunk): only fetched when that tab opens.
 const Dashboard = lazy(() => import('../dashboard/Dashboard').then((m) => ({ default: m.Dashboard })));
@@ -66,13 +67,13 @@ export function StatsPage() {
             <div className="flex flex-wrap items-center gap-2">
               <PeriodPicker value={period} onChange={setPeriod} />
               {club && teams.length > 0 && (
-                <select value={ban} onChange={(e) => setBan(e.target.value)} aria-label="Lọc theo ban" className={`${ui.fieldBox} min-h-11 w-44 py-1.5 pr-8 text-sm`}>
+                <Select value={ban} onChange={(e) => setBan(e.target.value)} aria-label="Lọc theo ban" className={`${ui.fieldBox} min-h-11 w-44 py-1.5 pr-8 text-sm`}>
                   <option value="all">Mọi ban</option>
                   <option value="none">Chưa có ban</option>
                   {teams.map((t) => (
                     <option key={t.id} value={String(t.id)}>{t.name}</option>
                   ))}
-                </select>
+                </Select>
               )}
             </div>
           )}

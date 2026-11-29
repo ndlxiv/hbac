@@ -24,6 +24,7 @@ import { BillReviewBody } from './BillReview';
 import { PayerPicker } from './PayerPicker';
 import { prepareReceipt, ReceiptPicker } from './Receipts';
 import { billFormProblem, type CreateBillForm } from './schema';
+import { Select } from '../../components/ui/Select';
 
 const finePointer = () => typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches;
 
@@ -622,7 +623,7 @@ export function CreateBill() {
             {(tags?.length ?? 0) > 0 && (
               <div className="col-span-2">
                 <label htmlFor="bill-tag" className={ui.label}>Gắn với <span className="font-normal text-slate-500 dark:text-slate-400">(không bắt buộc)</span></label>
-                <select {...fe.props('tag')} value={tag} onChange={(e) => { setTag(e.target.value); fe.touch('tag'); }} className={`${FIELD} pr-9`}>
+                <Select {...fe.props('tag')} value={tag} onChange={(e) => { setTag(e.target.value); fe.touch('tag'); }} className={`${FIELD} pr-9`}>
                   <option value="">Sự kiện hoặc dự án</option>
                   <optgroup label="Sự kiện">
                     {tags!.filter((t) => t.kind === 'event').map((t) => (
@@ -634,7 +635,7 @@ export function CreateBill() {
                       <option key={`p${t.id}`} value={`project:${t.id}`}>{t.name}</option>
                     ))}
                   </optgroup>
-                </select>
+                </Select>
                 <FieldError {...fe.slot('tag')} />
               </div>
             )}

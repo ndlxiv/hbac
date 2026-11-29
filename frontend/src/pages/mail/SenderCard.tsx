@@ -2,6 +2,7 @@ import { isMailAccountNo, MAIL_SENDER_LIMITS, mailAccountName, type MailAccountB
 import { useId } from 'react';
 import * as ui from '../../components/ui/styles';
 import { senderOptions, senderProblem } from './sender-options';
+import { Select } from '../../components/ui/Select';
 
 /**
  * Who a mail is from and how it ends (Plan CG 5): the account (or the first with room), the name shown,
@@ -25,7 +26,7 @@ export function SenderCard({ value, onChange, accounts, club, disabled = false }
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label htmlFor={`${id}-account`} className={ui.label}>Gửi từ</label>
-          <select
+          <Select
             id={`${id}-account`}
             value={value.account ?? ''}
             disabled={disabled}
@@ -39,7 +40,7 @@ export function SenderCard({ value, onChange, accounts, club, disabled = false }
             {senderOptions(accounts, value.account).map((o) => (
               <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>
             ))}
-          </select>
+          </Select>
           {problem && (
             <p id={`${id}-account-problem`} role="alert" className="mt-1.5 text-[13px] text-rose-700 dark:text-rose-300" data-testid="sender-account-problem">
               {problem}
