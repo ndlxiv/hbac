@@ -42,3 +42,28 @@ test('a reference cycle still yields every table', () => {
   const creates = ['CREATE TABLE a (x REFERENCES b (id))', 'CREATE TABLE b (y REFERENCES a (id))'];
   assert.deepEqual(parentsFirst(creates).sort(), ['a', 'b']);
 });
+
+test('a trigger stays one statement, its body intact, and comes after the rows', () => {
+  const sql = `CREATE TABLE members (id INTEGER PRIMARY KEY, public_id TEXT);
+INSERT INTO members VALUES (1, 'a; b');
+CREATE TRIGGER set_member_public_id AFTER INSERT ON members WHEN NEW.public_id IS NULL BEGIN
+  UPDATE members SET public_id = lower(hex(randomblob(16))) WHERE id = NEW.id;
+END;
+CREATE INDEX idx_m ON members (public_id);`;
+  const parts = splitStatements(sql);
+  assert.equal(parts.length, 4);
+  assert.match(parts[2], /^CREATE TRIGGER[\s\S]*WHERE id = NEW\.id;\s*END;$/);
+  const ordered = splitStatements(orderDump(sql));
+  assert.ok(ordered.findIndex((s) => s.startsWith('CREATE TRIGGER')) > ordered.findIndex((s) => s.startsWith('INSERT')));
+});
+
+test("a comment holding ';' or an apostrophe does not cut a statement", () => {
+  const sql = `CREATE TABLE t (
+  a INTEGER, -- who did it; the member's own
+  b TEXT /* x; y's */
+);
+INSERT INTO t VALUES (1, 'z');`;
+  const parts = splitStatements(sql);
+  assert.equal(parts.length, 2);
+  assert.match(parts[0], /^CREATE TABLE t[\s\S]*\);$/);
+});

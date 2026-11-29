@@ -19,6 +19,13 @@ export function splitStatements(sql) {
         if (sql[i + 1] === quote) i++; // '' or "" inside a quoted run
         else quote = null;
       }
+    } else if (c === '-' && sql[i + 1] === '-') {
+      // A comment in a table's definition may hold ';' or an apostrophe: skipped to the end of its line.
+      const end = sql.indexOf('\n', i);
+      i = end === -1 ? sql.length : end;
+    } else if (c === '/' && sql[i + 1] === '*') {
+      const end = sql.indexOf('*/', i + 2);
+      i = end === -1 ? sql.length : end + 1;
     } else if (c === "'" || c === '"') {
       quote = c;
     } else if (c === ';') {
@@ -29,7 +36,14 @@ export function splitStatements(sql) {
   }
   const rest = sql.slice(start).trim();
   if (rest) out.push(rest);
-  return out;
+  // A trigger's body (BEGIN … END) holds statements of its own: its pieces go back together up to the END.
+  const joined = [];
+  for (const s of out) {
+    const last = joined[joined.length - 1];
+    if (last && /^CREATE\s+TRIGGER/i.test(last) && !/\bEND\s*;?$/i.test(last)) joined[joined.length - 1] = `${last}\n${s}`;
+    else joined.push(s);
+  }
+  return joined;
 }
 
 const tableOf = (s) => /^(?:CREATE TABLE(?: IF NOT EXISTS)?|INSERT INTO)\s+"?([\w]+)"?/i.exec(s)?.[1] ?? null;
