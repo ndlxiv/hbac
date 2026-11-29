@@ -24,7 +24,7 @@ function encode(canvas: HTMLCanvasElement, type: string): Promise<Blob | null> {
   return new Promise((resolve) => canvas.toBlob(resolve, type, 0.85));
 }
 
-/** The viewport's square of the picture, as a 256×256 WebP (JPEG where the browser cannot write WebP). */
+/** The viewport's square of the picture, as an AVATAR_SIZE square (512 px) WebP (JPEG where the browser cannot write WebP). */
 async function render(p: Picked, zoom: number, offset: Offset): Promise<Blob> {
   const { sx, sy, size } = cropRect(p.bitmap, VIEW, zoom, offset);
   const canvas = document.createElement('canvas');

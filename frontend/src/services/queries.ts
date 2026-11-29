@@ -79,6 +79,16 @@ export function useAvatarOf(): (memberId: string | number | null | undefined) =>
   return useCallback((memberId) => (memberId == null ? null : (byId.get(String(memberId)) ?? null)), [byId]);
 }
 
+/** A member's profile address (Plan CX), from the members the app already holds; null for one no longer in it. */
+export function useProfileHref(): (memberId: string | number | null | undefined) => string | null {
+  const { data } = useAppData();
+  const byId = useMemo(() => new Map((data?.members ?? []).map((m) => [m.memberId, m.publicId])), [data]);
+  return useCallback((memberId) => {
+    const publicId = memberId == null ? undefined : byId.get(String(memberId));
+    return publicId ? `/members/${publicId}` : null;
+  }, [byId]);
+}
+
 /**
  * Each member's gen labels (Plan CD), from the members and gens the app already holds: by their gen ids, or by
  * member id for a screen whose rows carry only that (an event's report, an announcement's readers).

@@ -32,13 +32,14 @@ export interface BillEventRow {
   member_id: number | null;
   member_name: string | null;
   actor_name: string;
+  actor_id: number;
 }
 
 /** A khoản's history, as a statement for a caller batching it with its own reads. */
 export const billEventsQuery = (db: D1Database, billId: number): D1PreparedStatement =>
   db
     .prepare(
-      `SELECT e.kind, e.at, e.note, e.member_id, s.full_name AS member_name, a.full_name AS actor_name
+      `SELECT e.kind, e.at, e.note, e.member_id, s.full_name AS member_name, a.full_name AS actor_name, e.actor_id
        FROM bill_events e JOIN members a ON a.id = e.actor_id LEFT JOIN members s ON s.id = e.member_id
        WHERE e.bill_id = ? ORDER BY e.id`,
     )

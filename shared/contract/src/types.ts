@@ -547,10 +547,12 @@ export interface BillTimelineEntry {
   kind: 'created' | 'approved' | 'rejected' | 'claimed' | 'confirmed' | 'refused' | 'recorded' | 'revoked' | 'edited' | 'reimbursed' | 'cancelled';
   at: string;
   day?: boolean;
-  /** Who did it, when that is known. */
+  /** Who did it, when that is known; `byId` their member id, so the name opens their profile (Plan CX). */
   byName?: string;
+  byId?: string;
   /** The member it concerns (a share reported or confirmed). */
   subjectName?: string;
+  subjectId?: string;
   /** A reason (rejected, cancelled). */
   note?: string;
 }
@@ -607,6 +609,9 @@ export interface BillDetail {
   payerId: string;
   payerName: string;
   createdByName: string;
+  /** The creator's and approver's member ids, so their names open their profiles (Plan CX). */
+  createdById: string;
+  approvedById?: string;
   /** Plan BV: when it was made, and who approved it and when (empty if it never waited for approval or the log could not tell). */
   createdAt: string;
   approvedAt?: string;
