@@ -726,6 +726,14 @@ campaign list (Tạm dừng / Gửi tiếp N đợt) and a campaign's recipient 
 `retryCampaign` takes the ids named, up to 50, and puts exactly those failed ones back; held ones stay held,
 and a paused campaign keeps them held until Gửi tiếp). `selection-lists.test.ts` holds the pattern.
 
+### One dialog frame (Plan CY 2, 29/11/2026)
+
+After eoffice's "Common Component First": every dialog is the native `Modal` with a `size` (`.agents/rules/ui-conventions.md`).
+The khoản's, the task's, Cài đặt, a receipt, the transfer QR, a mail template, the post editor's, the bulk pickers and
+the phone's payer picker moved off the hand-made `useModal` overlays; `BottomSheet` is a native dialog (`size="sheet"`),
+so a ⋯ on a phone stands above the dialog it was opened from. Esc and a click outside only ask a `Modal` to close.
+`one-dialog.test.ts` holds it; `useModal` stays for two popovers anchored to their button.
+
 ### The sign-in screen (Plan BG, 18/10/2026)
 
 From lg the left half is the home page's own school of dolphins (`DolphinSchool`, Plan AP,
