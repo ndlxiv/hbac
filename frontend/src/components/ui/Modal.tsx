@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 
 /**
  * A modal dialog on the browser's own `<dialog>` (Plan CC, modern-web-guidance "dialog"): `showModal()`
@@ -48,6 +48,9 @@ export function modalClass(size: ModalSize | undefined, className: string | unde
   return `${BASE} ${MODAL_SIZE_CLASS[size]} ${className ?? ''}`;
 }
 
+/** The browser closes a dialog clicked outside by itself (`closedby`). */
+const LIGHT_DISMISS = typeof HTMLDialogElement !== 'undefined' && 'closedBy' in HTMLDialogElement.prototype;
+
 export function Modal({
   open,
   onClose,
@@ -84,6 +87,20 @@ export function Modal({
   const ref = dialogRef ?? own;
   const close = useRef(onClose);
   close.current = onClose;
+  const openNow = useRef(open);
+  openNow.current = open;
+  const leaving = useRef(false);
+
+  // Taken out of the page while open (its owner stopped rendering it): closed before it leaves the page, so the
+  // browser gives the focus back to what opened it (a dialog removed while open gives it to nobody).
+  useLayoutEffect(() => {
+    const d = ref.current;
+    return () => {
+      leaving.current = true;
+      if (d?.open) d.close();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the dialog element is the same for the component's life
+  }, []);
 
   useEffect(() => {
     const d = ref.current;
@@ -94,18 +111,30 @@ export function Modal({
     } else if (!open && d.open) {
       d.close();
     }
-    const onClosed = () => close.current();
-    // closedby="none" is not known everywhere yet: Esc must not close a dialog that asked not to be.
+    // Esc and a click outside only ask (Plan CY 2): the owner closes it by no longer rendering it open, so one
+    // that asks first (unsaved changes, Cài đặt) and is told to stay keeps its dialog. A browser may refuse to
+    // cancel a close it did not see a person start; then the dialog shows again for as long as it is open.
+    let asked = false;
     const onCancel = (e: Event) => {
-      if (closedBy === 'none') e.preventDefault();
+      e.preventDefault();
+      if (closedBy === 'none') return;
+      asked = true;
+      window.setTimeout(() => (asked = false), 0);
+      close.current();
+    };
+    const onClosed = () => {
+      if (leaving.current) return;
+      if (!openNow.current) return close.current();
+      if (!asked) close.current();
+      window.setTimeout(() => {
+        if (openNow.current && d.isConnected && !d.open) d.showModal();
+      }, 0);
     };
     d.addEventListener('close', onClosed);
     d.addEventListener('cancel', onCancel);
     return () => {
       d.removeEventListener('close', onClosed);
       d.removeEventListener('cancel', onCancel);
-      // Taken out of the page while open (its owner stopped rendering it): closing first returns the focus.
-      if (d.open) d.close();
     };
   }, [open, closedBy]);
 
@@ -118,9 +147,10 @@ export function Modal({
       aria-describedby={describedBy}
       aria-label={label}
       data-testid={testId}
-      // Where closedby is not supported yet, a click on the backdrop lands on the dialog itself.
+      // Where closedby is not supported yet, a click on the backdrop lands on the dialog itself. Where it is, the
+      // browser asks through the cancel event above, and this must not ask a second time.
       onClick={(e) => {
-        if (closedBy === 'any' && e.target === e.currentTarget) e.currentTarget.close();
+        if (closedBy === 'any' && e.target === e.currentTarget && !LIGHT_DISMISS) close.current();
       }}
       className={modalClass(size, className)}
     >
