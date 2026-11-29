@@ -1,4 +1,4 @@
-import type { BillDetail } from '@hbac/contract';
+import { mayDo, type BillDetail } from '@hbac/contract';
 import { useState, type KeyboardEvent } from 'react';
 import { BillMailPanel } from './BillMailPanel';
 import { BillTimeline } from './BillWork';
@@ -14,7 +14,8 @@ type Tab = 'history' | 'receipts' | 'mail';
  */
 export function BillSidePanel({ bill, mail }: { bill: BillDetail; mail: { retrying: boolean; onRetry: () => void } }) {
   const [tab, setTab] = useState<Tab>('history');
-  const showReceipts = bill.canAttach || bill.attachments.length > 0;
+  const attach = mayDo(bill.actions, 'attach');
+  const showReceipts = attach || bill.attachments.length > 0;
   const showMail = Boolean(bill.mail && bill.mail.length > 0);
   // The facts went under the title (Plan CP 3): the panel keeps what is read now and then, each on its own tab.
   const items: { key: Tab; label: string }[] = [
@@ -60,8 +61,8 @@ export function BillSidePanel({ bill, mail }: { bill: BillDetail; mail: { retryi
 
       <div id="bill-tabpanel" role="tabpanel" aria-labelledby={`bill-tab-${tab}`} className="scroll-inset min-h-56 flex-1 overflow-y-auto px-5 py-4 sm:px-6 lg:min-h-0 lg:px-5">
         {tab === 'history' && <BillTimeline entries={bill.timeline} bare />}
-        {tab === 'mail' && bill.mail && <BillMailPanel rounds={bill.mail} canRetry={bill.canRetryMail} retrying={mail.retrying} onRetry={mail.onRetry} />}
-        {tab === 'receipts' && <BillReceipts billId={bill.billId} attachments={bill.attachments} canAttach={bill.canAttach} bare />}
+        {tab === 'mail' && bill.mail && <BillMailPanel rounds={bill.mail} canRetry={mayDo(bill.actions, 'retryMail')} retrying={mail.retrying} onRetry={mail.onRetry} />}
+        {tab === 'receipts' && <BillReceipts billId={bill.billId} attachments={bill.attachments} canAttach={attach} bare />}
       </div>
     </aside>
   );

@@ -1,8 +1,16 @@
+import { billActions, shareActions } from '@hbac/contract';
 import {
   PERMISSION_NAMES, type ActionName, type AppData, type ArgsOf, type Me, type Member, type MemberDebts,
   type ResultOf, type RoleSummary,
 } from '@hbac/contract';
 import type { Transport } from './transport';
+
+/** A khoản as the server sends it: the action lists built from its flags (Plan CY 1). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- a fixture, typed loosely like the rest of this file
+function withActions(b: any) {
+  const splits = b.splits.map((x: Parameters<typeof shareActions>[0]) => ({ ...x, actions: shareActions(x) }));
+  return { ...b, splits, actions: billActions({ ...b, splits }, { canDelete: false }) };
+}
 
 /**
  * In-memory backend for local UI work and for the e2e smoke test.
@@ -107,7 +115,7 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
     all: 3,
   },
   getBillDraft: null,
-  getBillDetail: {
+  getBillDetail: withActions({
     billId: 14, kind: 'split', tag: null, attachments: [], canAttach: true, canMarkReimbursed: false, canRemind: true, canResend: true,
     canRetryMail: false, description: 'Tiền sân cầu lông tháng 10', total: 1200000, date: '2026-10-20', status: 'OPEN', splitType: 'EQUAL',
     payerId: '1', payerName: 'Nguyễn Văn An', createdByName: 'Nguyễn Văn An', createdAt: '2026-10-20T08:00:00+07:00',
@@ -123,7 +131,7 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
       { memberId: '5', memberName: 'Hoàng Thị Em', amount: 300000, paidStatus: 'PAID', paidDate: '2026-10-22', canRevoke: true },
     ],
     canEditFully: false, canEditBasics: true, canCancel: true,
-  },
+  }),
   listBillTags: [],
   getPendingCounts: { ownerPending: 1, pendingBills: 0, adminPending: 0, unreadNotifications: 2, tasksForMe: 1, reimbursePending: 0, profileStamp: 'mock' },
   listMyNotifications: {
