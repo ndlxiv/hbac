@@ -1,3 +1,4 @@
+import type { BillActionItem, ShareActionItem } from './bill-actions.js';
 import type { UploadBytes } from './media.js';
 import type { Team } from './teams.js';
 /**
@@ -540,6 +541,8 @@ export interface BillSplitDetail {
   canRevoke?: boolean;
   /** The caller, an approver, may record this person as paid for a payer whose account is locked, saying why (Plan AR). */
   canSettleOnBehalf?: boolean;
+  /** What the caller may do on this share (Plan CY 1): drawn as it is, the `can*` flags above are kept one release. */
+  actions: ShareActionItem[];
 }
 
 /** One line of a khoản's history, oldest first. `day` marks a time that is only known as a calendar day. */
@@ -637,6 +640,8 @@ export interface BillDetail {
   /** Who it is about (paid, or reported and waiting), for the screen to show a few and "và N người khác". */
   lockedNames?: string[];
   cancelReason?: string;
+  /** What the caller may do on the khoản (Plan CY 1): the screen draws this list; the `can*` flags are kept one release, then go. */
+  actions: BillActionItem[];
 }
 
 /** Fields beyond description/date are only honoured when canEditFully. */

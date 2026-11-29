@@ -2,7 +2,7 @@ import { archiveStatement } from '../db/archive';
 import { billMailStatusQuery, summariseRounds, type StatusRow } from './bill-mail';
 import { MAIL_PAUSE_KEY } from './campaigns';
 import type { BillDetail, BillSplitDetail, Me, UpdateBillInput } from '@hbac/contract';
-import { vnDate, vnIso, formatMoney } from '@hbac/contract';
+import { billActions, shareActions, vnDate, vnIso, formatMoney } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { can } from './rbac';
 import { logEvent } from '../db/log';
@@ -249,7 +249,7 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
     refund = { ...bank, qrUrl: vietQrUrl(bank, bill.total_amount, content), transferContent: content };
   }
 
-  const detail: BillDetail = {
+  const detail: Omit<BillDetail, 'actions'> = {
     billId: bill.id,
     kind: bill.kind,
     tag: names ? toTag(names) : null,
@@ -290,7 +290,7 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
     }),
     splits: splits.map<BillSplitDetail>((s) => {
       const others = String(s.member_id) !== String(bill.paid_by_member_id);
-      return {
+      const share: Omit<BillSplitDetail, 'actions'> = {
         memberId: String(s.member_id),
         memberName: s.full_name,
         amount: s.amount,
@@ -302,6 +302,7 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
         ...(live && others && s.paid_status === 'PAID' && !revokeRule({ isPayer, approver }, s.paid_date) ? { canRevoke: true } : {}),
         ...(onBehalf && others && s.paid_status !== 'PAID' ? { canSettleOnBehalf: true } : {}),
       };
+      return { ...share, actions: shareActions(share) };
     }),
     canEditFully: mayEdit && perms.canEditFully,
     canEditBasics: mayEdit && perms.canEditBasics,
@@ -310,7 +311,8 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
     ...('lockedNames' in perms && perms.lockedNames?.length ? { lockedNames: perms.lockedNames } : {}),
     ...(bill.cancel_reason ? { cancelReason: bill.cancel_reason } : {}),
   };
-  return detail;
+  // The list the screen draws (Plan CY 1), from the same rules as the flags; the actions themselves check again.
+  return { ...detail, actions: billActions(detail, { canDelete: can(actor, 'bills.delete') }) };
 }
 
 export async function updateBill(
