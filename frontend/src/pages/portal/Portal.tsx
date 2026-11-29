@@ -1,4 +1,5 @@
 import { friendlyError, vnDate } from '@hbac/contract';
+import { Modal } from '../../components/ui/Modal';
 import type { DebtItem } from '@hbac/contract';
 import { PayGroups } from './PayGroups';
 import { MyActions } from './MyActions';
@@ -14,7 +15,6 @@ import { useToast } from '../../contexts/toast';
 import { useAccountDialog } from '../../hooks/use-account-dialog';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { dayVN, formatCurrency } from '../../lib/format';
-import { useModal } from '../../hooks/use-modal';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { usePaged } from '../../hooks/use-paged';
 import { useTallest } from '../../hooks/use-tallest';
@@ -501,18 +501,10 @@ interface Transfer {
 }
 
 function QrDialog({ item, onClose }: { item: Transfer; onClose: () => void }) {
-  const ref = useModal<HTMLDivElement>(onClose);
   const bank = item.bank;
   return (
-    <div className="overlay-in fixed inset-0 z-[160] flex items-end justify-center bg-navy-950/60 p-0 sm:items-center sm:p-4" onClick={onClose}>
-      <div
-        ref={ref}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="qr-title"
-        onClick={(e) => e.stopPropagation()}
-        className="modal-in max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-sm sm:rounded-3xl dark:bg-navy-800"
-      >
+    <Modal open onClose={onClose} size="short" labelledBy="qr-title" testId="qr-dialog">
+      <div className="min-h-0 flex-1 overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 id="qr-title" className="text-lg font-bold text-slate-800 dark:text-slate-100">Chuyển {formatCurrency(item.amount)}</h2>
@@ -540,6 +532,6 @@ function QrDialog({ item, onClose }: { item: Transfer; onClose: () => void }) {
           </p>
         )}
       </div>
-    </div>
+    </Modal>
   );
 }
