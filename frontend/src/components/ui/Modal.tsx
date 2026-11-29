@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 
 /**
  * A modal dialog on the browser's own `<dialog>` (Plan CC, modern-web-guidance "dialog"): `showModal()`
@@ -17,7 +17,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
  * `form` a long form one types in; `work` two columns and tabs; `screen` a device preview. Only `form`, `work` and
  * `screen` take a phone's whole screen; the others are as tall as their content.
  */
-export type ModalSize = 'confirm' | 'short' | 'list' | 'form' | 'work' | 'screen';
+export type ModalSize = 'confirm' | 'short' | 'list' | 'form' | 'work' | 'screen' | 'sheet';
 
 const BASE =
   'modal-in m-auto border-0 bg-white p-0 text-slate-700 shadow-2xl backdrop:bg-slate-900/50 dark:bg-navy-800 dark:text-slate-200';
@@ -36,10 +36,14 @@ export const MODAL_SIZE_CLASS: Record<ModalSize, string> = {
   form: 'h-app max-h-none w-full max-w-none overflow-hidden rounded-none open:flex open:flex-col sm:h-auto sm:max-h-[calc(100dvh-4rem)] sm:w-[calc(100%-2rem)] sm:max-w-[40rem] sm:rounded-3xl',
   // The whole window (Plan CT): a preview in a device's real shape, as large as the screen allows.
   screen: 'h-dvh max-h-none w-screen max-w-none overflow-hidden rounded-none',
+  // A phone's short choice rising from the foot (BottomSheet, Plan BY; a native dialog since Plan CY 2).
+  sheet: 'dialog-foot sheet-in max-h-[80dvh] w-full max-w-none overflow-hidden rounded-t-3xl rounded-b-none pb-safe backdrop:bg-slate-900/45 open:flex open:flex-col dark:backdrop:bg-navy-950/70',
   work: 'h-app max-h-none w-full max-w-none overflow-hidden rounded-none open:flex open:flex-col sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)] sm:rounded-3xl lg:h-[min(46rem,calc(100dvh-4rem))] lg:max-w-[80rem]',
 };
 
 export function modalClass(size: ModalSize | undefined, className: string | undefined): string {
+  // A sheet rises rather than grows, and its scrim is lighter (Plan BY).
+  if (size === 'sheet') return `${BASE.replace('modal-in ', '').replace('backdrop:bg-slate-900/50 ', '')} ${MODAL_SIZE_CLASS.sheet} ${className ?? ''}`;
   if (!size) return `${BASE} w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] rounded-3xl ${className ?? 'max-w-md'}`;
   return `${BASE} ${MODAL_SIZE_CLASS[size]} ${className ?? ''}`;
 }
@@ -56,6 +60,7 @@ export function Modal({
   size,
   className,
   testId,
+  dialogRef,
 }: {
   open: boolean;
   onClose: () => void;
@@ -72,8 +77,11 @@ export function Modal({
   /** Its width (and anything else), as a class. */
   className?: string;
   testId?: string;
+  /** The `<dialog>` itself, for what needs to know it (a list choosing rows inside it, `useSelection`). */
+  dialogRef?: RefObject<HTMLDialogElement>;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const own = useRef<HTMLDialogElement>(null);
+  const ref = dialogRef ?? own;
   const close = useRef(onClose);
   close.current = onClose;
 

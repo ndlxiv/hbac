@@ -18,6 +18,7 @@ import { prefetchMemberArea } from './routes/lazy-pages';
 import * as ui from './components/ui/styles';
 import { useAccountDialog } from './hooks/use-account-dialog';
 import { useModal } from './hooks/use-modal';
+import { OPEN_DIALOGS } from './hooks/use-selection';
 import { visibleGroups } from './pages/settings/settings-sections';
 import { PageTitleContext } from './components/ui/PageHeader';
 
@@ -150,7 +151,7 @@ export function AppLayout() {
     const first = !mounted.current;
     mounted.current = true;
     // A dialog opened by the address (a task, a bill) takes focus itself.
-    if (document.querySelector('[aria-modal="true"]')) return;
+    if (document.querySelector(OPEN_DIALOGS)) return;
     if (first && document.activeElement && document.activeElement !== document.body) return;
     mainRef.current?.focus({ preventScroll: true });
   }, [location.pathname, hasMember]);

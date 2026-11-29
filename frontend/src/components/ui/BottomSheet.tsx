@@ -1,7 +1,6 @@
 import { X } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
-import { useModal } from '../../hooks/use-modal';
+import { Modal } from './Modal';
 import * as ui from './styles';
 
 /**
@@ -12,7 +11,6 @@ import * as ui from './styles';
  * runs after the sheet has gone (`afterSheetClosed`), so a confirmation never lies on top of one.
  */
 export function BottomSheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const ref = useModal<HTMLDivElement>(onClose);
   const onBack = useRef(onClose);
   onBack.current = onClose;
 
@@ -31,27 +29,18 @@ export function BottomSheet({ title, onClose, children }: { title: string; onClo
     };
   }, []);
 
-  return createPortal(
-    <div className="fixed inset-0 z-[125] flex items-end">
-      <div className="overlay-in absolute inset-0 bg-slate-900/45 dark:bg-navy-950/70" onClick={onClose} />
-      <div
-        ref={ref}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        data-testid="bottom-sheet"
-        className="sheet-in relative flex max-h-[80dvh] w-full flex-col rounded-t-3xl bg-white pb-safe shadow-2xl dark:bg-navy-800"
-      >
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 py-2 pl-5 pr-2 dark:border-navy-700">
-          <h2 className="min-w-0 truncate text-[15px] font-bold text-slate-900 dark:text-white">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Đóng" className={`${ui.iconButton} shrink-0`}>
-            <X size={20} aria-hidden />
-          </button>
-        </div>
-        <div className="overflow-y-auto p-2">{children}</div>
+  // A native dialog (Plan CY 2): it lies in the top layer, so a sheet opened from a dialog (a khoản's ⋯ on a
+  // phone) stands above it; one written into the page under it would be behind the dialog and inert.
+  return (
+    <Modal open onClose={onClose} label={title} size="sheet" testId="bottom-sheet">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 py-2 pl-5 pr-2 dark:border-navy-700">
+        <h2 className="min-w-0 truncate text-[15px] font-bold text-slate-900 dark:text-white">{title}</h2>
+        <button type="button" onClick={onClose} aria-label="Đóng" className={`${ui.iconButton} shrink-0`}>
+          <X size={20} aria-hidden />
+        </button>
       </div>
-    </div>,
-    document.body,
+      <div className="overflow-y-auto p-2">{children}</div>
+    </Modal>
   );
 }
 
