@@ -9,6 +9,7 @@ import { PageBar } from '../../components/ui/PageBar';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { usePaged } from '../../hooks/use-paged';
 import { useTallest } from '../../hooks/use-tallest';
+import { Select } from '../../components/ui/Select';
 
 /** The most rows the server gives (MAX_LIMIT in api/src/db/log.ts), read once and paged here. */
 const LOG_LIMIT = 500;
@@ -60,11 +61,11 @@ export function Logs() {
           </label>
           <label className="block">
             <span className="sr-only">Lọc theo mức</span>
-            <select value={level} onChange={(e) => setLevel(e.target.value as LevelFilter)} className={`${ui.fieldBox} w-36 pr-8`}>
+            <Select value={level} onChange={(e) => setLevel(e.target.value as LevelFilter)} className={`${ui.fieldBox} w-36 pr-8`}>
               <option value="ALL">Mọi mức</option>
               <option value="INFO">Thông tin</option>
               <option value="ERROR">Lỗi</option>
-            </select>
+            </Select>
           </label>
         </div>
 
