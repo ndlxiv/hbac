@@ -25,7 +25,9 @@ export const BUDGETS = {
   // 144 since 18/10/2026: "Theo máy" in the theme and opening the account dialog from any screen
   // (Plan BI, +0.6 KB; the dialog itself is its own chunk).
   // 146 since 20/11/2026: signing out on a session ended elsewhere (Plan CE), formatMoney and the status words (Plan BE).
-  entryGzipKB: 146,
+  // 147 since 29/11/2026: every dialog is the native Modal, which now owns Esc and the close before it leaves the page,
+  // and the bottom sheet became one (Plan CY 2); 146.1 KB.
+  entryGzipKB: 147,
   /** gzip KB of any single lazy chunk, except the ones listed below. */
   chunkGzipKB: 40,
   /** Lazy chunks allowed to be big, with their own ceiling (gzip KB). */
