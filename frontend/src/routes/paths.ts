@@ -92,8 +92,9 @@ export const NAV_ITEMS: NavItem[] = [
   // Everyone: their own figures at least (Plan X2); the page shows more by permission.
   { key: 'dashboard', path: paths.dashboard, icon: PieChart, label: 'Thống kê' },
   { key: 'docs', path: paths.docs, icon: BookMarked, label: 'Tài liệu', membersOnly: true },
-  { key: 'posts', path: paths.posts, icon: FileText, label: 'Bài viết', permission: 'posts.manage' },
-  { key: 'mail', path: paths.mail, icon: Mail, label: 'Gửi mail', anyPermission: ['mail.campaigns', 'mail.approve'] },
+  // Every current member reads both lists (Plan DG B); what they may do there follows their permissions.
+  { key: 'posts', path: paths.posts, icon: FileText, label: 'Bài viết', membersOnly: true },
+  { key: 'mail', path: paths.mail, icon: Mail, label: 'Gửi mail', membersOnly: true },
   { key: 'generations', path: paths.generations, icon: GitBranch, label: 'Gen & bàn giao', permission: 'generations.manage' },
   // Everyone: one dialog holds every setting (Plan BY), the member's own and those the club lets them open. It opens over the screen, so this path only redirects.
   { key: 'settings', path: paths.settings, icon: Settings, label: 'Cài đặt' },

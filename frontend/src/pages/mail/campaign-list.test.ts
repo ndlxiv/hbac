@@ -4,7 +4,7 @@ import { ATTENTION_CARDS, excerpt, filterCampaigns, splitAttention, statusCounts
 import { campaignBadge, campaignLine, defaultSchedule, leftToSend, mailExcerpt, retriedMessage, scheduleLabel, sendEstimate } from './campaign-list';
 
 const c = (id: number, status: CampaignSummary['status'], name: string, subject = ''): CampaignSummary =>
-  ({ id, publicId: String(id), name, subject, status, total: 10, sent: 0, failed: 0, pending: 0, createdAt: '2026-10-01T10:00:00+07:00', createdByName: 'An', updatedAt: '2026-10-01T10:00:00+07:00', lastSentAt: null, templateName: null });
+  ({ id, publicId: String(id), name, subject, status, total: 10, sent: 0, failed: 0, pending: 0, createdAt: '2026-10-01T10:00:00+07:00', createdById: '1', hiddenFromMembers: false, createdByName: 'An', updatedAt: '2026-10-01T10:00:00+07:00', lastSentAt: null, templateName: null });
 const list = [c(1, 'draft', 'Mời workshop'), c(2, 'sending', 'Xác nhận HBAAC', 'Đăng ký thành công'), c(3, 'done', 'Tuyển thành viên')];
 
 describe('campaign list (Plan AW)', () => {

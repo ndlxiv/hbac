@@ -1,6 +1,6 @@
-import { friendlyError, MAIL_APPROVAL_KEY, templateVariables, type CampaignDetail, type CampaignSummary, type MailFormat, type MailStyle, type MailSender } from '@hbac/contract';
+import { friendlyError, templateVariables, type CampaignDetail, type CampaignSummary, type MailFormat, type MailStyle, type MailSender } from '@hbac/contract';
 import { Preview, Progress, ScheduleDialog, VarChip } from './CampaignParts';
-import { ArrowLeft, CalendarClock, CalendarX, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Loader2, Pause, Play, Pencil, RotateCcw, Send, Trash2, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, CalendarClock, CalendarX, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Eye, EyeOff, Loader2, Pause, Play, Pencil, RotateCcw, Send, Trash2, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/auth';
@@ -19,7 +19,6 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useFieldErrors } from '../../hooks/use-field-errors';
 import { FieldError, FormError } from '../../components/ui/FieldError';
-import { useAppData } from '../../services/queries';
 import { useCampaign, useCampaignAction, useCampaignPreview, useCampaignPump, useSaveCampaign, useSaveMailTemplate } from '../../services/mail-queries';
 import { SenderCard } from './SenderCard';
 import { TONE_CLASS } from './MailPage';
@@ -46,14 +45,27 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   const draft = c.status === 'draft' && !scheduled && !waiting;
   // Sends on, round after round, while this screen shows it (Plan CI).
   useCampaignPump(c.id, c.status === 'sending');
-  const { can } = useAuth();
+  const { can, member } = useAuth();
   const left = leftToSend(c);
   const badge = campaignBadge(c);
-  // Plan CL 5: who may send at once. Someone without mail.approve asks first, unless the club asks for no approval.
-  const { data: appData } = useAppData();
-  const approvalOn = String(appData?.settings.configs.find((k) => k.key === MAIL_APPROVAL_KEY)?.value ?? 'true') !== 'false';
-  const approver = can('mail.approve');
-  const mustAsk = approvalOn && !approver && c.approval?.state !== 'approved';
+  // Plan DG B: mail.campaigns does everything and approves; mail.draft writes its own and always asks (it cannot send);
+  // someone else's sent campaign is read only, without its recipients.
+  const full = can('mail.campaigns');
+  const writer = full || can('mail.draft');
+  const mine = c.createdById === member?.memberId;
+  const approver = full;
+  const mustAsk = !full;
+  const hide = async (hidden: boolean) => {
+    setBusy('hide');
+    try {
+      await action.mutateAsync({ id: c.id, action: hidden ? 'hide' : 'show' });
+      toast.success(hidden ? 'Đã ẩn khỏi thành viên' : 'Thành viên lại thấy đợt gửi này');
+    } catch (e) {
+      onError(e);
+    } finally {
+      setBusy(null);
+    }
+  };
   const decide = async (kind: 'request' | 'withdraw' | 'approve' | 'reject') => {
     let note = '';
     if (kind === 'reject') {
@@ -359,9 +371,17 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
         )}
         <MoreMenu
           items={[
-            { label: 'Nhân bản', icon: Copy, onClick: () => void run('duplicate'), disabled: busy !== null },
-            ...(c.status === 'paused' && left > 0 ? [{ label: 'Sửa nội dung cho người chưa nhận', icon: Pencil, onClick: () => void run('rest'), disabled: busy !== null }] : []),
-            ...(c.status !== 'sending' && c.sent === 0
+            ...(writer ? [{ label: 'Nhân bản', icon: Copy, onClick: () => void run('duplicate'), disabled: busy !== null }] : []),
+            ...(full && c.status === 'paused' && left > 0 ? [{ label: 'Sửa nội dung cho người chưa nhận', icon: Pencil, onClick: () => void run('rest'), disabled: busy !== null }] : []),
+            // Plan DG B: a sent campaign is read by every member unless mail.campaigns hides it.
+            ...(full && c.status !== 'draft'
+              ? [c.hiddenFromMembers
+                  ? { label: 'Hiện cho thành viên', icon: Eye, onClick: () => void hide(false), disabled: busy !== null }
+                  : { label: 'Ẩn khỏi thành viên', icon: EyeOff, onClick: () => void hide(true), disabled: busy !== null }]
+              : []),
+            ...(!(full || (mine && c.status === 'draft'))
+              ? []
+              : c.status !== 'sending' && c.sent === 0
               ? [{ label: 'Xoá đợt gửi', icon: Trash2, onClick: () => void run('delete'), danger: true, disabled: busy !== null }]
               : [{ label: 'Xoá đợt gửi', icon: Trash2, onClick: () => undefined, danger: true, disabled: true, hint: c.status === 'sending' ? 'Đang gửi, tạm dừng rồi xoá' : 'Đã gửi đi, không xoá được' }]),
           ]}
@@ -486,7 +506,8 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
           {(wide || pane === 'edit') && (
             <div className="min-w-0 space-y-4">
               {c.status !== 'draft' && <Progress c={c} />}
-              <CampaignRecipients id="step-recipients" c={c} poll={c.status === 'sending' ? 15_000 : false} previewId={previewId} onPreview={(id) => { setPreviewId(id); if (!wide) setPane('preview'); }} onLoaded={() => setPreviewId(null)} />
+              {/* Its recipients are people outside the club: read by mail.campaigns and by whoever wrote it (Plan DG B). */}
+              {(full || mine) && <CampaignRecipients id="step-recipients" c={c} poll={c.status === 'sending' ? 15_000 : false} previewId={previewId} onPreview={(id) => { setPreviewId(id); if (!wide) setPane('preview'); }} onLoaded={() => setPreviewId(null)} />}
             </div>
           )}
           {(wide || pane === 'preview') && (
@@ -563,17 +584,17 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
                 {busy === 'approve' ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} aria-hidden />} Duyệt và gửi
               </button>
             )}
-            {scheduled && quick('test', 'Gửi thử cho tôi', Send, false, Boolean(c.mailProblem))}
-            {scheduled && (
+            {full && scheduled && quick('test', 'Gửi thử cho tôi', Send, false, Boolean(c.mailProblem))}
+            {full && scheduled && (
               <button type="button" onClick={() => void unschedule()} disabled={busy !== null} className={`${ui.button.secondary} flex-1 sm:flex-none`} data-testid="campaign-unschedule">
                 {busy === 'unschedule' ? <Loader2 size={16} className="animate-spin" /> : <CalendarX size={16} aria-hidden />} Huỷ hẹn
               </button>
             )}
-            {scheduled && quick('send', 'Gửi ngay', null, true, Boolean(c.mailProblem))}
-            {c.status === 'sending' && quick('pause', 'Tạm dừng', Pause)}
-            {c.status === 'paused' && left > 0 && quick('send', 'Gửi tiếp', Play, true, Boolean(c.mailProblem))}
-            {c.failed > 0 && c.status !== 'sending' && quick('retry', `Gửi lại ${c.failed} lỗi`, RotateCcw, c.status === 'done' || left === 0, Boolean(c.mailProblem))}
-            {c.status === 'done' && !c.failed && quick('duplicate', 'Nhân bản để gửi đợt mới', Copy)}
+            {full && scheduled && quick('send', 'Gửi ngay', null, true, Boolean(c.mailProblem))}
+            {full && c.status === 'sending' && quick('pause', 'Tạm dừng', Pause)}
+            {full && c.status === 'paused' && left > 0 && quick('send', 'Gửi tiếp', Play, true, Boolean(c.mailProblem))}
+            {full && c.failed > 0 && c.status !== 'sending' && quick('retry', `Gửi lại ${c.failed} lỗi`, RotateCcw, c.status === 'done' || left === 0, Boolean(c.mailProblem))}
+            {writer && c.status === 'done' && !c.failed && quick('duplicate', 'Nhân bản để gửi đợt mới', Copy)}
           </div>
         </div>
       </div>

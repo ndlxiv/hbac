@@ -2,7 +2,7 @@ import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
 import { friendlyError, type CampaignStatus, type CampaignSummary, CAMPAIGN_STATUS_LABEL } from '@hbac/contract';
 import { Modal } from '../../components/ui/Modal';
 import { useAuth } from '../../contexts/auth';
-import { CheckCircle2, CircleAlert, ClipboardList, Clock, Copy, ExternalLink, Inbox, LayoutTemplate, Library, Loader2, Pause, PenLine, Pencil, Play, Plus, RotateCcw, Search, Send, ShieldCheck, X, Trash2, type LucideIcon } from 'lucide-react';
+import { CheckCircle2, CircleAlert, ClipboardList, Clock, Copy, ExternalLink, Eye, EyeOff, Inbox, LayoutTemplate, Library, Loader2, Pause, PenLine, Pencil, Play, Plus, RotateCcw, Search, Send, ShieldCheck, X, Trash2, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { FilterPills } from '../../components/ui/FilterPills';
@@ -105,6 +105,12 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
 
 /** A campaign's actions, and the one that fits its state in words (Plan AW), shared by its row and its card. */
 function useCampaignActions(c: CampaignSummary) {
+  const { can, member } = useAuth();
+  // Plan DG B: who may do what on this one. mail.campaigns all; one's own draft its writer; someone else's sent campaign
+  // is read, and copied by whoever writes campaigns.
+  const full = can('mail.campaigns');
+  const writer = full || can('mail.draft');
+  const mine = c.createdById === member?.memberId;
   const navigate = useNavigate();
   const toast = useToast();
   const confirm = useConfirm();
@@ -112,7 +118,7 @@ function useCampaignActions(c: CampaignSummary) {
   const action = useCampaignAction();
   const [busy, setBusy] = useState<string | null>(null);
   const left = leftToSend(c);
-  const act = async (kind: 'duplicate' | 'pause' | 'send' | 'retry' | 'delete') => {
+  const act = async (kind: 'duplicate' | 'pause' | 'send' | 'retry' | 'delete' | 'hide' | 'show') => {
     if (kind === 'send' && !(await confirm(`Gửi tiếp "${c.name}" cho ${left} người chưa nhận?`, { title: 'Gửi tiếp', confirmText: 'Gửi tiếp' }))) return;
     if (kind === 'delete' && !(await confirm(`Xoá đợt gửi "${c.name}"? Không khôi phục được.`, { title: 'Xoá đợt gửi', danger: true, confirmText: 'Xoá' }))) return;
     setBusy(kind);
@@ -120,7 +126,7 @@ function useCampaignActions(c: CampaignSummary) {
       const r = await action.mutateAsync({ id: c.id, action: kind });
       if (kind === 'duplicate') navigate(`/mail/${(r as { publicId: string }).publicId}`);
       else if (kind === 'retry') toast.success(retriedMessage(r as CampaignSummary, c.failed));
-      else toast.success(kind === 'delete' ? `Đã xoá đợt gửi "${c.name}"` : kind === 'pause' ? 'Đã tạm dừng' : 'Đang gửi tiếp');
+      else toast.success(kind === 'delete' ? `Đã xoá đợt gửi "${c.name}"` : kind === 'pause' ? 'Đã tạm dừng' : kind === 'hide' ? 'Đã ẩn khỏi thành viên' : kind === 'show' ? 'Thành viên lại thấy đợt gửi này' : 'Đang gửi tiếp');
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
     } finally {
@@ -131,19 +137,23 @@ function useCampaignActions(c: CampaignSummary) {
   // The name with its state and where it stands, the progress with its count, the one action that
   // fits the state in words, the rest in a ⋯ menu. A phone puts the action on its own line, in words.
   const main =
-    c.status === 'sending' ? { label: 'Tạm dừng', Icon: Pause, run: () => void act('pause') }
+    !full
+      ? c.status === 'draft' && mine ? { label: 'Soạn tiếp', Icon: Pencil, run: open }
+        : writer ? { label: 'Nhân bản', Icon: Copy, run: () => void act('duplicate') }
+        : { label: 'Xem', Icon: ExternalLink, run: open }
+    : c.status === 'sending' ? { label: 'Tạm dừng', Icon: Pause, run: () => void act('pause') }
     : c.status === 'paused' && left > 0 ? { label: 'Gửi tiếp', Icon: Play, run: () => void act('send') }
     : isScheduled(c) ? { label: 'Xem', Icon: ExternalLink, run: open }
     : c.status === 'draft' ? { label: 'Soạn tiếp', Icon: Pencil, run: open }
     : c.failed > 0 ? { label: `Gửi lại ${c.failed} lỗi`, Icon: RotateCcw, run: () => void act('retry') }
     : { label: 'Nhân bản', Icon: Copy, run: () => void act('duplicate') };
   const busyMain = busy !== null && busy !== 'duplicate' ? true : busy === 'duplicate' && main.label === 'Nhân bản';
-  return { busy, act, open, main, busyMain };
+  return { busy, act, open, main, busyMain, full, writer, mine };
 }
 
 /** One campaign in the list: where it stands at a glance, and the quick actions (Plan AW). */
 function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boolean; checked: boolean; why: string; onToggle: () => void } }) {
-  const { busy, act, open, main, busyMain } = useCampaignActions(c);
+  const { busy, act, open, main, busyMain, full, writer, mine } = useCampaignActions(c);
   const pct = (n: number) => (c.total ? `${(n / c.total) * 100}%` : '0%');
   const done = c.total ? Math.round((c.sent / c.total) * 100) : 0;
   const badge = campaignBadge(c);
@@ -194,9 +204,17 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
           label={`Thêm thao tác: ${c.name}`}
           items={[
             { label: 'Mở đợt gửi', icon: ExternalLink, onClick: open },
-            ...(c.status !== 'done' ? [{ label: 'Nhân bản', icon: Copy, onClick: () => void act('duplicate'), disabled: busy !== null }] : []),
+            ...(writer && c.status !== 'done' ? [{ label: 'Nhân bản', icon: Copy, onClick: () => void act('duplicate'), disabled: busy !== null }] : []),
+            // Plan DG B: a sent campaign is read by every member unless mail.campaigns hides it.
+            ...(full && c.status !== 'draft'
+              ? [c.hiddenFromMembers
+                  ? { label: 'Hiện cho thành viên', icon: Eye, onClick: () => void act('show'), disabled: busy !== null }
+                  : { label: 'Ẩn khỏi thành viên', icon: EyeOff, onClick: () => void act('hide'), disabled: busy !== null }]
+              : []),
             // Only one that reached nobody (decided 27/11/2026): a sent campaign is the record of what went out.
-            ...(c.status !== 'sending' && c.sent === 0
+            ...(!(full || (mine && c.status === 'draft'))
+              ? []
+              : c.status !== 'sending' && c.sent === 0
               ? [{ label: 'Xoá đợt gửi', icon: Trash2, danger: true, onClick: () => void act('delete'), disabled: busy !== null }]
               : [{ label: 'Xoá đợt gửi', icon: Trash2, danger: true, onClick: () => undefined, disabled: true, hint: c.status === 'sending' ? 'Đang gửi, tạm dừng rồi xoá' : 'Đã gửi đi, không xoá được' }]),
           ]}
@@ -265,8 +283,11 @@ export function MailPage() {
   const templates = useMailTemplates();
   const forms = useMailForms();
   const { can } = useAuth();
-  // Plan CL 5: an approver without mail.campaigns only reviews; the server lists them just what waits for approval.
-  const reviewOnly = !can('mail.campaigns');
+  // Plan DG B: mail.campaigns does everything; mail.draft writes its own and asks for approval; every other member reads
+  // the sent campaigns. The server lists each what they may read.
+  const full = can('mail.campaigns');
+  const writer = full || can('mail.draft');
+  const reviewOnly = !full;
   const [creating, setCreating] = useState(false);
   const [q, setQ] = useState('');
   const [params, setParams] = useSearchParams();
@@ -312,7 +333,8 @@ export function MailPage() {
   const bulk = useBulkCampaigns();
   const choosable = paged.rows.filter((c) => campaignKind(c) !== null);
   // Whether Chọn is offered: something shown can be paused or sent on, in the list or in the cards above it.
-  const canChoose = shown.some((c) => campaignKind(c) !== null);
+  // Pausing and sending on several at once is mail.campaigns' (Plan DG B).
+  const canChoose = full && shown.some((c) => campaignKind(c) !== null);
   const choosableKey = choosable.map((c) => c.id).join(',');
   useEffect(() => {
     selection.keepOnly(choosableKey ? choosableKey.split(',').map(Number) : []);
@@ -332,7 +354,7 @@ export function MailPage() {
     return next;
   }, { replace: true });
   const tabItems: Array<{ key: MailTab; label: string; short?: string; count?: number }> = reviewOnly
-    ? [{ key: 'campaigns', label: 'Đợt gửi chờ duyệt', count: isPending ? undefined : all.length }]
+    ? [{ key: 'campaigns', label: 'Đợt gửi', count: isPending ? undefined : all.length }]
     : [
         { key: 'campaigns', label: 'Đợt gửi', count: isPending ? undefined : all.length },
         { key: 'templates', label: 'Mẫu mail', short: 'Mẫu', count: templates.data?.length },
@@ -381,7 +403,7 @@ export function MailPage() {
                 <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm đợt gửi" aria-label="Tìm đợt gửi" enterKeyHint="search" className={`${ui.field} pl-9`} />
               </div>
               <FilterButton allKey={'all' as const} {...statusFilter} />
-              {!reviewOnly && (
+              {writer && (
                 // On a phone the bar's "+" starts one (Plan BY).
                 <button type="button" onClick={() => setCreating(true)} className={`${ui.button.primary} ml-auto hidden md:inline-flex`}>
                   <Plus size={16} aria-hidden /> Tạo đợt gửi
@@ -412,7 +434,7 @@ export function MailPage() {
               <ErrorState detail="Chưa tải được các đợt gửi." retry={() => void refetch()} />
             ) : !all.length ? (
               <EmptyState title="Chưa có đợt gửi nào" detail={`Tạo một đợt, dán danh sách từ Excel hay Google Sheets, soạn nội dung với {{Tên cột}} rồi gửi thử cho mình trước.`}
-                action={!reviewOnly && <button type="button" onClick={() => setCreating(true)} className={ui.button.primary}><Plus size={16} aria-hidden /> Tạo đợt gửi đầu tiên</button>} />
+                action={writer && <button type="button" onClick={() => setCreating(true)} className={ui.button.primary}><Plus size={16} aria-hidden /> Tạo đợt gửi đầu tiên</button>} />
             ) : !shown.length ? (
               <EmptyState title="Không có đợt gửi nào khớp." detail="Thử bỏ lọc hoặc dùng từ khoá khác."
                 action={<button type="button" className={ui.button.secondarySm} onClick={() => { setQ(''); setFilter('all'); }}>Bỏ lọc</button>} />
