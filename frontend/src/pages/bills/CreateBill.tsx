@@ -86,6 +86,9 @@ const PersonRow = memo(function PersonRow({
   );
 });
 
+/** Every field of the form one height (Plan DA 1): an input, a date, a choice, the search, the payer. */
+const FIELD = `${ui.field} h-11 py-0`;
+
 /** How many of the list show before "Xem thêm" (everyone ticked always shows). */
 const FIRST_SHOWN = 12;
 
@@ -593,9 +596,15 @@ export function CreateBill() {
           </div>
         );
       case 2:
+        // One order on every screen (Plan DA 2): what it is, then how much and when side by side, then what it is for.
         return (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-x-4">
+            <div className="col-span-2">
+              <label htmlFor="bill-desc" className={ui.label}>Nội dung chi <span aria-hidden className="text-rose-700 dark:text-rose-400">*</span></label>
+              <input {...fe.props('description')} value={desc} onChange={(e) => { setDesc(e.target.value); fe.touch('description'); }} maxLength={200} enterKeyHint="next" placeholder="Tiền sân, ăn uống, in ấn…" className={FIELD} />
+              <FieldError {...fe.slot('description')} />
+            </div>
+            <div className="min-w-0">
               <label htmlFor="bill-amount" className={ui.label}>Số tiền <span aria-hidden className="text-rose-700 dark:text-rose-400">*</span></label>
               <div className="relative">
                 <input
@@ -607,27 +616,21 @@ export function CreateBill() {
                   value={formatVnd(amount)}
                   onChange={(e) => setAmount(toAmount(e.target.value))}
                   placeholder="0"
-                  className={`${ui.field} pr-10 !text-xl font-bold tabular-nums text-brand-700 placeholder:text-slate-300 dark:text-brand-300 dark:placeholder:text-slate-600`}
+                  className={`${FIELD} pr-8 font-bold tabular-nums text-brand-700 placeholder:text-slate-300 dark:text-brand-300 dark:placeholder:text-slate-600`}
                 />
-                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-base font-bold text-slate-500 dark:text-slate-400">đ</span>
+                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-500 dark:text-slate-400">đ</span>
               </div>
               <FieldError {...fe.slot('amount')} />
             </div>
-            <div>
+            <div className="min-w-0">
               <label htmlFor="bill-date" className={ui.label}>Ngày chi</label>
-              <input {...fe.props('date')} type="date" value={date} onChange={(e) => { setDate(e.target.value); fe.touch('date'); }} className={ui.field} />
+              <input {...fe.props('date')} type="date" value={date} onChange={(e) => { setDate(e.target.value); fe.touch('date'); }} className={FIELD} />
               <FieldError {...fe.slot('date')} />
             </div>
-            <div className="max-sm:order-first sm:col-span-2">
-              <label htmlFor="bill-desc" className={ui.label}>Nội dung chi <span aria-hidden className="text-rose-700 dark:text-rose-400">*</span></label>
-              <input {...fe.props('description')} value={desc} onChange={(e) => { setDesc(e.target.value); fe.touch('description'); }} maxLength={200} enterKeyHint="next" placeholder="Tiền sân, ăn uống, in ấn…" className={ui.field} />
-              <FieldError {...fe.slot('description')} />
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Ai đọc cũng biết khoản này là gì</p>
-            </div>
             {(tags?.length ?? 0) > 0 && (
-              <div className="sm:col-span-2">
+              <div className="col-span-2">
                 <label htmlFor="bill-tag" className={ui.label}>Gắn với <span className="font-normal text-slate-500 dark:text-slate-400">(không bắt buộc)</span></label>
-                <select {...fe.props('tag')} value={tag} onChange={(e) => { setTag(e.target.value); fe.touch('tag'); }} className={`${ui.field} pr-9`}>
+                <select {...fe.props('tag')} value={tag} onChange={(e) => { setTag(e.target.value); fe.touch('tag'); }} className={`${FIELD} pr-9`}>
                   <option value="">Sự kiện hoặc dự án</option>
                   <optgroup label="Sự kiện">
                     {tags!.filter((t) => t.kind === 'event').map((t) => (
@@ -708,8 +711,8 @@ export function CreateBill() {
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
-                placeholder="Tìm thành viên (gõ không dấu cũng được)"
-                className={`${ui.field} pl-9`}
+                placeholder="Tìm thành viên"
+                className={`${FIELD} pl-9`}
               />
             </label>
 
