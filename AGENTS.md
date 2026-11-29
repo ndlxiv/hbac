@@ -759,6 +759,16 @@ Windows drew every `<select>`'s list as its own square box. Every choice from a 
 Edge and Safari draw in the club's look (`hb-select`, `appearance: base-select`, with a mouse only); a phone keeps its own
 picker, Firefox the system list. `one-select.test.ts` holds it (`.agents/rules/ui-conventions.md`).
 
+### Roles, mail and one-time grants (Plan DG, 29/11/2026)
+
+Migrations 0066 to 0068, `docs/decisions.md`. Each permission outside the core in one role; Thành viên (every current
+member, `mail.draft`, given on joining by `db/member-role.ts`); `mail.campaigns` approves and sends, hides a sent campaign
+(`hidden_from_members`); every member reads sent campaigns (no recipients, `MailViewer` in `domain/campaigns.ts`) and the
+articles' list. A role adds permissions by Ban (`role_team_permissions`, `db/role-ban.ts`, the one place a Ban touches
+access, through a role held; `teams.test.ts` holds it). `grants.post` / `grants.campaign` lend one article or one
+campaign to a member of one's Ban (Cài đặt → Cấp tạm, `domain/temp-grants.ts`, `temp_grants`): it ends once used, after 3
+days, or taken back; the post and campaign handlers check it (`postAccess`, `sendCampaign`).
+
 ### The sign-in screen (Plan BG, 18/10/2026)
 
 From lg the left half is the home page's own school of dolphins (`DolphinSchool`, Plan AP,
