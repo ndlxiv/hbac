@@ -137,7 +137,7 @@ export function Modal({
       d.removeEventListener('close', onClosed);
       d.removeEventListener('cancel', onCancel);
     };
-  }, [open, closedBy]);
+  }, [open, closedBy, ref]);
 
   return (
     <dialog
