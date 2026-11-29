@@ -2,6 +2,8 @@
 
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
+- **Plan DG:** Sắp lại vai trò để mỗi quyền nằm ở một vai trò: cốt lõi, chức vụ, công việc; Biên tập trang công khai thành Đăng bài; vai trò Thành viên và quyền mail tách đôi; bài viết và mail đã gửi mọi thành viên xem; Trưởng ban cấp tạm đăng 1 bài, gửi 1 đợt mail (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026, làm theo 3 PR A, B, C; chi tiết ở mục "Plan DG" ngay dưới)
+- **Plan DF:** Bỏ trang Tuyển thành viên (yêu cầu 29/11/2026, CHỜ DUYỆT; vai trò Biên tập chuyển sang Plan DG; chi tiết ở mục "Plan DF" ngay dưới)
 - **Plan DE:** Ba phần gộp làm một: việc chưa giao cho ai và nhận việc (A), sửa trong 5 phút và xoá bình luận của mình (B), bớt nút lọc và không nút nào bị che (C) (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026; chi tiết ở mục "Plan DE" ngay dưới)
 - **Plan DA:** Màn Tạo khoản gọn lại: ô và thẻ cùng cỡ, bố cục một kiểu trên máy tính và điện thoại, bỏ các dòng ghi chú thừa; thông tin khoản trên điện thoại không còn bị cắt chữ (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026; chi tiết ở mục "Plan DA" ngay dưới)
 - **Plan CZ:** Mọi menu chọn (`<select>`) về một component chung, danh sách xổ xuống vẽ theo giao diện HBAC thay vì của Windows (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026, cách 1; chi tiết ở mục "Plan CZ" ngay dưới)
@@ -109,6 +111,149 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan DG: Vai trò không chồng chéo (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026)
+
+Anh: phần quyền đang chồng chéo và có vài role chưa hợp lý; đăng bài lên web thường là thành viên Ban Truyền thông và cũng
+cần có quyền.
+
+**Hiện trạng** (production, `docs/production-features.md`, đọc 28/11/2026): 9 vai trò. Hai kiểu lồng nhau: theo chức vụ
+(Trưởng ban, Phó ban) và theo từng Ban (Biên tập trang công khai cho Truyền thông, Phụ trách sự kiện cho Đối ngoại & Sự kiện,
+Phụ trách chuyên môn cho Chuyên môn), cùng do trưởng, phó Ban đó giữ. Một quyền ở nhiều vai trò: `mail.campaigns` ở 4,
+`events.manage` ở 3. Ban Chủ nhiệm có cả `reports.view` và `reports.team` (thừa). `bills.viewAll` và `mail.approve` không
+vai trò nào giữ ngoài Quản trị viên. "Trang công khai" không còn sửa trên web từ Plan CJ, tên vai trò Biên tập đã sai.
+
+**Đích: mỗi quyền ở một vai trò (ngoài lớp cốt lõi), ba lớp:**
+
+| Lớp | Vai trò | Quyền |
+|---|---|---|
+| Cốt lõi | Quản trị viên | mọi quyền (hệ thống, như nay) |
+| | Ban Chủ nhiệm | như nay, bỏ `reports.team` (thừa); `mail.campaigns` gồm cả duyệt (Phần B); thêm Cấp tạm đăng bài, Cấp tạm gửi mail (Phần C) |
+| | Thủ quỹ | `bills.approve`, `fund.pay`, `reports.view`, thêm `bills.viewAll` |
+| Chức vụ | Trưởng ban | `reports.team`, `projects.create`, `notifications.send`, `bills.approve` (giữ theo Plan AR); ở Ban Truyền thông thêm Cấp tạm đăng bài, ở Ban Đối ngoại & Sự kiện thêm Cấp tạm gửi mail (Phần C) |
+| | Phó ban | `reports.team`, `projects.create` |
+| Công việc | Đăng bài (đổi tên từ Biên tập trang công khai) | `posts.manage` |
+| | Phụ trách sự kiện | `events.manage` |
+| | Phụ trách tài liệu (đổi tên từ Phụ trách chuyên môn) | `docs.manage` |
+| | Gửi mail | `mail.campaigns` (đầy đủ, gồm duyệt đợt gửi lên) |
+| Mọi người | Thành viên (mới, Phần B) | `mail.draft` (soạn đợt gửi rồi gửi duyệt) |
+
+Vai trò công việc gán theo người. `tools/org-setup.mjs`: Đăng bài **không** tự gán (anh, cùng ngày: chỉ vài cá nhân có; quản trị viên gán tay, Trưởng ban Truyền thông cấp tạm theo Phần C); Phụ
+trách sự kiện cho trưởng, phó Ban Đối ngoại & Sự kiện và Chuyên môn (đào tạo, điểm danh); Phụ trách tài liệu cho trưởng, phó
+Ban Chuyên môn; Gửi mail cấp tạm như nay. Ban vẫn không cấp quyền (quyết định 30/09/2026): quyền đến từ vai trò được gán.
+
+## Phần A: Sắp lại vai trò
+
+**Làm:**
+
+1. **Migration 0066** (staging rồi production): đổi tên hai vai trò (giữ id, nên người đang giữ vẫn giữ), đặt lại quyền
+   từng vai trò theo bảng (chỉ vai trò có tên trong bảng; vai trò anh tự tạo thêm thì để nguyên). Ai mất một quyền qua đó
+   được ghi vào nhật ký (`ROLE_PERMISSIONS_CHANGED`, số người mỗi vai trò). Không xoá vai trò nào, không gỡ ai khỏi vai trò.
+2. **Thay đổi với người đang giữ**: Đăng bài mất `mail.campaigns`; Phụ trách sự kiện mất `mail.campaigns`; Phụ trách tài
+   liệu mất `events.manage`; Ban Chủ nhiệm mất `reports.team` (không mất gì thật, đã có `reports.view`). Ai cần gửi mail
+   được gán thêm Gửi mail. Mình không đọc được production (bị chặn quyền), nên danh sách người bị ảnh hưởng anh xem ở Cài đặt
+   → Vai trò; sau khi chạy trên staging mình gửi danh sách người bị đổi quyền trên staging (bản sao production).
+3. `tools/org-setup.mjs` và test của nó theo bảng, bản thử (mock) theo bảng, `docs/production-features.md` và AGENTS.md (đoạn
+   Ban, Bills nhắc tên vai trò).
+4. **Test**: unit cho org-setup (ai giữ gì), một test đọc migration: mỗi quyền ngoài lớp cốt lõi chỉ ở một vai trò công việc
+   hoặc chức vụ; e2e: thành viên chỉ có Đăng bài vào được Bài viết, không vào Gửi mail; chỉ có Gửi mail thì ngược lại.
+
+## Phần B: Vai trò Thành viên và quyền mail tách đôi
+
+Anh (cùng ngày): thêm một vai trò là Thành viên cho các thành viên còn lại; tách thành 2 quyền: một quyền tạo đợt gửi mail gửi
+lên để người có quyền review xem và duyệt, không xem được danh sách đợt gửi nhưng xem được danh sách template; quyền còn lại
+là tất cả, và có khả năng ẩn hiện các đợt gửi cũ với những người chỉ có quyền tạo. Sau đó (cùng ngày): danh sách bài viết thì
+toàn bộ thành viên CLB đều xem được, cả danh sách mail đã gửi cũng thế.
+
+**Hiện có:** `mail.campaigns` (soạn, gửi, mẫu, form, phản hồi) và `mail.approve` (duyệt đợt người khác soạn, không vai trò
+nào ngoài Quản trị viên giữ). Luồng duyệt đã có: người soạn bấm gửi duyệt (`requestCampaignApproval`), người duyệt duyệt hoặc
+từ chối (`decideCampaign`), đợt đang chờ duyệt không sửa được.
+
+5. **Hai quyền mail:**
+   - **Soạn đợt gửi mail** (`mail.draft`, mới): tạo đợt gửi, sửa đợt của mình khi còn nháp, chọn người nhận, xem trước, gửi thử
+     cho chính mình, gửi lên duyệt và rút lại. Xem được danh sách mẫu mail để bắt đầu từ mẫu (không tạo, sửa, xoá mẫu). Không thấy
+     **nháp và đợt đang chờ duyệt của người khác**. Không gửi thật, không hẹn giờ, không tạm dừng, không form tự động, không
+     đọc phản hồi.
+   - **Gửi mail** (`mail.campaigns`, mọi việc như nay) **gộp luôn việc duyệt**: thấy mọi đợt, duyệt hoặc từ chối đợt gửi lên;
+     duyệt là **"Duyệt và gửi"** (hoặc hẹn giờ), vì người soạn không có quyền gửi. `mail.approve` bỏ khỏi danh mục (chỉ Quản trị
+     viên đang có, không mất gì).
+   - **Mail đã gửi, mọi thành viên xem**: trang Gửi mail mở cho mọi thành viên hiện tại, phần "Đã gửi" chỉ đọc: tiêu đề, nội
+     dung, người soạn, ngày gửi, số người nhận, và "Nhân bản" cho ai có quyền soạn. **Không ai ngoài người có `mail.campaigns`
+     thấy danh sách người nhận** (email người ngoài CLB). Người có `mail.campaigns` **ẩn** một đợt đã gửi khỏi các thành viên
+     (cột mới `mail_campaigns.hidden_from_members`, mặc định hiện) và hiện lại.
+   - **Bài viết, mọi thành viên xem**: danh sách Bài viết (`/posts`) mở cho mọi thành viên hiện tại, chỉ đọc (đã đăng, hẹn giờ,
+     nháp, ai viết); sửa, đăng, xoá vẫn theo quyền.
+   - Server kiểm tra từng thao tác: chạm vào nháp không phải của mình, hay đợt bị ẩn, thì 404, như một đợt không có.
+6. **Vai trò Thành viên**: vai trò thường, mang `mail.draft` (và về sau những quyền mọi thành viên cùng có). **Mọi thành viên
+   hiện tại** đều giữ (anh nói "các thành viên còn lại": người có vai trò khác vẫn giữ thêm Thành viên, quyền là hợp của các
+   vai trò nên không thừa không thiếu). Gán tự động khi có người mới (thêm tay, nhập CSV, người mới của lần chuyển gen, người
+   quay lại), mất khi rời CLB như mọi vai trò. Migration gán cho mọi thành viên hiện tại.
+7. **Bảng ở trên đổi theo**: Gửi mail mang `mail.campaigns` (đầy đủ, có duyệt); Ban Chủ nhiệm mang `mail.campaigns` (bỏ dòng
+   "thêm `mail.approve`").
+8. **Test**: unit cho luật thấy đợt nào (của mình, đã gửi không ẩn, còn lại 404); e2e: người chỉ có Thành viên soạn một đợt, gửi
+   duyệt, không thấy nháp của người khác, thấy mẫu và mail đã gửi (không có người nhận); người có Gửi mail "Duyệt và gửi", ẩn
+   một đợt thì thành viên không thấy nữa; mọi thành viên xem danh sách Bài viết, không có nút sửa.
+
+Một nhánh, mỗi mục một commit, một PR lên staging.
+
+---
+
+## Phần C: Cấp tạm một lần (đăng 1 bài, gửi 1 đợt mail)
+
+Anh (cùng ngày): quyền đăng bài chỉ vài cá nhân có; Trưởng ban Truyền thông giao quyền đăng bài nhanh cho thành viên trong Ban
+Truyền thông, chỉ đăng được 1 bài, đăng xong thu hồi luôn (quyền tạm thời). Phần tạo campaign gửi mail cũng vậy.
+
+9. **Cấp tạm** (bảng mới `temp_grants`: người được cấp, loại `post` hoặc `campaign`, người cấp, Ban, lúc cấp, lúc dùng, hạn,
+   lúc thu hồi). Một lượt cấp cho phép **đúng một** việc:
+   - `post`: tạo một bài, sửa bài đó, đăng (hoặc hẹn giờ) nó. Đăng xong lượt cấp **hết hiệu lực ngay**; sau đó người đó không sửa
+     bài nữa (bài thuộc người có quyền Đăng bài). Không đụng bài khác.
+   - `campaign`: tạo một đợt gửi và **gửi thẳng** nó (không qua duyệt, anh chọn), trong hạn mức ngày như mọi đợt. Gửi xong hết hiệu lực.
+   - Hạn **3 ngày** nếu chưa dùng (anh chọn), người cấp hay quản trị viên thu hồi lúc nào cũng được. Một người có tối đa một lượt
+     mỗi loại đang mở.
+10. **Ai cấp**: hai quyền mới, tên ngắn (anh chọn): `grants.post` **"Cấp tạm đăng bài"** và `grants.campaign` **"Cấp tạm gửi mail"**, giữ qua vai
+   trò như mọi quyền; **chỉ cấp cho thành viên hiện tại của Ban mình** (Ban chỉ thu hẹp người nhận, như `reports.team` đã làm).
+   **Quyền theo cặp vai trò và Ban** (anh, cùng ngày: kết hợp Role và Ban để xác định người có thêm quyền đó). Một vai trò có
+   thể mang thêm quyền **chỉ khi người giữ nó đang ở một Ban nhất định**: bảng mới `role_team_permissions` (vai trò, Ban,
+   quyền). Quyền của một người = hợp quyền các vai trò + các quyền theo cặp (vai trò họ giữ, Ban hiện tại của họ). Đọc cùng
+   lúc với vai trò ở mỗi request, nên đổi Ban hay đổi vai trò có hiệu lực ngay. Cấu hình ở Cài đặt → Vai trò, trong từng vai
+   trò: "Thêm quyền khi ở Ban" (chọn Ban, chọn quyền); qua cùng chốt chặn leo thang (không cấp quyền mình không có), không
+   nhận quyền chỉ dành cho quản trị viên.
+   Bắt đầu (migration): **Trưởng ban + Ban Truyền thông → Cấp tạm đăng bài**; **Trưởng ban + Ban Đối ngoại & Sự kiện → Cấp tạm
+   gửi mail**. Vai trò Trưởng ban tự nó không có hai quyền này. Ban Chủ nhiệm có cả hai, không theo Ban (anh đã chọn).
+   **Phạm vi cấp**: người giữ quyền cấp cho thành viên hiện tại của Ban mình; Ban Chủ nhiệm, Quản trị viên cấp cho mọi thành viên.
+   **Đổi một quyết định cũ**: 30/09/2026 anh quyết "Ban chỉ nhóm người, không cấp quyền" (AGENTS.md, `teams.test.ts` giữ). Nay
+   Ban có thể **thêm** quyền cho một vai trò (không bao giờ tự nó cấp quyền cho ai không giữ vai trò); ghi vào
+   `docs/decisions.md`, sửa `teams.test.ts` cho đúng luật mới (chỉ phần đọc quyền theo cặp được đọc Ban).
+11. **Màn hình**: Cài đặt → Ban, trên dòng từng thành viên Ban mình: "Cấp tạm: đăng 1 bài" / "gửi 1 đợt mail", thấy lượt đang
+   mở, thu hồi. Người được cấp nhận thông báo trong app có link tới Bài viết mới hay Đợt gửi mới; menu hiện mục tương ứng khi
+   còn lượt. Nhật ký ghi cấp, dùng, hết hạn, thu hồi.
+12. **Test**: unit cho luật (đúng Ban, một lượt mỗi loại, hết hạn, đã dùng); e2e: Trưởng ban cấp `post` cho một thành viên,
+   người đó viết và đăng một bài, rồi không tạo được bài thứ hai và không sửa bài vừa đăng; cấp `campaign`, gửi thẳng một đợt,
+   rồi hết; người ngoài Ban không cấp được; thu hồi trước khi dùng thì mất.
+
+# Plan DF: Bỏ trang Tuyển thành viên (yêu cầu 29/11/2026, CHỜ DUYỆT)
+
+Anh: bỏ phần code và trang tuyển thành viên; phân quyền không cần "Biên tập trang công khai" nữa.
+
+**Phần 1: trang Tuyển thành viên (`/join`).** Hiện là trang công khai `JoinPage` (đăng ký, quyền lợi, các bước), bật tắt bằng
+`SITE_CONTENT.recruitment.enabled` (chữ cố định trong contract từ Plan CJ). Nó còn có dải "đang tuyển" trên Hero trang chủ,
+mục "Tuyển thành viên" trên menu và chân trang, neo `#join` của trang chủ, thẻ meta trong `seo.ts`, một dòng trong
+`sitemap.xml`.
+
+1. Xoá `JoinPage.tsx`, route `/join`, mục menu, link chân trang, dải trên Hero, `publicPaths.join`, mục `join` trong
+   `homeAnchors`, phần `/join` của `seo.ts` và `sitemap.ts`, kiểu `RecruitmentContent` và `SITE_RECRUITMENT` trong contract
+   (cùng chỗ `media.ts` đọc ảnh của nó). Ảnh đã tải lên cho trang này không còn trang nào dùng thì được thả như mọi ảnh khác.
+2. **Link cũ không chết**: `/join` và `/#join` (đã gửi trong mail, chia sẻ trên Facebook) chuyển 301 về trang chủ, thêm một
+   dòng vào `legacy-paths.ts` (luật của repo: bảng này chỉ thêm, không bớt).
+3. **Giữ nguyên** (không phải trang tuyển): loại kỳ "Đợt tuyển" trong Dữ liệu phân tích (nhãn thời gian cho Power BI) và mẫu
+   mail "Tuyển thành viên" trong Gửi mail (một dòng dữ liệu của CLB, anh xoá trong Mẫu mail nếu muốn).
+4. E2e của trang `/join` bỏ; thêm kiểm tra `/join` trả 301 về `/`, trang chủ không còn link tới nó, sitemap không có nó.
+
+**Phần 2 (vai trò Biên tập trang công khai)** chuyển sang Plan DG: vai trò không bị xoá mà đổi thành "Đăng bài" (anh, cùng ngày: đăng bài thường là thành viên Ban Truyền thông và cần có quyền).
+
+Một nhánh, mỗi mục một commit, một PR lên staging.
 
 ---
 

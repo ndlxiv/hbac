@@ -30,7 +30,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 /** Every grantable permission but the system's own configuration: what the club's leadership runs. */
 const LEADERSHIP = [
   'members.manage', 'generations.manage', 'teams.manage', 'roles.manage',
-  'bills.approve', 'fund.pay', 'reports.view', 'reports.team',
+  // reports.view reads the whole club, so reports.team adds nothing here (Plan DG).
+  'bills.approve', 'fund.pay', 'reports.view',
   'posts.manage', 'events.manage', 'projects.create', 'tasks.manage', 'docs.manage',
   'mail.campaigns', 'notifications.send',
 ];
@@ -59,8 +60,8 @@ export const ROLES = [
   },
   {
     name: 'Thủ quỹ',
-    description: 'Người cầm quỹ CLB: duyệt bill, chi hoàn ứng từ quỹ (kèm ảnh giao dịch), xem thống kê quỹ.',
-    permissions: ['bills.approve', 'fund.pay', 'reports.view'],
+    description: 'Người cầm quỹ CLB: duyệt bill, chi hoàn ứng từ quỹ (kèm ảnh giao dịch), xem mọi khoản và thống kê quỹ.',
+    permissions: ['bills.approve', 'fund.pay', 'reports.view', 'bills.viewAll'],
     holds: (r, cfg) => cfg.treasurers.includes(r.name),
   },
   {
@@ -78,22 +79,22 @@ export const ROLES = [
     permissions: ['reports.team', 'projects.create'],
     holds: (r) => r.position === 'Phó ban',
   },
+  // Plan DG (29/11/2026): every permission in one role. Roles of a job are given to people, not to a whole Ban.
   {
-    name: 'Biên tập trang công khai',
-    description: 'Bài viết, nội dung trang chủ và HBAAC, mail gửi danh sách (Ban Truyền thông).',
-    permissions: ['posts.manage', 'mail.campaigns'],
-    holds: (r) => r.ban === 'Truyền thông' && isLead(r.position),
+    name: 'Đăng bài',
+    description: 'Viết, sửa, đăng và gỡ bài trên trang tin. Gán cho vài người cụ thể.',
+    permissions: ['posts.manage'],
   },
   {
     name: 'Phụ trách sự kiện',
-    description: 'Sự kiện, điểm danh QR, mail gửi danh sách (Ban Đối ngoại & Sự kiện).',
-    permissions: ['events.manage', 'mail.campaigns'],
-    holds: (r) => r.ban === 'Đối ngoại & Sự kiện' && isLead(r.position),
+    description: 'Sự kiện, buổi đào tạo, điểm danh QR.',
+    permissions: ['events.manage'],
+    holds: (r) => (r.ban === 'Đối ngoại & Sự kiện' || r.ban === 'Chuyên môn') && isLead(r.position),
   },
   {
-    name: 'Phụ trách chuyên môn',
-    description: 'Tài liệu (quy trình, hướng dẫn), buổi đào tạo và điểm danh (Ban Chuyên môn).',
-    permissions: ['docs.manage', 'events.manage'],
+    name: 'Phụ trách tài liệu',
+    description: 'Tài liệu: quy trình, hướng dẫn, biểu mẫu, quy định.',
+    permissions: ['docs.manage'],
     holds: (r) => r.ban === 'Chuyên môn' && isLead(r.position),
   },
   {
