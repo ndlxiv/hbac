@@ -24,7 +24,7 @@ import { useTaskAccess, useTaskMover } from './use-task-mover';
 import { MoreMenu } from '../../components/ui/MoreMenu';
 import { MemberLink } from '../../components/MemberLink';
 import * as ui from '../../components/ui/styles';
-import { useModal } from '../../hooks/use-modal';
+import { Modal } from '../../components/ui/Modal';
 
 /** The moves offered as buttons, per column, before the rules filter them for this member. */
 const ACTIONS: Record<TaskStatus, Array<{ to: TaskStatus; label: string; icon: LucideIcon; primary?: boolean }>> = {
@@ -189,7 +189,6 @@ const SECTION = 'mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400';
 
 /** One task: details, links, the moves this member may make, and the timeline with a comment box. */
 export function TaskDialog({ id, failure = null, onClose }: { id: number | null; failure?: LinkFailure | null; onClose: () => void }) {
-  const dialogRef = useModal<HTMLDivElement>(onClose);
   const { data, isPending: reading, isError: failed } = useTask(id);
   // id null: a link that named no task this member can find (deleted, mistyped, Plan CK). The dialog opens
   // and says so, as it does when the task itself answers 404; a query that never runs is not waited for.
@@ -200,19 +199,9 @@ export function TaskDialog({ id, failure = null, onClose }: { id: number | null;
 
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-end justify-center sm:items-center sm:p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
-      <div
-        ref={dialogRef} role="dialog"
-        aria-modal="true"
-        aria-label={data?.task.title ?? 'Công việc'}
-        data-testid="task-dialog"
-        // From lg a steady workspace: as tall as the screen allows and wider with it,
-        // from 1024 px (lg) to 1248 px on a 1920 screen (Plan AQ 1b; 01/10/2026 a little
-        // narrower than first built, which reached 1440 px). One height from the first frame on
-        // every screen, so the task arriving does not move the sheet (CLS was 1.0 on a phone).
-        className="modal-in relative flex h-[92dvh] w-full max-w-2xl flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-navy-800 lg:h-[min(92dvh,62rem)] lg:max-w-5xl xl:max-w-[68rem] 2xl:max-w-6xl min-[1800px]:max-w-[78rem]"
-      >
+    // The work size (Plan CY 2, after Plan CW): a phone's whole screen, a fixed height from lg, so the task arriving
+    // does not move it.
+    <Modal open onClose={onClose} size="work" label={data?.task.title ?? 'Công việc'} testId="task-dialog">
         {isPending && <Loader2 size={22} className="mx-auto my-16 animate-spin text-brand-700 dark:text-brand-300" />}
         {id === null && failure ? (
           // The link could not be looked up (a network blip, a 5xx), which says nothing about the task: try again.
@@ -236,8 +225,7 @@ export function TaskDialog({ id, failure = null, onClose }: { id: number | null;
           </div>
         )}
         {data && !data.deleted && <Body detail={data} project={project} onClose={onClose} />}
-      </div>
-    </div>
+    </Modal>
   );
 }
 
