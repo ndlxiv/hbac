@@ -1,5 +1,6 @@
 import { friendlyError, MEDIA_MAX_BYTES, type BillAttachment, type UploadAttachmentInput } from '@hbac/contract';
 import { Camera, FileText, Loader2, Paperclip, X } from 'lucide-react';
+import { Modal } from '../../components/ui/Modal';
 import { useEffect, useRef, useState } from 'react';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
@@ -7,7 +8,6 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { isImageFile } from '../../lib/image-decode';
 import { normalizeImage, prepareImage } from '../../lib/image-upload';
 import { useBillAttachmentFile, useDeleteBillAttachment, useUploadBillAttachment } from '../../services/queries';
-import { useModal } from '../../hooks/use-modal';
 
 /**
  * Receipts on a bill (Plan R): a picker for the create screen, and the list
@@ -33,11 +33,10 @@ const isPdf = (type: string) => type === 'application/pdf';
 
 /** Full-screen picture, closed by a click anywhere or Escape. */
 function Lightbox({ src, name, onClose }: { src: string; name: string; onClose: () => void }) {
-  const dialogRef = useModal<HTMLDivElement>(onClose);
   return (
-    <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={name} onClick={onClose} className="overlay-in fixed inset-0 z-[160] grid cursor-zoom-out place-items-center bg-navy-950/85 p-4">
-      <img src={src} alt={name} className="max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)] rounded-xl object-contain shadow-2xl" />
-    </div>
+    <Modal open onClose={onClose} size="screen" label={name} className="grid cursor-zoom-out place-items-center !bg-transparent p-4 backdrop:!bg-navy-950/85 dark:!bg-transparent">
+      <img src={src} alt={name} onClick={onClose} className="max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)] rounded-xl object-contain shadow-2xl" />
+    </Modal>
   );
 }
 
