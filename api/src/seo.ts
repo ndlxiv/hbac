@@ -1,4 +1,4 @@
-import { articleSlugOf, postsFilterFor, vnIso, type PublicBoot, SITE_CONTENT } from '@hbac/contract';
+import { articleSlugOf, postsFilterFor, vnIso, type PublicBoot } from '@hbac/contract';
 import { getPublishedPost, listPublishedPosts } from './domain/posts';
 import type { Env } from './env';
 import { isSecondaryHost, searchOrigin } from './sitemap';
@@ -64,10 +64,6 @@ const DEFAULTS: Meta = {
 
 const STATIC_PAGES: Record<string, Partial<Meta>> = {
   '/news': { title: `Tin tức | ${SITE}`, description: 'Hoạt động, thông báo và sự kiện của câu lạc bộ HBAC.' },
-  '/join': {
-    title: `Tuyển thành viên | ${SITE}`,
-    description: 'Tham gia HBAC: học phân tích dữ liệu, làm dự án thật và tổ chức cuộc thi HBAAC cùng sinh viên Bách khoa.',
-  },
   '/hbaac': {
     title: `HBAAC | HUST Business Analytics & AI Challenge`,
     description: 'Cuộc thi phân tích dữ liệu và ứng dụng AI thường niên do HBAC tổ chức, dành cho sinh viên cao đẳng, đại học trên cả nước.',
@@ -184,10 +180,7 @@ async function bootFor(env: Env, url: URL): Promise<PublicBoot> {
 /** Rewrites the shell's title and social tags for the requested path. */
 export async function renderShellWithMeta(env: Env, request: Request, shell: Response): Promise<Response> {
   const url = new URL(request.url);
-  const [found, boot] = await Promise.all([metaFor(env, url.pathname), bootFor(env, url).catch((): PublicBoot => ({}))]);
-  // /join with no round open (decided 17/10/2026): an old link shows that the round is
-  // closed, and that page is kept out of search results.
-  const meta = isJoin(url.pathname) && !SITE_CONTENT.recruitment.enabled ? JOIN_CLOSED : found;
+  const [meta, boot] = await Promise.all([metaFor(env, url.pathname), bootFor(env, url).catch((): PublicBoot => ({}))]);
   // Links and structured data name the address search engines should index,
   // whichever one was asked (the old workers.dev address serves the same pages).
   const origin = searchOrigin(env, url);
@@ -223,19 +216,10 @@ export async function renderShellWithMeta(env: Env, request: Request, shell: Res
   return new Response(html, { status: shell.status, headers });
 }
 
-const isJoin = (pathname: string) => pathname.replace(/\/$/, '') === '/join';
-
-const JOIN_CLOSED: Meta = {
-  ...DEFAULTS,
-  title: `Đợt tuyển thành viên đã đóng | ${SITE}`,
-  description: 'Hiện HBAC chưa mở đợt tuyển mới. Thông báo mở đơn luôn được đăng trên Fanpage trước tiên.',
-  noindex: true,
-};
-
 /** Public paths whose shell is worth rewriting. */
 export function needsMeta(pathname: string): boolean {
   if (pathname.startsWith('/api/')) return false;
   // Anything with a file extension is a real asset.
   if (/\.[a-z0-9]+$/i.test(pathname)) return false;
-  return pathname === '/' || pathname === '/news' || pathname.startsWith('/news/') || pathname === '/hbaac' || pathname === '/join';
+  return pathname === '/' || pathname === '/news' || pathname.startsWith('/news/') || pathname === '/hbaac';
 }
