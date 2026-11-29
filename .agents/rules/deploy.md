@@ -127,13 +127,6 @@ npm run dev            # wrangler dev on :8787, SPA + API together
 `VITE_USE_MOCK=1 npm run dev:frontend` runs the UI alone against fixtures, with
 no Worker and no database.
 
-## Migrating data in
-
-See [`docs/migration.md`](../../docs/migration.md). The short version: the
-Google Sheet is never modified, the tool refuses rather than guesses, and the
-outstanding-per-member total it prints must match both the old app before the
-import and D1 after it.
-
 ## Custom domain (hbac.io.vn)
 
 Bought at Mắt Bão; DNS lives on Cloudflare (nameservers changed at Mắt Bão), in

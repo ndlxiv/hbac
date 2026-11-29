@@ -1391,4 +1391,3 @@ always sum back to the total, which is the bug the old `Math.floor` version had.
 ## Deployment
 
 See [`.agents/rules/deploy.md`](.agents/rules/deploy.md). One `npm run deploy`.
-Historical cutover notes: [`docs/migration.md`](docs/migration.md).
