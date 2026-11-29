@@ -362,8 +362,13 @@ mình", a role's permission) reads the table of the holder's own Ban.
 - `api/test/teams.test.ts` holds that the code deciding access (rbac, roles,
   auth, the router, `docAccess`, `taskAccess`) never reads a Ban.
 - The club's Ban: Chủ nhiệm, Chuyên môn, Đối ngoại & Sự kiện, Truyền thông, Cố vấn
-  (migration 0029). The role once called "Ban truyền thông" is "Biên tập trang
-  công khai" (0030), so it is not mistaken for the Ban.
+  (migration 0029). The role once called "Ban truyền thông" became "Biên tập trang
+  công khai" (0030), so it is not mistaken for the Ban, and is "Đăng bài" since Plan DG.
+- **Roles without overlap (Plan DG A, 29/11/2026, migration 0066)**: outside the core (Quản trị viên, Ban Chủ nhiệm,
+  Thủ quỹ) every permission is in one role: Trưởng ban and Phó ban by position; Đăng bài (`posts.manage`, given to a
+  few people by hand), Phụ trách sự kiện (`events.manage`), Phụ trách tài liệu (`docs.manage`), Gửi mail
+  (`mail.campaigns`) by job. Ban Chủ nhiệm no longer carries `reports.team` (it reads the whole club); Thủ quỹ reads
+  every khoản (`bills.viewAll`). `tools/org-setup.mjs` and its test hold the table.
 
 Passwords are PBKDF2-SHA256, 100k iterations, per-password salt.
 
