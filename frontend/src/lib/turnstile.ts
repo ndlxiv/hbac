@@ -6,7 +6,7 @@
  * widget); the secret lives only on the server (TURNSTILE_SECRET).
  */
 
-/** The widget "HBAC" (Cloudflare dashboard → Turnstile). */
+/** The widget "HBAC Hub" (Cloudflare dashboard → Turnstile). */
 const SITE_KEY = '0x4AAAAAAFFNAhwNLMJRBBkM';
 /** The hostnames that widget lists. Anywhere else it would only error, so it is not shown. */
 const WIDGET_HOSTS = ['hbac.io.vn'];

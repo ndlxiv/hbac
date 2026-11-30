@@ -133,7 +133,7 @@ export function AppLayout() {
   // Auth is handled by RequireAuth above this layout; by the time we render,
   // a token exists. A missing profile only means the payload is still loading.
   // The screen's name: in the header, the tab title and the page's one h1 (UX audit,
-  // 17/10/2026: 37 of 39 screens were all "HBAC" in the tab). A layout effect, so a
+  // 17/10/2026: 37 of 39 screens were all "HBAC Hub" in the tab). A layout effect, so a
   // screen naming itself more precisely (a document's title) still wins, after it.
   const screenTitle = auth.member ? titleFor(location.pathname, navFor(auth.can, auth.isAlumni)) : null;
   useLayoutEffect(() => {
