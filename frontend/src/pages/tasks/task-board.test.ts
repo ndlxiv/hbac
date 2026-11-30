@@ -56,7 +56,7 @@ describe('filterCards', () => {
 describe('project kinds and archiving', () => {
   const p = (over: Partial<Project>): Project => ({
     id: 1, publicId: '00000000-0000-4000-8000-000000000001', name: 'P', description: '', kind: 'event', genName: null, genCurrent: true, startsOn: null, endsOn: null,
-    archivedAt: null, members: [], createdBy: person('1', 'An'), teamId: null, partnerTeamIds: [], ...over,
+    archivedAt: null, members: [], createdBy: person('1', 'An'), teamId: null, partnerTeamIds: [], eventId: null, eventPublicId: null, eventTitle: null, ...over,
   });
 
   it('describes a team project by its gen and an event by its dates', () => {

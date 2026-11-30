@@ -35,6 +35,12 @@ export function attendanceStatus(checkedInMs: number | null, startsAt: string, l
   return checkedInMs > start + lateMinutes * 60_000 ? 'late' : 'present';
 }
 
+/** Who is expected at an event: the audience without the members of a Ban left out of attendance (Plan DI C). */
+export const withoutExempt = (ids: readonly number[], exempt: ReadonlySet<number>): number[] => ids.filter((id) => !exempt.has(id));
+
+/** What an exempt member (an advisor) is told when they scan, or are added by hand. */
+export const NO_ATTENDANCE_MESSAGE = 'Ban Cố vấn không cần điểm danh.';
+
 /** Whether a member is in an audience, from what we already know about them (no query). */
 export function inAudience(
   audience: Audience,
@@ -71,5 +77,5 @@ export function sanitizeEvent(raw: unknown): EventInput {
     if (vnTime(endsAt) <= vnTime(startsAt)) throw fieldError('endsAt', 'Giờ kết thúc phải sau giờ bắt đầu.');
   }
   const lead = sanitizeTeamLead(d.teamId, d.partnerTeamIds);
-  return { title, kind, location, startsAt, lateMinutes, audience: sanitizeAudience(d.audience), endsAt, ...lead };
+  return { title, kind, location, startsAt, lateMinutes, audience: sanitizeAudience(d.audience), endsAt, ...lead, remindByMail: d.remindByMail === true };
 }

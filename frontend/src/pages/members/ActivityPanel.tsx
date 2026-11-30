@@ -128,14 +128,17 @@ export function ActivityPanel({ memberId, period: given, onPeriod }: {
           <div className="grid gap-4 md:grid-cols-3">
             <Card
               title="Tham gia"
-              big={pct(a.attendance.rate)}
-              sub={`có mặt ${a.attendance.present + a.attendance.late}/${a.attendance.invited} buổi`}
-              bar={{ value: a.attendance.rate ?? 0, good: true }}
+              big={a.countsAttendance ? pct(a.attendance.rate) : 'Không tính'}
+              bigTone={a.countsAttendance ? undefined : 'text-slate-500 dark:text-slate-400'}
+              sub={a.countsAttendance ? `có mặt ${a.attendance.present + a.attendance.late}/${a.attendance.invited} buổi` : 'Ban này không cần điểm danh'}
+              bar={a.countsAttendance ? { value: a.attendance.rate ?? 0, good: true } : undefined}
             >
+              {a.countsAttendance && (<>
               <Line label="Đúng giờ" value={a.attendance.present} />
               <Line label="Muộn" value={a.attendance.late} tone={a.attendance.late ? 'text-amber-700 dark:text-amber-400' : undefined} />
               <Line label="Vắng" value={a.attendance.absent} tone={a.attendance.absent ? 'text-rose-600 dark:text-rose-400' : undefined} />
               <Line label={`Họp (${a.meetings.present + a.meetings.late}/${a.meetings.invited})`} value={pct(a.meetings.rate)} tone={TONE[rateTone(a.meetings.rate)]} />
+              </>)}
             </Card>
             <Card
               title="Công việc"

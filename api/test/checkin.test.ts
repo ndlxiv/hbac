@@ -65,8 +65,9 @@ describe('sanitizeEvent', () => {
   const ok = { title: ' Họp toàn CLB ', location: 'D9-201', startsAt: '2026-10-01T19:00', lateMinutes: 15, audience: { kind: 'all' } };
 
   it('trims and keeps a valid event, an ordinary event unless told otherwise', () => {
-    expect(sanitizeEvent(ok)).toEqual({ ...ok, title: 'Họp toàn CLB', kind: 'event', endsAt: null, teamId: null, partnerTeamIds: [] });
+    expect(sanitizeEvent(ok)).toEqual({ ...ok, title: 'Họp toàn CLB', kind: 'event', endsAt: null, teamId: null, partnerTeamIds: [], remindByMail: false });
     expect(sanitizeEvent({ ...ok, kind: 'meeting' }).kind).toBe('meeting');
+    expect(sanitizeEvent({ ...ok, remindByMail: true }).remindByMail).toBe(true);
   });
 
   it('keeps an end after the start, the leading Ban and the partners apart from it (Plan U)', () => {
@@ -88,5 +89,16 @@ describe('sanitizeEvent', () => {
     ['unknown kind', { ...ok, kind: 'party' }, 'Loại sự kiện'],
   ])('refuses %s', (_n, data, msg) => {
     expect(() => sanitizeEvent(data)).toThrow(msg);
+  });
+});
+
+describe('advisors and attendance (Plan DI C)', async () => {
+  const { withoutExempt, NO_ATTENDANCE_MESSAGE } = await import('../src/domain/checkin');
+  it('leaves out the members of a Ban that is not counted, keeping the order', () => {
+    expect(withoutExempt([1, 2, 3, 4], new Set([2, 4]))).toEqual([1, 3]);
+    expect(withoutExempt([1, 2], new Set())).toEqual([1, 2]);
+  });
+  it('tells an advisor why', () => {
+    expect(NO_ATTENDANCE_MESSAGE).toBe('Ban Cố vấn không cần điểm danh.');
   });
 });

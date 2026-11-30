@@ -48,6 +48,8 @@ export type NotificationKind =
   | 'EVENT_NEW'
   | 'EVENT_CHANGED'
   | 'EVENT_CANCELLED'
+  /** Plan DI F: the day-before reminder of an event the member is invited to. */
+  | 'EVENT_REMINDER'
   /** Plan CN 2: someone else marked the member present, or took the mark back. */
   | 'ATTENDANCE_CHANGED'
   /** Plan CN 2: a khoản the member was on was deleted for good by an administrator. */
@@ -207,6 +209,7 @@ export const MAILABLE_KINDS: Partial<Record<NotificationKind, { group: MailGroup
   EVENT_NEW: { group: 'club', label: 'Sự kiện mới (gửi người được mời)' },
   EVENT_CHANGED: { group: 'club', label: 'Sự kiện đổi giờ hoặc địa điểm (gửi người được mời)' },
   EVENT_CANCELLED: { group: 'club', label: 'Sự kiện bị huỷ (gửi người được mời)' },
+  EVENT_REMINDER: { group: 'club', label: 'Nhắc trước sự kiện (gửi người được mời)' },
   ATTENDANCE_CHANGED: { group: 'club', label: 'Được điểm danh hộ hoặc bị bỏ điểm danh' },
   BILL_DELETED: { group: 'money', label: 'Khoản bị xoá hẳn (gửi người trong khoản)' },
   TEAM_MOVED: { group: 'club', label: 'Được chuyển vào ban hoặc bỏ khỏi ban' },
@@ -225,6 +228,7 @@ export const MAILABLE_KINDS: Partial<Record<NotificationKind, { group: MailGroup
 export const DEFAULT_MAILED_KINDS: readonly NotificationKind[] = [
   'BILL_PENDING_APPROVAL', 'PAYMENT_CLAIMED', 'PAYMENT_APPROVED', 'PAYMENT_REJECTED', 'PAYMENT_SETTLED', 'PAYMENT_UNSETTLED',
   'REIMBURSE_TO_PAY', 'REIMBURSED', 'TASK_ASSIGNED', 'TASK_DUE', 'TASK_RETURNED', 'PROJECT_ADDED', 'ROLE_GRANTED', 'ROLE_REVOKED',
+  'EVENT_REMINDER',
 ];
 
 /** The system_config key holding the administrator's choice: kinds joined by commas; '' or absent: the defaults. */

@@ -135,7 +135,7 @@ function SystemSenderCard({ accounts }: { accounts: Array<{ account: number; fro
         {gone && <p role="alert" className="mt-1.5 text-[13px] text-amber-700 dark:text-amber-300">Tài khoản đã chọn trước đây không còn; thư hệ thống đang gửi theo thứ tự.</p>}
       </SettingsRow>
       <SettingsRow label="Tên hiển thị" hint="Người nhận thấy tên này. Để trống thì dùng tên của tài khoản gửi." htmlFor="system-name">
-        <input {...errors.props('MAIL_SYSTEM_FROM_NAME')} value={name} maxLength={80} onChange={(e) => { setName(e.target.value); errors.touch('MAIL_SYSTEM_FROM_NAME'); }} placeholder="VD: HBAC Hub" className={ui.field} />
+        <input {...errors.props('MAIL_SYSTEM_FROM_NAME')} value={name} maxLength={80} onChange={(e) => { setName(e.target.value); errors.touch('MAIL_SYSTEM_FROM_NAME'); }} placeholder="VD: HBAC" className={ui.field} />
         <FieldError {...errors.slot('MAIL_SYSTEM_FROM_NAME')} />
       </SettingsRow>
     </SettingsCard>

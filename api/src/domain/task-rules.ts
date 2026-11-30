@@ -112,7 +112,9 @@ export function sanitizeProject(raw: unknown): ProjectInput {
   if (byId.size > PROJECT_MEMBERS_MAX) throw badRequest(`Tối đa ${PROJECT_MEMBERS_MAX} thành viên mỗi dự án.`);
   const members = [...byId].map(([memberId, role]) => ({ memberId, role }));
   if (!members.some((m) => m.role === 'manager')) throw badRequest('Dự án cần ít nhất một người quản lý.');
-  return { name, description, kind, startsOn, endsOn, members, ...sanitizeTeamLead(d.teamId, d.partnerTeamIds) };
+  const eventId = d.eventId === undefined ? undefined : d.eventId === null || d.eventId === '' ? null : Number(d.eventId);
+  if (eventId !== undefined && eventId !== null && !(Number.isInteger(eventId) && eventId > 0)) throw badRequest('Sự kiện không hợp lệ.');
+  return { name, description, kind, startsOn, endsOn, members, ...sanitizeTeamLead(d.teamId, d.partnerTeamIds), ...(eventId === undefined ? {} : { eventId }) };
 }
 
 export function sanitizeComment(raw: unknown): string {

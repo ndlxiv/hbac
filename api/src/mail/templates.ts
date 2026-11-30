@@ -1,4 +1,5 @@
 import { formatMoney } from '@hbac/contract';
+import type { CalendarLinks } from './calendar-links';
 /**
  * Email templates.
  *
@@ -64,7 +65,7 @@ function layout(accent: string, eyebrow: string, title: string, body: string, op
 </td></tr>
 <tr><td style="padding:8px 40px 32px;font-size:15px;line-height:1.65;">Trân trọng,</td></tr>
 <tr><td style="padding:20px 40px;background-color:#f8fafc;border-top:1px solid #eef1f5;border-radius:0 0 8px 8px;font-size:12px;line-height:1.6;color:${MUTED};">
-<strong style="color:${INK};">${club}</strong><br>Đại học Bách khoa Hà Nội<br><a href="${home}" style="color:#0369a1;text-decoration:none;">${home.replace(/^https?:\/\//, '')}</a><br>Email được gửi tự động từ hệ thống HBAC Hub. Vui lòng không trả lời email này.
+<strong style="color:${INK};">${club}</strong><br>Đại học Bách khoa Hà Nội<br><a href="${home}" style="color:#0369a1;text-decoration:none;">${home.replace(/^https?:\/\//, '')}</a><br>Email được gửi tự động từ hệ thống HBAC. Vui lòng không trả lời email này.
 </td></tr>
 </table></td></tr></table></body></html>`;
 }
@@ -91,6 +92,12 @@ function button(label: string, href: string, accent: string = BRAND): string {
   return `<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:28px auto;"><tr><td align="center" style="background-color:${accent};border-radius:6px;"><a href="${escapeHtml(href)}" style="display:inline-block;padding:12px 28px;font-size:14px;font-weight:700;color:#ffffff;text-decoration:none;">${escapeHtml(label)}</a></td></tr></table>`;
 }
 
+/** "Thêm vào lịch" under an event reminder's button (Plan DI F): two plain links, centred, quieter than the button. */
+function calendarLine(c: CalendarLinks): string {
+  const a = (href: string, label: string) => `<a href="${escapeHtml(href)}" style="color:#0369a1;font-weight:600;text-decoration:none;">${label}</a>`;
+  return para(`Thêm vào lịch: ${a(c.google, 'Google Calendar')} hoặc ${a(c.outlook, 'Outlook')}`, `font-size:13px;color:${MUTED};text-align:center;margin-top:-12px;`);
+}
+
 /** Where the money goes, for a mail telling someone to transfer it (Plan CS). */
 export interface PayTo {
   /** The VietQR picture, with the amount and the transfer's words already in it. */
@@ -106,7 +113,7 @@ export interface PayTo {
  */
 function payBlock(p: PayTo | null, whose: string): string {
   if (!p || !p.qrUrl) {
-    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;"><tr><td style="padding:14px 16px;background-color:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:14px;color:#92400e;">${escapeHtml(whose)} chưa cập nhật tài khoản ngân hàng trên HBAC Hub. Vui lòng liên hệ trực tiếp để chuyển khoản.</td></tr></table>`;
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;"><tr><td style="padding:14px 16px;background-color:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:14px;color:#92400e;">${escapeHtml(whose)} chưa cập nhật tài khoản ngân hàng trên HBAC. Vui lòng liên hệ trực tiếp để chuyển khoản.</td></tr></table>`;
   }
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;border:1px solid ${LINE};border-radius:6px;border-collapse:separate;">
 <tr><td align="center" style="padding:20px 16px;"><p style="margin:0 0 12px;font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:${MUTED};">Quét mã để chuyển khoản</p><img src="${escapeHtml(p.qrUrl)}" width="200" alt="Mã QR chuyển khoản ${escapeHtml(money(p.amount))} cho ${escapeHtml(p.bankOwner)}" style="display:block;width:200px;max-width:100%;height:auto;border:0;margin:0 auto;"></td></tr>
@@ -138,7 +145,7 @@ export const templates = {
         BRAND,
         'Mã xác nhận',
         'Mã xác nhận đăng nhập của bạn',
-        `${para('Dùng mã dưới đây để tiếp tục trên HBAC Hub.')}
+        `${para('Dùng mã dưới đây để tiếp tục trên HBAC.')}
          <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:24px auto;"><tr><td align="center" style="padding:16px 32px;background-color:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;font-family:Consolas,Menlo,monospace;font-size:32px;font-weight:700;letter-spacing:8px;color:${NAVY};">${escapeHtml(code)}</td></tr></table>
          ${note('Mã có hiệu lực trong 10 phút. Nếu bạn không yêu cầu mã này, hãy bỏ qua email.')}`,
         { clubName },
@@ -167,17 +174,17 @@ export const templates = {
    * the notification's own, escaped; the link is the app's own path (safeInternalLink), joined to the app's address.
    * `pay` (Plan CS): the reader still owes, or is to pay the fund's money back, so the transfer's QR goes with it.
    */
-  notification(v: { fullName: string; title: string; body: string; link: string; action?: string; appUrl: string; pay?: PayTo | null; payWhose?: string }, clubName: string) {
+  notification(v: { fullName: string; title: string; body: string; link: string; action?: string; appUrl: string; pay?: PayTo | null; payWhose?: string; calendar?: CalendarLinks | null }, clubName: string) {
     const target = appLink(v.appUrl, v.link || '/notifications');
     const body = escapeHtml(v.body).replace(/\r?\n/g, '<br>');
-    const text = [`Xin chào ${v.fullName},`, '', v.title, ...(v.body ? [v.body] : []), '', `${v.action ?? 'Mở trên HBAC Hub'}: ${target}`].join('\n');
+    const text = [`Xin chào ${v.fullName},`, '', v.title, ...(v.body ? [v.body] : []), '', `${v.action ?? 'Xem chi tiết'}: ${target}`, ...(v.calendar ? ['', `Thêm vào Google Calendar: ${v.calendar.google}`, `Thêm vào Outlook: ${v.calendar.outlook}`] : [])].join('\n');
     return {
       subject: `[${clubName}] ${v.title}`,
       html: layout(
         BRAND,
         'Cần bạn xử lý',
         v.title,
-        `${hello(v.fullName)}${body ? para(body) : ''}${v.pay !== undefined ? payBlock(v.pay, v.payWhose ?? 'Người nhận tiền') : ''}${button(v.action ?? 'Mở trên HBAC Hub', target)}`,
+        `${hello(v.fullName)}${body ? para(body) : ''}${v.pay !== undefined ? payBlock(v.pay, v.payWhose ?? 'Người nhận tiền') : ''}${button(v.action ?? 'Xem chi tiết', target)}${v.calendar ? calendarLine(v.calendar) : ''}`,
         { appUrl: v.appUrl, clubName },
       ),
       text,
@@ -216,13 +223,13 @@ export const templates = {
         'Chào mừng thành viên mới',
         `Chào mừng bạn đến với ${clubName}`,
         `${hello(v.fullName)}
-         ${para(`Bạn đã chính thức là thành viên ${escapeHtml(clubName)}. Tài khoản HBAC Hub của bạn đã sẵn sàng.`)}
+         ${para(`Bạn đã chính thức là thành viên ${escapeHtml(clubName)}. Tài khoản HBAC của bạn đã sẵn sàng.`)}
          ${details([
            ['Khoá', escapeHtml(v.genName)],
            ['Email đăng nhập', escapeHtml(v.email)],
          ])}
          ${para('Để đăng nhập lần đầu, chọn <strong>"Quên mật khẩu?"</strong> tại trang đăng nhập và nhập email trên để nhận mã đặt mật khẩu.')}
-         ${button('Đăng nhập HBAC Hub', login)}`,
+         ${button('Đăng nhập', login)}`,
         { appUrl: v.appUrl, clubName },
       ),
     };
@@ -278,7 +285,7 @@ export const templates = {
         'Khoản cần thanh toán',
         `Bạn có một khoản cần thanh toán #${v.billId}`,
         `${hello(v.memberName)}
-         ${para('Khoản chi dưới đây có phần của bạn. Vui lòng chuyển khoản cho người ứng tiền, rồi bấm "Đã chuyển" trên HBAC Hub.')}
+         ${para('Khoản chi dưới đây có phần của bạn. Vui lòng chuyển khoản cho người ứng tiền, rồi bấm "Đã chuyển" trên HBAC.')}
          ${details([
            ['Nội dung', escapeHtml(v.description)],
            ['Số tiền của bạn', `<span style="color:${BRAND};">${escapeHtml(money(v.amount))}</span>`],
@@ -348,7 +355,7 @@ export const templates = {
         'Chờ bạn xác nhận',
         `${v.items.length} khoản đang chờ bạn xác nhận`,
         `${hello(v.ownerName)}
-         ${para('Những người dưới đây báo đã chuyển tiền cho bạn. Hãy kiểm tra tài khoản và xác nhận trên HBAC Hub.')}
+         ${para('Những người dưới đây báo đã chuyển tiền cho bạn. Hãy kiểm tra tài khoản và xác nhận trên HBAC.')}
          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;border:1px solid ${LINE};border-radius:6px;border-collapse:separate;">${rows}</table>
          ${button('Xác nhận đã nhận tiền', appLink(v.appUrl, '/approvals'))}`,
         { appUrl: v.appUrl, clubName },

@@ -7,7 +7,6 @@
  * The entry set is read from index.html (the module script, its
  * modulepreloads and the stylesheet), so a member-only screen that slips back
  * into the entry bundle is caught here rather than on a phone.
- * See docs/performance.md for where the numbers come from.
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -20,7 +19,7 @@ export const BUDGETS = {
   // 30/09/2026, the club header's HBAAC pill and the home page's HBAAC part; 139 since
   // 01/10/2026, the task board's wide-screen layout and projects.create; 141 since 17/10/2026,
   // the accessibility pass (dialog focus, contrast colours); 143 since 17/10/2026, the redesign's
-  // layouts, whose Tailwind classes land in the one CSS file every page loads (docs/performance.md);
+  // layouts, whose Tailwind classes land in the one CSS file every page loads;
   // 145 since 24/10/2026: the live bill signal, the toast's progress bar (Plan BM) and the landing's news cards.
   // 144 since 18/10/2026: "Theo máy" in the theme and opening the account dialog from any screen
   // (Plan BI, +0.6 KB; the dialog itself is its own chunk).

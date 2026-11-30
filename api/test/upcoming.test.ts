@@ -1,6 +1,6 @@
 import type { Me } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
-import { getMyUpcoming } from '../src/domain/club-events';
+import { getMyCalendar, getMyUpcoming } from '../src/domain/club-events';
 import type { Env } from '../src/env';
 
 /** Plan BF: Cá nhân's "Sắp tới" holds the caller's own events and tasks, nobody else's. */
@@ -59,5 +59,24 @@ describe('getMyUpcoming', () => {
   it('gives alumni no events', async () => {
     const { e } = env([ev(1, '2026-10-20T18:00', { kind: 'all' })], []);
     expect((await getMyUpcoming(e, { ...me, status: 'alumni' } as Me, NOW)).events).toEqual([]);
+  });
+});
+
+describe('getMyCalendar (Plan DI E)', () => {
+  it('keeps the caller events of the month, past days too, and asks for their own tasks in the month', async () => {
+    const { e, binds } = env(
+      [ev(1, '2026-10-02T18:00', { kind: 'all' }), ev(2, '2026-11-02T18:00', { kind: 'all' }), ev(3, '2026-10-30T18:00', { kind: 'members', memberIds: [99] })],
+      [{ id: 9, public_id: 'p9', title: 'T', due_date: '2026-10-21' }],
+    );
+    const r = await getMyCalendar(e, me, '2026-10');
+    expect(r.events.map((x) => x.eventId)).toEqual([1]);
+    expect(r.tasks).toEqual([{ taskId: 9, publicId: 'p9', title: 'T', dueDate: '2026-10-21' }]);
+    const task = binds.find((b) => /FROM task_assignees/.test(String(b[0])))!;
+    expect(task.slice(1)).toEqual(['2026-10-01', '2026-10-31', 7]);
+  });
+
+  it('refuses a month that is not one', async () => {
+    const { e } = env([], []);
+    await expect(getMyCalendar(e, me, '2026-13')).rejects.toBeTruthy();
   });
 });

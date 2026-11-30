@@ -20,6 +20,10 @@ export interface ProjectRow {
   team_id: number | null;
   /** "3,5" (GROUP_CONCAT), or null. */
   partner_team_ids: string | null;
+  /** The event it is linked to (Plan DI D). */
+  event_id: number | null;
+  event_public_id: string | null;
+  event_title: string | null;
 }
 
 export interface ProjectMemberRow {
@@ -89,8 +93,9 @@ const SELECT_PROJECT = `
   SELECT p.id, p.public_id, p.name, p.description, p.kind, g.name AS gen_name,
          CASE WHEN p.gen_id IS NULL OR g.status = 'current' THEN 1 ELSE 0 END AS gen_current,
          p.starts_on, p.ends_on, p.archived_at, p.created_by, m.full_name AS created_by_name, p.team_id,
-         (SELECT group_concat(pt.team_id) FROM project_partner_teams pt WHERE pt.project_id = p.id) AS partner_team_ids
-  FROM projects p JOIN members m ON m.id = p.created_by LEFT JOIN generations g ON g.id = p.gen_id`;
+         (SELECT group_concat(pt.team_id) FROM project_partner_teams pt WHERE pt.project_id = p.id) AS partner_team_ids,
+         p.event_id, ev.public_id AS event_public_id, ev.title AS event_title
+  FROM projects p JOIN members m ON m.id = p.created_by LEFT JOIN generations g ON g.id = p.gen_id LEFT JOIN events ev ON ev.id = p.event_id`;
 
 /** The Ban taking part in a project (Plan U). */
 const projectPartners = (db: D1Database, projectId: number | string, ids: number[]) =>
@@ -341,18 +346,42 @@ function memberUpserts(db: D1Database, projectId: number | string, members: Proj
   return out;
 }
 
-/** The project and its members in one batch; the new id is read from sqlite_sequence inside it. */
-export async function insertProject(db: D1Database, p: ProjectInput, createdBy: number): Promise<number> {
+/** The id the event inserted just before it in the same batch got. */
+export const NEW_EVENT_ID = "(SELECT seq FROM sqlite_sequence WHERE name = 'events')";
+
+/**
+ * The statements that make a project with its members, Ban and the board's bump; the new id is read from
+ * sqlite_sequence inside the batch. `event` is an event's id, or NEW_EVENT_ID for one made in the same batch.
+ */
+export function projectInserts(db: D1Database, p: ProjectInput, createdBy: number, event: number | typeof NEW_EVENT_ID | null = null): D1PreparedStatement[] {
   const NEW_ID = "(SELECT seq FROM sqlite_sequence WHERE name = 'projects')";
-  const res = await db.batch([
+  const eventSql = event === null || p.kind !== 'event' ? 'NULL' : typeof event === 'number' ? '?' : event;
+  const bound = event !== null && p.kind === 'event' && typeof event === 'number' ? [event] : [];
+  return [
     db
-      .prepare(`INSERT INTO projects (name, description, kind, gen_id, starts_on, ends_on, created_by, team_id) VALUES (?, ?, ?, ${GEN_OF(p.kind)}, ?, ?, ?, ?)`)
-      .bind(p.name, p.description, p.kind, p.startsOn, p.endsOn, createdBy, p.teamId ?? null),
+      .prepare(`INSERT INTO projects (name, description, kind, gen_id, starts_on, ends_on, created_by, team_id, event_id) VALUES (?, ?, ?, ${GEN_OF(p.kind)}, ?, ?, ?, ?, ${eventSql})`)
+      .bind(p.name, p.description, p.kind, p.startsOn, p.endsOn, createdBy, p.teamId ?? null, ...bound),
     ...memberUpserts(db, NEW_ID, p.members),
     ...projectPartners(db, NEW_ID, p.partnerTeamIds ?? []),
     bump(db),
-  ]);
+  ];
+}
+
+/** The project and its members in one batch. */
+export async function insertProject(db: D1Database, p: ProjectInput, createdBy: number): Promise<number> {
+  const res = await db.batch(projectInserts(db, p, createdBy, p.eventId ?? null));
   return Number(res[0]?.meta.last_row_id);
+}
+
+/** Frees the event's project (never deleting it), then ties `projectId` to it when given; the board's number moves. */
+export function eventProjectStatements(db: D1Database, eventId: number | typeof NEW_EVENT_ID, link: { projectId: number | null; free: boolean }): D1PreparedStatement[] {
+  const ev = typeof eventId === 'number' ? '?' : eventId;
+  const bind = typeof eventId === 'number' ? [eventId] : [];
+  return [
+    ...(link.free ? [db.prepare(`UPDATE projects SET event_id = NULL WHERE event_id = ${ev}`).bind(...bind)] : []),
+    ...(link.projectId !== null ? [db.prepare(`UPDATE projects SET event_id = ${ev} WHERE id = ? AND event_id IS NULL AND archived_at IS NULL`).bind(...bind, link.projectId)] : []),
+    bump(db),
+  ];
 }
 
 export async function updateProjectRow(db: D1Database, id: number, p: ProjectInput): Promise<void> {
@@ -362,10 +391,11 @@ export async function updateProjectRow(db: D1Database, id: number, p: ProjectInp
     db
       .prepare(
         `UPDATE projects SET name = ?, description = ?, kind = ?, starts_on = ?, ends_on = ?, team_id = ?,
+                event_id = CASE WHEN ? = 'event' THEN (CASE WHEN ? THEN ? ELSE event_id END) ELSE NULL END,
                 gen_id = CASE WHEN kind = ? AND gen_id IS NOT NULL THEN gen_id ELSE ${GEN_OF(p.kind)} END
          WHERE id = ?`,
       )
-      .bind(p.name, p.description, p.kind, p.startsOn, p.endsOn, p.teamId ?? null, p.kind, id),
+      .bind(p.name, p.description, p.kind, p.startsOn, p.endsOn, p.teamId ?? null, p.kind, p.eventId !== undefined ? 1 : 0, p.eventId ?? null, p.kind, id),
     db.prepare('DELETE FROM project_partner_teams WHERE project_id = ?').bind(id),
     ...projectPartners(db, id, p.partnerTeamIds ?? []),
     db.prepare(`INSERT INTO project_member_history (project_id, member_id, role, joined_at) SELECT project_id, member_id, role, joined_at FROM project_members WHERE project_id = ? AND member_id NOT ${IN_IDS}`).bind(id, idsParam(keep)),
@@ -666,5 +696,22 @@ export async function listMyDueTasks(db: D1Database, memberId: number, limit = 3
     )
     .bind(memberId, limit)
     .all<{ id: number; public_id: string; title: string; due_date: string; project_name: string }>();
+  return results;
+}
+
+/** The caller's unfinished tasks due between two days, inclusive (Plan DI E: the month calendar). */
+export async function listMyTasksDueBetween(db: D1Database, memberId: number, from: string, to: string): Promise<Array<{ id: number; public_id: string; title: string; due_date: string }>> {
+  const { results } = await db
+    .prepare(
+      `SELECT t.id, t.public_id, t.title, t.due_date
+         FROM task_assignees a
+         JOIN tasks t ON t.id = a.task_id AND t.status != 'done' AND t.due_date >= ? AND t.due_date <= ?
+         JOIN projects p ON p.id = t.project_id AND p.archived_at IS NULL
+        WHERE a.member_id = ?
+        ORDER BY t.due_date, t.id
+        LIMIT 200`,
+    )
+    .bind(from, to, memberId)
+    .all<{ id: number; public_id: string; title: string; due_date: string }>();
   return results;
 }

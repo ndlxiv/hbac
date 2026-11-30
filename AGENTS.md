@@ -108,7 +108,7 @@ file is fine.
 - **Branches:** `staging` is what https://staging.hbac.io.vn runs, `main` what https://hbac.io.vn runs. Feature
   branch → PR into `staging` → tried there → PR `staging` → `main`. `.github/workflows/deploy.yml` migrates and
   deploys on each push to either, and refuses `main` unless it holds exactly what `staging` holds. A pull request
-  runs the whole CI, a push to `staging` the quick check, `main` none (it is staging's code; Plan CQ 1,
+  runs the whole CI, a push to `staging` only builds and deploys, `main` checks nothing (it is staging's code; Plan CQ 1, DH,
   `.agents/rules/deploy.md`).
 - **New people:** `CONTRIBUTING.md`.
 - **UI work:** `.agents/skills/modern-web-guidance` (Google Chrome's guidance, Apache-2.0) is in the repo: search it
@@ -358,6 +358,9 @@ mình", a role's permission) reads the table of the holder's own Ban.
 - Managed in Cài đặt → **Ban** (`teams.manage`): create, rename, reorder,
   archive (a team with a history is never deleted), add people; and in bulk from
   Cài đặt → Thành viên ("Chuyển vào ban…", "Bỏ khỏi ban"). Only current members.
+- **Attendance flag (Plan DI C, 30/11/2026, migration 0069):** `teams.counts_attendance` (off for Cố vấn) leaves a Ban out
+  of who is expected at an event, of check-in and of the statistics (`attendanceExpected`, `attendanceExemptIds`); mail and
+  notices still use `resolveAudience`. It is read by attendance code only, never by what decides access.
 - `Member.teamId` rides every member read; `AppData.teams` lists them.
 - `api/test/teams.test.ts` holds that the code deciding access (rbac, roles,
   auth, the router, `docAccess`, `taskAccess`) never reads a Ban.

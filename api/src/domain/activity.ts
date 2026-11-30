@@ -1,9 +1,10 @@
 import { vnTime, type ActivityMonth, type ActivityOverview, type ActivityPeriod, type AttendanceStats, type Audience, type ClubActivityRow, type Me, type MemberActivity, type TaskStats, vnMs } from '@hbac/contract';
 import { resolveRecordId } from '../db/public-ids';
 import { resolveAudience } from '../db/notification-delivery';
+import { attendanceExemptIds } from '../db/teams';
 import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
-import { attendanceStatus } from './checkin';
+import { attendanceStatus, withoutExempt } from './checkin';
 import { recentMonths } from './queries';
 import { can } from './rbac';
 import { vnDate } from './task-rules';
@@ -30,7 +31,7 @@ export interface CheckinFacts {
   checked_in_at: string;
 }
 
-const empty = (): AttendanceStats => ({ invited: 0, present: 0, late: 0, absent: 0, rate: null });
+export const empty = (): AttendanceStats => ({ invited: 0, present: 0, late: 0, absent: 0, rate: null });
 
 /**
  * Attendance over past events: expected (in the audience) or checked in anyway.
@@ -96,7 +97,7 @@ async function periodStart(env: Env, period: ActivityPeriod, nowMs: number): Pro
 }
 
 /** Past events since `from`, who was expected at each, and every check-in. */
-async function eventsSince(env: Env, from: string, nowMs: number) {
+async function eventsSince(env: Env, from: string, nowMs: number, exempt: ReadonlySet<number>) {
   const { results } = await env.DB.prepare(
     'SELECT id, kind, starts_at, late_minutes, audience, invitees_taken_at FROM events WHERE starts_at >= ? ORDER BY starts_at',
   )
@@ -108,7 +109,7 @@ async function eventsSince(env: Env, from: string, nowMs: number) {
   // hourly job has not reached yet. Events with the same audience resolve once, all at the same time (Plan AE 3.4).
   const untaken = events.filter((e) => !e.invitees_taken_at);
   const audiences = [...new Set(untaken.map((e) => e.audience))];
-  const resolved = await Promise.all(audiences.map(async (a) => [a, new Set(await resolveAudience(env.DB, JSON.parse(a) as Audience))] as const));
+  const resolved = await Promise.all(audiences.map(async (a) => [a, new Set(withoutExempt(await resolveAudience(env.DB, JSON.parse(a) as Audience), exempt))] as const));
   const byAudience = new Map(resolved);
   const expected = new Map<number, Set<number>>();
   for (const e of untaken) expected.set(e.id, byAudience.get(e.audience)!);
@@ -160,7 +161,11 @@ export async function getMemberActivity(env: Env, me: Me, memberIdRaw: string, p
   const period = sanitizePeriod(periodRaw);
   const from = await periodStart(env, period, nowMs);
   const today = vnDate(nowMs);
-  const { events, expected, checkins } = await eventsSince(env, from, nowMs);
+  const exempt = await attendanceExemptIds(env.DB);
+  const counts = !exempt.has(memberId);
+  const { events, expected, checkins } = await eventsSince(env, from, nowMs, exempt);
+  // A Ban left out of attendance reads "Không tính" (Plan DI C): nothing is counted, so nothing is 0%.
+  const attendanceOf = (id: number, evs: readonly EventFacts[], kind?: EventFacts['kind']) => (counts ? attendanceFor(id, evs, expected, checkins, kind) : empty());
 
   const [tasks, projects, money] = await env.DB.batch<any>([
     env.DB.prepare(`${TASKS_SQL} AND ta.member_id = ?`).bind(from, from, memberId),
@@ -188,7 +193,7 @@ export async function getMemberActivity(env: Env, me: Me, memberIdRaw: string, p
   const m = ((money?.results ?? [])[0] ?? {}) as Record<string, number | null>;
   const months: ActivityMonth[] = recentMonths(6, new Date(nowMs)).map((month) => {
     const inMonth = events.filter((e) => e.starts_at.startsWith(month));
-    const att = attendanceFor(memberId, inMonth, expected, checkins);
+    const att = attendanceOf(memberId, inMonth);
     return {
       month,
       invited: att.invited,
@@ -202,8 +207,9 @@ export async function getMemberActivity(env: Env, me: Me, memberIdRaw: string, p
     fullName: member.full_name,
     period,
     from,
-    attendance: attendanceFor(memberId, events, expected, checkins),
-    meetings: attendanceFor(memberId, events, expected, checkins, 'meeting'),
+    countsAttendance: counts,
+    attendance: attendanceOf(memberId, events),
+    meetings: attendanceOf(memberId, events, 'meeting'),
     tasks: taskStatsFor(taskRows, today, Number(((projects?.results ?? [])[0] as { n?: number } | undefined)?.n ?? 0)),
     money: {
       sharePaid: Number(m.share_paid ?? 0),
@@ -237,7 +243,8 @@ async function activityRows(env: Env, periodRaw: unknown, teamId: number | null,
   const period = sanitizePeriod(periodRaw);
   const from = await periodStart(env, period, nowMs);
   const today = vnDate(nowMs);
-  const { events, expected, checkins } = await eventsSince(env, from, nowMs);
+  const exempt = await attendanceExemptIds(env.DB);
+  const { events, expected, checkins } = await eventsSince(env, from, nowMs, exempt);
 
   const [members, tasks, projects, shares, owes] = await env.DB.batch<any>([
     env.DB.prepare(
@@ -272,8 +279,9 @@ async function activityRows(env: Env, periodRaw: unknown, teamId: number | null,
     fullName: r.full_name,
     genName: r.gen_name,
     teamId: r.team_id ?? null,
-    attendance: attendanceFor(r.id, events, expected, checkins),
-    meetings: attendanceFor(r.id, events, expected, checkins, 'meeting'),
+    countsAttendance: !exempt.has(r.id),
+    attendance: exempt.has(r.id) ? empty() : attendanceFor(r.id, events, expected, checkins),
+    meetings: exempt.has(r.id) ? empty() : attendanceFor(r.id, events, expected, checkins, 'meeting'),
     tasks: taskStatsFor(tasksBy.get(r.id) ?? [], today, projectsBy.get(r.id) ?? 0),
     sharePaid: Number(sharesBy.get(r.id) ?? 0),
     owesNow: Number(owesBy.get(r.id)?.total ?? 0),
@@ -309,8 +317,9 @@ export async function getActivityOverview(env: Env, me: Me, periodRaw: unknown, 
   const period = sanitizePeriod(periodRaw);
   const from = await periodStart(env, period, nowMs);
   const prevFrom = await previousStart(env, period, from);
+  const exempt = await attendanceExemptIds(env.DB);
   const [{ events, expected, checkins }, members, gen] = await Promise.all([
-    eventsSince(env, prevFrom ?? from, nowMs),
+    eventsSince(env, prevFrom ?? from, nowMs, exempt),
     env.DB.prepare(
       `SELECT m.id FROM members m LEFT JOIN team_members tm ON tm.member_id = m.id AND tm.left_at IS NULL
        WHERE m.active = 1 AND m.status = 'active' ${team === null ? '' : team === 'none' ? 'AND tm.team_id IS NULL' : 'AND tm.team_id = ?'}`,
@@ -322,6 +331,7 @@ export async function getActivityOverview(env: Env, me: Me, periodRaw: unknown, 
   let invited = 0;
   let came = 0;
   for (const m of members.results) {
+    if (exempt.has(m.id)) continue;
     const a = attendanceFor(m.id, before, expected, checkins);
     invited += a.invited;
     came += a.present + a.late;

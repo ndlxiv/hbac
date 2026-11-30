@@ -1,6 +1,6 @@
 import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
 import { ApiError, EVENT_KIND_LABEL, friendlyError, type AttendanceRow, type AttendanceStatus, ATTENDANCE_LABEL } from '@hbac/contract';
-import { ChevronLeft, Download, Loader2, Pencil, QrCode, Search, Trash2 } from 'lucide-react';
+import { ChevronLeft, Download, Loader2, Pencil, QrCode, Search, SquareKanban, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useConfirm } from '../../contexts/confirm';
@@ -155,6 +155,13 @@ export function EventDetailPage() {
           <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-slate-600 dark:text-slate-300">
             {[eventWhen(e.startsAt, true), e.location, e.audienceLabel, `Muộn sau ${e.lateMinutes} phút`].filter(Boolean).map((t, i) => <span key={i}>{t}</span>)}
           </p>
+          {e.projectPublicId && (
+            <p className="mt-1 text-sm">
+              <Link to={`/tasks?project=${e.projectPublicId}`} className="inline-flex items-center gap-1 font-semibold text-brand-700 hover:underline dark:text-brand-300">
+                <SquareKanban size={15} aria-hidden /> Bảng việc{e.projectName ? `: ${e.projectName}` : ''}
+              </Link>
+            </p>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <button onClick={() => setEditing(true)} aria-label="Sửa sự kiện" title="Sửa" className={iconButton}>

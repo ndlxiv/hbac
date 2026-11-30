@@ -8,7 +8,7 @@ import type {
 import { linkRetry } from '../lib/public-link';
 import { sessionLostCode } from '../lib/session-lost';
 import { errorCodeOf, friendlyError } from '@hbac/contract';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { getApi } from '../api';
 import { useAuth } from '../contexts/auth';
@@ -1054,10 +1054,15 @@ export function useEvent(id: string | number, pollMs: number | false = 5000) {
 
 export function useSaveEvent() {
   const qc = useQueryClient();
+  const invalidateTasks = useInvalidateTasks();
   return useMutation({
     mutationFn: ({ id, data }: { id: number | null; data: EventInput }) =>
       id === null ? api().createEvent(data) : api().updateEvent(id, data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.events }),
+    // The event's project (Plan DI D) is on the board too.
+    onSuccess: (_saved, { data }) => {
+      void qc.invalidateQueries({ queryKey: qk.events });
+      if (data.project) invalidateTasks();
+    },
   });
 }
 
@@ -1495,6 +1500,11 @@ export function useDeleteDoc() {
 /** Cá nhân's "Sắp tới" (Plan BF): the caller's own next events and tasks due. */
 export function useMyUpcoming(enabled = true) {
   return useQuery({ queryKey: qk.myUpcoming, queryFn: () => api().getMyUpcoming(), enabled, staleTime: 60_000 });
+}
+
+/** Cá nhân's month calendar (Plan DI E): the caller's own events and task deadlines in one month. */
+export function useMyCalendar(month: string, enabled = true) {
+  return useQuery({ queryKey: qk.myCalendar(month), queryFn: () => api().getMyCalendar(month), enabled, staleTime: 60_000, placeholderData: keepPreviousData });
 }
 
 // --- One-time grants (Plan DG C) ---
