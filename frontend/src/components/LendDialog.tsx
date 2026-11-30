@@ -36,7 +36,8 @@ export function LendBody({ kinds, withFilter = false }: { kinds: readonly TempGr
   const [busy, setBusy] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [view, setView] = useState<View>('all');
-  const allowed = kinds.filter((k) => can(TEMP_GRANT_PERMISSION[k]));
+  const allowedKey = kinds.filter((k) => can(TEMP_GRANT_PERMISSION[k])).join(',');
+  const allowed = useMemo(() => (allowedKey ? (allowedKey.split(',') as TempGrantKind[]) : []), [allowedKey]);
   const everyone = can('members.manage');
 
   const people = useMemo(() => {
@@ -48,7 +49,7 @@ export function LendBody({ kinds, withFilter = false }: { kinds: readonly TempGr
     return filterLendPeople(list, q);
   }, [appData?.members, appData?.teams, everyone, member?.memberId, member?.teamId, q]);
 
-  const grants = data?.grants ?? [];
+  const grants = useMemo(() => data?.grants ?? [], [data?.grants]);
   const open = useMemo(() => openGrants(grants, allowed, q), [grants, allowed, q]);
   const recent = useMemo(() => recentGrants(grants, allowed, q), [grants, allowed, q]);
 
