@@ -57,7 +57,7 @@ and the scheduled jobs — so there is a single deploy and no CORS.
 
 ```bash
 npm ci
-npm run build -w @hbac/contract     # other packages type against its output
+npm run build -w @hbac/contract && npm run build -w @hbac/article   # other packages type against their output
 
 cp api/.dev.vars.example api/.dev.vars   # fill in AUTH_SECRET (>= 32 chars)
 npm run db:migrate:local
@@ -218,6 +218,23 @@ A test fails if a member page in `routes/paths.ts` is missing from robots.txt.
 special-cases navigation requests and answers them itself, which skips the
 Worker entirely. `run_worker_first` alone is not enough. If shared links ever
 start previewing blank again, check those two settings first.
+
+**An article's text is in the HTML (Plan DL 1).** For `/news/<slug>`, `seo.ts` also renders the article with
+`renderArticleHtml` (`api/src/article-ssr.tsx`) into `#root`: the very components of `shared/article` (`@hbac/article`:
+`ArticleFrame`, react-markdown + GFM, raw HTML off, aligned blocks, captions, resized covers) that the browser uses, so
+the two cannot drift. Only a published article is rendered (a draft is a 404 first), and one over 40,000 characters is
+left to the browser (the Worker's CPU time: about 2 ms typical, 12 ms for 70 paragraphs). The page around it is not
+rendered there, so React does not hydrate: `main.tsx` builds the app in a hidden host beside the markup and
+`lib/ssr-handoff.ts` swaps when the article and the fonts are ready (6 s at most). `api/test/article-ssr.test.ts`
+holds that the wrapper's classes and header height match `PublicLayout` / `PublicHeader`.
+`@hbac/article` is imported by subpath (`/date`, `/image-variants`, `/aligned`) wherever the entry bundle is
+concerned: its main holds the Markdown renderer.
+
+**What a page needs is asked for with its HTML (Plan DL 2).** `seo.ts` adds `<link rel="preload" as="image">` for an
+article's cover and for the first card of the news list's first page, with the same `srcset` and `sizes` as the page's
+`<img>` (both from `@hbac/article/image-variants`). At build time `frontend/src/build/route-preload.ts` writes an
+inline script into `index.html` (its hash pinned in the CSP) that adds `modulepreload` for the files of the screen at
+this address, public and member alike. A new screen gets a row in `ROUTE_MODULES`; a test fails without one.
 
 ### Database
 

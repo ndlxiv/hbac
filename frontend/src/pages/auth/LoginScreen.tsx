@@ -236,8 +236,8 @@ export function LoginScreen() {
       <div className="relative mx-4 mt-7 flex justify-center lg:m-0 lg:items-center lg:p-12">
         <div className="login-in flex w-full max-w-[400px] flex-col gap-4 rounded-3xl bg-white px-5 py-6 shadow-[0_20px_40px_-20px_rgba(10,37,64,0.45)] lg:gap-5 lg:rounded-none lg:bg-transparent lg:p-0 lg:shadow-none dark:bg-navy-800 lg:dark:bg-transparent">
           <div className="flex flex-col gap-1.5">
-            <img src="/logo/ava.webp" alt="HBAC" width={44} height={44} decoding="async" className="mb-2.5 hidden h-11 w-11 rounded-full lg:block dark:lg:hidden" />
-            <img src="/logo/ava-white.webp" alt="HBAC" width={44} height={44} decoding="async" className="mb-2.5 hidden h-11 w-11 rounded-full dark:lg:block" />
+            <img src="/logo/ava.webp" alt="HBAC" width={44} height={44} loading="lazy" decoding="async" className="mb-2.5 hidden h-11 w-11 rounded-full lg:block dark:lg:hidden" />
+            <img src="/logo/ava-white.webp" alt="HBAC" width={44} height={44} loading="lazy" decoding="async" className="mb-2.5 hidden h-11 w-11 rounded-full dark:lg:block" />
             {mode !== 'login' && <div className="mb-1">{backToLogin}</div>}
             <h1 className="text-[22px] font-extrabold leading-7 tracking-[-0.02em] text-slate-900 lg:text-[28px] lg:leading-9 dark:text-white">
               {mode === 'login' ? (

@@ -1,0 +1,38 @@
+{
+  "name": "@hbac/article",
+  "version": "1.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./image-variants": {
+      "types": "./dist/image-variants.d.ts",
+      "default": "./dist/image-variants.js"
+    },
+    "./aligned": {
+      "types": "./dist/aligned.d.ts",
+      "default": "./dist/aligned.js"
+    },
+    "./date": {
+      "types": "./dist/date.d.ts",
+      "default": "./dist/date.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@hbac/contract": "*",
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-markdown": "^9.0.1",
+    "remark-gfm": "^4.0.1"
+  }
+}

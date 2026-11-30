@@ -1,4 +1,6 @@
+import { ARTICLE_COVER_SIZES, ARTICLE_COVER_WIDTHS, CARD_COVER_SIZES, CARD_COVER_WIDTHS, srcSetFor, srcSetUpTo } from '@hbac/article/image-variants';
 import { articleSlugOf, postsFilterFor, vnIso, type PublicBoot } from '@hbac/contract';
+import { renderArticleHtml } from './article-ssr';
 import { getPublishedPost, listPublishedPosts } from './domain/posts';
 import type { Env } from './env';
 import { isSecondaryHost, searchOrigin } from './sitemap';
@@ -177,6 +179,22 @@ async function bootFor(env: Env, url: URL): Promise<PublicBoot> {
   };
 }
 
+/**
+ * The page's largest picture, asked for with the HTML (Plan DL 2): the article's cover, or the first card's on the news
+ * list's first page. Without it the browser learns the address only after the scripts have run. The same copies and
+ * sizes the page's own <img> gives (@hbac/article), so it is one download, not two.
+ */
+function coverPreload(pathname: string, boot: PublicBoot): string {
+  const article = boot.post?.data.coverUrl;
+  const list = /^\/news\/?$/.test(pathname) ? boot.posts?.data.posts[0]?.coverUrl : undefined;
+  const url = article || list;
+  if (!url) return '';
+  const srcset = article ? srcSetFor(url, ARTICLE_COVER_WIDTHS) : srcSetUpTo(url, CARD_COVER_WIDTHS);
+  const sizes = article ? ARTICLE_COVER_SIZES : CARD_COVER_SIZES;
+  const source = srcset ? `imagesrcset="${escapeAttr(srcset)}" imagesizes="${escapeAttr(sizes)}"` : `href="${escapeAttr(url)}"`;
+  return `<link rel="preload" as="image" ${source} fetchpriority="high" />`;
+}
+
 /** Rewrites the shell's title and social tags for the requested path. */
 export async function renderShellWithMeta(env: Env, request: Request, shell: Response): Promise<Response> {
   const url = new URL(request.url);
@@ -200,11 +218,15 @@ export async function renderShellWithMeta(env: Env, request: Request, shell: Res
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<link rel="canonical" href="${escapeAttr(page)}" />`,
     ...structuredData(meta, url.pathname, origin, image).map((d) => `<script type="application/ld+json">${jsonForScript(d)}</script>`),
-  ].join('\n    ');
+    coverPreload(url.pathname, boot),
+  ].filter(Boolean).join('\n    ');
 
   // Not executed (a data block), so the CSP's script hashes do not apply; `<` is escaped so it cannot close the tag.
   const bootTag = Object.keys(boot).length ? `\n    <script type="application/json" id="hbac-boot">${jsonForScript(boot)}</script>` : '';
-  const html = (await shell.text()).replace(/<title>.*?<\/title>/s, tags + bootTag);
+  let html = (await shell.text()).replace(/<title>.*?<\/title>/s, tags + bootTag);
+  // The article's text in the page itself (Plan DL 1): it paints with the HTML, the browser swaps in the real page.
+  const articleHtml = boot.post ? renderArticleHtml(boot.post.data) : '';
+  if (articleHtml) html = html.replace('<div id="root"></div>', () => `<div id="root">${articleHtml}</div>`);
 
   // Cache briefly at the edge: crawlers and repeat visitors hit this a lot,
   // and an article's metadata changes rarely.

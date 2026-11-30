@@ -24,7 +24,7 @@ Cần Node.js 22 (`.nvmrc`; tối thiểu 20) và Git. Không cần tài khoản
 ```bash
 git clone https://github.com/ndlxiv/hbac.git && cd hbac
 npm ci
-npm run build -w @hbac/contract          # các package khác đọc kiểu từ đây
+npm run build -w @hbac/contract && npm run build -w @hbac/article   # các package khác đọc kiểu từ đây
 cp api/.dev.vars.example api/.dev.vars   # rồi điền AUTH_SECRET (tối thiểu 32 ký tự)
 npm run db:migrate:local && npm run build && npm run dev   # http://localhost:8787
 ```

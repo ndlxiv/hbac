@@ -20,7 +20,7 @@ Cần Node 22 (`.nvmrc`) và Git. Windows, macOS, Linux đều được; repo lu
 ```bash
 git clone https://github.com/ndlxiv/hbac && cd hbac
 npm ci
-npm run build -w @hbac/contract       # các package khác đọc type từ đây
+npm run build -w @hbac/contract && npm run build -w @hbac/article   # các package khác đọc type từ đây
 
 cp api/.dev.vars.example api/.dev.vars # điền AUTH_SECRET (>= 32 ký tự), giữ ENVIRONMENT=development
 npm run db:migrate:local

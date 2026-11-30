@@ -11,10 +11,11 @@ function fakeEnv(rows: Array<Record<string, unknown>>, publicOrigin?: string): E
     all: async () => ({ results: rows }),
     first: async () => rows[0] ?? null,
   };
-  return { DB: { prepare: () => stmt }, PUBLIC_ORIGIN: publicOrigin } as unknown as Env;
+  const batch = async (all: unknown[]) => all.map(() => ({ results: rows }));
+  return { DB: { prepare: () => stmt, batch }, PUBLIC_ORIGIN: publicOrigin } as unknown as Env;
 }
 
-const SHELL = '<html><head><title>HBAC</title></head><body></body></html>';
+const SHELL = '<html><head><title>HBAC</title></head><body><div id="root"></div></body></html>';
 const shell = () => new Response(SHELL, { headers: { 'Content-Type': 'text/html' } });
 
 describe('sitemap.ts stays on the public side of the boundary', () => {
@@ -99,7 +100,7 @@ describe('seo.ts: canonical address, structured data, noindex', () => {
   });
 
   it('describes an article, and a title cannot break out of the script tag', async () => {
-    const env = fakeEnv([{ title: 'Kết quả </script><script>alert(1)</script>', excerpt: 'Tóm tắt', cover_url: '/api/public/media/img/a.webp', published_at: '2026-09-20 10:00:00', updated_at: '2026-09-21 10:00:00' }], 'https://hbac.io.vn');
+    const env = fakeEnv([{ title: 'Kết quả </script><script>alert(1)</script>', excerpt: 'Tóm tắt', cover_url: '/api/public/media/img/a.webp', published_at: '2026-09-20 10:00:00', updated_at: '2026-09-21 10:00:00', slug: 'ket-qua', body: 'Nội dung', category: 'tin-tuc', author_name: 'An' }], 'https://hbac.io.vn');
     const res = await renderShellWithMeta(env, new Request('https://hbac.io.vn/news/ket-qua'), shell());
     const html = await res.text();
     expect(html).toContain('"@type":"NewsArticle"');
@@ -120,6 +121,16 @@ describe('seo.ts: canonical address, structured data, noindex', () => {
     expect(boot.post.slug).toBe('ket-qua');
     expect(boot.post.data.title).toContain('</script>');
     expect(JSON.stringify(boot)).not.toMatch(/email|bank_|password/);
+    // The article's text is in #root too (Plan DL 1), with the title escaped as text.
+    expect(html).toMatch(/<div id="root"><div [^>]*data-ssr-article/);
+    expect(html).toContain('Nội dung');
+    expect(html).not.toContain('<script>alert(1)');
+  });
+
+  it('puts nothing of an article in #root when there is none to show (a draft or a missing slug)', async () => {
+    const html = await (await renderShellWithMeta(fakeEnv([], 'https://hbac.io.vn'), new Request('https://hbac.io.vn/news/ban-nhap'), shell())).text();
+    expect(html).toContain('<div id="root"></div>');
+    expect(html).not.toContain('data-ssr-article');
   });
 
   it('keeps a missing or unpublished article out of the index', async () => {
@@ -140,5 +151,38 @@ describe('/join is gone (Plan DF, 29/11/2026)', () => {
     expect(xml).toContain('<loc>https://hbac.io.vn/hbaac</loc>');
     expect(xml).not.toContain('/join');
     expect(needsMeta('/join')).toBe(false);
+  });
+});
+
+describe('the largest picture is asked for with the page (Plan DL 2)', () => {
+  const row = (cover: string | null) => ({
+    id: 1, slug: 'bai', title: 'Bài', excerpt: '', body: 'Chữ', category: 'tin-tuc', status: 'PUBLISHED',
+    cover_url: cover, published_at: '2026-11-01 08:00:00', updated_at: null, author_name: 'A', total: 1, n: 1,
+  });
+  const page = async (path: string, cover: string | null) =>
+    (await renderShellWithMeta(fakeEnv([row(cover)]), new Request(`https://hbac.io.vn${path}`), shell())).text();
+  const preload = (html: string) => html.match(/<link rel="preload" as="image"[^>]*>/g) ?? [];
+
+  it('an article: its cover, in the copies and sizes the page shows', async () => {
+    const [tag, ...more] = preload(await page('/news/bai', '/api/public/media/img/a.webp'));
+    expect(more).toEqual([]);
+    expect(tag).toContain('width=800');
+    expect(tag).toContain('imagesizes="(min-width: 800px) 768px, 100vw"');
+    expect(tag).toContain('fetchpriority="high"');
+    expect(tag).not.toContain('href=');
+  });
+  it('the news list: the first card, at the card sizes', async () => {
+    const [tag] = preload(await page('/news', '/api/public/media/img/a.webp'));
+    expect(tag).toContain('width=480');
+    expect(tag).toContain('414px');
+  });
+  it('an outside cover is hinted by its own address, escaped', async () => {
+    const [tag] = preload(await page('/news/bai', 'https://example.com/a.jpg?x="><script>'));
+    expect(tag).toContain('href="https://example.com/a.jpg?x=&quot;&gt;&lt;script&gt;"');
+  });
+  it('nothing without a cover, on the home page or on a later page of the list', async () => {
+    expect(preload(await page('/news/bai', null))).toEqual([]);
+    expect(preload(await page('/', '/api/public/media/img/a.webp'))).toEqual([]);
+    expect(preload(await page('/news/pages/2', '/api/public/media/img/a.webp'))).toEqual([]);
   });
 });

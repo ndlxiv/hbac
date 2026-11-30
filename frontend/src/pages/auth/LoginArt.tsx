@@ -46,7 +46,7 @@ export function LoginArt() {
           to={publicPaths.home}
           className="pointer-events-auto flex w-fit items-center gap-3 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
         >
-          <img src="/logo/ava-white.webp" alt="" width={40} height={40} decoding="async" className="h-10 w-10 rounded-full" />
+          <img src="/logo/ava-white.webp" alt="" width={40} height={40} loading="lazy" decoding="async" className="h-10 w-10 rounded-full" />
           <span className="text-lg font-extrabold tracking-tight">HBAC</span>
         </Link>
         <div className="flex max-w-[30rem] flex-col gap-4">
@@ -79,7 +79,7 @@ export function LoginBand() {
       </div>
       <div className="relative flex flex-col gap-3.5 px-6 pt-14 text-white">
         <Link to={publicPaths.home} aria-label="Về trang chủ" className="w-fit rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300">
-          <img src="/logo/ava-white.webp" alt="HBAC" width={44} height={44} decoding="async" className="h-11 w-11 rounded-full" />
+          <img src="/logo/ava-white.webp" alt="HBAC" width={44} height={44} loading="lazy" decoding="async" className="h-11 w-11 rounded-full" />
         </Link>
         <p className="text-[26px] font-extrabold leading-8 tracking-[-0.02em]">
           Hệ thống nội bộ.
