@@ -223,19 +223,6 @@ export function useMyApprovals(query: MyApprovalsQuery) {
   });
 }
 
-/**
- * Club-wide pending payments, for oversight only. Read-only: an approver can
- * see a payment is stuck but cannot confirm it on the payer's behalf.
- */
-export function useAllPendingPayments() {
-  const { can } = useAuth();
-  return useQuery({
-    queryKey: qk.pendingPayments('all'),
-    queryFn: () => api().getAllPendingPayments(),
-    enabled: can('bills.viewAll'),
-  });
-}
-
 /** Everything still owed on bills this member paid for. */
 export function useUnsettledShares() {
   const { token } = useAuth();

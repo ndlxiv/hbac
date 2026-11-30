@@ -58,7 +58,7 @@ import {
 } from '../domain/tasks';
 import { LIMITS, limitPerMember } from '../lib/limit';
 import { checkIn, createEvent, deleteEvent, getEvent, getMyAttendance, getMyCalendar, getMyUpcoming, listEvents, presentEvent, setAttendance, updateEvent } from '../domain/club-events';
-import { getAllPendingPayments, getDashboardData, getMyDebts, getPendingCounts, getUnpaidDebtSummary, getUnsettledShares } from '../domain/queries';
+import { getDashboardData, getMyDebts, getPendingCounts, getUnpaidDebtSummary, getUnsettledShares } from '../domain/queries';
 
 /**
  * One handler per contract action.
@@ -312,7 +312,6 @@ export const handlers: Record<ActionName, Handler> = {
   updateDoc: (env, m, [docId, data]) => updateDoc(env, must(m), docId, data),
   deleteDoc: (env, m, [docId]) => deleteDoc(env, must(m), docId),
   rejectBill: (env, m, [billId, reason]) => rejectBill(env, must(m), Number(billId), String(reason)),
-  getAllPendingPayments: (env) => getAllPendingPayments(env),
 
   // --- Members ---
   setMemberRoles: (env, m, [memberId, roleIds]) => setMemberRoles(env, must(m), String(memberId), roleIds),

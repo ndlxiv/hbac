@@ -1,5 +1,5 @@
 import type { Me } from '@hbac/contract';
-import { ACTIONS, ACTION_NAMES, pathParams } from '@hbac/contract';
+import { ACTIONS, pathParams } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
 import { CLUB_BILLS_LIMIT, getClubBills } from '../src/domain/bills';
 import type { Env } from '../src/env';
@@ -49,11 +49,10 @@ describe('getClubBills', () => {
 });
 
 describe('the getClubBills action', () => {
-  it('is refused to anyone without bills.viewAll, and its static path comes before /bills/:billId', () => {
+  it('is refused to anyone without bills.viewAll, on a path /bills/:billId cannot swallow', () => {
     expect(ACTIONS.getClubBills.auth).toBe('bills.viewAll');
     expect(ACTIONS.getClubBills.method).toBe('GET');
-    const names = ACTION_NAMES as readonly string[];
+    expect(ACTIONS.getClubBills.path).toBe('/club/bills');
     expect(pathParams(ACTIONS.getClubBills.path)).toEqual([]);
-    expect(names.indexOf('getClubBills')).toBeLessThan(names.indexOf('getBillDetail'));
   });
 });

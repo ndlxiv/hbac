@@ -57,7 +57,7 @@ export function popsUp(kind: string): boolean {
  */
 export function staleAfter(kind: string): ReadonlyArray<readonly string[]> {
   if (/^(BILL_|PAYMENT_|DEBT_|REIMBURSE)/.test(kind)) {
-    return [['approvals', 'bills'], ['approvals', 'payments'], ['approvals', 'reimbursements'], ['me', 'debts'], ['me', 'bills']];
+    return [['approvals', 'bills'], ['approvals', 'reimbursements'], ['me', 'debts'], ['me', 'bills']];
   }
   if (/^(ROLE_|MEMBER_|GEN_)/.test(kind)) return [['me', 'profile'], ['app-data']];
   if (kind === 'ANNOUNCEMENT') return [['announcements']];
