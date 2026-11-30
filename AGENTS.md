@@ -924,8 +924,10 @@ A reimbursement has no splits, so every member-debt query, all of which join
   created or fronted (`getMyCreatedBills`), with state chips and counts (`bill-stage.ts`: one set of
   words for where a khoản stands, used by the list, Duyệt and the khoản's dialog; the chip "Còn người
   chưa thanh toán" is the old Chưa thu), a search without accents, pages, months. A holder of
-  `bills.viewAll` also gets "Của tôi | Toàn CLB" (`?scope=club`, view only: the club's khoản waiting on
-  a payer); other members never see another's khoản. A fund payment (`reimburse`) reads 'Chi từ quỹ',
+  `bills.viewAll` also gets "Của tôi | Toàn CLB" (`?scope=club`, Plan DK, 30/11/2026; view only): every khoản of the
+  club in any state (`getClubBills`, `GET /club/bills`, newest 500, no bank detail or email) in the same list, chips,
+  search (creator and payer too), months and paging, opening on the chip "Chờ xác nhận" (shares reported and waiting
+  on their payer; `?stage=all` for everything); other members never see another's khoản, and the server refuses them. A fund payment (`reimburse`) reads 'Chi từ quỹ',
   a shared one 'Thu từ thành viên'.
   The menu's Thu/Chi opens it; `landing()` (`bill-landing.ts`) sends a member with nothing created and
   no draft straight to `/create-bill` and waits while anything is unread, so a first khoản just

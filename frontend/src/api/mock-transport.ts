@@ -98,9 +98,11 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
     { billId: '9', kind: 'split', description: 'Nước uống sự kiện', total: 220000, date: '2026-09-28', status: 'REJECTED', rejectionReason: 'Thiếu hoá đơn, bổ sung rồi tạo lại.', payerName: 'Nguyễn Văn An', createdByName: 'Nguyễn Văn An', unpaid: 0 },
     { billId: '7', kind: 'reimburse', description: 'Quà tặng diễn giả', total: 600000, date: '2026-09-12', status: 'DONE', payerName: 'Nguyễn Văn An', createdByName: 'Nguyễn Văn An', unpaid: 0 },
   ],
-  getAllPendingPayments: [
-    { billId: 14, memberId: '2', memberName: 'Trần Thị Bình', description: 'Tiền sân cầu lông tháng 10', amount: 300000, payerName: 'Nguyễn Văn An', payerId: '1', billDate: '2026-10-20', claimedAt: '2026-10-26T09:15:00+07:00' },
-    { billId: 11, memberId: '3', memberName: 'Lê Minh Cường', description: 'Liên hoan Gen 7', amount: 150000, payerName: 'Trần Thị Bình', payerId: '2', billDate: '2026-10-10', claimedAt: null },
+  getClubBills: [
+    { billId: '15', kind: 'split', description: 'Thuê phòng họp', total: 300000, date: '2026-10-25', status: 'PENDING_APPROVAL', payerName: 'Lê Minh Cường', createdByName: 'Lê Minh Cường', unpaid: 0, reported: 0 },
+    { billId: '14', kind: 'split', description: 'Tiền sân cầu lông tháng 10', total: 1200000, date: '2026-10-20', status: 'OPEN', payerName: 'Nguyễn Văn An', createdByName: 'Nguyễn Văn An', unpaid: 2, reported: 1, toConfirm: 1 },
+    { billId: '11', kind: 'split', description: 'Liên hoan Gen 7', total: 900000, date: '2026-10-10', status: 'OPEN', payerName: 'Trần Thị Bình', createdByName: 'Trần Thị Bình', unpaid: 3, reported: 0, toConfirm: 0 },
+    { billId: '7', kind: 'reimburse', description: 'Quà tặng diễn giả', total: 600000, date: '2026-09-12', status: 'DONE', payerName: 'Nguyễn Văn An', createdByName: 'Nguyễn Văn An', unpaid: 0, reported: 0 },
   ],
   getUnsettledShares: [
     { billId: 14, memberId: '4', memberName: 'Phạm Thu Dung', description: 'Tiền sân cầu lông tháng 10', amount: 300000, paidStatus: 'UNPAID', daysOverdue: 3 },

@@ -306,21 +306,6 @@ export interface BillMailRound {
   paused?: string;
 }
 
-export interface PendingPayment {
-  billId: number;
-  memberId: string;
-  memberName: string;
-  description: string;
-  amount: number;
-  /** Owner of the bill — shown to admins reviewing someone else's bill. */
-  payerName: string;
-  payerId: string;
-  /** The bill's day, 'YYYY-MM-DD'. */
-  billDate: string;
-  /** When the member said they transferred (ISO, +07:00); null for a claim made before 17/10/2026. */
-  claimedAt: string | null;
-}
-
 /**
  * A bill the signed-in user created, in any state.
  *
@@ -353,6 +338,11 @@ export interface MyCreatedBill {
   unpaid: number;
   /** Of those, the ones who reported paying and wait on the viewer to confirm; 0 unless the viewer fronted it (Plan CE A5). */
   toConfirm?: number;
+}
+
+/** A khoản in Thu/Chi → Toàn CLB (Plan DK): a member's row plus the shares reported paid and waiting on the payer. */
+export interface ClubBill extends Omit<MyCreatedBill, 'rejectionReason' | 'mailFailed'> {
+  reported: number;
 }
 
 /** Drives the red dot on the Duyệt tab. */

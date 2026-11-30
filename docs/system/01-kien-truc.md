@@ -218,7 +218,7 @@ action công khai**. Nhóm theo mức xác thực:
 | Gen, cựu thành viên, bàn giao | Xem bảng dưới |
 | Bill (`session`, kiểm tra thêm trong handler) | `createBill`, `getBillDetail`, `updateBill`, `cancelBill` |
 | Thanh toán (`session`, chỉ người trong bill hoặc người ứng) | `confirmMyPayment`, `getPendingPaymentsForOwner`, `reviewPayment`, `getUnsettledShares`, `settlePayment`, `getPendingCounts` |
-| Duyệt (`bills.approve`) | `getPendingBills`, `approveBill`, `rejectBill`, `getAllPendingPayments`, `triggerBillAction` |
+| Duyệt (`bills.approve`) | `getPendingBills`, `approveBill`, `rejectBill`, `triggerBillAction`; `getClubBills` (`bills.viewAll`) |
 | Thành viên (`members.manage`) | `addMember`, `updateMemberInfo`, `setMemberActive`, `adminInviteReset`, `setMemberRoles` |
 | Vai trò | `listRoles` (`session`), `createRole`, `updateRole`, `deleteRole` (`roles.manage`) |
 | Hộp thư (`session`) | `listMyNotifications`, `markNotificationsRead`, `deleteMyNotification` |
