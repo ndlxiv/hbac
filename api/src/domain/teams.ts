@@ -26,7 +26,8 @@ export function sanitizeTeam(raw: unknown): TeamInput {
   if (name.length > NAME_MAX) throw badRequest(`Tên ban tối đa ${NAME_MAX} ký tự.`);
   if (description.length > DESCRIPTION_MAX) throw badRequest(`Mô tả tối đa ${DESCRIPTION_MAX} ký tự.`);
   if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 999) throw badRequest('Thứ tự phải từ 0 đến 999.');
-  return { name, description, sortOrder };
+  if (d.countsAttendance !== undefined && typeof d.countsAttendance !== 'boolean') throw badRequest('Yêu cầu không hợp lệ.');
+  return d.countsAttendance === undefined ? { name, description, sortOrder } : { name, description, sortOrder, countsAttendance: d.countsAttendance };
 }
 
 /** Member ids for a move: positive integers, each once, at most TEAM_MOVE_MAX. */

@@ -69,3 +69,15 @@ describe('who sees what', () => {
     expect(src).toContain('return activityRows(env, periodRaw, me.teamId, nowMs);');
   });
 });
+
+describe('a Ban left out of attendance reads "Không tính" (Plan DI C)', async () => {
+  const { empty } = await import('../src/domain/activity');
+  it('has nothing counted, so no rate and no weight in an average', () => {
+    expect(empty()).toEqual({ invited: 0, present: 0, late: 0, absent: 0, rate: null });
+  });
+  it('is applied to their rows and profile', () => {
+    const code = readFileSync(new URL('../src/domain/activity.ts', import.meta.url), 'utf8');
+    expect(code).toContain('exempt.has(r.id) ? empty()');
+    expect(code).toContain('counts ? attendanceFor(');
+  });
+});

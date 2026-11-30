@@ -89,3 +89,12 @@ describe('leaving the club leaves the Ban (Plan AL 6)', () => {
     expect(at('setMemberStatus')).toMatch(/leaveTeamStatements\(env\.DB, \[id\]/);
   });
 });
+
+describe('the attendance flag is not about access (Plan DI C)', () => {
+  it('is read by no file that decides access', () => {
+    for (const f of ['../src/domain/rbac.ts', '../src/domain/roles.ts', '../src/db/roles.ts', '../src/domain/auth.ts', '../src/index.ts', '../src/db/role-ban.ts']) {
+      expect(src(f), f).not.toMatch(/counts_attendance|countsAttendance|attendanceExempt/);
+    }
+    for (const fn of [docAccess, taskAccess]) expect(fn.toString()).not.toMatch(/attendance/i);
+  });
+});

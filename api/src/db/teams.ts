@@ -14,6 +14,7 @@ interface TeamRow {
   sort_order: number;
   archived_at: string | null;
   member_count: number;
+  counts_attendance: number;
 }
 
 const toTeam = (r: TeamRow): Team => ({
@@ -23,13 +24,14 @@ const toTeam = (r: TeamRow): Team => ({
   sortOrder: r.sort_order,
   archivedAt: r.archived_at ? vnIso(r.archived_at) : null,
   memberCount: r.member_count,
+  countsAttendance: r.counts_attendance === 1,
 });
 
 /** Every team, in order, with how many current members each has. */
 export async function listTeams(db: D1Database): Promise<Team[]> {
   const { results } = await db
     .prepare(
-      `SELECT t.id, t.name, t.description, t.sort_order, t.archived_at,
+      `SELECT t.id, t.name, t.description, t.sort_order, t.archived_at, t.counts_attendance,
               (SELECT COUNT(*) FROM team_members tm WHERE tm.team_id = t.id AND tm.left_at IS NULL) AS member_count
        FROM teams t ORDER BY t.archived_at IS NOT NULL, t.sort_order, t.name`,
     )
@@ -45,12 +47,16 @@ export async function getTeamRow(db: D1Database, id: number): Promise<{ id: numb
 }
 
 export async function insertTeam(db: D1Database, t: TeamInput): Promise<number> {
-  const res = await db.prepare('INSERT INTO teams (name, description, sort_order) VALUES (?, ?, ?)').bind(t.name, t.description, t.sortOrder).run();
+  const res = await db.prepare('INSERT INTO teams (name, description, sort_order, counts_attendance) VALUES (?, ?, ?, ?)').bind(t.name, t.description, t.sortOrder, t.countsAttendance === false ? 0 : 1).run();
   return Number(res.meta.last_row_id);
 }
 
 export async function updateTeamRow(db: D1Database, id: number, t: TeamInput): Promise<void> {
-  await db.prepare('UPDATE teams SET name = ?, description = ?, sort_order = ? WHERE id = ?').bind(t.name, t.description, t.sortOrder, id).run();
+  // countsAttendance left out (a reorder) keeps what the Ban has.
+  await db
+    .prepare('UPDATE teams SET name = ?, description = ?, sort_order = ?, counts_attendance = COALESCE(?, counts_attendance) WHERE id = ?')
+    .bind(t.name, t.description, t.sortOrder, t.countsAttendance === undefined ? null : t.countsAttendance ? 1 : 0, id)
+    .run();
 }
 
 export async function setTeamArchived(db: D1Database, id: number, archived: boolean): Promise<void> {
@@ -60,6 +66,17 @@ export async function setTeamArchived(db: D1Database, id: number, archived: bool
 /** Deletes a team nobody was ever in (a typo); one with history is archived instead. */
 export async function deleteTeamRow(db: D1Database, id: number): Promise<void> {
   await db.prepare('DELETE FROM teams WHERE id = ? AND NOT EXISTS (SELECT 1 FROM team_members WHERE team_id = ?)').bind(id, id).run();
+}
+
+/**
+ * Current members of a Ban left out of attendance (Plan DI C). Read by what decides who is expected at an event
+ * and by the statistics; never by anything that decides access (teams.test.ts).
+ */
+export async function attendanceExemptIds(db: D1Database): Promise<Set<number>> {
+  const { results } = await db
+    .prepare('SELECT tm.member_id FROM team_members tm JOIN teams t ON t.id = tm.team_id WHERE tm.left_at IS NULL AND t.counts_attendance = 0')
+    .all<{ member_id: number }>();
+  return new Set(results.map((r) => r.member_id));
 }
 
 /** 90 ids per statement: under D1's 100-parameter limit. */

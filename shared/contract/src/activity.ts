@@ -68,6 +68,8 @@ export interface MemberActivity {
   period: ActivityPeriod;
   /** 'YYYY-MM-DD', where the period starts. */
   from: string;
+  /** False for someone in a Ban left out of attendance (Plan DI C): the figures below read "Không tính", not 0%. */
+  countsAttendance: boolean;
   attendance: AttendanceStats;
   meetings: AttendanceStats;
   tasks: TaskStats;
@@ -83,6 +85,8 @@ export interface ClubActivityRow {
   genName: string | null;
   /** Their Ban (Plan AL): lets the table be filtered by team. */
   teamId: number | null;
+  /** False for someone in a Ban left out of attendance (Plan DI C); their attendance is empty and out of the averages. */
+  countsAttendance: boolean;
   attendance: AttendanceStats;
   meetings: AttendanceStats;
   tasks: TaskStats;

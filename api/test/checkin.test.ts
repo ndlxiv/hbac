@@ -91,3 +91,14 @@ describe('sanitizeEvent', () => {
     expect(() => sanitizeEvent(data)).toThrow(msg);
   });
 });
+
+describe('advisors and attendance (Plan DI C)', async () => {
+  const { withoutExempt, NO_ATTENDANCE_MESSAGE } = await import('../src/domain/checkin');
+  it('leaves out the members of a Ban that is not counted, keeping the order', () => {
+    expect(withoutExempt([1, 2, 3, 4], new Set([2, 4]))).toEqual([1, 3]);
+    expect(withoutExempt([1, 2], new Set())).toEqual([1, 2]);
+  });
+  it('tells an advisor why', () => {
+    expect(NO_ATTENDANCE_MESSAGE).toBe('Ban Cố vấn không cần điểm danh.');
+  });
+});
