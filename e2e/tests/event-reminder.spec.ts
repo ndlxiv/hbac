@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { BASE, call, mailedTo, person, setConfig, signIn, sql, until } from '../support/harness';
+import { call, hourly, mailedTo, person, setConfig, signIn, sql, until } from '../support/harness';
 
 // Plan DI F: the mail that reminds the people invited of an event the day before, once each, not those checked in.
 
@@ -28,8 +28,8 @@ test('the events job reminds each invited member once, not the one already check
   setConfig('EVENT_REMINDER_TIME', String(Number(vn(now).slice(11, 13))));
   setConfig('EVENT_REMINDER_DAYS_BEFORE', '1');
   const run = async () => {
-    const r = await fetch(`${BASE}/__scheduled?cron=0+*+*+*+*`);
-    expect(r.ok).toBe(true);
+    // Through the harness, which retries once when wrangler dev drops a kept-alive socket.
+    expect((await hourly()).ok).toBe(true);
   };
   await run();
   await until('the reminder is mailed', async () => (await mailedTo('evrem-')).length >= 1);
