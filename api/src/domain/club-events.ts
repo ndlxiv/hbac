@@ -1,13 +1,13 @@
 import type {
-  AttendanceRow, Audience, CheckInResult, ClubEvent, EventDetail, EventKind, Me, MyAttendanceRow, MyUpcoming, Ok, PresentState,
+  AttendanceRow, Audience, CheckInResult, ClubEvent, EventDetail, EventKind, Me, MyAttendanceRow, MyCalendar, MyUpcoming, Ok, PresentState,
 } from '@hbac/contract';
-import { vnDate, vnIso, vnStamp, vnTime } from '@hbac/contract';
+import { isCalendarMonth, vnDate, vnIso, vnStamp, vnTime } from '@hbac/contract';
 import {
   addInvitees, deleteCheckin, deleteEventRow, eventsToSnapshot, getEventRow, insertCheckin, insertEvent, listCheckins, listCheckinsOf,
   listEventRows, listInvitedEventsOf, listInvitees, memberDirectory, setPresentation, updateEventRow, type EventRow, type EventWrite,
 } from '../db/events';
 import { logEvent } from '../db/log';
-import { listMyDueTasks } from '../db/tasks';
+import { listMyDueTasks, listMyTasksDueBetween } from '../db/tasks';
 import { resolveAudience } from '../db/notification-delivery';
 import { listRoleSummaries } from '../db/roles';
 import { listTeams } from '../db/teams';
@@ -323,5 +323,21 @@ export async function getMyUpcoming(env: Env, me: Me, nowMs = Date.now()): Promi
       .slice(0, 3)
       .map((e) => ({ eventId: e.id, title: e.title, startsAt: e.starts_at, location: e.location, kind: e.kind as EventKind })),
     tasks: tasks.map((t) => ({ taskId: t.id, publicId: t.public_id, title: t.title, projectName: t.project_name, dueDate: t.due_date })),
+  };
+}
+
+/** The caller's own events and task deadlines in one month (Plan DI E). */
+export async function getMyCalendar(env: Env, me: Me, month: string): Promise<MyCalendar> {
+  if (!isCalendarMonth(month)) throw badRequest('Tháng không hợp lệ.');
+  const memberId = Number(me.memberId);
+  const self = { id: memberId, status: me.status, active: me.active, roleIds: me.roles.map((r) => r.id), teamId: me.teamId };
+  const [events, tasks] = await Promise.all([listEventRows(env.DB), listMyTasksDueBetween(env.DB, memberId, `${month}-01`, `${month}-31`)]);
+  return {
+    month,
+    events: events
+      .filter((e) => e.starts_at.slice(0, 7) === month && inAudience(JSON.parse(e.audience) as Audience, self))
+      .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+      .map((e) => ({ eventId: e.id, title: e.title, startsAt: e.starts_at, kind: e.kind as EventKind })),
+    tasks: tasks.map((t) => ({ taskId: t.id, publicId: t.public_id, title: t.title, dueDate: t.due_date })),
   };
 }
