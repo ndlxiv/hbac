@@ -30,4 +30,10 @@ export const notificationFeedQuery = (unreadOnly: boolean) => ({
 
 export const campaignsQuery = () => ({ queryKey: qk.campaigns, queryFn: () => api().listCampaigns() });
 
+export const mailTemplatesQuery = () => ({ queryKey: qk.mailTemplates, queryFn: () => api().listMailTemplates(), staleTime: 5 * 60_000 });
+
+export const mailFormsQuery = () => ({ queryKey: qk.mailForms, queryFn: () => api().listMailForms() });
+
+export const mailThreadsQuery = (archived = false) => ({ queryKey: [...qk.campaigns, 'threads', { archived }] as const, queryFn: () => api().listMailThreads(archived || undefined) });
+
 export const mailBudgetQuery = () => ({ queryKey: [...qk.campaigns, 'budget'] as const, queryFn: () => api().getMailBudget(), staleTime: 60_000 });
