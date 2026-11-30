@@ -56,3 +56,12 @@ export function srcSetUpTo(url: string, widths: readonly number[]): string | und
 /** The article's cover is shown in a column of at most 768 px (Plan AE 2.2); the page's preload hint uses the same figures. */
 export const ARTICLE_COVER_WIDTHS = [800] as const;
 export const ARTICLE_COVER_SIZES = '(min-width: 800px) 768px, 100vw';
+
+/**
+ * The width a news card's cover is shown at: one column, two from sm, three from lg (at most 414 px, the 1280 px grid
+ * less its gaps). Rounded up; with only 480 and 800 px copies a closer figure would pick the same one at every width.
+ */
+export const CARD_COVER_SIZES = '(min-width: 1024px) 414px, (min-width: 640px) 50vw, 100vw';
+
+/** The copies a card offers: 800 px covers the widest card (414 px) at 2x. */
+export const CARD_COVER_WIDTHS = [480, 800] as const;

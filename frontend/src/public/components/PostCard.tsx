@@ -3,7 +3,7 @@ import { formatPostDate } from '@hbac/article/date';
 import { CalendarDays } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { dropVariants, srcSetUpTo } from '../../lib/image-variants';
+import { CARD_COVER_SIZES, CARD_COVER_WIDTHS, dropVariants, srcSetUpTo } from '../../lib/image-variants';
 
 const CATEGORY_CLS: Record<string, string> = {
   'tin-tuc': 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300',
@@ -53,16 +53,6 @@ export function PostCard({ post, priority = false, heading: Heading = 'h3' }: { 
     </Link>
   );
 }
-
-/**
- * The width a card's cover is shown at: one column, two from sm, three from lg
- * (at most 414 px, the 1280 px grid less its gaps). Rounded up; with only 480 and
- * 800 px copies a closer figure would pick the same one at every width.
- */
-const CARD_COVER_SIZES = '(min-width: 1024px) 414px, (min-width: 640px) 50vw, 100vw';
-
-/** The copies a card offers: 800 px covers the widest card (414 px) at 2x. */
-const CARD_COVER_WIDTHS = [480, 800] as const;
 
 /**
  * A card's cover. The box keeps its 16:9 size and grey from the first frame, so

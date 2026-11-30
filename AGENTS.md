@@ -230,6 +230,12 @@ holds that the wrapper's classes and header height match `PublicLayout` / `Publi
 `@hbac/article` is imported by subpath (`/date`, `/image-variants`, `/aligned`) wherever the entry bundle is
 concerned: its main holds the Markdown renderer.
 
+**What a page needs is asked for with its HTML (Plan DL 2).** `seo.ts` adds `<link rel="preload" as="image">` for an
+article's cover and for the first card of the news list's first page, with the same `srcset` and `sizes` as the page's
+`<img>` (both from `@hbac/article/image-variants`). At build time `frontend/src/build/route-preload.ts` writes an
+inline script into `index.html` (its hash pinned in the CSP) that adds `modulepreload` for the files of the screen at
+this address, public and member alike. A new screen gets a row in `ROUTE_MODULES`; a test fails without one.
+
 ### Database
 
 D1 (SQLite). Constraints live in the schema, not only in code: `UNIQUE(email)`,

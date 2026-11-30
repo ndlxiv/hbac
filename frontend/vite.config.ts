@@ -1,6 +1,23 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
+import { preloadMap, preloadScript, type BuiltChunk } from './src/build/route-preload';
+
+/** Writes the per-route `modulepreload` script into the page (Plan DL 2, src/build/route-preload.ts). */
+function preloadRoute(): Plugin {
+  return {
+    name: 'hbac-preload-route',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(_html, ctx) {
+        if (!ctx.bundle) return [];
+        const children = preloadScript(preloadMap(ctx.bundle as unknown as Record<string, BuiltChunk>));
+        return [{ tag: 'script', children, injectTo: 'head' as const }];
+      },
+    },
+  };
+}
 
 /**
  * Preloads the body font's Latin and Vietnamese files (Plan AE 2.3). Without
@@ -21,7 +38,7 @@ function preloadFont(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), preloadFont()],
+  plugins: [react(), preloadFont(), preloadRoute()],
   build: {
     outDir: 'dist',
     // Fonts stay files: a small subset inlined as base64 would weigh on the first CSS every visitor loads.
