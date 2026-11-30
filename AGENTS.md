@@ -358,6 +358,9 @@ mình", a role's permission) reads the table of the holder's own Ban.
 - Managed in Cài đặt → **Ban** (`teams.manage`): create, rename, reorder,
   archive (a team with a history is never deleted), add people; and in bulk from
   Cài đặt → Thành viên ("Chuyển vào ban…", "Bỏ khỏi ban"). Only current members.
+- **Attendance flag (Plan DI C, 30/11/2026, migration 0069):** `teams.counts_attendance` (off for Cố vấn) leaves a Ban out
+  of who is expected at an event, of check-in and of the statistics (`attendanceExpected`, `attendanceExemptIds`); mail and
+  notices still use `resolveAudience`. It is read by attendance code only, never by what decides access.
 - `Member.teamId` rides every member read; `AppData.teams` lists them.
 - `api/test/teams.test.ts` holds that the code deciding access (rbac, roles,
   auth, the router, `docAccess`, `taskAccess`) never reads a Ban.
