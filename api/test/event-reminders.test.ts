@@ -94,6 +94,28 @@ describe('reminding the people invited', () => {
     expect((db.raw.prepare('SELECT COUNT(*) AS n FROM notifications WHERE kind = ?').get('EVENT_REMINDER') as { n: number }).n).toBe(3);
   });
 
+  it('tells how to check in and from when it is late, except to an advisor', async () => {
+    const { env, db } = setup();
+    db.raw.exec("UPDATE events SET late_minutes = 20 WHERE id = 1");
+    db.raw.exec("INSERT INTO team_members (team_id, member_id) SELECT id, 4 FROM teams WHERE name = 'Cố vấn'");
+    await remindEventsDue(env, NOW);
+    const an = sent.find((m) => m.to === 'an@x.vn')!;
+    expect(an.text).toContain('Điểm danh: khi đến nơi, quét mã QR');
+    expect(an.text).toContain('Đến sau 19:20 (quá 20 phút từ lúc bắt đầu) sẽ tính là đi muộn.');
+    const advisor = sent.find((m) => m.to === 'covan@x.vn')!;
+    expect(advisor.text).toContain('19:00 28/11/2026');
+    expect(advisor.text).not.toContain('Điểm danh');
+  });
+
+  it('offers to add the event to a calendar', async () => {
+    const { env } = setup();
+    await remindEventsDue(env, NOW);
+    const mail = sent.find((m) => m.to === 'an@x.vn')!;
+    expect(mail.html).toContain('Thêm vào lịch');
+    expect(mail.text).toContain('Thêm vào Google Calendar: https://calendar.google.com/calendar/render?');
+    expect(mail.text).toContain('dates=20261128T190000%2F20261128T210000');
+  });
+
   it('never twice: a rerun of the job reminds nobody again', async () => {
     const { env, db } = setup();
     await remindEventsDue(env, NOW);

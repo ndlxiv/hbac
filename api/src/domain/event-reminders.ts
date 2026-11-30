@@ -1,6 +1,7 @@
 import { vnDate, vnStamp, type Audience } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { resolveAudience } from '../db/notification-delivery';
+import { attendanceExemptIds } from '../db/teams';
 import type { Env } from '../env';
 import { eventWhen } from './events';
 import { deliverEach } from './inbox';
@@ -79,6 +80,8 @@ export async function remindEventsDue(env: Env, nowMs = Date.now()): Promise<{ o
   const due = results.filter((e) => eventIsDue({ startsAt: e.starts_at, remindByMail: e.remind_by_mail === 1 }, nowMs, ahead));
   if (due.length === 0) return { ok: true, summary: 'không có sự kiện cần nhắc' };
 
+  // Those not counted in attendance (Plan DI C, the advisors) get the reminder without the check-in note.
+  const exempt = await attendanceExemptIds(env.DB);
   let people = 0;
   for (const e of due) {
     const expected = await resolveAudience(env.DB, JSON.parse(e.audience) as Audience);
@@ -99,7 +102,7 @@ export async function remindEventsDue(env: Env, nowMs = Date.now()): Promise<{ o
         memberId: c.member_id,
         kind: 'EVENT_REMINDER' as const,
         title: eventReminderTitle(e.title, ahead),
-        body: `Sự kiện diễn ra lúc ${eventWhen(e.starts_at)}${place}.`,
+        body: exempt.has(c.member_id) ? `Sự kiện diễn ra lúc ${eventWhen(e.starts_at)}${place}.` : `Sự kiện diễn ra lúc ${eventWhen(e.starts_at)}${place}.\n${checkInNote(e.starts_at, e.late_minutes)}`,
         link: `/portal?event=${e.id}`,
       })),
     );
