@@ -6,6 +6,7 @@ import { getApi } from '../api';
 import { every, spreadFor } from '../lib/jitter';
 import { useAuth } from '../contexts/auth';
 import { qk } from './keys';
+import { campaignsQuery, mailBudgetQuery } from './screen-queries';
 
 /**
  * Mail to a list (Plan AB). Its own module, like public-queries.ts: only the
@@ -15,13 +16,13 @@ const api = () => getApi();
 
 export function useCampaigns() {
   // Every current member reads the list (Plan DG B): the server gives each what they may read.
-  return useQuery({ queryKey: qk.campaigns, queryFn: () => api().listCampaigns() });
+  return useQuery(campaignsQuery());
 }
 
 /** The rolling day's sending budget, over the campaign list (Plan BF). Moves with every send, so read again each minute. */
 export function useMailBudget() {
   const { can } = useAuth();
-  return useQuery({ queryKey: [...qk.campaigns, 'budget'], queryFn: () => api().getMailBudget(), enabled: can('mail.campaigns'), staleTime: 60_000 });
+  return useQuery({ ...mailBudgetQuery(), enabled: can('mail.campaigns') });
 }
 
 /**
