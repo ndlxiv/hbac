@@ -68,6 +68,17 @@ export async function deleteTeamRow(db: D1Database, id: number): Promise<void> {
   await db.prepare('DELETE FROM teams WHERE id = ? AND NOT EXISTS (SELECT 1 FROM team_members WHERE team_id = ?)').bind(id, id).run();
 }
 
+/**
+ * Current members of a Ban left out of attendance (Plan DI C). Read by what decides who is expected at an event
+ * and by the statistics; never by anything that decides access (teams.test.ts).
+ */
+export async function attendanceExemptIds(db: D1Database): Promise<Set<number>> {
+  const { results } = await db
+    .prepare('SELECT tm.member_id FROM team_members tm JOIN teams t ON t.id = tm.team_id WHERE tm.left_at IS NULL AND t.counts_attendance = 0')
+    .all<{ member_id: number }>();
+  return new Set(results.map((r) => r.member_id));
+}
+
 /** 90 ids per statement: under D1's 100-parameter limit. */
 const CHUNK = 90;
 
