@@ -20,6 +20,7 @@ import { KIND_LABEL, stageBadge } from '../bills/bill-stage';
 import { BillDetailModal } from '../bills/BillDetailModal';
 import { bulkKind, bulkWhy } from './approval-bulk';
 import { DONE_CHIPS, rowSentence } from './approval-rows';
+import { APPROVALS_SHOWN } from '../../services/screen-queries';
 import { isApprovalTab, legacyTabTarget, type ApprovalTab } from './approval-tabs';
 import { useBulkApprovals } from './use-bulk-approvals';
 
@@ -31,7 +32,7 @@ import { useBulkApprovals } from './use-bulk-approvals';
  * here looks at a role. What waits on other people is on Thu/Chi.
  */
 /** The most the server answers at once (PAGE_MAX in `domain/my-approvals.ts`). */
-const SHOWN = 100;
+const SHOWN = APPROVALS_SHOWN;
 
 const isDoneChip = (v: string | null): v is ApprovalDone => DONE_CHIPS.some((c) => c.key === v);
 

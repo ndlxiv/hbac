@@ -14,6 +14,8 @@ export interface HubNavGroup<K extends string> {
   items: ReadonlyArray<HubNavItem<K>>;
   value: K;
   onChange: (key: K) => void;
+  /** Pointed at, touched or focused: the screen may read this part's data ahead (Plan DL 6). */
+  onWarm?: (key: K) => void;
 }
 
 /**
@@ -36,6 +38,7 @@ export function HubNav({ label, groups }: { label: string; groups: ReadonlyArray
                   key={item.key}
                   type="button"
                   onClick={() => g.onChange(item.key)}
+                  {...(g.onWarm ? { onPointerEnter: () => g.onWarm?.(item.key), onTouchStart: () => g.onWarm?.(item.key), onFocus: () => g.onWarm?.(item.key) } : {})}
                   aria-current={on ? 'page' : undefined}
                   className={`flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
                     on ? 'bg-brand-50 font-semibold text-brand-800 dark:bg-brand-500/15 dark:text-brand-200' : 'text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-navy-700/60'

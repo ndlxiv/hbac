@@ -6,6 +6,7 @@ import { getApi } from '../api';
 import { every, spreadFor } from '../lib/jitter';
 import { useAuth } from '../contexts/auth';
 import { qk } from './keys';
+import { campaignsQuery, mailBudgetQuery, mailFormsQuery, mailTemplatesQuery, mailThreadsQuery } from './screen-queries';
 
 /**
  * Mail to a list (Plan AB). Its own module, like public-queries.ts: only the
@@ -15,13 +16,13 @@ const api = () => getApi();
 
 export function useCampaigns() {
   // Every current member reads the list (Plan DG B): the server gives each what they may read.
-  return useQuery({ queryKey: qk.campaigns, queryFn: () => api().listCampaigns() });
+  return useQuery(campaignsQuery());
 }
 
 /** The rolling day's sending budget, over the campaign list (Plan BF). Moves with every send, so read again each minute. */
 export function useMailBudget() {
   const { can } = useAuth();
-  return useQuery({ queryKey: [...qk.campaigns, 'budget'], queryFn: () => api().getMailBudget(), enabled: can('mail.campaigns'), staleTime: 60_000 });
+  return useQuery({ ...mailBudgetQuery(), enabled: can('mail.campaigns') });
 }
 
 /**
@@ -147,9 +148,9 @@ export function useSetCampaignRecipientsFromSheet() {
 }
 
 /** Forms that mail by themselves; refreshed every minute so "last checked" moves. */
-export function useMailForms() {
+export function useMailForms(enabled = true) {
   const { can } = useAuth();
-  return useQuery({ queryKey: qk.mailForms, queryFn: () => api().listMailForms(), enabled: can('mail.campaigns'), refetchInterval: every(60_000) });
+  return useQuery({ ...mailFormsQuery(), enabled: enabled && can('mail.campaigns'), refetchInterval: every(60_000) });
 }
 
 /** A form's failed mails, read when their dialog opens. */
@@ -195,9 +196,9 @@ export function useTestGoogleSheet() {
 }
 
 /** The club's mail templates (Plan AM): read once, rarely change. */
-export function useMailTemplates() {
+export function useMailTemplates(enabled = true) {
   const { can } = useAuth();
-  return useQuery({ queryKey: qk.mailTemplates, queryFn: () => api().listMailTemplates(), enabled: can('mail.campaigns') || can('mail.draft'), staleTime: 5 * 60_000 });
+  return useQuery({ ...mailTemplatesQuery(), enabled: enabled && (can('mail.campaigns') || can('mail.draft')) });
 }
 
 /** Create (id null) or edit a template; the list on screen takes the answer, no second read. */
@@ -249,9 +250,9 @@ export function useConvertMailToHtml() {
 const threadsKey = [...qk.campaigns, 'threads'] as const;
 
 /** The conversations, read again every minute while the mail screen is open. */
-export function useMailThreads(archived = false) {
+export function useMailThreads(archived = false, enabled = true) {
   const { can } = useAuth();
-  return useQuery({ queryKey: [...threadsKey, { archived }], queryFn: () => api().listMailThreads(archived || undefined), enabled: can('mail.campaigns'), refetchInterval: 60_000 });
+  return useQuery({ ...mailThreadsQuery(archived), enabled: enabled && can('mail.campaigns'), refetchInterval: 60_000 });
 }
 
 export function useMailThread(id: number | null) {

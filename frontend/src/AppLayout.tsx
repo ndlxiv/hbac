@@ -15,6 +15,8 @@ import { navFor, paths, type NavItem } from './routes/paths';
 import { useSidebarState } from './routes/sidebar-state';
 import { useMyProfile, usePendingCounts, usePrefetchTasks } from './services/queries';
 import { prefetchMemberArea } from './routes/lazy-pages';
+import { runPrefetch, screenPrefetch } from './routes/screen-prefetch';
+import { useQueryClient } from '@tanstack/react-query';
 import * as ui from './components/ui/styles';
 import { useAccountDialog } from './hooks/use-account-dialog';
 import { useModal } from './hooks/use-modal';
@@ -119,8 +121,17 @@ export function AppLayout() {
     navigate(target, { replace: true });
   }, [navigate]);
 
+  // Opened straight from a link: the screen's data is asked for now, while its chunk still downloads (Plan DL 4).
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!auth.member) return;
+    runPrefetch(queryClient, screenPrefetch(window.location.pathname, window.location.search, { me: auth.member.memberId, isAlumni: auth.isAlumni, can: auth.can as (p: string) => boolean }, queryClient));
+    // Only the address the shell mounted on: later moves are in-app, whose chunk is warm and whose screen asks at once.
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // The screens a member opens next, fetched while the browser is idle.
-  useEffect(() => prefetchMemberArea(), []);
+  // After the screen opened has shown and the network is quiet, so they do not compete with its own files and data (Plan DL 5).
+  useEffect(() => prefetchMemberArea(() => (document.getElementById('main')?.textContent?.trim().length ?? 0) > 0), []);
 
   // Close the mobile sheet whenever the route changes.
   useEffect(() => {

@@ -5,6 +5,8 @@ import { Modal } from '../../components/ui/Modal';
 import { useAuth } from '../../contexts/auth';
 import { CheckCircle2, CircleAlert, ClipboardList, Clock, Copy, ExternalLink, Eye, EyeOff, Inbox, LayoutTemplate, Library, Loader2, Pause, PenLine, Pencil, Play, Plus, RotateCcw, Search, Send, ShieldCheck, UserPlus, X, Trash2, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { mailFormsQuery, mailTemplatesQuery, mailThreadsQuery } from '../../services/screen-queries';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { FilterPills } from '../../components/ui/FilterPills';
 import { Tabs } from '../../components/ui/Tabs';
@@ -280,10 +282,8 @@ function CampaignCard({ c }: { c: CampaignSummary }) {
 /** Gửi mail (Plan AB): campaigns to a list, forms that mail by themselves (?tab=forms), templates (?tab=templates). */
 export function MailPage() {
   const { data, isPending, isError, refetch } = useCampaigns();
-  // Read ahead, so "Tạo đợt gửi" opens on the club's templates; with the forms, they count their tabs.
-  const templates = useMailTemplates();
-  const forms = useMailForms();
   const { can } = useAuth();
+  const qc = useQueryClient();
   // Plan DG B: mail.campaigns does everything; mail.draft writes its own and asks for approval; every other member reads
   // the sent campaigns. The server lists each what they may read.
   const full = can('mail.campaigns');
@@ -305,8 +305,17 @@ export function MailPage() {
   const asked = params.get('tab') === 'forms' ? 'forms' : params.get('tab') === 'templates' ? 'templates' : params.get('tab') === 'replies' ? 'replies' : 'campaigns';
   const tab = reviewOnly ? 'campaigns' : asked;
   const budget = useMailBudget();
-  // Replies (Plan CG 7): unread ones counted on the tab.
-  const threads = useMailThreads();
+  // Only the data of the part in view is asked for (Plan DL 6). The others read when opened, or ahead when their tab is pointed at,
+  // touched or focused; their counts show once they have been read.
+  const templates = useMailTemplates(tab === 'templates');
+  const forms = useMailForms(tab === 'forms');
+  // Replies (Plan CG 7): unread ones counted on the tab, once read.
+  const threads = useMailThreads(false, tab === 'replies');
+  const warm = (k: MailTab) => {
+    if (k === 'templates' && writer) void qc.prefetchQuery(mailTemplatesQuery());
+    else if (k === 'forms' && full) void qc.prefetchQuery(mailFormsQuery());
+    else if (k === 'replies' && full) void qc.prefetchQuery(mailThreadsQuery());
+  };
   const unreadReplies = (threads.data?.threads ?? []).reduce((n, t) => n + (t.unread > 0 ? 1 : 0), 0);
   const all = data ?? [];
   const counts = statusCounts(all);
@@ -378,6 +387,7 @@ export function MailPage() {
             heading: 'Mục',
             value: tab,
             onChange: (k) => setTab(k as MailTab),
+            onWarm: (k: string) => warm(k as MailTab),
             items: tabItems.map((it) => ({ key: it.key, label: it.label, count: it.count, icon: TAB_LOOK[it.key].icon, tint: TAB_LOOK[it.key].tint })),
           },
           ...(tab === 'campaigns'
@@ -394,7 +404,7 @@ export function MailPage() {
       <div className={HUB_BODY}>
         {/* Below lg, where the column is not: the parts as tabs. */}
         <div className="pt-3 lg:hidden">
-          <Tabs label="Gửi mail" value={tab} onChange={setTab} items={tabItems} />
+          <Tabs label="Gửi mail" value={tab} onChange={setTab} onWarm={warm} items={tabItems} />
         </div>
 
         {tab === 'replies' ? <RepliesPanel /> : tab === 'templates' ? <TemplatesPanel /> : tab === 'forms' ? <FormsPanel /> : (
@@ -418,7 +428,7 @@ export function MailPage() {
               )}
               {writer && (
                 // On a phone the bar's "+" starts one (Plan BY).
-                <button type="button" onClick={() => setCreating(true)} className={`${ui.button.primary} ${canLend ? '' : 'ml-auto '}hidden md:inline-flex`}>
+                <button type="button" onClick={() => setCreating(true)} onPointerEnter={() => warm('templates')} onFocus={() => warm('templates')} className={`${ui.button.primary} ${canLend ? '' : 'ml-auto '}hidden md:inline-flex`}>
                   <Plus size={16} aria-hidden /> Tạo đợt gửi
                 </button>
               )}

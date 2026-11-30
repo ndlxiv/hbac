@@ -23,7 +23,7 @@ export interface TabItem<K extends string> {
  * first and last. A bar wider than the screen fades at the side that has more, so
  * nobody takes the visible tabs for all of them.
  */
-export function Tabs<K extends string>({ items, value, onChange, label, stretch = false, onReorder, canReorder, className = '' }: {
+export function Tabs<K extends string>({ items, value, onChange, label, stretch = false, onReorder, canReorder, onWarm, className = '' }: {
   items: ReadonlyArray<TabItem<K>>;
   value: K;
   onChange: (key: K) => void;
@@ -32,6 +32,8 @@ export function Tabs<K extends string>({ items, value, onChange, label, stretch 
   stretch?: boolean;
   onReorder?: (source: K, target: K) => void;
   canReorder?: (key: K) => boolean;
+  /** Called when a tab is pointed at, touched or focused: the screen may read its data ahead (Plan DL 6). */
+  onWarm?: (key: K) => void;
   className?: string;
 }) {
   const bar = useRef<HTMLDivElement>(null);
@@ -74,6 +76,7 @@ export function Tabs<K extends string>({ items, value, onChange, label, stretch 
             tabIndex={on ? 0 : -1}
             data-tab={key}
             onClick={() => onChange(key)}
+            {...(onWarm ? { onPointerEnter: () => onWarm(key), onTouchStart: () => onWarm(key), onFocus: () => onWarm(key) } : {})}
             draggable={sortable}
             onDragStart={sortable ? (e) => {
               dragged.current = key;
