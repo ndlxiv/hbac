@@ -85,7 +85,7 @@ export async function remindEventsDue(env: Env, nowMs = Date.now()): Promise<{ o
         memberId: c.member_id,
         kind: 'EVENT_REMINDER' as const,
         title: eventReminderTitle(e.title, ahead),
-        body: `Sự kiện diễn ra lúc ${eventWhen(e.starts_at)}${place}. Nếu bạn đến, nhớ điểm danh khi đến nơi.`,
+        body: `Sự kiện diễn ra lúc ${eventWhen(e.starts_at)}${place}.`,
         link: '/portal',
       })),
     );
