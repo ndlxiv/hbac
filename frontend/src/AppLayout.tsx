@@ -130,7 +130,8 @@ export function AppLayout() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The screens a member opens next, fetched while the browser is idle.
-  useEffect(() => prefetchMemberArea(), []);
+  // After the screen opened has shown and the network is quiet, so they do not compete with its own files and data (Plan DL 5).
+  useEffect(() => prefetchMemberArea(() => (document.getElementById('main')?.textContent?.trim().length ?? 0) > 0), []);
 
   // Close the mobile sheet whenever the route changes.
   useEffect(() => {

@@ -72,11 +72,45 @@ export function prefetchPublicPages(): void {
 
 let prefetched = false;
 
-export function prefetchMemberArea(): void {
+/** A slow or metered connection: warming other screens would only compete with the one being opened. */
+export function connectionIsPoor(c: { saveData?: boolean; effectiveType?: string } | undefined): boolean {
+  return Boolean(c && (c.saveData || c.effectiveType === '2g' || c.effectiveType === 'slow-2g'));
+}
+
+/** How long nothing must have been downloading before the other screens are warmed. */
+const QUIET_MS = 1500;
+/** Gives up waiting for quiet after this long; a page that never settles is not warmed. */
+const GIVE_UP_MS = 30_000;
+
+/** When a resource last finished downloading, in the page's own clock (0 when none). */
+function lastResourceEnd(): number {
+  let last = 0;
+  for (const e of performance.getEntriesByType('resource') as PerformanceResourceTiming[]) last = Math.max(last, e.responseEnd);
+  return last;
+}
+
+/**
+ * Warms the screens a member opens next (Plan DL 5), only after the page has loaded, the one opened has shown
+ * (`shown`) and nothing has been downloading for a moment, and never on a saving or 2G connection. Before, a direct
+ * load of one screen also fetched ten others at once, and the screen's own data waited behind them.
+ */
+export function prefetchMemberArea(shown: () => boolean = () => true): void {
   if (prefetched || typeof window === 'undefined') return;
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  if (connectionIsPoor(connection)) return;
   prefetched = true;
-  const run = () => MEMBER_SET.forEach((name) => void loaders[name]().catch(() => undefined));
-  const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
-  if (idle) idle(run, { timeout: 3000 });
-  else setTimeout(run, 1500);
+  const run = () => {
+    if (connectionIsPoor(connection)) return;
+    MEMBER_SET.forEach((name) => void loaders[name]().catch(() => undefined));
+  };
+  const started = Date.now();
+  const wait = () => {
+    const quiet = performance.now() - lastResourceEnd() >= QUIET_MS;
+    if (document.readyState === 'complete' && shown() && quiet) {
+      const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+      if (idle) idle(run, { timeout: 3000 });
+      else setTimeout(run, 500);
+    } else if (Date.now() - started < GIVE_UP_MS) setTimeout(wait, 500);
+  };
+  setTimeout(wait, 500);
 }

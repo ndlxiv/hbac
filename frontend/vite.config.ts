@@ -31,6 +31,9 @@ export default defineConfig({
     // every returning member's cache.
     rollupOptions: {
       output: {
+        // Plan DL 5: a screen was 20 or so files of 1 to 2 KB (shared helpers, one icon each), every one a request
+        // on a phone. Chunks under this many bytes are folded into one that imports them (more, and the entry grows past its budget).
+        experimentalMinChunkSize: 3000,
         /**
          * Function form rather than the object map: with the object form,
          * adding the charts entry made Rollup fold React into the main bundle
