@@ -1,7 +1,7 @@
 name: CI
 
-# Every pull request into staging runs it whole (Plan CQ 1). A push to staging runs `check` only
-# (deploy.yml calls this with e2e: false): its end-to-end run happened on the pull request, on the code
+# Every pull request into staging runs it whole (Plan CQ 1). A push to staging runs nothing here
+# (Plan DH): deploy.yml only builds and deploys it, the pull request having run all of this on the code
 # already merged with staging. staging → main is not checked again: main must hold exactly what staging
 # holds, which already passed. A change that only touches docs (`**.md`, `docs/**`, `.agents/**`) runs nothing.
 on:
@@ -10,11 +10,6 @@ on:
       - '**.md'
       - 'docs/**'
       - '.agents/**'
-  workflow_call:
-    inputs:
-      e2e:
-        type: boolean
-        default: true
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
@@ -60,7 +55,7 @@ jobs:
   # The whole app on the runner: the real Worker, D1 and KV under wrangler dev, no mail account.
   # Two halves side by side (each on its own runner and its own empty database): about half the wait.
   e2e:
-    if: github.head_ref != 'staging' && (github.event_name == 'pull_request' || inputs.e2e)
+    if: github.head_ref != 'staging'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
