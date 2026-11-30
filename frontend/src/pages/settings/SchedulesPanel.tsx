@@ -147,6 +147,14 @@ export function SchedulesPanel({ settings }: { settings: Settings }) {
         <NumberField id="tasks-before" label="Nhắc trước hạn (ngày)" value={form.tasksBefore} min={0} max={14} onChange={(v) => set({ tasksBefore: v })} />
       </Job>
 
+      <Job job="events" title="Mail nhắc sự kiện" about="Mail và thông báo cho người được mời, trừ người đã điểm danh, trước sự kiện có bật ô Gửi mail nhắc trước." on={form.eventsOn} onToggle={(v) => set({ eventsOn: v })} run={run('events')} cols={2}>
+        <div>
+          <label htmlFor="events-hour" className={ui.label}>Giờ gửi</label>
+          <HourSelect id="events-hour" value={form.eventsHour} onChange={(v) => set({ eventsHour: v })} />
+        </div>
+        <NumberField id="events-before" label="Nhắc trước sự kiện (ngày)" value={form.eventsBefore} min={0} max={14} onChange={(v) => set({ eventsBefore: v })} />
+      </Job>
+
       <button type="button" onClick={() => void submit()} disabled={!dirty || save.isPending} className={`${ui.button.primary} w-full`}>
         {save.isPending && <Loader2 size={16} className="animate-spin" aria-hidden />} {dirty ? 'Lưu lịch tác vụ' : 'Đã lưu'}
       </button>
