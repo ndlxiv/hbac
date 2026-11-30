@@ -814,6 +814,15 @@ Kept: the two e2e halves, `main` must equal `staging`, no migration that drops o
 Travel bookmark. Cost: a direct push to `staging` deploys unchecked, unless "Require a pull request" is on for
 that branch (the owner's setting).
 
+## The advisors are not counted in attendance (Plan DI C, 30/11/2026)
+
+A Ban carries one flag, `teams.counts_attendance` (Cài đặt → Ban, "Tính điểm danh"; off for Cố vấn). It grants and
+narrows no permission, so "a Ban only groups" stands. It changes attendance only: who is expected at an event
+(`attendanceExpected`), who may check in (an advisor scanning, or added by hand, is refused with "Ban Cố vấn không cần
+điểm danh"), and the statistics ("Không tính", out of the averages, no attendance card on their profile). Mail, tasks,
+announcements, bills and event notices reach advisors as before (`resolveAudience`). Lists already taken
+(`event_invitees`) are not rewritten.
+
 ## Open — needs the user's call
 
 - **Normalising `tokenArg` positions.** The token sits first, last, or inside

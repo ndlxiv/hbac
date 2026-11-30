@@ -20,6 +20,8 @@ export interface Team {
   archivedAt: string | null;
   /** Current members. */
   memberCount: number;
+  /** Plan DI C: false for a Ban left out of attendance (the advisors). Mail and notices still reach it. */
+  countsAttendance: boolean;
 }
 
 /** Who moved, and who was left out and why (alumni, unknown ids). */
@@ -32,4 +34,6 @@ export interface TeamInput {
   name: string;
   description: string;
   sortOrder: number;
+  /** Omitted: unchanged on an update, true on a new Ban. */
+  countsAttendance?: boolean;
 }

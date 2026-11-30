@@ -89,7 +89,9 @@ export function ClubActivity({ scope = 'club', period, team, onClearTeam }: { sc
       </span>
     ),
     Ban: (r) => banTag(r.teamId),
-    'Điểm danh': (r) => (
+    'Điểm danh': (r) => !r.countsAttendance ? (
+      <span className="text-sm text-slate-500 dark:text-slate-400">Không tính</span>
+    ) : (
       // The rate with its bar (as drawn): green from 80%.
       <span className="flex items-center gap-2.5" title={`${r.attendance.present + r.attendance.late}/${r.attendance.invited}`}>
         {/* No track while there is nothing to fill it; the space stays so the figures keep their column. */}
@@ -109,7 +111,7 @@ export function ClubActivity({ scope = 'club', period, team, onClearTeam }: { sc
       ['Thành viên', 'Gen', 'Ban', 'Có mặt', 'Được mời', 'Muộn', 'Vắng', 'Tỉ lệ có mặt', 'Họp có mặt', 'Họp được mời', 'Việc được giao', 'Việc xong', 'Đúng hạn', 'Có hạn', 'Quá hạn', 'Đã góp (đ)', 'Chưa thanh toán (đ)'],
       ...rows.map((r) => [
         r.fullName, gensText(genLabels.ofMember(r.memberId)) || (r.genName ?? ''), r.teamId ? (teamName.get(r.teamId) ?? '') : '', r.attendance.present + r.attendance.late, r.attendance.invited, r.attendance.late, r.attendance.absent,
-        pct(r.attendance.rate), r.meetings.present + r.meetings.late, r.meetings.invited, r.tasks.assigned, r.tasks.done,
+        r.countsAttendance ? pct(r.attendance.rate) : 'Không tính', r.meetings.present + r.meetings.late, r.meetings.invited, r.tasks.assigned, r.tasks.done,
         r.tasks.doneOnTime, r.tasks.doneWithDue, r.tasks.overdue, r.sharePaid, r.owesNow,
       ]),
     ]);
@@ -222,7 +224,7 @@ export function ClubActivity({ scope = 'club', period, team, onClearTeam }: { sc
                 </Link>
                 <dl className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1.5 text-center tabular-nums">
                   {[
-                    ['Điểm danh', pct(r.attendance.rate), TONE[rateTone(r.attendance.rate)]],
+                    ['Điểm danh', r.countsAttendance ? pct(r.attendance.rate) : 'Không tính', r.countsAttendance ? TONE[rateTone(r.attendance.rate)] : 'text-slate-500 dark:text-slate-400'],
                     ['Việc xong', `${r.tasks.done}/${r.tasks.assigned}`, 'text-slate-700 dark:text-slate-200'],
                     ['Đúng hạn', pct(onTimeRate(r.tasks)), TONE[rateTone(onTimeRate(r.tasks))]],
                     ['Chưa thanh toán', vnd(r.owesNow), r.owesNow > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-slate-600 dark:text-slate-300'],
