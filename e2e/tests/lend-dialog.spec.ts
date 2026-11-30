@@ -12,7 +12,7 @@ for (const [name, size] of [['phone', { width: 390, height: 800 }], ['desktop', 
     await page.goto('/posts');
     if (size.width < 768) {
       await page.getByRole('button', { name: 'Thao tác khác với bài viết' }).click();
-      await page.locator('text="Cấp tạm"').locator(':visible').first().click();
+      await page.getByRole('button', { name: 'Cấp tạm', exact: true }).click();
     } else {
       await page.getByTestId('lend-open-button').click();
     }
@@ -24,13 +24,13 @@ for (const [name, size] of [['phone', { width: 390, height: 800 }], ['desktop', 
     await expect(row).toHaveCount(1);
     await expect(row).toContainText(who);
     await row.getByRole('button', { name: 'Cấp', exact: true }).click();
-    await page.getByRole('dialog').last().getByRole('button', { name: 'Cấp', exact: true }).click();
+    await page.locator('dialog[open]').filter({ hasText: 'dùng xong' }).getByRole('button', { name: 'Cấp', exact: true }).click();
     // Open at the top, ready to take back.
     const open = dialog.getByTestId('lend-open-row');
     await expect(open).toHaveCount(1);
     await expect(open).toContainText(who);
     await open.getByRole('button', { name: 'Thu hồi' }).click();
-    await page.getByRole('dialog').last().getByRole('button', { name: 'Thu hồi', exact: true }).click();
+    await page.locator('dialog[open]').filter({ hasText: 'Thu hồi lượt' }).getByRole('button', { name: 'Thu hồi', exact: true }).click();
     await expect(dialog.getByTestId('lend-open-row')).toHaveCount(0);
     await expect(row.getByRole('button', { name: 'Cấp', exact: true })).toBeVisible();
   });
