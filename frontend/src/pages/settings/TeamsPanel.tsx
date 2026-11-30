@@ -252,13 +252,14 @@ function TeamEditor({ team, nextOrder, onClose }: { team: Team | null; nextOrder
   const handleAuthError = useAuthGuard();
   const [name, setName] = useState(team?.name ?? '');
   const [description, setDescription] = useState(team?.description ?? '');
+  const [counts, setCounts] = useState(team?.countsAttendance ?? true);
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
     if (!name.trim()) return toast.error('Nhập tên ban');
     setSaving(true);
     try {
-      const data = { name, description, sortOrder: team?.sortOrder ?? nextOrder };
+      const data = { name, description, sortOrder: team?.sortOrder ?? nextOrder, countsAttendance: counts };
       await (team ? admin.update(team.id, data) : admin.create(data));
       toast.success(team ? 'Đã lưu ban' : 'Đã tạo ban');
       onClose();
@@ -289,6 +290,15 @@ function TeamEditor({ team, nextOrder, onClose }: { team: Team | null; nextOrder
           <label className="block">
             <span className={ui.label}>Mô tả (không bắt buộc)</span>
             <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} className={ui.field} />
+          </label>
+          <label className="flex items-start gap-2.5">
+            <input type="checkbox" checked={counts} onChange={(e) => setCounts(e.target.checked)} className="mt-1 h-4 w-4" />
+            <span>
+              <span className="block text-sm font-semibold text-slate-800 dark:text-slate-100">Tính điểm danh</span>
+              <span className="block text-[13px] text-slate-500 dark:text-slate-400">
+                Tắt thì ban này không nằm trong danh sách tham dự và không được tính tỉ lệ chuyên cần. Thông báo và mail vẫn gửi như thường.
+              </span>
+            </span>
           </label>
         </div>
         <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-navy-700">

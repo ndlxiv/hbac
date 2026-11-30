@@ -42,8 +42,8 @@ const ROLES: RoleSummary[] = [
 const APP_DATA: AppData = {
   members: MEMBERS,
   teams: [
-    { id: 1, name: 'Chủ nhiệm', description: '', sortOrder: 1, archivedAt: null, memberCount: 0 },
-    { id: 2, name: 'Chuyên môn', description: '', sortOrder: 2, archivedAt: null, memberCount: 0 },
+    { id: 1, name: 'Chủ nhiệm', description: '', sortOrder: 1, archivedAt: null, memberCount: 0, countsAttendance: true },
+    { id: 2, name: 'Chuyên môn', description: '', sortOrder: 2, archivedAt: null, memberCount: 0, countsAttendance: true },
   ],
   banks: [
     { code: 'VCB', name: 'Vietcombank' },
