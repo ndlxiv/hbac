@@ -123,8 +123,8 @@ export function PublicHeader() {
     >
       <div className="mx-auto flex h-16 w-full max-w-[1328px] items-center justify-between gap-4 px-4 md:h-[76px] md:px-6">
         <Link to={publicPaths.home} className="flex items-center gap-2.5">
-          <img src="/logo/ava.webp" alt="" width={40} height={40} decoding="async" className="vt-logo h-10 w-10 rounded-full dark:hidden" />
-          <img src="/logo/ava-white.webp" alt="" width={40} height={40} decoding="async" className="vt-logo hidden h-10 w-10 rounded-full dark:block" />
+          <img src="/logo/ava.webp" alt="" width={40} height={40} loading="lazy" decoding="async" className="vt-logo h-10 w-10 rounded-full dark:hidden" />
+          <img src="/logo/ava-white.webp" alt="" width={40} height={40} loading="lazy" decoding="async" className="vt-logo hidden h-10 w-10 rounded-full dark:block" />
           <span className="font-display text-lg font-extrabold tracking-tight text-slate-800 dark:text-white">HBAC</span>
         </Link>
 
@@ -136,8 +136,8 @@ export function PublicHeader() {
           ))}
           {/* The competition by its own logo (Plan AO): violet on the light header, white on the dark. */}
           <Link {...toHbaac} aria-label="HBAAC, cuộc thi của CLB" className={HBAAC_LOGO_LINK}>
-            <img src="/logo/hbaac-lockup.png" alt="" width={139} height={44} decoding="async" className="h-9 w-auto dark:hidden" />
-            <img src="/logo/hbaac-lockup-white.png" alt="" width={139} height={44} decoding="async" className="hidden h-9 w-auto dark:block" />
+            <img src="/logo/hbaac-lockup.png" alt="" width={139} height={44} loading="lazy" decoding="async" className="h-9 w-auto dark:hidden" />
+            <img src="/logo/hbaac-lockup-white.png" alt="" width={139} height={44} loading="lazy" decoding="async" className="hidden h-9 w-auto dark:block" />
           </Link>
         </nav>
 
