@@ -78,6 +78,7 @@ export const LIVE_EFFECTS = {
   deleteAnnouncement: t('announcements'),
   emailAnnouncement: t('announcements'),
 
+  // Linking or making a project (Plan DI D) also bumps the board and pushes its refresh itself (refreshBoards).
   createEvent: t('events'),
   updateEvent: t('events'),
   deleteEvent: t('events'),

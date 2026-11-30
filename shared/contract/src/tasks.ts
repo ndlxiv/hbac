@@ -217,6 +217,10 @@ export interface Project {
   /** The Ban leading it and those taking part (Plan U): labels for the reports, they add no one. */
   teamId: number | null;
   partnerTeamIds: number[];
+  /** The event it belongs to (Plan DI D), if any. */
+  eventId: number | null;
+  eventPublicId: string | null;
+  eventTitle: string | null;
 }
 
 export interface ProjectInput {
@@ -229,6 +233,11 @@ export interface ProjectInput {
   members: Array<{ memberId: string; role: ProjectRole }>;
   teamId?: number | null;
   partnerTeamIds?: number[];
+  /**
+   * An event project's event (Plan DI D): an event with no project yet. Left out, the link is not touched; null lets
+   * it go. Ignored for a team project.
+   */
+  eventId?: number | null;
 }
 
 /** A card on the board: what the board needs, without the description or timeline. */
