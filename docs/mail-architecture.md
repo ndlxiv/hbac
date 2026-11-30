@@ -1,6 +1,6 @@
 # Mail: kiến trúc theo C4
 
-Module mail của HBAC Hub vẽ theo mô hình C4 (Simon Brown): **Context** (hệ thống và những ai, những gì quanh nó),
+Module mail của HBAC vẽ theo mô hình C4 (Simon Brown): **Context** (hệ thống và những ai, những gì quanh nó),
 **Container** (các khối chạy và nơi lưu), **Component** (các phần bên trong Worker). Mức thứ tư, **Code**, là chính mã
 nguồn, tên file ghi trong từng thành phần.
 
@@ -11,7 +11,7 @@ thư đi chung `mail_outbox` (phương án A, chốt 27/11/2026).
 
 ```mermaid
 C4Context
-  title HBAC Hub: mail (mức Context)
+  title HBAC: mail (mức Context)
 
   Person(member, "Thành viên", "Nhận mail khoản, nhắc nợ, thông báo; trả lời đợt gửi")
   Person(approver, "Người duyệt", "Có bills.approve; nhận mail khoản chờ duyệt")
@@ -19,7 +19,7 @@ C4Context
   Person(admin, "Quản trị", "Cài tài khoản gửi, giờ tác vụ tự động")
   Person_Ext(outsider, "Người nhận ngoài CLB", "Đối tác, ứng viên: nhận đợt gửi, trả lời")
 
-  System(hub, "HBAC Hub", "Một Cloudflare Worker: web, API, cron, nhận mail")
+  System(hub, "HBAC", "Một Cloudflare Worker: web, API, cron, nhận mail")
 
   System_Ext(gmail, "Gmail SMTP", "Tài khoản chính và dự phòng, cổng 465, khoảng 500 mail mỗi ngày mỗi tài khoản")
   System_Ext(routing, "Cloudflare Email Routing", "Chuyển mail gửi tới hòm của CLB vào Worker")
@@ -40,13 +40,13 @@ C4Context
 
 ```mermaid
 C4Container
-  title HBAC Hub: mail (mức Container)
+  title HBAC: mail (mức Container)
 
   Person(user, "Người dùng", "Thành viên, người duyệt, người soạn, quản trị")
   System_Ext(gmail, "Gmail SMTP", "2 tài khoản")
   System_Ext(routing, "Cloudflare Email Routing")
 
-  System_Boundary(hub, "HBAC Hub") {
+  System_Boundary(hub, "HBAC") {
     Container(spa, "SPA", "React, Vite", "Màn Gửi mail, hộp khoản, Thông báo, Cài đặt → Email")
     Container(worker, "Worker", "Hono trên Cloudflare Workers", "API, cron mỗi phút và mỗi giờ, email(), gửi nền qua env.defer")
     Container(hub_do, "TaskHub", "Durable Object", "Đẩy trạng thái mail mới tới màn đang mở")

@@ -404,7 +404,7 @@ function Form({ doc }: { doc: Doc | null }) {
 export function DocEditor() {
   const { slug } = useParams();
   const { data: doc, isPending, isError } = useDoc(slug);
-  useDocumentTitle(`${slug ? 'Sửa tài liệu' : 'Tài liệu mới'} | HBAC Hub`);
+  useDocumentTitle(`${slug ? 'Sửa tài liệu' : 'Tài liệu mới'} | HBAC`);
   if (!slug) return <Form doc={null} />;
   if (isPending) return <Spinner area="page" />;
   if (isError || !doc || !doc.canEdit) {

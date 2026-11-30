@@ -543,7 +543,7 @@ function PasswordSection() {
       </SettingsRow>
       </SettingsCard>
       <SettingsCard label="Phiên đăng nhập" title="Phiên đăng nhập">
-        <SettingsRow label="Đăng xuất" hint="Thoát khỏi HBAC Hub trên máy này." end>
+        <SettingsRow label="Đăng xuất" hint="Thoát khỏi HBAC trên máy này." end>
           <button type="button" onClick={logout} className={ui.button.dangerSoft}>
             Đăng xuất
           </button>

@@ -135,3 +135,16 @@ export interface MyUpcoming {
   events: Array<{ eventId: number; title: string; startsAt: string; location: string; kind: EventKind }>;
   tasks: Array<{ taskId: number; publicId: string; title: string; projectName: string; dueDate: string }>;
 }
+
+/**
+ * Cá nhân's month calendar (Plan DI E): the caller's own events (they are in the audience, any day of the month,
+ * past ones too) and unfinished tasks due in it. `month` is `YYYY-MM`. Nothing about anyone else.
+ */
+export interface MyCalendar {
+  month: string;
+  events: Array<{ eventId: number; title: string; startsAt: string; kind: EventKind }>;
+  tasks: Array<{ taskId: number; publicId: string; title: string; dueDate: string }>;
+}
+
+/** A `YYYY-MM` month with a real month number. */
+export const isCalendarMonth = (s: string): boolean => /^\d{4}-(0[1-9]|1[0-2])$/.test(s);

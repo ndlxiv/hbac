@@ -14,7 +14,7 @@ function fakeEnv(rows: Array<Record<string, unknown>>, publicOrigin?: string): E
   return { DB: { prepare: () => stmt }, PUBLIC_ORIGIN: publicOrigin } as unknown as Env;
 }
 
-const SHELL = '<html><head><title>HBAC Hub</title></head><body></body></html>';
+const SHELL = '<html><head><title>HBAC</title></head><body></body></html>';
 const shell = () => new Response(SHELL, { headers: { 'Content-Type': 'text/html' } });
 
 describe('sitemap.ts stays on the public side of the boundary', () => {

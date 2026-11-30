@@ -57,7 +57,7 @@ import {
   archiveProject, claimTask, commentTask, deleteTaskComment, editTaskComment, createProject, createTask, deleteProject, deleteTask, getTask, listProjectHistory, listTasks, moveTask, updateProject, updateTask,
 } from '../domain/tasks';
 import { LIMITS, limitPerMember } from '../lib/limit';
-import { checkIn, createEvent, deleteEvent, getEvent, getMyAttendance, getMyUpcoming, listEvents, presentEvent, setAttendance, updateEvent } from '../domain/club-events';
+import { checkIn, createEvent, deleteEvent, getEvent, getMyAttendance, getMyCalendar, getMyUpcoming, listEvents, presentEvent, setAttendance, updateEvent } from '../domain/club-events';
 import { getAllPendingPayments, getDashboardData, getMyDebts, getPendingCounts, getUnpaidDebtSummary, getUnsettledShares } from '../domain/queries';
 
 /**
@@ -352,6 +352,7 @@ export const handlers: Record<ActionName, Handler> = {
   setAttendance: (env, m, [id, memberId, present]) => setAttendance(env, must(m), Number(id), memberId, present),
   getMyAttendance: (env, m) => getMyAttendance(env, must(m)),
   getMyUpcoming: (env, m) => getMyUpcoming(env, must(m)),
+  getMyCalendar: (env, m, [month]) => getMyCalendar(env, must(m), String(month)),
 
   listTasks: (env, m, [since]) => listTasks(env, must(m), since),
   getTask: (env, m, [id, since]) => getTask(env, must(m), Number(id), since),

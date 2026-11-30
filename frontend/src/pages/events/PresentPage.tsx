@@ -288,7 +288,7 @@ export function PresentPage() {
       <div className="flex items-center justify-between gap-2 px-6 py-5 lg:px-10">
         <span className="flex items-center gap-3">
           <img src="/logo/ava.webp" alt="" width={36} height={36} className="h-9 w-9 rounded-full" />
-          <span className="font-bold text-slate-300">HBAC Hub</span>
+          <span className="font-bold text-slate-300">HBAC</span>
         </span>
         <span className="flex items-center gap-2">
           <button
