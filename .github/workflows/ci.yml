@@ -39,6 +39,9 @@ jobs:
       - name: Typecheck
         run: npx tsc -b
 
+      - name: Typecheck the e2e tests
+        run: npx tsc -p e2e
+
       # Hooks rules and typescript-eslint. The warnings (31 `any`, mostly SQL rows in queries.ts) may only go down.
       - name: Lint
         run: npm run lint
@@ -73,9 +76,6 @@ jobs:
 
       - name: Build
         run: npm run build
-
-      - name: Typecheck the tests
-        run: npx tsc -p e2e
 
       - name: Install the browser
         run: npx playwright install --with-deps chromium
