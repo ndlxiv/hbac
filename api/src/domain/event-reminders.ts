@@ -46,6 +46,19 @@ export function eventReminderTitle(title: string, daysAhead: number): string {
   return `Sự kiện sau ${daysAhead} ngày: ${title}`;
 }
 
+/**
+ * What the reminder says about checking in (Plan DI F): how, and from when it counts as late. Left out for someone
+ * not counted in attendance (Plan DI C, the advisors), who need not check in.
+ */
+export function checkInNote(startsAt: string, lateMinutes: number): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(startsAt);
+  if (!m) return '';
+  const total = Number(m[4]) * 60 + Number(m[5]) + Math.max(0, lateMinutes);
+  const at = `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+  const late = lateMinutes > 0 ? `Đến sau ${at} (quá ${lateMinutes} phút từ lúc bắt đầu) sẽ tính là đi muộn.` : `Đến sau ${at} sẽ tính là đi muộn.`;
+  return `Điểm danh: khi đến nơi, quét mã QR trên màn hình của sự kiện bằng điện thoại đã đăng nhập. ${late}`;
+}
+
 interface DueRow {
   id: number;
   title: string;
@@ -53,13 +66,14 @@ interface DueRow {
   starts_at: string;
   audience: string;
   remind_by_mail: number;
+  late_minutes: number;
 }
 
 export async function remindEventsDue(env: Env, nowMs = Date.now()): Promise<{ ok: boolean; summary: string }> {
   const ahead = reminderDaysAhead(await getConfigValue(env.DB, 'EVENT_REMINDER_DAYS_BEFORE', '1'));
   const day = vnDate(nowMs + ahead * DAY_MS);
   const { results } = await env.DB.prepare(
-    `SELECT id, title, location, starts_at, audience, remind_by_mail FROM events
+    `SELECT id, title, location, starts_at, audience, remind_by_mail, late_minutes FROM events
      WHERE remind_by_mail = 1 AND substr(starts_at, 1, 10) = ? ORDER BY starts_at, id`,
   ).bind(day).all<DueRow>();
   const due = results.filter((e) => eventIsDue({ startsAt: e.starts_at, remindByMail: e.remind_by_mail === 1 }, nowMs, ahead));
