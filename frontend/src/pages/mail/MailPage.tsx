@@ -1,8 +1,9 @@
 import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
-import { friendlyError, type CampaignStatus, type CampaignSummary, CAMPAIGN_STATUS_LABEL } from '@hbac/contract';
+import { friendlyError, TEMP_GRANT_PERMISSION, type CampaignStatus, type CampaignSummary, CAMPAIGN_STATUS_LABEL } from '@hbac/contract';
+import { LendDialog } from '../../components/LendDialog';
 import { Modal } from '../../components/ui/Modal';
 import { useAuth } from '../../contexts/auth';
-import { CheckCircle2, CircleAlert, ClipboardList, Clock, Copy, ExternalLink, Eye, EyeOff, Inbox, LayoutTemplate, Library, Loader2, Pause, PenLine, Pencil, Play, Plus, RotateCcw, Search, Send, ShieldCheck, X, Trash2, type LucideIcon } from 'lucide-react';
+import { CheckCircle2, CircleAlert, ClipboardList, Clock, Copy, ExternalLink, Eye, EyeOff, Inbox, LayoutTemplate, Library, Loader2, Pause, PenLine, Pencil, Play, Plus, RotateCcw, Search, Send, ShieldCheck, UserPlus, X, Trash2, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { FilterPills } from '../../components/ui/FilterPills';
@@ -288,6 +289,8 @@ export function MailPage() {
   const full = can('mail.campaigns');
   const writer = full || can('mail.draft');
   const reviewOnly = !full;
+  const canLend = can(TEMP_GRANT_PERMISSION.campaign);
+  const [lending, setLending] = useState(false);
   const [creating, setCreating] = useState(false);
   const [q, setQ] = useState('');
   const [params, setParams] = useSearchParams();
@@ -403,9 +406,19 @@ export function MailPage() {
                 <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm đợt gửi" aria-label="Tìm đợt gửi" enterKeyHint="search" className={`${ui.field} pl-9`} />
               </div>
               <FilterButton allKey={'all' as const} {...statusFilter} />
+              {canLend && (
+                <>
+                  <button type="button" onClick={() => setLending(true)} className={`${ui.button.secondary} ml-auto hidden md:inline-flex`} data-testid="lend-open-button">
+                    <UserPlus size={16} aria-hidden /> Cấp tạm
+                  </button>
+                  <div className="ml-auto md:hidden">
+                    <MoreMenu label="Thao tác khác với đợt gửi" items={[{ label: 'Cấp tạm', icon: UserPlus, onClick: () => setLending(true) }]} />
+                  </div>
+                </>
+              )}
               {writer && (
                 // On a phone the bar's "+" starts one (Plan BY).
-                <button type="button" onClick={() => setCreating(true)} className={`${ui.button.primary} ml-auto hidden md:inline-flex`}>
+                <button type="button" onClick={() => setCreating(true)} className={`${ui.button.primary} ${canLend ? '' : 'ml-auto '}hidden md:inline-flex`}>
                   <Plus size={16} aria-hidden /> Tạo đợt gửi
                 </button>
               )}
@@ -504,6 +517,7 @@ export function MailPage() {
           </>
         )}
       </div>
+      {lending && <LendDialog kind="campaign" onClose={() => setLending(false)} />}
       {creating && <NewCampaign onClose={() => setCreating(false)} />}
     </div>
   );

@@ -1,7 +1,8 @@
 import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
+import { LendDialog } from '../../components/LendDialog';
 import { useAuth } from '../../contexts/auth';
-import { POST_CATEGORY_LABELS, friendlyError, type AdminPost, type PostCategory, type PostInput } from '@hbac/contract';
-import { CalendarDays, CheckCircle2, Clock, ExternalLink, Eye, EyeOff, Images, Library, Megaphone, Newspaper, PenLine, Pencil, Search, Trash2, type LucideIcon } from 'lucide-react';
+import { POST_CATEGORY_LABELS, TEMP_GRANT_PERMISSION, friendlyError, type AdminPost, type PostCategory, type PostInput } from '@hbac/contract';
+import { CalendarDays, CheckCircle2, Clock, ExternalLink, Eye, EyeOff, Images, Library, Megaphone, UserPlus, Newspaper, PenLine, Pencil, Search, Trash2, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { paths } from '../../routes/paths';
@@ -46,6 +47,8 @@ export function PostsAdmin() {
   // Every current member reads the list (Plan DG B); writing, publishing and the library stay with posts.manage.
   const { can } = useAuth();
   const writer = can('posts.manage');
+  const canLend = can(TEMP_GRANT_PERMISSION.post);
+  const [lending, setLending] = useState(false);
   // One article lent for a while (Plan DG C): Viết bài mới until it is written; the rest stays posts.manage's.
   const lent = useTempGrants().data?.mine.find((g) => g.kind === 'post' && g.state === 'open' && g.objectId === null);
   const bulk = useBulkPosts();
@@ -188,16 +191,24 @@ export function PostsAdmin() {
               <Pencil size={16} aria-hidden /> Viết bài mới
             </button>
           )}
-          {writer && <div className="ml-auto flex shrink-0 items-center gap-2">
-            <button type="button" onClick={() => setShowLibrary(true)} className={`${ui.button.secondary} hidden md:inline-flex`}>
+          {(writer || canLend) && <div className="ml-auto flex shrink-0 items-center gap-2">
+            {canLend && (
+              <button type="button" onClick={() => setLending(true)} className={`${ui.button.secondary} hidden md:inline-flex`} data-testid="lend-open-button">
+                <UserPlus size={16} aria-hidden /> Cấp tạm
+              </button>
+            )}
+            {writer && <button type="button" onClick={() => setShowLibrary(true)} className={`${ui.button.secondary} hidden md:inline-flex`}>
               <Images size={16} aria-hidden /> Thư viện ảnh
-            </button>
-            {/* On a phone the bar's "+" writes one (Plan BY), and the library is in the ⋯. */}
-            <button type="button" onClick={writeNew} className={`${ui.button.primary} hidden md:inline-flex`}>
+            </button>}
+            {/* On a phone the bar's "+" writes one (Plan BY), and the library and Cấp tạm are in the ⋯. */}
+            {writer && <button type="button" onClick={writeNew} className={`${ui.button.primary} hidden md:inline-flex`}>
               <Pencil size={16} aria-hidden /> Viết bài mới
-            </button>
+            </button>}
             <div className="md:hidden">
-              <MoreMenu label="Thao tác khác với bài viết" items={[{ label: 'Thư viện ảnh', icon: Images, onClick: () => setShowLibrary(true) }]} />
+              <MoreMenu label="Thao tác khác với bài viết" items={[
+                ...(writer ? [{ label: 'Thư viện ảnh', icon: Images, onClick: () => setShowLibrary(true) }] : []),
+                ...(canLend ? [{ label: 'Cấp tạm', icon: UserPlus, onClick: () => setLending(true) }] : []),
+              ]} />
             </div>
           </div>}
         </div>
@@ -351,6 +362,7 @@ export function PostsAdmin() {
         )}
       </div>
 
+      {lending && <LendDialog kind="post" onClose={() => setLending(false)} />}
       {showLibrary && <MediaLibrary onClose={() => setShowLibrary(false)} />}
     </div>
   );
