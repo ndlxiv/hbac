@@ -4,7 +4,7 @@ import { canCreateTask, canManageProject, TASK_STATUSES, TASK_STATUS_LABEL, type
 import { friendlyError } from '@hbac/contract';
 import { Archive, ArchiveRestore, Eye, Filter, History, Loader2, MessageSquare, Paperclip, Plus, Search, Users, SquareKanban, List } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/auth';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { useKeepTasks, usePrefetchTasks, useProjectHistory, usePublicLink, useTasks, useTasksLive } from '../../services/queries';
@@ -391,6 +391,9 @@ export function TasksPage() {
                 </span>
               )}
               {meta && <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{meta}</span>}
+              {project.eventPublicId && can('events.manage') && (
+                <Link to={`/events/${project.eventPublicId}`} className="text-xs font-semibold text-brand-700 hover:underline dark:text-brand-300">Sự kiện: {project.eventTitle}</Link>
+              )}
               {project.description && <span className="line-clamp-1 min-w-0 flex-1 text-slate-600 dark:text-slate-300">{project.description}</span>}
               <span className="ml-auto flex items-center gap-2">
                 <button
