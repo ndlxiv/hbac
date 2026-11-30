@@ -8,6 +8,7 @@ import { HOURLY_CRON, MAIL_CRON, jobsDue, remindGapHours, vnHour } from './domai
 import { CRON_ROUND, drainQueue, purgeOldRecipients, releaseDueCampaigns } from './domain/campaigns';
 import { checkForms, formComposer } from './domain/mail-forms';
 import { remindTasksDue } from './domain/tasks';
+import { remindEventsDue } from './domain/event-reminders';
 import { publishDuePosts } from './domain/posts';
 import { snapshotStartedEvents } from './domain/club-events';
 import type { Env } from './env';
@@ -82,7 +83,11 @@ export async function runScheduled(cron: string, env: Env, nowMs = Date.now()): 
 export async function runJob(env: Env, job: ScheduleJob, nowMs = Date.now()): Promise<JobResult> {
   let result: JobResult;
   try {
-    result = job === 'reminder' ? await sendOverdueReminders(env) : job === 'digest' ? await sendApprovalDigest(env) : await remindTasksDue(env, nowMs);
+    result =
+      job === 'reminder' ? await sendOverdueReminders(env)
+      : job === 'digest' ? await sendApprovalDigest(env)
+      : job === 'events' ? await remindEventsDue(env, nowMs)
+      : await remindTasksDue(env, nowMs);
   } catch (e) {
     result = { ok: false, summary: `lỗi: ${String(e).slice(0, 200)}` };
   }

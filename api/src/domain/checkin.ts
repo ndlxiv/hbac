@@ -77,5 +77,5 @@ export function sanitizeEvent(raw: unknown): EventInput {
     if (vnTime(endsAt) <= vnTime(startsAt)) throw fieldError('endsAt', 'Giờ kết thúc phải sau giờ bắt đầu.');
   }
   const lead = sanitizeTeamLead(d.teamId, d.partnerTeamIds);
-  return { title, kind, location, startsAt, lateMinutes, audience: sanitizeAudience(d.audience), endsAt, ...lead };
+  return { title, kind, location, startsAt, lateMinutes, audience: sanitizeAudience(d.audience), endsAt, ...lead, remindByMail: d.remindByMail === true };
 }

@@ -29,6 +29,9 @@ export function EventEditor({ event, onClose, onSaved }: { event: ClubEvent | nu
   const [lateMinutes, setLateMinutes] = useState(String(event?.lateMinutes ?? 15));
   const [audience, setAudience] = useState<Audience>(event?.audience ?? { kind: 'all' });
   const [endsAt, setEndsAt] = useState(event?.endsAt ?? '');
+  // Plan DI F: a Họp reminds by mail unless told otherwise, the others do not; a choice made by hand stays.
+  const [remindByMail, setRemindByMail] = useState(event?.remindByMail ?? (event?.kind ?? 'event') === 'meeting');
+  const [remindTouched, setRemindTouched] = useState(event !== null);
   const [lead, setLead] = useState<TeamLead>({ teamId: event?.teamId ?? null, partnerTeamIds: event?.partnerTeamIds ?? [] });
 
   // undefined leaves the event's project as it is; a choice is sent (Plan DI D).
@@ -41,7 +44,7 @@ export function EventEditor({ event, onClose, onSaved }: { event: ClubEvent | nu
     if (problem) return fe.fail(new ApiError(problem));
     if (endsAt && endsAt <= startsAt) return fe.fail(new ApiError('Giờ kết thúc phải sau giờ bắt đầu.', 'endsAt'));
     if (project?.mode === 'link' && !project.projectId) return fe.fail(new ApiError('Chọn dự án để gắn, hoặc chọn "Không gắn".', 'project'));
-    const data: EventInput = { title, kind, location, startsAt, lateMinutes: Number(lateMinutes), audience, endsAt: endsAt || null, ...lead, ...(project ? { project } : {}) };
+    const data: EventInput = { title, kind, location, startsAt, lateMinutes: Number(lateMinutes), audience, endsAt: endsAt || null, remindByMail, ...lead, ...(project ? { project } : {}) };
     try {
       const saved = await save.mutateAsync({ id: event?.id ?? null, data });
       toast.success(event ? 'Đã lưu sự kiện' : 'Đã tạo sự kiện');
@@ -77,7 +80,7 @@ export function EventEditor({ event, onClose, onSaved }: { event: ClubEvent | nu
                   type="button"
                   role="radio"
                   aria-checked={kind === k}
-                  onClick={() => setKind(k)}
+                  onClick={() => { setKind(k); if (!remindTouched) setRemindByMail(k === 'meeting'); }}
                   className={`min-h-9 rounded-lg px-2 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
                     kind === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100'
                   }`}
@@ -109,6 +112,13 @@ export function EventEditor({ event, onClose, onSaved }: { event: ClubEvent | nu
               <FieldError {...fe.slot('lateMinutes')} />
             </div>
           </div>
+          <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-slate-700 dark:text-slate-200">
+            <input type="checkbox" checked={remindByMail} onChange={(e) => { setRemindByMail(e.target.checked); setRemindTouched(true); }} className="mt-0.5 h-5 w-5 shrink-0 accent-brand-700" />
+            <span>
+              <span className="font-bold">Gửi mail nhắc trước</span>
+              <span className="block text-xs text-slate-500 dark:text-slate-400">Người được mời nhận mail nhắc trước sự kiện, trừ người đã điểm danh. Chạy khi tác vụ nhắc sự kiện đang bật.</span>
+            </span>
+          </label>
           <AudiencePicker label="Ai phải có mặt" value={audience} onChange={setAudience} />
           <TeamLeadPicker idPrefix="ev" value={lead} onChange={setLead} />
           <div>

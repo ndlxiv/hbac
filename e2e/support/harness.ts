@@ -111,6 +111,11 @@ export async function tick(): Promise<void> {
   await send(`${BASE}/__scheduled?cron=*+*+*+*+*`);
 }
 
+/** The hourly cron, now (only the jobs whose hour it is run). */
+export async function hourly(): Promise<Response> {
+  return send(`${BASE}/__scheduled?cron=0+*+*+*+*`);
+}
+
 export const BODY = '<!doctype html><html><body><p>Xin chào {{Họ tên}}</p></body></html>';
 
 export const people = (tag: string, n: number): string => `Họ tên,Email\n${Array.from({ length: n }, (_, i) => `Người ${i},${tag}${i}@e2e.test`).join('\n')}`;

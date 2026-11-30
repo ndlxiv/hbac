@@ -42,6 +42,7 @@ function toEvent(r: EventRow, roles: Array<{ id: number; name: string }>, teams:
     audience,
     teamId: r.team_id,
     partnerTeamIds: idList(r.partner_team_ids),
+    remindByMail: r.remind_by_mail === 1,
     audienceLabel: audienceLabel(audience, roles, teams),
     checkedInCount: r.checked_in_count,
     invitedCount: invited,
@@ -117,6 +118,7 @@ const toWrite = (input: ReturnType<typeof sanitizeEvent>): EventWrite => ({
   endsAt: input.endsAt ?? null,
   teamId: input.teamId ?? null,
   partnerTeamIds: input.partnerTeamIds ?? [],
+  remindByMail: input.remindByMail === true,
 });
 
 /**

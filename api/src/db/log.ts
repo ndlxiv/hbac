@@ -61,7 +61,7 @@ export async function getLogs(db: D1Database, filter: LogFilter = {}): Promise<L
   return { logs, statistics: { totalLogs: total?.n ?? logs.length } };
 }
 
-const JOB_NAMES: readonly ScheduleJob[] = ['reminder', 'digest', 'tasks'];
+const JOB_NAMES: readonly ScheduleJob[] = ['reminder', 'digest', 'tasks', 'events'];
 
 /**
  * The last run of each automatic job, for Cài đặt (Plan X1). Reads only the
