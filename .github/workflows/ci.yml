@@ -3,12 +3,13 @@ name: CI
 # Every pull request into staging runs it whole (Plan CQ 1). A push to staging runs `check` only
 # (deploy.yml calls this with e2e: false): its end-to-end run happened on the pull request, on the code
 # already merged with staging. staging → main is not checked again: main must hold exactly what staging
-# holds, which already passed. A pull request that only changes docs is skipped.
+# holds, which already passed. A change that only touches docs (`**.md`, `docs/**`, `.agents/**`) runs nothing.
 on:
   pull_request:
     paths-ignore:
       - '**.md'
       - 'docs/**'
+      - '.agents/**'
   workflow_call:
     inputs:
       e2e:

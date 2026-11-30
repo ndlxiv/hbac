@@ -10,6 +10,10 @@ name: Deploy
 on:
   push:
     branches: [staging, main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.agents/**'
   workflow_dispatch:
 
 # One deploy per environment at a time, never cancelled halfway through a migration.
