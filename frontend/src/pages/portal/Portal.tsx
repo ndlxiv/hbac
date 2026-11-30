@@ -4,6 +4,7 @@ import { Modal } from '../../components/ui/Modal';
 import type { DebtItem } from '@hbac/contract';
 import { PayGroups } from './PayGroups';
 import { MyActions } from './MyActions';
+import { MiniCalendar } from './MiniCalendar';
 import { debtSummary, groupQrUrl, groupTransferContent, payGroups, type PayGroup } from './pay-groups';
 import { ChevronRight, GraduationCap, Landmark, Plus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -457,6 +458,8 @@ export function Portal() {
               </ul>
             )}
           </section>
+
+          {!isAlumni && <MiniCalendar />}
         </div>
       </div>
 

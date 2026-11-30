@@ -3,8 +3,7 @@ import type { Config } from 'tailwindcss';
 /**
  * Ported verbatim from the Tailwind Play CDN config that used to live inline in
  * index.html. Staying on v3 keeps class semantics identical to what shipped; a
- * v4 move would mean rewriting this palette as CSS @theme and is tracked
- * separately in docs/ROADMAP.md.
+ * v4 move would mean rewriting this palette as CSS @theme (not planned).
  */
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],

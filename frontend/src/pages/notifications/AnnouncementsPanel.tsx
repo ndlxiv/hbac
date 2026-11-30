@@ -57,7 +57,7 @@ export function AnnouncementsPanel() {
     if (problem) return toast.error(problem);
     const who = audienceSummary(audience);
     const ok = sendEmail
-      ? await confirm(`Gửi "${title.trim()}" tới ${who} trên HBAC Hub và gửi email tới từng người?`, {
+      ? await confirm(`Gửi "${title.trim()}" tới ${who} trên HBAC và gửi email tới từng người?`, {
           title: 'Xác nhận gửi email',
           confirmText: 'Gửi kèm email',
         })
