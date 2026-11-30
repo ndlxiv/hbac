@@ -698,3 +698,20 @@ export async function listMyDueTasks(db: D1Database, memberId: number, limit = 3
     .all<{ id: number; public_id: string; title: string; due_date: string; project_name: string }>();
   return results;
 }
+
+/** The caller's unfinished tasks due between two days, inclusive (Plan DI E: the month calendar). */
+export async function listMyTasksDueBetween(db: D1Database, memberId: number, from: string, to: string): Promise<Array<{ id: number; public_id: string; title: string; due_date: string }>> {
+  const { results } = await db
+    .prepare(
+      `SELECT t.id, t.public_id, t.title, t.due_date
+         FROM task_assignees a
+         JOIN tasks t ON t.id = a.task_id AND t.status != 'done' AND t.due_date >= ? AND t.due_date <= ?
+         JOIN projects p ON p.id = t.project_id AND p.archived_at IS NULL
+        WHERE a.member_id = ?
+        ORDER BY t.due_date, t.id
+        LIMIT 200`,
+    )
+    .bind(from, to, memberId)
+    .all<{ id: number; public_id: string; title: string; due_date: string }>();
+  return results;
+}

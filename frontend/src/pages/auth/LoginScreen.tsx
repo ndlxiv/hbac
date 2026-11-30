@@ -178,7 +178,7 @@ export function LoginScreen() {
     }
   };
 
-  const title = mode === 'login' ? 'Đăng nhập vào HBAC Hub' : mode === 'reset' ? 'Đặt mật khẩu mới' : 'Đặt lại mật khẩu';
+  const title = mode === 'login' ? 'Đăng nhập vào HBAC' : mode === 'reset' ? 'Đặt mật khẩu mới' : 'Đặt lại mật khẩu';
   const buttonClass = busy ? `${ui.auth.button} ${ui.auth.busy}` : ui.auth.button;
   const spinner = <Loader2 size={18} className="animate-spin" aria-hidden />;
   const backToLogin = (

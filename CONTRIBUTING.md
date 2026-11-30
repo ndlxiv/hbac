@@ -1,4 +1,4 @@
-# Làm cùng repo HBAC Hub
+# Làm cùng repo HBAC
 
 Dành cho người mới vào repo. Đọc hết một lần là đủ để chạy được app trên máy, sửa một màn hình và đưa
 thay đổi lên staging.

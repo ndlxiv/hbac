@@ -1,21 +1,21 @@
 import type {
-  AttendanceRow, Audience, CheckInResult, ClubEvent, EventDetail, EventKind, Me, MyAttendanceRow, MyUpcoming, Ok, PresentState,
+  AttendanceRow, Audience, CheckInResult, ClubEvent, EventDetail, EventKind, Me, MyAttendanceRow, MyCalendar, MyUpcoming, Ok, PresentState,
 } from '@hbac/contract';
-import { vnDate, vnIso, vnStamp, vnTime } from '@hbac/contract';
+import { isCalendarMonth, vnDate, vnIso, vnStamp, vnTime } from '@hbac/contract';
 import {
   addInvitees, deleteCheckin, deleteEventRow, eventsToSnapshot, getEventRow, insertCheckin, insertEvent, type ProjectWrite, listCheckins, listCheckinsOf,
   listEventRows, listInvitedEventsOf, listInvitees, memberDirectory, setPresentation, updateEventRow, type EventRow, type EventWrite,
 } from '../db/events';
 import { logEvent } from '../db/log';
-import { listMyDueTasks } from '../db/tasks';
+import { listMyDueTasks, listMyTasksDueBetween } from '../db/tasks';
 import { resolveAudience } from '../db/notification-delivery';
 import { listRoleSummaries } from '../db/roles';
-import { listTeams } from '../db/teams';
+import { attendanceExemptIds, listTeams } from '../db/teams';
 import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
 import { signLiveTicket } from '../lib/crypto';
 import { liveEnabled, pushLive } from '../live/push';
-import { attendanceStatus, codeIsLive, inAudience, newPresentCode, sanitizeEvent } from './checkin';
+import { NO_ATTENDANCE_MESSAGE, attendanceStatus, codeIsLive, inAudience, newPresentCode, sanitizeEvent, withoutExempt } from './checkin';
 import { attendanceSet, eventCancelled, eventChanged, eventCreated } from './events';
 import { audienceLabel } from './inbox';
 import { checkTeamLead, idList } from './team-lead';
@@ -59,10 +59,19 @@ async function mustGet(env: Env, id: number): Promise<EventRow> {
   return row;
 }
 
+/**
+ * Who is expected at an event by an audience: those it reaches without the Ban left out of attendance (Plan DI C).
+ * Mail and notices about the event keep `resolveAudience`: advisors are told like everyone.
+ */
+export async function attendanceExpected(db: D1Database, audience: Audience): Promise<number[]> {
+  const [ids, exempt] = await Promise.all([resolveAudience(db, audience), attendanceExemptIds(db)]);
+  return withoutExempt(ids, exempt);
+}
+
 /** How many each audience reaches, each different audience resolved once (most events share "Cả CLB"). */
 async function reach(env: Env, rows: EventRow[]): Promise<Map<string, number>> {
   const audiences = [...new Set(rows.filter((r) => !r.invitees_taken_at).map((r) => r.audience))];
-  const counts = await Promise.all(audiences.map(async (a) => [a, (await resolveAudience(env.DB, JSON.parse(a) as Audience)).length] as const));
+  const counts = await Promise.all(audiences.map(async (a) => [a, (await attendanceExpected(env.DB, JSON.parse(a) as Audience)).length] as const));
   return new Map(counts);
 }
 
@@ -79,7 +88,7 @@ const started = (r: EventRow, nowMs = Date.now()) => vnTime(r.starts_at) <= nowM
  */
 export async function expectedAt(env: Env, row: EventRow, nowMs = Date.now(), takeNow = false): Promise<number[]> {
   if (row.invitees_taken_at) return listInvitees(env.DB, row.id);
-  const expected = await resolveAudience(env.DB, JSON.parse(row.audience) as Audience);
+  const expected = await attendanceExpected(env.DB, JSON.parse(row.audience) as Audience);
   if (takeNow || started(row, nowMs)) await addInvitees(env.DB, row.id, expected);
   return expected;
 }
@@ -259,6 +268,7 @@ export async function checkIn(env: Env, me: Me, id: number, code: unknown): Prom
   // Rules of this event, not permissions: a 400 keeps the exact reason on the member's screen
   // (the UI turns any 403 into a generic 'not allowed').
   if (me.status !== 'active') throw badRequest('Cựu thành viên không điểm danh được.');
+  if ((await attendanceExemptIds(env.DB)).has(memberId)) throw badRequest(NO_ATTENDANCE_MESSAGE);
   const audience = JSON.parse(row.audience) as Audience;
   const invited = await expectedAt(env, row, Date.now(), true);
   if (!invited.includes(memberId)) {
@@ -289,9 +299,10 @@ export async function setAttendance(env: Env, me: Me, id: number, memberIdRaw: u
   const memberId = Number(memberIdRaw);
   if (!Number.isInteger(memberId) || memberId <= 0) throw badRequest('Thành viên không hợp lệ.');
   if (present === true) {
+    if ((await attendanceExemptIds(env.DB)).has(memberId)) throw badRequest(NO_ATTENDANCE_MESSAGE);
     const expected = await expectedAt(env, row, Date.now(), true);
     if (!expected.includes(memberId)) {
-      const now = await resolveAudience(env.DB, JSON.parse(row.audience) as Audience);
+      const now = await attendanceExpected(env.DB, JSON.parse(row.audience) as Audience);
       if (!now.includes(memberId)) throw badRequest('Người này không thuộc danh sách tham dự.');
       await addInvitees(env.DB, id, [memberId]);
     }
@@ -314,6 +325,8 @@ export async function setAttendance(env: Env, me: Me, id: number, memberIdRaw: u
 /** A member's own history: events they are expected at, and any they checked in to. */
 export async function getMyAttendance(env: Env, me: Me): Promise<MyAttendanceRow[]> {
   const memberId = Number(me.memberId);
+  // A Ban left out of attendance has no history to show (Plan DI C).
+  if ((await attendanceExemptIds(env.DB)).has(memberId)) return [];
   const [events, mine, invited] = await Promise.all([listEventRows(env.DB), listCheckinsOf(env.DB, memberId), listInvitedEventsOf(env.DB, memberId)]);
   const checkedAt = new Map(mine.map((c) => [c.event_id, Date.parse(iso(c.checked_in_at))]));
   const self = { id: memberId, status: me.status, active: me.active, roleIds: me.roles.map((r) => r.id), teamId: me.teamId };
@@ -344,5 +357,21 @@ export async function getMyUpcoming(env: Env, me: Me, nowMs = Date.now()): Promi
       .slice(0, 3)
       .map((e) => ({ eventId: e.id, title: e.title, startsAt: e.starts_at, location: e.location, kind: e.kind as EventKind })),
     tasks: tasks.map((t) => ({ taskId: t.id, publicId: t.public_id, title: t.title, projectName: t.project_name, dueDate: t.due_date })),
+  };
+}
+
+/** The caller's own events and task deadlines in one month (Plan DI E). */
+export async function getMyCalendar(env: Env, me: Me, month: string): Promise<MyCalendar> {
+  if (!isCalendarMonth(month)) throw badRequest('Tháng không hợp lệ.');
+  const memberId = Number(me.memberId);
+  const self = { id: memberId, status: me.status, active: me.active, roleIds: me.roles.map((r) => r.id), teamId: me.teamId };
+  const [events, tasks] = await Promise.all([listEventRows(env.DB), listMyTasksDueBetween(env.DB, memberId, `${month}-01`, `${month}-31`)]);
+  return {
+    month,
+    events: events
+      .filter((e) => e.starts_at.slice(0, 7) === month && inAudience(JSON.parse(e.audience) as Audience, self))
+      .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+      .map((e) => ({ eventId: e.id, title: e.title, startsAt: e.starts_at, kind: e.kind as EventKind })),
+    tasks: tasks.map((t) => ({ taskId: t.id, publicId: t.public_id, title: t.title, dueDate: t.due_date })),
   };
 }

@@ -805,6 +805,24 @@ also keeps the public surface as it is: such a link would have been a public rou
 The line at the foot of every campaign still says who sent it and how to reach them. Reconsider
 if the club ever sends marketing, or a provider starts to require the header.
 
+## CI/CD kept lean (Plan DH, 30/11/2026)
+
+A change that only touches `**.md`, `docs/**` or `.agents/**` runs no CI and no deploy, on a pull request or a
+push. A push to `staging` no longer runs the check (this changes Plan CQ 1): the pull request ran it on the same
+code. The bundle budget is checked on the pull request only, and the e2e tests are typechecked once, in `check`.
+Kept: the two e2e halves, `main` must equal `staging`, no migration that drops or rebuilds a table, the Time
+Travel bookmark. Cost: a direct push to `staging` deploys unchecked, unless "Require a pull request" is on for
+that branch (the owner's setting).
+
+## The advisors are not counted in attendance (Plan DI C, 30/11/2026)
+
+A Ban carries one flag, `teams.counts_attendance` (Cài đặt → Ban, "Tính điểm danh"; off for Cố vấn). It grants and
+narrows no permission, so "a Ban only groups" stands. It changes attendance only: who is expected at an event
+(`attendanceExpected`), who may check in (an advisor scanning, or added by hand, is refused with "Ban Cố vấn không cần
+điểm danh"), and the statistics ("Không tính", out of the averages, no attendance card on their profile). Mail, tasks,
+announcements, bills and event notices reach advisors as before (`resolveAudience`). Lists already taken
+(`event_invitees`) are not rewritten.
+
 ## Open — needs the user's call
 
 - **Normalising `tokenArg` positions.** The token sits first, last, or inside
