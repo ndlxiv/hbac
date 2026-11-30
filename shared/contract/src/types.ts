@@ -355,6 +355,11 @@ export interface MyCreatedBill {
   toConfirm?: number;
 }
 
+/** A khoản in Thu/Chi → Toàn CLB (Plan DK): a member's row plus the shares reported paid and waiting on the payer. */
+export interface ClubBill extends Omit<MyCreatedBill, 'rejectionReason' | 'mailFailed'> {
+  reported: number;
+}
+
 /** Drives the red dot on the Duyệt tab. */
 /**
  * An unsettled share on a bill the caller paid for.

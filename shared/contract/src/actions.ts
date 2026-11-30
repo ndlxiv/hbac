@@ -16,7 +16,7 @@
  */
 
 import type { TempGrant, TempGrantKind, TempGrantList } from './temp-grants.js';
-import type { MemberDeletion, AppData, Bank, BankAdminRow, BankInput, BankUpdate, BillAction, BillActionResult, BillDetail, BillMailRound, CreateBillInput, CreateBillResult, DashboardData, LogFilter, LogsResult, MailSettings, MailSettingsInput, MailTestResult, ImportMembersResult, Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok, PasswordResetRound, AdminPost, MyApprovals, MyApprovalsQuery, PasswordChanged, PendingCounts, PendingPayment, PostCategory, BillDraftData, Me, PostDraftData, PostInput, PostListResult, PublicPostDetail, ServerBillDraft, ServerPostDraft, Session, Settings, UnpaidDebtSummaryRow, UnsettledShare, UpdateBillInput, AttachmentFile, BillAttachment, BillTag, UploadAttachmentInput } from './types.js';
+import type { ClubBill, MemberDeletion, AppData, Bank, BankAdminRow, BankInput, BankUpdate, BillAction, BillActionResult, BillDetail, BillMailRound, CreateBillInput, CreateBillResult, DashboardData, LogFilter, LogsResult, MailSettings, MailSettingsInput, MailTestResult, ImportMembersResult, Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok, PasswordResetRound, AdminPost, MyApprovals, MyApprovalsQuery, PasswordChanged, PendingCounts, PendingPayment, PostCategory, BillDraftData, Me, PostDraftData, PostInput, PostListResult, PublicPostDetail, ServerBillDraft, ServerPostDraft, Session, Settings, UnpaidDebtSummaryRow, UnsettledShare, UpdateBillInput, AttachmentFile, BillAttachment, BillTag, UploadAttachmentInput } from './types.js';
 import type { Permission, RoleInput, RoleSummary } from './permissions.js';
 import type { MyAction } from './my-actions.js';
 import type { Announcement, AnnouncementInput, AnnouncementReceipts, EmailRound, MailGroup, NotificationFilter, NotificationPage } from './notifications.js';
@@ -123,6 +123,8 @@ export const ACTIONS = {
   getAllPendingPayments:{ method: 'GET',  path: '/approvals/payments',    args: [],                                 auth: 'bills.viewAll' },
 
   // --- Bills ---
+  /** Thu/Chi → Toàn CLB (Plan DK 1): every khoản of the club, read only. Static path, registered before /bills/:billId. */
+  getClubBills:         { method: 'GET',   path: '/bills/club',          args: [],                                  auth: 'bills.viewAll' },
   createBill:           { method: 'POST',  path: '/bills',                args: ['data'],                           auth: 'session' },
   getBillDetail:        { method: 'GET',   path: '/bills/:billId',        args: ['billId'],                         auth: 'session' },
   updateBill:           { method: 'PATCH', path: '/bills/:billId',        args: ['billId', 'data'],                 auth: 'session' },
@@ -439,6 +441,7 @@ export interface ApiSignatures {
   removeMyAvatar: [[], Me];
   confirmMyPayment: [[billId: number], Ok];
   getMyCreatedBills: [[], MyCreatedBill[]];
+  getClubBills: [[], ClubBill[]];
   getMyActions: [[], MyAction[]];
   resolvePublicLink: [[table: 'projects' | 'tasks' | 'bills', ref: string], { id: number; publicId: string }];
 

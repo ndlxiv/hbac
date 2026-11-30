@@ -28,7 +28,7 @@ import { getMyActions } from '../domain/my-actions';
 import { canReadBill, cancelBill, getBillDetail, updateBill } from '../domain/bill-edit';
 import { can } from '../domain/rbac';
 import { deleteBill } from '../domain/bill-delete';
-import { createBill, getMyCreatedBills, triggerBillAction } from '../domain/bills';
+import { createBill, getClubBills, getMyCreatedBills, triggerBillAction } from '../domain/bills';
 import { sendBillMailRound } from '../domain/bill-mail';
 import {
   createPost, deletePost, getPostForEdit, getPublishedPost, listAllPosts, listPublishedPosts, schedulePost,
@@ -281,6 +281,7 @@ export const handlers: Record<ActionName, Handler> = {
   removeMyAvatar: (env, m) => removeMyAvatar(env, must(m)),
   confirmMyPayment: (env, m, [billId]) => confirmMyPayment(env, must(m), Number(billId)),
   getMyCreatedBills: (env, m) => getMyCreatedBills(env, must(m)),
+  getClubBills: (env, m) => getClubBills(env, must(m)),
 
   // --- Approvals ---
   getPendingCounts: (env, m) => getPendingCounts(env, must(m)),
