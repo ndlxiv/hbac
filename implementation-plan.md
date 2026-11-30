@@ -1,5 +1,12 @@
 # Implementation Plans
 
+## Danh mục tính năng production — đã duyệt và hoàn thành 28/11/2026
+
+- Xác định phiên bản đang phục vụ `hbac.io.vn` và rà các trang, tính năng, quyền theo đúng phiên bản đó.
+- Đọc tên vai trò và quyền được gán từ D1 production bằng truy vấn `SELECT`. Chỉ lấy dữ liệu cấu hình phân quyền. Ghi thời điểm đối chiếu và nêu rõ phần nào chưa xác minh được nếu thiếu quyền truy cập.
+- Viết `docs/production-features.md` bằng tiếng Việt. Mỗi tính năng có mô tả ngắn, link production và quyền hoặc điều kiện truy cập. Thêm bảng vai trò production để tra các mã quyền, kèm phạm vi theo dữ liệu như ban, dự án hoặc tài liệu khi có.
+- Kiểm tra độ phủ theo bảng route và danh mục quyền của bản đã deploy. Với trang chi tiết cần ID hoặc slug, dùng link đến trang danh sách.
+
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
 - **Plan DG:** Sắp lại vai trò để mỗi quyền nằm ở một vai trò: cốt lõi, chức vụ, công việc; Biên tập trang công khai thành Đăng bài; vai trò Thành viên và quyền mail tách đôi; bài viết và mail đã gửi mọi thành viên xem; Trưởng ban cấp tạm đăng 1 bài, gửi 1 đợt mail (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026, làm theo 3 PR A, B, C; chi tiết ở mục "Plan DG" ngay dưới)
@@ -111,6 +118,247 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan DL: Tải nhanh hơn: Bài viết, Gửi mail, trang công khai (yêu cầu 30/11/2026, ĐÃ DUYỆT 30/11/2026)
+
+Đo 30/11 (điện thoại CPU chậm 4 lần, 4G chậm): mở thẳng `/posts` 5,2 s, `/mail` 5,7 s (trong app chỉ 0,1 s); trang
+công khai: LCP Tin tức 4,6 s (ảnh bìa), bài viết 3,7 s (đoạn văn), trang chủ 1,9 s. Dữ liệu nhỏ (5 bài, 13 mẫu mail):
+chậm vì tải nối đuôi và tải thừa. Script đo ở `scratchpad/stg/perf.mjs`, `lcp.mjs`, `member-perf.mjs`; mỗi phần đo lại
+trước và sau, ghi số vào PR.
+
+Hai nhánh song song, mỗi mục một commit, PR vào `staging`.
+
+**`perf/public-pages`** (đọc `.agents/rules/public-surface.md` trước):
+1. Bài viết render sẵn trên server: `seo.ts` đã đọc bài; dựng HTML của thân bài bằng đúng pipeline an toàn của
+   `ArticleView` (Markdown, GFM, khối căn lề, raw HTML tắt) và đặt vào trang trong `#root`, để chữ hiện khi HTML về; React
+   dùng lại (hydrate, hoặc thay khi cùng nội dung) không nháy. Edge cache vẫn 60 s. Test: HTML server và client cùng
+   kết quả với các bài mẫu; không có script hay thuộc tính `on…` nào lọt qua.
+2. Báo trước: `<link rel="preload" as="image" imagesrcset fetchpriority="high">` cho ảnh bìa đầu ở `/news` và ảnh bìa
+   bài; `modulepreload` file JS của đúng trang được mở (manifest của Vite, cho cả trang công khai và màn thành viên).
+3. Chỉ tải logo trang cần: logo HBAAC hai màu và ava trắng chỉ khi thật hiện (theo màn hình, sáng tối).
+
+**`perf/member-screens`**:
+4. Gọi dữ liệu song song với tải JS: mở thẳng `/posts`, `/mail` (và các màn hay mở thẳng từ mail: `/bills`, `/approvals`,
+   `/tasks`, `/notifications`) thì khung app bắt đầu query của màn đó ngay (`queryClient.prefetchQuery` theo đường dẫn,
+   cùng query key, không request thêm).
+5. Tải sẵn màn khác chỉ sau khi màn đang mở đã hiện và mạng rảnh; bỏ qua khi `saveData` hoặc mạng 2G. Gộp các chunk nhỏ
+   (dưới khoảng 2 KB) bằng `manualChunks`/`experimentalMinChunkSize`, kiểm `npm run budget`.
+6. Gửi mail chỉ gọi dữ liệu tab đang xem; tab khác gọi khi mở hoặc rê chuột/chạm vào tab.
+7. `/approvals/counts` một lần mỗi lần mở trang (tìm chỗ gọi trùng).
+
+Không đổi: dữ liệu, quyền, edge cache, cách trang công khai không có đăng nhập.
+
+---
+
+# Plan DK: Thu/Chi → Toàn CLB hiện mọi khoản của CLB (yêu cầu 30/11/2026, ĐÃ DUYỆT 30/11/2026)
+
+Anh: không thấy khoản 25 ở Toàn CLB dù đăng nhập Quản trị viên. Kiểm tra production 30/11: khoản 25 còn nguyên (OPEN,
+25 phần, 10 đã trả, 15 chưa), xoá khoản 20 không ảnh hưởng gì. Lý do: Toàn CLB (`ClubKhoan` trong `BillsPage.tsx`) chỉ
+đọc `getAllPendingPayments`, tức các phần đã báo chuyển và chờ người ứng xác nhận; khoản 25 không có phần nào như vậy,
+và không do anh tạo hay ứng, nên không danh sách nào có nó.
+
+**Ai thấy (anh chốt 30/11):** chỉ Quản trị viên và Thủ quỹ. Đó đúng là những ai giữ `bills.viewAll` trên production hôm
+nay (đã đọc 30/11: role Thủ quỹ, và Quản trị viên vốn có mọi quyền; không Ban nào được thêm quyền này). Thành viên thường
+không thấy tab Toàn CLB, và server từ chối `GET /api/bills/club` với họ (`FORBIDDEN`), không chỉ ẩn nút. Họ vẫn chỉ
+thấy khoản mình tạo, ứng hoặc có phần, như hiện nay. Nếu sau này ai thêm `bills.viewAll` vào role khác, role đó cũng
+thấy: muốn khoá chặt vào hai role này thì nói, em đánh dấu quyền như `logs.view` (chỉ Quản trị viên và role được chỉ định).
+
+Nhánh `feat/club-bills`, mỗi mục một commit, PR vào `staging`.
+
+1. **API `getClubBills`** (`GET /bills/club`, quyền `bills.viewAll`): mọi khoản của CLB, mọi trạng thái, mới nhất trước,
+   tối đa 500 (CLB hiện có dưới 30; số này ghi trong code và test). Cùng dạng dòng với Khoản của tôi (`MyCreatedBill`),
+   thêm `reported` (số phần đã báo chuyển, chờ người ứng xác nhận). Một câu SQL như `getMyCreatedBills`, không lọc theo
+   người. Không gửi số tài khoản hay email của ai. `toConfirm` vẫn chỉ đếm khi người xem là người ứng.
+2. **Chip "Chờ xác nhận"** (`reported > 0` và khoản đang mở) thêm vào bộ chip của `bill-stage.ts`, chỉ hiện ở Toàn CLB.
+   Toàn CLB mở sẵn ở chip này, nên ai quen cách xem cũ vẫn thấy đúng thứ cũ; bấm "Tất cả" là thấy khoản 25.
+3. **Toàn CLB dùng lại danh sách của Khoản của tôi**: chip có số đếm, ô tìm không dấu (số khoản, tên, người tạo, người
+   ứng), nhóm theo tháng, phân trang, bấm mở hộp khoản như hiện nay. Mỗi dòng thêm "Người tạo" và "Người ứng" (Của tôi
+   đã có). Lọc nằm trên địa chỉ (`?scope=club&stage=reported`). Câu dưới tiêu đề đổi thành "Mọi khoản của CLB. Chỉ để
+   xem, việc của bạn ở Duyệt." Không có nút hành động mới: làm gì vẫn theo quyền trong hộp khoản.
+4. **Bỏ hẳn phần cũ** (đã kiểm tra trên `main`: chỉ Toàn CLB dùng nó): action `getAllPendingPayments` cùng đường dẫn
+   `GET /api/approvals/payments`, hàm trong `domain/queries.ts`, handler, hook `useAllPendingPayments`, dữ liệu mẫu trong
+   `mock-transport.ts`, `ClubKhoan` và chỗ gom theo khoản, các tham số địa chỉ riêng của nó (`clubPage`, `clubSize`),
+   cùng test của chúng. Đường dẫn mới là `GET /api/bills/club`. Giữ `?scope=club`: mail đã gửi có link Duyệt cũ "Khoản
+   người khác" được chuyển tới đó (`legacyTabTarget`).
+5. **Đọc lại khi có thay đổi**: thêm khoá query của Toàn CLB vào `MONEY_KEYS` (`lib/live-notify.ts`), để ai đang xem
+   thấy ngay khi một khoản đổi trạng thái (như Của tôi).
+6. **Test**: unit cho `getClubBills` (mọi trạng thái, người không có quyền bị từ chối, không có trường riêng tư), cho chip
+   mới và tìm kiếm; e2e: quản trị viên thấy khoản của người khác ở Toàn CLB, chip Chờ xác nhận, tìm theo số khoản, mở
+   hộp khoản; thành viên thường không thấy tab Toàn CLB. 390 và 1280 px, sáng và tối.
+7. **Docs**: AGENTS.md đoạn "/bills is Thu/Chi" sửa câu về Toàn CLB; mô tả quyền `bills.viewAll` trong
+   `permissions.ts` đổi thành "Xem mọi khoản của CLB ở Thu/Chi và Duyệt, chỉ để xem."
+
+8. **Viền xanh còn lại sau khi đóng hộp thoại** (anh báo 30/11, ảnh Thu/Chi, Safari): đóng một `Modal`, trình duyệt trả
+   focus cho dòng đã mở nó (đúng, nên giữ) và Safari vẽ luôn vòng `focus-visible` dù mở bằng chuột. Sửa một chỗ trong
+   `components/ui/Modal.tsx`: lúc mở, nhớ phần tử đang focus và lần tương tác cuối là chuột hay bàn phím; lúc đóng, nếu
+   là chuột hoặc chạm và focus đã về đúng phần tử đó, gọi lại `focus({ focusVisible: false })` (Safari, Firefox hỗ trợ;
+   Chrome vốn không vẽ vòng trong trường hợp này). Mở bằng bàn phím thì giữ nguyên vòng, người dùng bàn phím vẫn thấy
+   mình đang ở đâu. Áp cho mọi hộp thoại (một khung `Modal`, Plan CY 2). Test: e2e bấm chuột mở và đóng hộp khoản thì
+   dòng không có `:focus-visible`; dùng Enter mở, Esc đóng thì có.
+
+Không đổi: ai duyệt, ai xác nhận, ai xoá; hộp khoản và quyền trong đó; Khoản của tôi.
+
+---
+
+# Plan DI: Docs gọn, cấp tạm dễ tìm, Cố vấn ngoài điểm danh, sự kiện có dự án, lịch, nhắc sự kiện qua mail (yêu cầu 30/11/2026, ĐÃ DUYỆT 30/11/2026)
+
+Anh: "Giản lược README, chỉnh lại docs"; "Phần quyền tạm ... chuyển vào màn hình nào đó dễ dùng hơn và thêm search box";
+"Bỏ nút quay về ở màn hình HBAAC"; "Ban cố vấn không bị đánh giá ... chỉ là phần điểm danh sẽ ko có ban cố vấn thôi"
+(mail giao việc, thông báo chung, khoản chi vẫn như mọi người); "Việc tạo 1 sự kiện có nhảy vào task không?"; "lịch và
+các chấm"; "Nhắc hẹn lịch sự kiện qua mail".
+
+Sáu phần, mỗi phần một nhánh và một PR vào `staging`, mỗi mục một commit. Thứ tự: A, B, C, D, E, F (nhỏ trước; E
+dùng `projects.event_id` của D; F dùng danh sách người nhận của sự kiện như C để lại).
+
+## Phần A: README, docs gọn, trang đăng nhập, bỏ chữ Hub, một đường về ở trang HBAAC (`chore/docs-hbaac`)
+
+1. README còn khoảng 80 dòng: HBAC là gì, hai địa chỉ và nhánh, bắt đầu (5 lệnh), lệnh hay dùng, một bảng link
+   sang tài liệu. Bỏ các phần trùng `AGENTS.md` và `docs/architecture.md` (kiến trúc, cấu trúc thư mục, bảo mật dài,
+   kiểm thử chi tiết); thay bằng một dòng link.
+2. `docs/`: xoá các ghi chép một lần đã xong việc: `copy-audit-2026-09-29.md`, `optimization-research.md`,
+   `performance.md` (số đo đã nằm trong `AGENTS.md` mục Requests kept few). `ROADMAP.md` soát lại: bỏ việc đã làm,
+   giữ việc còn mở. Sửa mọi link trỏ tới file bị xoá (`grep -rn` cả repo).
+   `docs/production-features.md` (chưa commit, của phiên khác) không đụng.
+3. Header HBAAC (`public/hbaac/Chrome.tsx`) có hai đường về CLB: `BackHome` và logo HBAC bên phải. Bỏ `BackHome` (cả
+   trong menu điện thoại nếu có); logo HBAC là đường về duy nhất, như trang bài viết sau PR #89. Sửa e2e đang tìm nút
+   đó. Mục này có code nên PR chạy CI.
+4. **Trang đăng nhập**: "Hệ thống nội bộ / của câu lạc bộ." thành "Hệ thống nội bộ." ở cả hai cỡ màn
+   (`pages/auth/LoginArt.tsx`: bên trái từ lg và dải navy trên điện thoại). Tiêu đề form "Đăng nhập vào HBAC Hub" thành
+   "Đăng nhập vào HBAC" (`LoginScreen.tsx`).
+5. **Bỏ chữ "Hub" ở mọi chỗ người dùng thấy, thay bằng "HBAC"**:
+   - Tab trình duyệt `… | HBAC Hub` → `… | HBAC` (`frontend/index.html`, `AppLayout.tsx`, `DocPage.tsx`,
+     `DocEditor.tsx`); tên ở đầu thanh bên và tên màn mặc định trong `AppLayout.tsx`.
+   - Màn trình chiếu điểm danh (`PresentPage.tsx`), Đăng xuất trong Cài đặt (`AccountDialog.tsx`), hộp xác nhận gửi
+     thông báo (`AnnouncementsPanel.tsx`), gợi ý tên người gửi (`MailSettingsPanel.tsx`).
+   - Mail hệ thống (`api/src/mail/templates.ts`): chân mail "hệ thống HBAC"; câu trong mail khoản chi và mã "trên HBAC".
+   - **Nút trong mail chỉ ghi việc cần làm**, không kèm tên hệ thống: "Đăng nhập HBAC Hub" → "Đăng nhập"; nút mặc định
+     của mail thông báo "Mở trên HBAC Hub" → "Xem chi tiết" (cả dòng tương ứng trong phần chữ thuần). Các nút đã đúng
+     kiểu này giữ nguyên ("Xem và duyệt khoản", "Mở việc", "Đặt mật khẩu", "Thanh toán ngay", `ACTION` trong
+     `domain/outbox-kinds.ts`). Test mail kiểm không nút nào chứa "HBAC".
+   - README và CONTRIBUTING: tiêu đề "HBAC Hub" → "HBAC".
+   - e2e đang tìm chữ cũ (`uuid-screens.spec.ts`, `mail-accounts.spec.ts`) sửa theo.
+   - Không đổi: `TaskHub`/`TASK_HUB` (tên kỹ thuật của Durable Object, người dùng không thấy; đổi tên phải migrate
+     Durable Object), "GitHub". Chú thích code nói "HBAC Hub" sửa theo cho thống nhất.
+   - Anh tự xem: tên người gửi đã lưu trong Cài đặt → Email (`MAIL_SYSTEM_FROM_NAME`) trên production và staging, nếu
+     đang là "HBAC Hub" thì đổi trên web (dữ liệu, không phải code); tên widget Turnstile trong Cloudflare không ai thấy.
+
+## Phần B: Cấp tạm dễ tìm, có ô tìm (`feat/lend-easier`)
+
+Hiện chỉ ở Cài đặt → Cấp tạm, một danh sách dài không tìm được. Lượt cấp là "đăng 1 bài" hoặc "gửi 1 đợt mail", không
+gắn bài nào, nên đặt ở chính màn dùng nó:
+
+1. **Một component chung `LendDialog`** (`components/LendDialog.tsx`, `Modal size="md"`): ô tìm không dấu (`foldText`
+   như Tài liệu), danh sách người được cấp (cùng Ban, hoặc mọi người với `members.manage`, đúng luật hiện có), mỗi dòng
+   ảnh, tên, Ban và nút Cấp hoặc Thu hồi (đang mở, kèm hạn). Trên cùng là nhóm **Đang mở** để thu hồi nhanh.
+   Không đổi API: vẫn `grantTemp`, `revokeTemp`, `listTempGrants`.
+2. **Nút "Cấp tạm" ở đầu màn Bài viết (`/posts`) và Gửi mail (`/mail`)**, chỉ hiện với người có `posts.manage` hoặc
+   `mail.campaigns`. Mở `LendDialog` đúng loại của màn đó. Trên điện thoại nút nằm trong ⋯ của màn.
+3. **Cài đặt → Cấp tạm** dùng lại `LendDialog` (nội dung đặt thẳng trong section, cả hai loại) và có ô tìm, bộ lọc
+   Đang mở / Gần đây.
+4. Test: lọc không dấu (`lend-list.ts`, thuần, có test); e2e Bài viết → Cấp tạm → tìm → Cấp → Thu hồi ở 390 và 1280 px.
+
+## Phần C: Ban Cố vấn ngoài điểm danh (`feat/advisors-no-attendance`)
+
+Chỉ điểm danh. Thông báo, mail giao việc, mail khoản chi, nhắc nợ và nhắc sự kiện (Phần F) với Cố vấn **không đổi**.
+
+1. **Migration 0069**: `teams.counts_attendance INTEGER NOT NULL DEFAULT 1 CHECK (counts_attendance IN (0,1))`; đặt 0
+   cho Ban tên "Cố vấn" (khớp không phân biệt hoa thường, đúng tên ở migration 0029). Một cờ của Ban, không cấp hay
+   bớt quyền gì, nên không phá quyết định "Ban chỉ nhóm người" (ghi một dòng vào `docs/decisions.md`). `teams.test.ts`
+   vẫn giữ: code quyết định truy cập không đọc cờ này.
+2. **Danh sách người được mời bỏ Cố vấn**: một hàm duy nhất `attendanceExpected(db, audience)` = `resolveAudience`
+   trừ thành viên đang ở Ban có `counts_attendance = 0`. Dùng ở `expectedAt` (danh sách chụp lúc bắt đầu,
+   `event_invitees`), `invitedOf`/đếm "37/42", màn trình chiếu, báo cáo sự kiện, `activity.ts` (Thống kê, hồ sơ, Sắp
+   tới vẫn hiện sự kiện vì đó là lịch, không phải điểm danh). Mail và thông báo sự kiện vẫn dùng `resolveAudience`
+   như cũ.
+3. **Cố vấn quét QR**: không ghi điểm danh, màn báo "Ban Cố vấn không cần điểm danh". Thêm tay ở báo cáo cũng từ chối
+   cùng câu đó. (Nếu anh muốn họ vẫn được ghi là "có mặt, không tính tỉ lệ", nói em đổi mục này.)
+4. **Thống kê và hồ sơ**: cột Chuyên cần của Cố vấn ghi "Không tính", không phải 0%; không vào trung bình CLB; thẻ
+   điểm danh trên hồ sơ của họ ẩn.
+5. **Cài đặt → Ban**: công tắc "Tính điểm danh" trong form sửa Ban (`teams.manage`), Cố vấn tắt sẵn.
+6. **Sự kiện cũ**: danh sách đã chụp (`event_invitees`) không đổi, nên số liệu quá khứ giữ nguyên. Nếu anh muốn bỏ
+   Cố vấn khỏi cả các sự kiện đã qua, migration xoá thêm các dòng `event_invitees` của họ (chưa làm nếu anh không nói).
+7. Test: `attendanceExpected` (thuần phần lọc), `checkin.test.ts` cho câu từ chối, `activity.test.ts` cho "Không tính".
+
+## Phần D: Sự kiện gắn với dự án, có sẵn hoặc tạo mới (`feat/event-project`)
+
+Hiện sự kiện và dự án tách rời; tạo sự kiện không tạo việc.
+
+1. **Migration 0070**: `projects.event_id INTEGER REFERENCES events (id) ON DELETE SET NULL`, unique khi khác NULL
+   (một sự kiện một dự án, một dự án một sự kiện).
+2. **Trong `EventEditor`, mục "Dự án"** (khi tạo và khi sửa sự kiện), ba lựa chọn:
+   - **Không gắn** (mặc định).
+   - **Gắn dự án có sẵn**: chọn trong `ProjectPicker` (có ô tìm) các dự án loại "event", chưa lưu trữ, chưa gắn sự
+     kiện nào, mà người sửa quản lý được (`canManageProject`, hoặc `tasks.manage`). Dự án không đổi tên hay ngày.
+   - **Tạo dự án mới**: chỉ hiện khi người sửa có `projects.create` (không mở rộng quyền: Phụ trách sự kiện không có
+     quyền này thì không thấy). Dự án tạo trong cùng batch với sự kiện: loại "event", cùng tên, ngày bắt đầu và kết
+     thúc theo sự kiện, Ban phụ trách và Ban phối hợp theo sự kiện, người tạo là quản lý. Không tạo việc mẫu.
+   Đã gắn thì mục này hiện tên dự án với "Đổi" và "Bỏ gắn" (bỏ gắn không xoá dự án).
+3. **Từ phía dự án**: form dự án loại "event" có chọn "Sự kiện" (các sự kiện chưa có dự án), cùng luật quản lý dự án,
+   để Trưởng ban gắn từ bảng việc.
+4. **Server kiểm lại** trong `createEvent`/`updateEvent` (tham số `project: { mode: 'none' | 'link' | 'new', projectId? }`)
+   và `updateProject`: quyền như trên, dự án chưa gắn nơi khác, chưa lưu trữ; lỗi rõ câu.
+5. **Hai chiều**: trang sự kiện có link "Bảng việc" sang `/tasks?project=…`; dự án có link về sự kiện. Sự kiện xong
+   thì dự án được đề nghị lưu trữ như hiện nay.
+6. Live effects: `createEvent`, `updateEvent` đẩy `tasks` refresh khi gắn hoặc tạo dự án (`live-effects.test.ts`).
+7. Test: domain (cùng batch, quyền, không gắn trùng), e2e: tạo sự kiện gắn dự án có sẵn, và tạo sự kiện kèm dự án mới
+   rồi thấy dự án trên bảng việc.
+
+## Phần E: Lịch tháng có chấm ở Cá nhân (`feat/my-calendar`)
+
+1. **API `getMyCalendar(month)`** (`GET /me/calendar?month=YYYY-MM`, `session`): sự kiện người xem trong audience có
+   ngày trong tháng, và việc được giao chưa xong có hạn trong tháng (dự án không lưu trữ). Chỉ id, tên, giờ, loại; không
+   có gì của người khác.
+2. **`MiniCalendar`** ở Cá nhân, cạnh Sắp tới (dưới nó trên điện thoại): lưới 7 cột tự vẽ, không thư viện; tuần bắt
+   đầu thứ Hai; hôm nay viền brand; chấm xanh brand là sự kiện, chấm cam là hạn việc (kèm chữ trong nhãn cho trình đọc
+   màn hình, không chỉ màu); ‹ › đổi tháng. Bấm một ngày: danh sách ngày đó ngay dưới lịch, mỗi dòng mở sự kiện
+   hoặc việc. Tháng đang xem trong địa chỉ (`?cal=2026-12`).
+3. Phần tính lưới và gom theo ngày thuần trong `lib/calendar.ts`, có test (tháng 2, tháng bắt đầu Chủ nhật, giờ Việt
+   Nam).
+4. e2e 390 và 1280 px, sáng và tối (axe).
+
+## Phần F: Nhắc sự kiện qua mail (`feat/event-reminder-mail`)
+
+1. **Job mới `events`** trong `JOBS` (`domain/schedule.ts`): `EVENT_REMINDER_ENABLED` (mặc định tắt),
+   `EVENT_REMINDER_TIME` (giờ chạy, mặc định 20), `EVENT_REMINDER_DAYS_BEFORE` (mặc định 1: nhắc sự kiện của ngày mai).
+   Chỉnh ở Thông báo → Tự động như ba job kia; `getScheduleRuns` hiện lần chạy cuối.
+2. **Từng sự kiện tự chọn**: ô "Gửi mail nhắc trước" trong `EventEditor` (migration 0071 `events.remind_by_mail`, mặc
+   định bật với Họp, tắt với loại khác).
+3. **Người nhận**: audience của sự kiện (`resolveAudience`, Cố vấn vẫn nhận), trừ người đã điểm danh. Mỗi người mỗi sự
+   kiện một lần: bảng `event_reminders (event_id, member_id, sent_at)` khoá chính hai cột, ghi cùng batch với hàng đợi.
+4. **Gửi qua `mail_outbox`** (như mail hệ thống khác), template mới trong `mail/templates.ts` theo khung Plan CS: tên,
+   giờ, địa điểm, nút "Xem sự kiện". Kèm thông báo trong app. Mail này tính vào hạn mức ngày như mail hệ thống khác; số
+   người dự kiến hiện trong lần chạy (`CRON_RUN`).
+5. Test: `jobsDue` có job mới, chọn sự kiện đến hạn (thuần), không gửi hai lần khi cron chạy lại, e2e với
+   `MAIL_PROVIDER = 'log'`.
+
+## Không đổi
+
+Quyền truy cập, luật khoản chi, luật mail chiến dịch, dữ liệu điểm danh đã chụp của sự kiện cũ.
+
+---
+
+# Plan DH: CI/CD gọn, không chạy khi chỉ sửa docs (yêu cầu 29/11/2026, ĐÃ DUYỆT 30/11/2026)
+
+Anh: "chỉnh lại CI/CD không check khi chỉnh mỗi docs", "giản lược các bước thừa CI/CD".
+
+Hiện tại một thay đổi code đi qua: PR vào staging (check + e2e 2 nửa) → push staging (check lại + build lại + deploy)
+→ PR staging → main (không check) → push main (build + deploy). Thừa:
+
+1. **Chỉ sửa docs thì không chạy gì.** PR đã bỏ qua `**.md` và `docs/**`; push vào staging/main thì vẫn build và deploy.
+   Thêm cùng danh sách (cộng `.agents/**`) cho `deploy.yml` và PR. main và staging vẫn giống nhau nên lần phát hành code
+   sau vẫn qua chốt "main phải giống staging".
+2. **Bỏ "check" khi push vào staging.** PR vừa chạy đúng bước đó (typecheck, lint, test, build, ngân sách) trên chính
+   code đã gộp với staging. Push chỉ còn build và deploy. Đây là đổi quyết định Plan CQ 1 (push vào staging chạy check
+   nhanh). Đổi lại: nhánh staging không có bảo vệ, nên ai push thẳng vào staging (không qua PR) sẽ deploy mà không
+   check. Nếu anh muốn giữ chốt đó thì bật "Require a pull request" cho `staging` trong Settings → Branches
+   (mình không tự bật).
+3. **Bỏ kiểm ngân sách bundle lúc deploy.** PR đã kiểm; deploy chỉ cần build.
+4. **Kiểm kiểu test e2e một lần, trong check**, thay vì ở cả 2 nửa e2e (mỗi nửa chạy lại cùng một `tsc -p e2e`).
+
+Giữ nguyên: e2e 2 nửa song song, chốt main = staging, chặn migration xoá hoặc dựng lại bảng, Time Travel bookmark
+trước khi migrate. Cập nhật AGENTS.md, `.agents/rules/deploy.md`, `docs/decisions.md`. Một nhánh, mỗi mục một commit.
 
 ---
 
