@@ -13,18 +13,19 @@ npm run deploy        # builds the frontend, then `wrangler deploy`
 
 | Branch | Deploys to | How |
 |---|---|---|
-| `staging` | https://staging.hbac.io.vn | every push, after the quick check (`.github/workflows/deploy.yml`) |
+| `staging` | https://staging.hbac.io.vn | every push that changes more than docs (`.github/workflows/deploy.yml`) |
 | `main` | https://hbac.io.vn | every push, **only if `main` holds exactly what `staging` holds** |
 
 **What runs where (Plan CQ 1, 28/11/2026).** A pull request into `staging` runs everything: `check`
 (typecheck, lint, unit tests, build, bundle budget) and the e2e suite in two halves side by side, each on
-its own empty database. A push to `staging` runs `check` only before deploying: the e2e run happened on the
-pull request, on the code already merged with staging. The pull request `staging` → `main` runs nothing, and
+its own empty database. A push to `staging` runs no check, only build and deploy (Plan DH, 30/11/2026): the pull
+request ran all of it on the code already merged with staging. Turn on "Require a pull request" for `staging`
+(Settings → Branches), or a direct push deploys unchecked. The pull request `staging` → `main` runs nothing, and
 a push to `main` only compares its tree with `staging` before migrating and deploying: staging already passed
-on exactly that code. A pull request that only touches `**.md` or `docs/**` is not checked.
+on exactly that code. A pull request or push that only touches `**.md`, `docs/**` or `.agents/**` runs and deploys nothing.
 
 Work goes feature branch → PR into `staging` → tried there → PR `staging` → `main`
-(`CONTRIBUTING.md`). Each deploy builds, checks the bundle budget, writes a Time Travel
+(`CONTRIBUTING.md`). Each deploy builds (the bundle budget is checked on the pull request), writes a Time Travel
 bookmark into the job summary, applies pending migrations, then deploys. A pending
 migration that drops or rebuilds a table stops the job: apply it by hand (below), then
 re-run it. Deploying by hand (`npm run deploy`, `npm run deploy:staging`) still works.
@@ -167,7 +168,7 @@ certificate. A deploy with those routes fails until the zone is Active.
 
 ## Bot check (Turnstile)
 
-The widget is "HBAC Hub" in the Cloudflare dashboard (Turnstile), Managed mode,
+The widget is "HBAC" in the Cloudflare dashboard (Turnstile), Managed mode,
 hostname `hbac.io.vn` (the workers.dev one listed there is unused since 28/09/2026). Its site key is public
 and lives in `frontend/src/lib/turnstile.ts`; the secret is
 `npx wrangler secret put TURNSTILE_SECRET --config api/wrangler.toml` (set

@@ -108,7 +108,7 @@ file is fine.
 - **Branches:** `staging` is what https://staging.hbac.io.vn runs, `main` what https://hbac.io.vn runs. Feature
   branch → PR into `staging` → tried there → PR `staging` → `main`. `.github/workflows/deploy.yml` migrates and
   deploys on each push to either, and refuses `main` unless it holds exactly what `staging` holds. A pull request
-  runs the whole CI, a push to `staging` the quick check, `main` none (it is staging's code; Plan CQ 1,
+  runs the whole CI, a push to `staging` only builds and deploys, `main` checks nothing (it is staging's code; Plan CQ 1, DH,
   `.agents/rules/deploy.md`).
 - **New people:** `CONTRIBUTING.md`.
 - **UI work:** `.agents/skills/modern-web-guidance` (Google Chrome's guidance, Apache-2.0) is in the repo: search it
