@@ -57,7 +57,7 @@ and the scheduled jobs — so there is a single deploy and no CORS.
 
 ```bash
 npm ci
-npm run build -w @hbac/contract     # other packages type against its output
+npm run build -w @hbac/contract && npm run build -w @hbac/article   # other packages type against their output
 
 cp api/.dev.vars.example api/.dev.vars   # fill in AUTH_SECRET (>= 32 chars)
 npm run db:migrate:local
@@ -218,6 +218,23 @@ A test fails if a member page in `routes/paths.ts` is missing from robots.txt.
 special-cases navigation requests and answers them itself, which skips the
 Worker entirely. `run_worker_first` alone is not enough. If shared links ever
 start previewing blank again, check those two settings first.
+
+**An article's text is in the HTML (Plan DL 1).** For `/news/<slug>`, `seo.ts` also renders the article with
+`renderArticleHtml` (`api/src/article-ssr.tsx`) into `#root`: the very components of `shared/article` (`@hbac/article`:
+`ArticleFrame`, react-markdown + GFM, raw HTML off, aligned blocks, captions, resized covers) that the browser uses, so
+the two cannot drift. Only a published article is rendered (a draft is a 404 first), and one over 40,000 characters is
+left to the browser (the Worker's CPU time: about 2 ms typical, 12 ms for 70 paragraphs). The page around it is not
+rendered there, so React does not hydrate: `main.tsx` builds the app in a hidden host beside the markup and
+`lib/ssr-handoff.ts` swaps when the article and the fonts are ready (6 s at most). `api/test/article-ssr.test.ts`
+holds that the wrapper's classes and header height match `PublicLayout` / `PublicHeader`.
+`@hbac/article` is imported by subpath (`/date`, `/image-variants`, `/aligned`) wherever the entry bundle is
+concerned: its main holds the Markdown renderer.
+
+**What a page needs is asked for with its HTML (Plan DL 2).** `seo.ts` adds `<link rel="preload" as="image">` for an
+article's cover and for the first card of the news list's first page, with the same `srcset` and `sizes` as the page's
+`<img>` (both from `@hbac/article/image-variants`). At build time `frontend/src/build/route-preload.ts` writes an
+inline script into `index.html` (its hash pinned in the CSP) that adds `modulepreload` for the files of the screen at
+this address, public and member alike. A new screen gets a row in `ROUTE_MODULES`; a test fails without one.
 
 ### Database
 
@@ -838,6 +855,14 @@ receipts. A reload shows the tab's copy of the app data (sessionStorage, per
 member, `app-data-cache.ts`) at once and reads it again behind it, so F5 still
 brings changes. Every interaction answers in 5–330 ms on a 4x slower CPU.
 
+**A screen opened directly (Plan DL 4 to 7, 30/11/2026).** `routes/screen-prefetch.ts` starts the first reads of
+`/posts`, `/mail`, `/bills`, `/approvals`, `/tasks` and `/notifications` as the app shell mounts, beside the screen's
+chunk, with the options the screen's own hooks use (`services/screen-queries.ts`), only what the member may read. The
+other screens are warmed only once the open one has shown and the network is quiet, never on a saving or 2G
+connection. Chunks under 3 KB are merged (`experimentalMinChunkSize`). Gửi mail reads the tab in view and warms the
+others when pointed at, touched or focused, so a tab's count shows once it has been read. The first live connection
+treats what was read since the page started as fresh, so the counts are asked once per load.
+
 ### What a member owes (Plan CE, 20/11/2026)
 
 Cá nhân says what is still to transfer, and apart what was reported and waits for the payer. What is owed is grouped
@@ -907,8 +932,10 @@ A reimbursement has no splits, so every member-debt query, all of which join
   created or fronted (`getMyCreatedBills`), with state chips and counts (`bill-stage.ts`: one set of
   words for where a khoản stands, used by the list, Duyệt and the khoản's dialog; the chip "Còn người
   chưa thanh toán" is the old Chưa thu), a search without accents, pages, months. A holder of
-  `bills.viewAll` also gets "Của tôi | Toàn CLB" (`?scope=club`, view only: the club's khoản waiting on
-  a payer); other members never see another's khoản. A fund payment (`reimburse`) reads 'Chi từ quỹ',
+  `bills.viewAll` also gets "Của tôi | Toàn CLB" (`?scope=club`, Plan DK, 30/11/2026; view only): every khoản of the
+  club in any state (`getClubBills`, `GET /club/bills`, newest 500, no bank detail or email) in the same list, chips,
+  search (creator and payer too), months and paging, opening on the chip "Chờ xác nhận" (shares reported and waiting
+  on their payer; `?stage=all` for everything); other members never see another's khoản, and the server refuses them. A fund payment (`reimburse`) reads 'Chi từ quỹ',
   a shared one 'Thu từ thành viên'.
   The menu's Thu/Chi opens it; `landing()` (`bill-landing.ts`) sends a member with nothing created and
   no draft straight to `/create-bill` and waits while anything is unread, so a first khoản just

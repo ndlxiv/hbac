@@ -270,6 +270,9 @@ export function CreateBill() {
   const sent = useRef<string | null>(null);
   const pendingDraft = useRef<BillDraftData | null>(null);
   const resumeStep = useRef<number | null>(null);
+  // Whether the address named a step when the form opened: a draft arriving late must not move someone who asked for one.
+  // Step 2 has no `?step`, so the address at that moment cannot tell it apart from a plain opening.
+  const [openedOnStep] = useState(() => params.has('step'));
   const retry = useRef<number | undefined>(undefined);
 
   useEffect(() => {
@@ -292,7 +295,7 @@ export function CreateBill() {
       setRestored(true);
     }
     const resumeAt = chosen === 'server' ? server?.data.step : chosen === 'local' ? initial?.step : undefined;
-    if (resumeAt && resumeAt > 1 && !params.get('step')) resumeStep.current = resumeAt;
+    if (resumeAt && resumeAt > 1 && !openedOnStep && !params.get('step')) resumeStep.current = resumeAt;
     setDraftReady(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the server copy has been read: later renders must not restore it again
   }, [serverDraft.isPending]);

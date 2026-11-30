@@ -1,6 +1,6 @@
 import type { BillKind, BillStatus, MyCreatedBill } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
-import { filterList, monthLabel, sortForList, stageBadge, stageCounts, STAGE_FILTERS, stageOf, withMonthHeaders } from './bill-stage';
+import { filterList, monthLabel, stageFiltersFor, sortForList, stageBadge, stageCounts, STAGE_FILTERS, stageOf, withMonthHeaders } from './bill-stage';
 
 const bill = (id: number, over: Partial<MyCreatedBill> = {}): MyCreatedBill => ({
   billId: String(id), kind: 'split', description: `Khoản ${id}`, total: 100000, date: '2026-10-01', status: 'OPEN', payerName: 'Ứng', createdByName: 'Tạo', unpaid: 0, ...over,
@@ -31,7 +31,7 @@ describe('the chips of the list', () => {
   ];
 
   it('count every khoản once, and the open fund khoản with the open ones', () => {
-    expect(stageCounts(list)).toEqual({ all: 7, pending: 1, open: 2, unpaid: 0, done: 2, rejected: 1, cancelled: 1 });
+    expect(stageCounts(list)).toEqual({ all: 7, pending: 1, open: 2, unpaid: 0, reported: 0, done: 2, rejected: 1, cancelled: 1 });
   });
 
   it('filters by chip', () => {
@@ -47,7 +47,7 @@ describe('the chips of the list', () => {
   });
 
   it('has a chip for every state, in the order of a khoản\'s life', () => {
-    expect(STAGE_FILTERS.map((f) => f.key)).toEqual(['all', 'pending', 'open', 'unpaid', 'done', 'rejected', 'cancelled']);
+    expect(STAGE_FILTERS.map((f) => f.key)).toEqual(['all', 'pending', 'open', 'unpaid', 'reported', 'done', 'rejected', 'cancelled']);
     expect(stageOf('PENDING_APPROVAL')).toBe('pending');
   });
 });
@@ -98,5 +98,31 @@ describe('the order and the months', () => {
     const out = withMonthHeaders(rows);
     expect(out.map((x) => ('header' in x ? x.header : `#${x.bill.billId}`))).toEqual(['Tháng 10/2026', '#3', '#2', 'Tháng 9/2026', '#1']);
     expect(withMonthHeaders([])).toEqual([]);
+  });
+});
+
+describe('the club view (Plan DK)', () => {
+  const club = [
+    { ...bill(1), reported: 2, unpaid: 3, payerName: 'Trần Thị Bình', createdByName: 'Lê Minh Cường' },
+    { ...bill(2), reported: 0, unpaid: 3 },
+    { ...bill(3, { status: 'DONE' }), reported: 0 },
+    { ...bill(4, { status: 'CANCELLED' }), reported: 1 },
+  ];
+
+  it('offers "Chờ xác nhận" only to the club view', () => {
+    expect(stageFiltersFor(true).map((f) => f.label)).toContain('Chờ xác nhận');
+    expect(stageFiltersFor(false).map((f) => f.key)).not.toContain('reported');
+  });
+
+  it('counts and keeps the open khoản with something reported', () => {
+    expect(stageCounts(club).reported).toBe(1);
+    expect(filterList(club, 'reported', '').map((b) => b.billId)).toEqual(['1']);
+    expect(filterList(club, 'all', '').map((b) => b.billId)).toHaveLength(4);
+  });
+
+  it('finds by the creator or the payer, without accents', () => {
+    expect(filterList(club, 'all', 'le minh cuong').map((b) => b.billId)).toEqual(['1']);
+    expect(filterList(club, 'all', 'TRAN thi binh').map((b) => b.billId)).toEqual(['1']);
+    expect(filterList(club, 'all', '#3').map((b) => b.billId)).toEqual(['3']);
   });
 });

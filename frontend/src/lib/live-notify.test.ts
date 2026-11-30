@@ -24,7 +24,7 @@ describe('parseAppLive', () => {
 
 describe('staleAfter', () => {
   it('reads money again after bill and payment news, access after role news', () => {
-    expect(staleAfter('PAYMENT_APPROVED')).toContainEqual(['approvals', 'payments']);
+    expect(staleAfter('PAYMENT_APPROVED')).toContainEqual(['approvals', 'bills']);
     expect(staleAfter('BILL_NEW')).toContainEqual(['me', 'debts']);
     expect(staleAfter('REIMBURSED')).toContainEqual(['approvals', 'reimbursements']);
     expect(staleAfter('ROLE_GRANTED')).toEqual([['me', 'profile'], ['app-data']]);
@@ -70,7 +70,7 @@ describe('a bill signal (Plan BM)', () => {
 
   it('covers every money screen the app reads', () => {
     const keys = MONEY_KEYS.map((k) => JSON.stringify(k.key));
-    for (const k of [qk.myDebts, qk.myCreatedBills, qk.unsettled, qk.pendingBills, qk.pendingPayments('all'), qk.reimbursements, qk.dashboard, qk.unpaidDebts, qk.clubActivity('gen'), qk.memberStanding('4')]) {
+    for (const k of [qk.myDebts, qk.myCreatedBills, qk.clubBills, qk.unsettled, qk.pendingBills, qk.reimbursements, qk.dashboard, qk.unpaidDebts, qk.clubActivity('gen'), qk.memberStanding('4')]) {
       expect(keys.some((p) => JSON.stringify(k).startsWith(p.slice(0, -1)))).toBe(true);
     }
   });

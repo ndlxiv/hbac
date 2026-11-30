@@ -68,7 +68,7 @@ export const PERMISSIONS = {
   },
   'bills.viewAll': {
     label: 'Xem mọi khoản của CLB',
-    description: 'Xem các thanh toán đang chờ và khoản của người khác trong Duyệt, chỉ để xem. Không duyệt được gì thêm.',
+    description: 'Xem mọi khoản của CLB ở Thu/Chi và Duyệt, chỉ để xem.',
     group: 'Tài chính',
   },
   'reports.view': {

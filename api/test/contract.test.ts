@@ -93,8 +93,8 @@ describe('stated business rules', () => {
     expect(pathParams(ACTIONS.reviewPayment.path)).toContain('billId');
   });
 
-  it('keeps the club-wide payment list permission-gated and separate from the actionable one', () => {
-    expect(ACTIONS.getAllPendingPayments.auth).toBe('bills.viewAll');
+  it('keeps the club-wide khoản list permission-gated and read only', () => {
+    expect(ACTIONS.getClubBills.auth).toBe('bills.viewAll');
   });
 });
 

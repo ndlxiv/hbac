@@ -14,6 +14,7 @@ import { getApi } from '../api';
 import { useAuth } from '../contexts/auth';
 import { useToast } from '../contexts/toast';
 import { qk } from './keys';
+import { allPostsQuery, myApprovalsQuery, myCreatedBillsQuery, myDebtsQuery, notificationFeedQuery, tempGrantsQuery } from './screen-queries';
 import { readCachedAppData, writeCachedAppData } from '../lib/app-data-cache';
 import { every } from '../lib/jitter';
 import { applyToBoard, applyToDetail, countsMayMove, fromCard, refreshNeeded, type HeldDetail } from '../lib/task-changes';
@@ -131,8 +132,7 @@ export function useSetMyAvatar() {
 export function useMyDebts() {
   const { token } = useAuth();
   return useQuery({
-    queryKey: qk.myDebts,
-    queryFn: () => api().getMyDebts(),
+    ...myDebtsQuery(),
     enabled: Boolean(token),
   });
 }
@@ -162,7 +162,13 @@ export function usePublicLink(table: 'projects' | 'tasks' | 'bills', ref: string
 
 export function useMyCreatedBills() {
   const { token } = useAuth();
-  return useQuery({ queryKey: qk.myCreatedBills, queryFn: () => api().getMyCreatedBills(), enabled: Boolean(token) });
+  return useQuery({ ...myCreatedBillsQuery(), enabled: Boolean(token) });
+}
+
+/** Every khoản of the club (Plan DK), read only; asked for only while Toàn CLB is open and the member may view it. */
+export function useClubBills(enabled: boolean) {
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.clubBills, queryFn: () => api().getClubBills(), enabled: enabled && can('bills.viewAll') });
 }
 
 export function useDashboard() {
@@ -209,24 +215,10 @@ export function useUpdateSettings() {
 export function useMyApprovals(query: MyApprovalsQuery) {
   const { token } = useAuth();
   return useQuery({
-    queryKey: qk.myApprovals(query),
-    queryFn: () => api().getMyApprovals(query),
+    ...myApprovalsQuery(query),
     enabled: Boolean(token),
     // A new page or filter keeps the rows on screen; the other tab does not borrow them.
     placeholderData: (prev, prevQuery) => ((prevQuery?.queryKey[2] as MyApprovalsQuery | undefined)?.view === query.view ? prev : undefined),
-  });
-}
-
-/**
- * Club-wide pending payments, for oversight only. Read-only: an approver can
- * see a payment is stuck but cannot confirm it on the payer's behalf.
- */
-export function useAllPendingPayments() {
-  const { can } = useAuth();
-  return useQuery({
-    queryKey: qk.pendingPayments('all'),
-    queryFn: () => api().getAllPendingPayments(),
-    enabled: can('bills.viewAll'),
   });
 }
 
@@ -393,9 +385,7 @@ export function useNotificationPreview(open: boolean) {
 export function useNotificationFeed(unreadOnly: boolean) {
   const { token } = useAuth();
   return useInfiniteQuery({
-    queryKey: qk.notificationFeed(unreadOnly),
-    queryFn: ({ pageParam }) => api().listMyNotifications({ unreadOnly, limit: 20, before: pageParam }),
-    initialPageParam: undefined as number | undefined,
+    ...notificationFeedQuery(unreadOnly),
     getNextPageParam: (last) => (last.hasMore ? last.items[last.items.length - 1]?.id : undefined),
     enabled: Boolean(token),
   });
@@ -811,7 +801,7 @@ export function useDeleteBill() {
 
 export function useAllPosts() {
   const { can } = useAuth();
-  return useQuery({ queryKey: qk.allPosts, queryFn: () => api().listAllPosts(), enabled: can('posts.manage') });
+  return useQuery({ ...allPostsQuery(), enabled: can('posts.manage') });
 }
 
 // --- Generations, membership lifecycle, directory ----------------------------
@@ -1132,7 +1122,7 @@ const taskPoll = (q: { state: { dataUpdatedAt: number } }) => every(tasksLive ? 
  * comes back to it, so a card someone else moved shows up without a reload.
  */
 /** The board's query, shared by the page and by prefetching (Plan AK 2) so both read and keep it the same way. */
-function tasksQuery(qc: QueryClient, me: string) {
+export function tasksQuery(qc: QueryClient, me: string) {
   return {
     queryKey: qk.tasks,
     // Send the revision we hold: an unchanged board answers with no cards, and
@@ -1510,7 +1500,7 @@ export function useMyCalendar(month: string, enabled = true) {
 // --- One-time grants (Plan DG C) ---
 
 export function useTempGrants() {
-  return useQuery({ queryKey: qk.tempGrants, queryFn: () => getApi().listTempGrants(), staleTime: 30_000 });
+  return useQuery(tempGrantsQuery());
 }
 
 export function useGrantTemp() {

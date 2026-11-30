@@ -15,6 +15,8 @@ import { navFor, paths, type NavItem } from './routes/paths';
 import { useSidebarState } from './routes/sidebar-state';
 import { useMyProfile, usePendingCounts, usePrefetchTasks } from './services/queries';
 import { prefetchMemberArea } from './routes/lazy-pages';
+import { runPrefetch, screenPrefetch } from './routes/screen-prefetch';
+import { useQueryClient } from '@tanstack/react-query';
 import * as ui from './components/ui/styles';
 import { useAccountDialog } from './hooks/use-account-dialog';
 import { useModal } from './hooks/use-modal';
@@ -119,8 +121,17 @@ export function AppLayout() {
     navigate(target, { replace: true });
   }, [navigate]);
 
+  // Opened straight from a link: the screen's data is asked for now, while its chunk still downloads (Plan DL 4).
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!auth.member) return;
+    runPrefetch(queryClient, screenPrefetch(window.location.pathname, window.location.search, { me: auth.member.memberId, isAlumni: auth.isAlumni, can: auth.can as (p: string) => boolean }, queryClient));
+    // Only the address the shell mounted on: later moves are in-app, whose chunk is warm and whose screen asks at once.
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // The screens a member opens next, fetched while the browser is idle.
-  useEffect(() => prefetchMemberArea(), []);
+  // After the screen opened has shown and the network is quiet, so they do not compete with its own files and data (Plan DL 5).
+  useEffect(() => prefetchMemberArea(() => (document.getElementById('main')?.textContent?.trim().length ?? 0) > 0), []);
 
   // Close the mobile sheet whenever the route changes.
   useEffect(() => {
@@ -236,8 +247,8 @@ export function AppLayout() {
         {/* One layout folded or open (18/10/2026): only the width moves and what does not fit is
             clipped, so opening slides instead of jumping (icons kept in place, names fading in). */}
         <div className="flex h-16 shrink-0 items-center gap-2.5 overflow-hidden border-b border-slate-100 px-4 dark:border-navy-800">
-          <img src="/logo/ava.webp" alt="HBAC" width={32} height={32} decoding="async" className="h-8 w-8 max-w-none shrink-0 rounded-full dark:hidden" />
-          <img src="/logo/ava-white.webp" alt="HBAC" width={32} height={32} decoding="async" className="hidden h-8 w-8 max-w-none shrink-0 rounded-full dark:block" />
+          <img src="/logo/ava.webp" alt="HBAC" width={32} height={32} loading="lazy" decoding="async" className="h-8 w-8 max-w-none shrink-0 rounded-full dark:hidden" />
+          <img src="/logo/ava-white.webp" alt="HBAC" width={32} height={32} loading="lazy" decoding="async" className="hidden h-8 w-8 max-w-none shrink-0 rounded-full dark:block" />
           <p aria-hidden={narrow} className={`whitespace-nowrap text-[17px] font-extrabold tracking-tight text-slate-900 transition-opacity duration-200 dark:text-white ${narrow ? 'opacity-0' : 'opacity-100'}`}>HBAC</p>
         </div>
 
@@ -317,7 +328,7 @@ export function AppLayout() {
       <div className="flex flex-1 flex-col overflow-hidden">
         <header className="sticky top-0 z-20 flex shrink-0 items-center justify-between border-b border-slate-100 bg-white/80 px-4 py-2 backdrop-blur-md dark:border-navy-800 dark:bg-navy-900/95 md:h-16 md:px-8 md:py-0">
           <div className="flex min-w-0 items-center gap-3">
-            <img src="/logo/ava.webp" alt="HBAC" width={32} height={32} decoding="async" className="h-8 w-8 rounded-full md:hidden" />
+            <img src="/logo/ava.webp" alt="HBAC" width={32} height={32} loading="lazy" decoding="async" className="h-8 w-8 rounded-full md:hidden" />
             <div className="min-w-0">
               <h1 className="truncate text-lg font-bold tracking-tight text-slate-800 dark:text-slate-100 md:text-xl">
                 {activeLabel}

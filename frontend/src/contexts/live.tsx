@@ -32,8 +32,11 @@ export function LiveChannel({ children }: { children: ReactNode }) {
   const [popups, setPopups] = useState<Popup[]>([]);
   const nextId = useRef(0);
 
-  // When the current connection attempt began (Plan AU 1).
-  const since = useRef(0);
+  // When the current connection attempt began (Plan AU 1). For the first connection of a page it is the page's own start
+  // (Plan DL 7): what the screen read while the channel was still being set up is as new as the channel would make it, and
+  // reading it again only repeated the counts, three requests to /approvals/counts on every load.
+  const since = useRef(typeof performance === 'undefined' ? Date.now() : Math.round(performance.timeOrigin));
+  const firstConnection = useRef(true);
   /**
    * Once the channel is up, what was read before this connection began is read
    * again: it may have missed something. What was read since (the first screen's
@@ -44,10 +47,10 @@ export function LiveChannel({ children }: { children: ReactNode }) {
   const refresh = useCallback(() => {
     const before = (q: Query) => q.state.dataUpdatedAt < since.current;
     void qc.invalidateQueries({ queryKey: qk.tasks, predicate: before }, { cancelRefetch: false });
-    void qc.invalidateQueries({ queryKey: qk.pendingCounts, predicate: before });
+    void qc.invalidateQueries({ queryKey: qk.pendingCounts, predicate: before }, { cancelRefetch: false });
     void qc.invalidateQueries({ queryKey: qk.notifications, predicate: before });
     // The money too (Plan BM): a phone that slept with Cá nhân open missed the bills made meanwhile.
-    for (const k of MONEY_KEYS) void qc.invalidateQueries({ queryKey: k.key, predicate: before });
+    for (const k of MONEY_KEYS) void qc.invalidateQueries({ queryKey: k.key, predicate: before }, { cancelRefetch: false });
   }, [qc]);
   const stale = useCallback((keys: readonly StaleKey[]) => {
     // A bill's signal and its notification arrive together: the second joins the read the first
@@ -73,7 +76,8 @@ export function LiveChannel({ children }: { children: ReactNode }) {
 
   const live = useLiveSocket(Boolean(token), {
     ticket: async () => {
-      since.current = Date.now();
+      if (!firstConnection.current) since.current = Date.now();
+      firstConnection.current = false;
       return (await getApi().getLiveTicket()).ticket;
     },
     message: (m) => {
