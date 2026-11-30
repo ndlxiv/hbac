@@ -43,6 +43,7 @@ const LOOK: Record<NotificationKind, { icon: LucideIcon; tint: string }> = {
   TASK_UPDATED: { icon: PencilLine, tint: 'bg-navy-100 text-navy-600 dark:bg-navy-700 dark:text-navy-200' },
   EVENT_NEW: { icon: CalendarPlus, tint: 'bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300' },
   EVENT_CHANGED: { icon: CalendarClock, tint: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
+  EVENT_REMINDER: { icon: AlarmClock, tint: 'bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300' },
   EVENT_CANCELLED: { icon: CalendarX, tint: 'bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300' },
   ATTENDANCE_CHANGED: { icon: UserCheck, tint: 'bg-navy-100 text-navy-600 dark:bg-navy-700 dark:text-navy-200' },
   BILL_DELETED: { icon: Trash2, tint: 'bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300' },

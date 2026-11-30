@@ -55,6 +55,7 @@ const ACTION: Partial<Record<NotificationKind, string>> = {
   TASK_DUE: 'Mở việc',
   TASK_RETURNED: 'Xem việc bị trả lại',
   TASK_SUBMITTED: 'Xem và duyệt việc',
+  EVENT_REMINDER: 'Xem sự kiện',
   PROJECT_ADDED: 'Mở dự án',
   ROLE_GRANTED: 'Xem hồ sơ',
   ROLE_REVOKED: 'Xem hồ sơ',
