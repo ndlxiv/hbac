@@ -838,6 +838,14 @@ receipts. A reload shows the tab's copy of the app data (sessionStorage, per
 member, `app-data-cache.ts`) at once and reads it again behind it, so F5 still
 brings changes. Every interaction answers in 5–330 ms on a 4x slower CPU.
 
+**A screen opened directly (Plan DL 4 to 7, 30/11/2026).** `routes/screen-prefetch.ts` starts the first reads of
+`/posts`, `/mail`, `/bills`, `/approvals`, `/tasks` and `/notifications` as the app shell mounts, beside the screen's
+chunk, with the options the screen's own hooks use (`services/screen-queries.ts`), only what the member may read. The
+other screens are warmed only once the open one has shown and the network is quiet, never on a saving or 2G
+connection. Chunks under 3 KB are merged (`experimentalMinChunkSize`). Gửi mail reads the tab in view and warms the
+others when pointed at, touched or focused, so a tab's count shows once it has been read. The first live connection
+treats what was read since the page started as fresh, so the counts are asked once per load.
+
 ### What a member owes (Plan CE, 20/11/2026)
 
 Cá nhân says what is still to transfer, and apart what was reported and waits for the payer. What is owed is grouped
