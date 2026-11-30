@@ -3,6 +3,7 @@ import { getConfigValue } from '../db/config';
 import { OWED_FROM } from '../db/owed';
 import type { Env } from '../env';
 import { payTo, transferContent } from '../lib/qr';
+import { calendarLinks, type CalendarLinks } from '../mail/calendar-links';
 import { templates, type PayTo } from '../mail/templates';
 
 /** 2026-12-05 as 05/12/2026, as every date in a mail reads. */
@@ -61,6 +62,30 @@ const ACTION: Partial<Record<NotificationKind, string>> = {
   ROLE_REVOKED: 'Xem hồ sơ',
 };
 
+/**
+ * For each event reminder (Plan DI F), the "Thêm vào lịch" links: the event is the one its link names (`?event=`).
+ * One small read for the run; an event deleted since gets no links.
+ */
+async function calendarsFor(env: Env, list: Array<{ id: number; kind: NotificationKind; link: string | null }>): Promise<Map<number, CalendarLinks>> {
+  const out = new Map<number, CalendarLinks>();
+  const asks = list
+    .filter((n) => n.kind === 'EVENT_REMINDER')
+    .map((n) => ({ n, eventId: Number(/[?&]event=(\d+)/.exec(n.link ?? '')?.[1] ?? 0) }))
+    .filter((a) => a.eventId > 0);
+  if (asks.length === 0) return out;
+  const ids = [...new Set(asks.map((a) => a.eventId))].slice(0, 90);
+  const { results } = await env.DB.prepare(`SELECT id, title, starts_at, ends_at, location FROM events WHERE id IN (${ids.map(() => '?').join(',')})`)
+    .bind(...ids)
+    .all<{ id: number; title: string; starts_at: string; ends_at: string | null; location: string | null }>();
+  const appUrl = await getConfigValue(env.DB, 'PUBLIC_APP_URL', '');
+  const byEvent = new Map(results.map((e) => [e.id, calendarLinks({ title: e.title, startsAt: e.starts_at, endsAt: e.ends_at, location: e.location || null, details: appUrl ? `${appUrl.replace(/\/$/, '')}/portal` : '' })]));
+  for (const a of asks) {
+    const links = byEvent.get(a.eventId);
+    if (links) out.set(a.n.id, links);
+  }
+  return out;
+}
+
 /** The notifications that ask their reader to transfer money (Plan CS): they carry the transfer's QR. */
 const OWES: ReadonlySet<NotificationKind> = new Set(['PAYMENT_REJECTED', 'PAYMENT_UNSETTLED']);
 
@@ -117,6 +142,7 @@ const notification: KindHandler = {
     }
     const [club, appUrl] = await Promise.all([getConfigValue(env.DB, 'CLUB_NAME', 'HBAC'), getConfigValue(env.DB, 'PUBLIC_APP_URL', '')]);
     const payments = await paymentsFor(env, [...byId.values()], club);
+    const calendars = await calendarsFor(env, [...byId.values()]);
     for (const row of rows) {
       const n = byId.get(row.ref_id);
       if (!n) {
@@ -133,7 +159,7 @@ const notification: KindHandler = {
       const mail =
         n.announcement_id !== null
           ? templates.announcement({ fullName: n.full_name, title: n.title, body: n.body, appUrl }, club)
-          : templates.notification({ fullName: n.full_name, title: n.title, body: n.body, link: n.link ?? '', action: ACTION[n.kind], appUrl, ...(owed ? { pay: owed.pay, payWhose: owed.whose } : {}) }, club);
+          : templates.notification({ fullName: n.full_name, title: n.title, body: n.body, link: n.link ?? '', action: ACTION[n.kind], appUrl, ...(owed ? { pay: owed.pay, payWhose: owed.whose } : {}), calendar: calendars.get(n.id) ?? null }, club);
       out.set(row.id, { to: n.email!, ...mail });
     }
     return out;

@@ -1,4 +1,5 @@
 import { formatMoney } from '@hbac/contract';
+import type { CalendarLinks } from './calendar-links';
 /**
  * Email templates.
  *
@@ -91,6 +92,12 @@ function button(label: string, href: string, accent: string = BRAND): string {
   return `<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:28px auto;"><tr><td align="center" style="background-color:${accent};border-radius:6px;"><a href="${escapeHtml(href)}" style="display:inline-block;padding:12px 28px;font-size:14px;font-weight:700;color:#ffffff;text-decoration:none;">${escapeHtml(label)}</a></td></tr></table>`;
 }
 
+/** "Thêm vào lịch" under an event reminder's button (Plan DI F): two plain links, centred, quieter than the button. */
+function calendarLine(c: CalendarLinks): string {
+  const a = (href: string, label: string) => `<a href="${escapeHtml(href)}" style="color:#0369a1;font-weight:600;text-decoration:none;">${label}</a>`;
+  return para(`Thêm vào lịch: ${a(c.google, 'Google Calendar')} hoặc ${a(c.outlook, 'Outlook')}`, `font-size:13px;color:${MUTED};text-align:center;margin-top:-12px;`);
+}
+
 /** Where the money goes, for a mail telling someone to transfer it (Plan CS). */
 export interface PayTo {
   /** The VietQR picture, with the amount and the transfer's words already in it. */
@@ -167,17 +174,17 @@ export const templates = {
    * the notification's own, escaped; the link is the app's own path (safeInternalLink), joined to the app's address.
    * `pay` (Plan CS): the reader still owes, or is to pay the fund's money back, so the transfer's QR goes with it.
    */
-  notification(v: { fullName: string; title: string; body: string; link: string; action?: string; appUrl: string; pay?: PayTo | null; payWhose?: string }, clubName: string) {
+  notification(v: { fullName: string; title: string; body: string; link: string; action?: string; appUrl: string; pay?: PayTo | null; payWhose?: string; calendar?: CalendarLinks | null }, clubName: string) {
     const target = appLink(v.appUrl, v.link || '/notifications');
     const body = escapeHtml(v.body).replace(/\r?\n/g, '<br>');
-    const text = [`Xin chào ${v.fullName},`, '', v.title, ...(v.body ? [v.body] : []), '', `${v.action ?? 'Xem chi tiết'}: ${target}`].join('\n');
+    const text = [`Xin chào ${v.fullName},`, '', v.title, ...(v.body ? [v.body] : []), '', `${v.action ?? 'Xem chi tiết'}: ${target}`, ...(v.calendar ? ['', `Thêm vào Google Calendar: ${v.calendar.google}`, `Thêm vào Outlook: ${v.calendar.outlook}`] : [])].join('\n');
     return {
       subject: `[${clubName}] ${v.title}`,
       html: layout(
         BRAND,
         'Cần bạn xử lý',
         v.title,
-        `${hello(v.fullName)}${body ? para(body) : ''}${v.pay !== undefined ? payBlock(v.pay, v.payWhose ?? 'Người nhận tiền') : ''}${button(v.action ?? 'Xem chi tiết', target)}`,
+        `${hello(v.fullName)}${body ? para(body) : ''}${v.pay !== undefined ? payBlock(v.pay, v.payWhose ?? 'Người nhận tiền') : ''}${button(v.action ?? 'Xem chi tiết', target)}${v.calendar ? calendarLine(v.calendar) : ''}`,
         { appUrl: v.appUrl, clubName },
       ),
       text,

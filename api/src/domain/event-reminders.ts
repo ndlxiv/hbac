@@ -100,7 +100,7 @@ export async function remindEventsDue(env: Env, nowMs = Date.now()): Promise<{ o
         kind: 'EVENT_REMINDER' as const,
         title: eventReminderTitle(e.title, ahead),
         body: `Sự kiện diễn ra lúc ${eventWhen(e.starts_at)}${place}.`,
-        link: '/portal',
+        link: `/portal?event=${e.id}`,
       })),
     );
     people += claimed.length;
