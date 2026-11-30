@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useNow } from '../../hooks/use-now';
 import { publicPaths } from '../../routes/paths';
-import { BackHome } from '../components/BackHome';
 import { hbaacLayout, hbaacPhase, type HbaacPart } from './phase';
 
 /**
@@ -108,9 +107,6 @@ export function HbaacHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <span className="mr-2 hidden sm:inline">
-            <BackHome tone="onDark" />
-          </span>
           {register && (
             <a
               href={register}
@@ -121,16 +117,17 @@ export function HbaacHeader() {
               Đăng ký dự thi
             </a>
           )}
-          {/* The way back to the club is the club's own logo (decided 30/09/2026); in the
-              view transition it glides to where the club's header keeps it. */}
+          {/* The way back to the club is the club's own logo (decided 30/09/2026), the only one in the header since
+              Plan DI, so it shows on a phone too (the badge alone there); in the view transition it glides to where
+              the club's header keeps it. */}
           <Link
             to={publicPaths.home}
             viewTransition
             aria-label="HBAC, trang chủ câu lạc bộ"
-            className="hidden items-center gap-2.5 rounded-full py-1 pl-1 pr-3 transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:flex"
+            className="flex items-center gap-2.5 rounded-full p-0.5 transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:py-1 sm:pl-1 sm:pr-3"
           >
             <img src={CLUB_BADGE} alt="" width={40} height={40} decoding="async" className="vt-logo h-10 w-10 rounded-full" />
-            <span className="font-display text-lg font-extrabold tracking-tight text-white">HBAC</span>
+            <span className="hidden font-display text-lg font-extrabold tracking-tight text-white sm:inline">HBAC</span>
           </Link>
           <button
             ref={toggle}
@@ -173,13 +170,6 @@ export function HbaacHeader() {
               Đăng ký dự thi <ExternalLink size={16} />
             </a>
           )}
-          <Link
-            to={publicPaths.home}
-            viewTransition
-            className="mt-3 flex min-h-12 items-center justify-center gap-2 rounded-full text-base font-semibold text-white ring-1 ring-inset ring-white/25"
-          >
-            <ArrowLeft size={16} aria-hidden /> Về trang chủ
-          </Link>
         </nav>
       )}
     </header>

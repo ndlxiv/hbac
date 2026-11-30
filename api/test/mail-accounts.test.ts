@@ -243,12 +243,12 @@ describe("the system's own sender", () => {
   }
 
   it('goes from the account chosen for it, with the name chosen for it; a campaign keeps the club order', async () => {
-    const env = setupSys({ 1: 'one@hbac.vn', 2: 'two@hbac.vn' }, { MAIL_SYSTEM_ACCOUNT: '2', MAIL_SYSTEM_FROM_NAME: 'HBAC Hub' });
+    const env = setupSys({ 1: 'one@hbac.vn', 2: 'two@hbac.vn' }, { MAIL_SYSTEM_ACCOUNT: '2', MAIL_SYSTEM_FROM_NAME: 'HBAC' });
     const session = await openMailSession(env);
     expect(await session.send(message('a@x.vn'), { system: true })).toMatchObject({ ok: true, account: 2 });
     expect(await session.send(message('b@x.vn'))).toMatchObject({ ok: true, account: 1 });
     await session.close();
-    expect(sentFrom.map((x) => [x.user, x.fromName])).toEqual([['two@hbac.vn', 'HBAC Hub'], ['one@hbac.vn', 'HBAC 1']]);
+    expect(sentFrom.map((x) => [x.user, x.fromName])).toEqual([['two@hbac.vn', 'HBAC'], ['one@hbac.vn', 'HBAC 1']]);
   });
 
   it('moves on to the others when its account is out: system mail is never stopped by one account', async () => {

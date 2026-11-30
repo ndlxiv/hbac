@@ -13,7 +13,7 @@ test("a profile at its UUID address is named, and its Hoạt động tab loads, 
     await page.goto(`/members/${ref}?tab=activity`);
     await expect(page).toHaveURL(new RegExp(`/members/${me!.public_id}\\?tab=activity$`));
     await expect(page.getByRole('heading', { level: 1, name: 'Hồ sơ thành viên' })).toBeVisible();
-    await expect(page).toHaveTitle(/^Hồ sơ thành viên \| HBAC Hub$/);
+    await expect(page).toHaveTitle(/^Hồ sơ thành viên \| HBAC$/);
     await expect(page.getByTestId('activity-panel')).toBeVisible();
     await expect(page.getByText('Không tải được số liệu')).toHaveCount(0);
   }

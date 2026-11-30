@@ -52,8 +52,7 @@ export function LoginArt() {
         <div className="flex max-w-[30rem] flex-col gap-4">
           <p className="text-xs font-bold uppercase tracking-[0.12em] text-brand-300">HUST Business Analytics Club</p>
           <p className="text-[44px] font-extrabold leading-[52px] tracking-[-0.025em]">
-            Hệ thống nội bộ
-            <br />của câu lạc bộ.
+            Hệ thống nội bộ.
           </p>
         </div>
         <Footer className="text-navy-200 [&_a]:pointer-events-auto [&_a]:text-navy-100" />
@@ -83,8 +82,7 @@ export function LoginBand() {
           <img src="/logo/ava-white.webp" alt="HBAC" width={44} height={44} decoding="async" className="h-11 w-11 rounded-full" />
         </Link>
         <p className="text-[26px] font-extrabold leading-8 tracking-[-0.02em]">
-          Hệ thống nội bộ
-          <br />của câu lạc bộ.
+          Hệ thống nội bộ.
         </p>
         <p className="text-sm text-navy-100">Khu thành viên HBAC</p>
       </div>
