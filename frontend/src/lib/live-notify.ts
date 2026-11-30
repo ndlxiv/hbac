@@ -80,6 +80,7 @@ export const MONEY_KEYS: readonly StaleKey[] = [
   { key: ['me', 'debts'] },
   // Việc của bạn counts what is owed and what waits for approval (Plan CN 1).
   { key: ['me', 'actions'] },
+  // One's khoản and, under it, Toàn CLB (qk.clubBills, Plan DK): a prefix, so both read again.
   { key: ['me', 'bills'] },
   { key: ['approvals'] },
   { key: ['dashboard'] },

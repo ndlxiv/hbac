@@ -70,7 +70,7 @@ describe('a bill signal (Plan BM)', () => {
 
   it('covers every money screen the app reads', () => {
     const keys = MONEY_KEYS.map((k) => JSON.stringify(k.key));
-    for (const k of [qk.myDebts, qk.myCreatedBills, qk.unsettled, qk.pendingBills, qk.pendingPayments('all'), qk.reimbursements, qk.dashboard, qk.unpaidDebts, qk.clubActivity('gen'), qk.memberStanding('4')]) {
+    for (const k of [qk.myDebts, qk.myCreatedBills, qk.clubBills, qk.unsettled, qk.pendingBills, qk.pendingPayments('all'), qk.reimbursements, qk.dashboard, qk.unpaidDebts, qk.clubActivity('gen'), qk.memberStanding('4')]) {
       expect(keys.some((p) => JSON.stringify(k).startsWith(p.slice(0, -1)))).toBe(true);
     }
   });
