@@ -23,13 +23,14 @@ export interface EventRow {
   /** Set once the list of who was invited has been taken (Plan U). */
   invitees_taken_at: string | null;
   invitee_count: number;
+  remind_by_mail: number;
 }
 
 const SELECT_EVENT = `
   SELECT e.id, e.public_id, e.title, e.kind, e.location, e.starts_at, e.late_minutes, e.audience, e.present_code, e.present_seen_ms,
          m.full_name AS created_by_name,
          (SELECT COUNT(*) FROM event_checkins c WHERE c.event_id = e.id) AS checked_in_count,
-         e.ends_at, e.team_id, e.invitees_taken_at,
+         e.ends_at, e.team_id, e.invitees_taken_at, e.remind_by_mail,
          (SELECT group_concat(pt.team_id) FROM event_partner_teams pt WHERE pt.event_id = e.id) AS partner_team_ids,
          (SELECT COUNT(*) FROM event_invitees i WHERE i.event_id = e.id) AS invitee_count
   FROM events e JOIN members m ON m.id = e.created_by`;
@@ -46,7 +47,7 @@ export async function getEventRow(db: D1Database, id: number): Promise<EventRow 
 
 export interface EventWrite {
   title: string; kind: string; location: string; startsAt: string; lateMinutes: number; audience: Audience;
-  endsAt: string | null; teamId: number | null; partnerTeamIds: number[];
+  endsAt: string | null; teamId: number | null; partnerTeamIds: number[]; remindByMail: boolean;
 }
 
 const partnerInserts = (db: D1Database, eventId: number | string, ids: number[]) =>
@@ -56,8 +57,8 @@ export async function insertEvent(db: D1Database, e: EventWrite & { createdBy: n
   const NEW_ID = "(SELECT seq FROM sqlite_sequence WHERE name = 'events')";
   const res = await db.batch([
     db
-      .prepare('INSERT INTO events (title, kind, location, starts_at, late_minutes, audience, created_by, ends_at, team_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(e.title, e.kind, e.location, e.startsAt, e.lateMinutes, JSON.stringify(e.audience), e.createdBy, e.endsAt, e.teamId),
+      .prepare('INSERT INTO events (title, kind, location, starts_at, late_minutes, audience, created_by, ends_at, team_id, remind_by_mail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(e.title, e.kind, e.location, e.startsAt, e.lateMinutes, JSON.stringify(e.audience), e.createdBy, e.endsAt, e.teamId, e.remindByMail ? 1 : 0),
     ...partnerInserts(db, NEW_ID, e.partnerTeamIds),
   ]);
   return Number(res[0]?.meta.last_row_id);
@@ -70,8 +71,8 @@ export async function insertEvent(db: D1Database, e: EventWrite & { createdBy: n
 export async function updateEventRow(db: D1Database, id: number, e: EventWrite, audienceChanged = false): Promise<boolean> {
   const res = await db.batch([
     db
-      .prepare('UPDATE events SET title = ?, kind = ?, location = ?, starts_at = ?, late_minutes = ?, audience = ?, ends_at = ?, team_id = ? WHERE id = ?')
-      .bind(e.title, e.kind, e.location, e.startsAt, e.lateMinutes, JSON.stringify(e.audience), e.endsAt, e.teamId, id),
+      .prepare('UPDATE events SET title = ?, kind = ?, location = ?, starts_at = ?, late_minutes = ?, audience = ?, ends_at = ?, team_id = ?, remind_by_mail = ? WHERE id = ?')
+      .bind(e.title, e.kind, e.location, e.startsAt, e.lateMinutes, JSON.stringify(e.audience), e.endsAt, e.teamId, e.remindByMail ? 1 : 0, id),
     db.prepare('DELETE FROM event_partner_teams WHERE event_id = ?').bind(id),
     ...partnerInserts(db, id, e.partnerTeamIds),
     ...(audienceChanged

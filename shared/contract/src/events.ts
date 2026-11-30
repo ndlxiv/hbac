@@ -28,6 +28,8 @@ export interface EventInput {
   /** The Ban leading it and the Ban taking part (Plan U): labels for the reports, the audience is still `audience`. */
   teamId?: number | null;
   partnerTeamIds?: number[];
+  /** Plan DI F: mail the people invited the day before (the job in Thông báo, Tự động); the form offers it on for a Họp. */
+  remindByMail?: boolean;
 }
 
 export interface ClubEvent extends EventInput {
@@ -37,6 +39,7 @@ export interface ClubEvent extends EventInput {
   endsAt: string | null;
   teamId: number | null;
   partnerTeamIds: number[];
+  remindByMail: boolean;
   /** e.g. "Cả CLB", "Vai trò: Thủ quỹ". */
   audienceLabel: string;
   checkedInCount: number;
