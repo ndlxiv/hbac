@@ -91,7 +91,7 @@ export function DocPage() {
   useEffect(() => {
     if (doc && hash) document.getElementById(hash.slice(1))?.scrollIntoView();
   }, [doc, hash]);
-  useDocumentTitle(doc ? `${doc.title} | Tài liệu | HBAC Hub` : null);
+  useDocumentTitle(doc ? `${doc.title} | Tài liệu | HBAC` : null);
 
   const back = (
     <Link to="/docs" className="-my-2 inline-flex items-center gap-1.5 py-2 text-sm font-semibold text-slate-500 hover:text-brand-600 dark:text-slate-400">

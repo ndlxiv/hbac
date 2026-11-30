@@ -111,12 +111,12 @@ test('a third account is added, made the main one, and taken away again', async 
 test('Thư hệ thống: an account and a name are chosen and saved', async ({ page }) => {
   await page.goto('/portal?settings=email');
   await page.getByTestId('system-account').selectOption({ index: 1 });
-  await page.getByLabel('Tên hiển thị', { exact: true }).first().fill('HBAC Hub');
+  await page.getByLabel('Tên hiển thị', { exact: true }).first().fill('HBAC');
   await page.getByRole('button', { name: 'Lưu thay đổi' }).first().click();
   await expect(page.getByText('Đã lưu người gửi thư hệ thống')).toBeVisible();
   expect(sql<{ key: string; value: string }>("SELECT key, value FROM system_config WHERE key IN ('MAIL_SYSTEM_ACCOUNT', 'MAIL_SYSTEM_FROM_NAME') ORDER BY key")).toEqual([
     { key: 'MAIL_SYSTEM_ACCOUNT', value: '1' },
-    { key: 'MAIL_SYSTEM_FROM_NAME', value: 'HBAC Hub' },
+    { key: 'MAIL_SYSTEM_FROM_NAME', value: 'HBAC' },
   ]);
   sql("DELETE FROM system_config WHERE key IN ('MAIL_SYSTEM_ACCOUNT', 'MAIL_SYSTEM_FROM_NAME')");
 });

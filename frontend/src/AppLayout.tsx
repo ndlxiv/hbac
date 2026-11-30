@@ -133,11 +133,11 @@ export function AppLayout() {
   // Auth is handled by RequireAuth above this layout; by the time we render,
   // a token exists. A missing profile only means the payload is still loading.
   // The screen's name: in the header, the tab title and the page's one h1 (UX audit,
-  // 17/10/2026: 37 of 39 screens were all "HBAC Hub" in the tab). A layout effect, so a
+  // 17/10/2026: 37 of 39 screens were all "HBAC" in the tab). A layout effect, so a
   // screen naming itself more precisely (a document's title) still wins, after it.
   const screenTitle = auth.member ? titleFor(location.pathname, navFor(auth.can, auth.isAlumni)) : null;
   useLayoutEffect(() => {
-    if (screenTitle) document.title = `${screenTitle} | HBAC Hub`;
+    if (screenTitle) document.title = `${screenTitle} | HBAC`;
   }, [screenTitle, location.pathname]);
 
   // Moving to another screen puts focus at the start of its content, as a page load
@@ -170,7 +170,7 @@ export function AppLayout() {
   const createItem: NavItem | undefined = auth.isAlumni ? undefined : { key: 'create', path: paths.create, icon: Plus, label: 'Tạo' };
   const mobileBar = createItem ? [...barSides.slice(0, 2), createItem, ...barSides.slice(2)] : barSides;
 
-  const activeLabel = screenTitle ?? 'HBAC Hub';
+  const activeLabel = screenTitle ?? 'HBAC';
 
   // Cài đặt opens over the screen you are on (Plan BY): the club's first section on a computer, the list on a phone.
   const settingsOpen = new URLSearchParams(location.search).has('settings');
@@ -238,7 +238,7 @@ export function AppLayout() {
         <div className="flex h-16 shrink-0 items-center gap-2.5 overflow-hidden border-b border-slate-100 px-4 dark:border-navy-800">
           <img src="/logo/ava.webp" alt="HBAC" width={32} height={32} decoding="async" className="h-8 w-8 max-w-none shrink-0 rounded-full dark:hidden" />
           <img src="/logo/ava-white.webp" alt="HBAC" width={32} height={32} decoding="async" className="hidden h-8 w-8 max-w-none shrink-0 rounded-full dark:block" />
-          <p aria-hidden={narrow} className={`whitespace-nowrap text-[17px] font-extrabold tracking-tight text-slate-900 transition-opacity duration-200 dark:text-white ${narrow ? 'opacity-0' : 'opacity-100'}`}>HBAC Hub</p>
+          <p aria-hidden={narrow} className={`whitespace-nowrap text-[17px] font-extrabold tracking-tight text-slate-900 transition-opacity duration-200 dark:text-white ${narrow ? 'opacity-0' : 'opacity-100'}`}>HBAC</p>
         </div>
 
         <nav aria-label="Menu chính" className="flex-1 overflow-y-auto overflow-x-hidden px-3 pb-3">
@@ -512,5 +512,5 @@ const EXTRA_TITLES: Array<[RegExp, string]> = [
 ];
 
 function titleFor(path: string, nav: NavItem[]): string {
-  return nav.find((i) => path.startsWith(i.path))?.label ?? EXTRA_TITLES.find(([re]) => re.test(path))?.[1] ?? 'HBAC Hub';
+  return nav.find((i) => path.startsWith(i.path))?.label ?? EXTRA_TITLES.find(([re]) => re.test(path))?.[1] ?? 'HBAC';
 }

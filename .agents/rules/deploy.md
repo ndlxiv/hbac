@@ -167,7 +167,7 @@ certificate. A deploy with those routes fails until the zone is Active.
 
 ## Bot check (Turnstile)
 
-The widget is "HBAC Hub" in the Cloudflare dashboard (Turnstile), Managed mode,
+The widget is "HBAC" in the Cloudflare dashboard (Turnstile), Managed mode,
 hostname `hbac.io.vn` (the workers.dev one listed there is unused since 28/09/2026). Its site key is public
 and lives in `frontend/src/lib/turnstile.ts`; the secret is
 `npx wrangler secret put TURNSTILE_SECRET --config api/wrangler.toml` (set
