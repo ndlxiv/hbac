@@ -49,6 +49,28 @@ export function modalClass(size: ModalSize | undefined, className: string | unde
   return `${BASE} ${MODAL_SIZE_CLASS[size]} ${className ?? ''}`;
 }
 
+/**
+ * How the person last acted: with a pointer (mouse, finger, pen) or the keyboard. Read when a dialog opens, so that
+ * closing it can give the focus back without the focus ring to someone who opened it with a pointer (Plan DK 8: Safari
+ * drew the ring on the row clicked, as if it were stuck). Someone on the keyboard keeps the ring, to see where they are.
+ */
+let pointerLast = false;
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', () => (pointerLast = true), { capture: true, passive: true });
+  document.addEventListener('keydown', () => (pointerLast = false), { capture: true, passive: true });
+}
+
+/** After a dialog closed: the browser gave the focus back to `opener`; for a pointer, the same focus without the ring. */
+function quietReturn(opener: HTMLElement | null, byPointer: boolean): void {
+  if (!opener || !byPointer) return;
+  window.setTimeout(() => {
+    if (document.activeElement !== opener || !opener.isConnected) return;
+    // Focusing the element already focused changes nothing in some browsers: let go of it, then take it back quietly.
+    opener.blur();
+    opener.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+  }, 0);
+}
+
 /** The browser closes a dialog clicked outside by itself (`closedby`). */
 const LIGHT_DISMISS = typeof HTMLDialogElement !== 'undefined' && 'closedBy' in HTMLDialogElement.prototype;
 
@@ -91,6 +113,8 @@ export function Modal({
   const openNow = useRef(open);
   openNow.current = open;
   const leaving = useRef(false);
+  // What had the focus when it opened, and whether a pointer opened it (quietReturn).
+  const opener = useRef<{ el: HTMLElement | null; byPointer: boolean }>({ el: null, byPointer: false });
 
   // Taken out of the page while open (its owner stopped rendering it): closed before it leaves the page, so the
   // browser gives the focus back to what opened it (a dialog removed while open gives it to nobody).
@@ -98,7 +122,10 @@ export function Modal({
     const d = ref.current;
     return () => {
       leaving.current = true;
-      if (d?.open) d.close();
+      if (d?.open) {
+        d.close();
+        quietReturn(opener.current.el, opener.current.byPointer);
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the dialog element is the same for the component's life
   }, []);
@@ -107,6 +134,7 @@ export function Modal({
     const d = ref.current;
     if (!d) return;
     if (open && !d.open) {
+      opener.current = { el: document.activeElement instanceof HTMLElement ? document.activeElement : null, byPointer: pointerLast };
       d.showModal();
       d.querySelector<HTMLElement>('[data-autofocus]')?.focus();
     } else if (!open && d.open) {
@@ -125,6 +153,7 @@ export function Modal({
     };
     const onClosed = () => {
       if (leaving.current) return;
+      if (!openNow.current) quietReturn(opener.current.el, opener.current.byPointer);
       if (!openNow.current) return close.current();
       if (!asked) close.current();
       window.setTimeout(() => {
