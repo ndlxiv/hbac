@@ -3,7 +3,7 @@ import type {
 } from '@hbac/contract';
 import { isCalendarMonth, vnDate, vnIso, vnStamp, vnTime } from '@hbac/contract';
 import {
-  addInvitees, deleteCheckin, deleteEventRow, eventsToSnapshot, getEventRow, insertCheckin, insertEvent, listCheckins, listCheckinsOf,
+  addInvitees, deleteCheckin, deleteEventRow, eventsToSnapshot, getEventRow, insertCheckin, insertEvent, type ProjectWrite, listCheckins, listCheckinsOf,
   listEventRows, listInvitedEventsOf, listInvitees, memberDirectory, setPresentation, updateEventRow, type EventRow, type EventWrite,
 } from '../db/events';
 import { logEvent } from '../db/log';
@@ -19,6 +19,7 @@ import { NO_ATTENDANCE_MESSAGE, attendanceStatus, codeIsLive, inAudience, newPre
 import { attendanceSet, eventCancelled, eventChanged, eventCreated } from './events';
 import { audienceLabel } from './inbox';
 import { checkTeamLead, idList } from './team-lead';
+import { checkProjectToLink, eventProjectDraft, refreshBoards } from './tasks';
 
 /**
  * Events and QR check-in (Plan J). The rules are in checkin.ts; this file
@@ -46,6 +47,9 @@ function toEvent(r: EventRow, roles: Array<{ id: number; name: string }>, teams:
     invitedCount: invited,
     live: r.present_code !== null,
     createdByName: r.created_by_name,
+    projectId: r.project_id,
+    projectPublicId: r.project_public_id,
+    projectName: r.project_name,
   };
 }
 
@@ -115,10 +119,25 @@ const toWrite = (input: ReturnType<typeof sanitizeEvent>): EventWrite => ({
   partnerTeamIds: input.partnerTeamIds ?? [],
 });
 
+/**
+ * What the form asked of the event's project (Plan DI D), checked again here: left out means untouched; link and new
+ * are decided by the same rules as the project's own screens. `eventId` is null while the event is being created.
+ */
+async function projectWrite(env: Env, me: Me, raw: unknown, input: EventWrite, eventId: number | null): Promise<ProjectWrite> {
+  const choice = (raw as { project?: { mode?: unknown; projectId?: unknown } } | null)?.project;
+  if (choice === undefined || choice === null) return { mode: 'keep' };
+  if (choice.mode === 'none') return { mode: 'none' };
+  if (choice.mode === 'link') return (await checkProjectToLink(env, me, choice.projectId, eventId)) ? { mode: 'link', projectId: Number(choice.projectId) } : { mode: 'keep' };
+  if (choice.mode === 'new') return { mode: 'new', project: await eventProjectDraft(env, me, input), createdBy: Number(me.memberId) };
+  throw badRequest('Cách gắn dự án không hợp lệ.');
+}
+
 export async function createEvent(env: Env, me: Me, raw: unknown): Promise<ClubEvent> {
   const input = toWrite(sanitizeEvent(raw));
   await checkTeamLead(env.DB, input);
-  const id = await insertEvent(env.DB, { ...input, createdBy: Number(me.memberId) });
+  const project = await projectWrite(env, me, raw, input, null);
+  const id = await insertEvent(env.DB, { ...input, createdBy: Number(me.memberId) }, project);
+  if (project.mode !== 'keep' && project.mode !== 'none') refreshBoards(env);
   await logEvent(env.DB, 'INFO', 'CREATE_EVENT', `"${input.title}" ${input.startsAt}`, me.fullName);
   // Plan CN 2: the people invited hear of it (after the commit, never failing the create).
   await eventCreated(env, { title: input.title, startsAt: input.startsAt, location: input.location ?? null }, await invitedNow(env, input.audience), me.memberId);
@@ -130,7 +149,9 @@ export async function updateEvent(env: Env, me: Me, id: number, raw: unknown): P
   const before = await mustGet(env, id);
   await checkTeamLead(env.DB, input, { teamId: before.team_id, partnerTeamIds: idList(before.partner_team_ids) });
   const audienceChanged = before.audience !== JSON.stringify(input.audience);
-  if (!(await updateEventRow(env.DB, id, input, audienceChanged))) throw notFound('Không tìm thấy sự kiện.');
+  const project = await projectWrite(env, me, raw, input, id);
+  if (!(await updateEventRow(env.DB, id, input, audienceChanged, project))) throw notFound('Không tìm thấy sự kiện.');
+  if (project.mode !== 'keep') refreshBoards(env);
   await logEvent(env.DB, 'INFO', 'UPDATE_EVENT', `#${id} "${input.title}"`, me.fullName);
   if (before.starts_at !== input.startsAt || (before.location ?? '') !== (input.location ?? '')) {
     await eventChanged(env, { title: input.title, startsAt: input.startsAt, location: input.location ?? null }, await invitedNow(env, input.audience), me.memberId);

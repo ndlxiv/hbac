@@ -92,6 +92,9 @@ function toProject(p: ProjectRow, members: ProjectMemberRow[]): Project {
     createdBy: person(p.created_by, p.created_by_name),
     teamId: p.team_id,
     partnerTeamIds: idList(p.partner_team_ids),
+    eventId: p.event_id,
+    eventPublicId: p.event_public_id,
+    eventTitle: p.event_title,
   };
 }
 
@@ -118,7 +121,7 @@ function after(env: Env, work: () => Promise<unknown>): void {
  * After a change the live channel does not describe (a project, its members,
  * archiving): boards that do not have the new revision read the board again.
  */
-function refreshBoards(env: Env): void {
+export function refreshBoards(env: Env): void {
   after(env, async () => pushTasks(env, { kind: 'refresh', rev: (await boardRev(env.DB)).rev }));
 }
 
@@ -226,12 +229,58 @@ async function projectOut(env: Env, id: number): Promise<Project> {
   return toProject(project, members);
 }
 
+/**
+ * The event a project may be tied to (Plan DI D): one that exists and has no other project. Said in words, since the
+ * unique index would only say "UNIQUE". `own` is the project being edited, which may keep its event.
+ */
+async function checkProjectEvent(env: Env, me: Me, eventId: number | null | undefined, own: number | null, ownEvent: number | null = null): Promise<void> {
+  if (eventId == null) return;
+  // Naming an event is the events' side of the link: whoever may not list events does not tie a project to one (letting go is open).
+  if (eventId !== ownEvent && !can(me, 'events.manage')) throw fieldError('eventId', 'Bạn không có quyền gắn sự kiện. Nhờ người phụ trách sự kiện gắn từ phía sự kiện.');
+  const row = await env.DB.prepare('SELECT e.title, p.id AS project_id FROM events e LEFT JOIN projects p ON p.event_id = e.id WHERE e.id = ?').bind(eventId).first<{ title: string; project_id: number | null }>();
+  if (!row) throw fieldError('eventId', 'Không tìm thấy sự kiện.');
+  if (row.project_id !== null && row.project_id !== own) throw fieldError('eventId', `Sự kiện "${row.title}" đã có dự án khác.`);
+}
+
+/**
+ * The project an event is tied to (Plan DI D): of the kind "event", not archived, with no other event, and one the
+ * caller manages (its manager, or tasks.manage). `eventId` is the event being edited (null while creating).
+ * Returns false when it is already the event's own, so nothing needs writing.
+ */
+export async function checkProjectToLink(env: Env, me: Me, projectId: unknown, eventId: number | null): Promise<boolean> {
+  const id = Number(projectId);
+  if (!Number.isInteger(id) || id <= 0) throw fieldError('project', 'Chọn dự án để gắn.');
+  const { project, members } = await getProjectRow(env.DB, id);
+  if (!project) throw fieldError('project', 'Không tìm thấy dự án.');
+  if (project.kind !== 'event') throw fieldError('project', 'Chỉ gắn được dự án loại sự kiện hoặc dự án chung.');
+  if (project.archived_at) throw fieldError('project', 'Dự án đã lưu trữ nên không gắn được.');
+  if (project.event_id !== null && project.event_id === eventId) return false;
+  if (project.event_id !== null) throw fieldError('project', `Dự án "${project.name}" đã gắn với sự kiện khác.`);
+  const role = members.find((m) => m.member_id === Number(me.memberId))?.role ?? null;
+  if (!canManageProject(role, can(me, 'tasks.manage'))) throw fieldError('project', `Bạn không quản lý dự án "${project.name}" nên không gắn được.`);
+  return true;
+}
+
+/** The project made with an event (Plan DI D): its name and days, its Ban, the caller its manager, no sample tasks. */
+export async function eventProjectDraft(
+  env: Env, me: Me, event: { title: string; startsAt: string; endsAt: string | null; teamId: number | null; partnerTeamIds: number[] },
+): Promise<ProjectInput> {
+  if (!can(me, 'projects.create')) throw fieldError('project', 'Bạn không có quyền tạo dự án. Chọn dự án có sẵn hoặc không gắn.');
+  const draft = sanitizeProject({
+    name: event.title, description: '', kind: 'event', startsOn: event.startsAt.slice(0, 10), endsOn: event.endsAt ? event.endsAt.slice(0, 10) : null,
+    members: [{ memberId: me.memberId, role: 'manager' }], teamId: event.teamId, partnerTeamIds: event.partnerTeamIds,
+  });
+  if (await nameTaken(env.DB, 'projects', draft.name, null)) throw fieldError('project', `Đã có dự án tên "${draft.name}". Đổi tên sự kiện hoặc gắn dự án đó.`);
+  return draft;
+}
+
 /** projects.create (checked by the router, Plan AS). The creator is always a manager of what they create. */
 export async function createProject(env: Env, me: Me, raw: unknown): Promise<Project> {
   mustBeCurrent(me);
   const draft = sanitizeProject({ ...(raw as object), members: [...(((raw as ProjectInput | null)?.members) ?? []), { memberId: me.memberId, role: 'manager' }] });
   await checkProjectMembers(env, draft);
   await checkTeamLead(env.DB, { teamId: draft.teamId ?? null, partnerTeamIds: draft.partnerTeamIds ?? [] });
+  if (draft.kind === 'event') await checkProjectEvent(env, me, draft.eventId, null);
   if (await nameTaken(env.DB, 'projects', draft.name, null)) throw fieldError('name', 'Đã có dự án cùng tên.');
   let id: number;
   try {
@@ -257,6 +306,7 @@ export async function updateProject(env: Env, me: Me, id: number, raw: unknown):
   const before = members.map((m) => m.member_id);
   await checkProjectMembers(env, input, before);
   await checkTeamLead(env.DB, { teamId: input.teamId ?? null, partnerTeamIds: input.partnerTeamIds ?? [] }, { teamId: project.team_id, partnerTeamIds: idList(project.partner_team_ids) });
+  if (input.kind === 'event') await checkProjectEvent(env, me, input.eventId, id, project.event_id);
   const after = new Set(input.members.map((m) => Number(m.memberId)));
   const removed = before.filter((m) => !after.has(m));
   const stuck = await openAssignments(env.DB, id, removed);
