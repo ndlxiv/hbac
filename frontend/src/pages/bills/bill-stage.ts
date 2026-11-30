@@ -39,20 +39,30 @@ export const stageBadge = (kind: BillKind, status: BillStatus): StageBadge => (k
 export const KIND_LABEL: Record<BillKind, string> = { reimburse: 'Chi từ quỹ', split: 'Thu từ thành viên' };
 
 /** The chips of the list: a kind of state, not the five raw statuses (an open fund khoản is also "still being settled"). */
-export type StageFilter = 'all' | 'pending' | 'open' | 'unpaid' | 'done' | 'rejected' | 'cancelled';
+export type StageFilter = 'all' | 'pending' | 'open' | 'unpaid' | 'reported' | 'done' | 'rejected' | 'cancelled';
+
+/** A row of the list: a member's own khoản, or the club's (Plan DK), which also counts the shares reported and waiting. */
+export type ListBill = MyCreatedBill & { reported?: number };
 
 /** The chips that are a status; "unpaid" is a question about the people on a khoản, not a state of it. */
-type StatusStage = Exclude<StageFilter, 'all' | 'unpaid'>;
+type StatusStage = Exclude<StageFilter, 'all' | 'unpaid' | 'reported'>;
 
-export const STAGE_FILTERS: Array<{ key: StageFilter; label: string; short?: string }> = [
+export const STAGE_FILTERS: Array<{ key: StageFilter; label: string; short?: string; clubOnly?: true }> = [
   { key: 'all', label: 'Tất cả' },
   { key: 'pending', label: 'Chờ duyệt' },
   { key: 'open', label: 'Đang thu hoặc chờ hoàn', short: 'Đang xử lý' },
   { key: 'unpaid', label: 'Còn người chưa thanh toán', short: 'Chưa thanh toán' },
+  { key: 'reported', label: 'Chờ xác nhận', clubOnly: true },
   { key: 'done', label: 'Đã xong' },
   { key: 'rejected', label: 'Bị từ chối', short: 'Từ chối' },
   { key: 'cancelled', label: 'Đã huỷ' },
 ];
+
+/** The chips a view offers: "Chờ xác nhận" (Plan DK) only on Toàn CLB, where the viewer is not the one to confirm. */
+export const stageFiltersFor = (club: boolean) => STAGE_FILTERS.filter((f) => club || !f.clubOnly);
+
+/** A khoản still open with shares reported paid and not yet confirmed by their payer. */
+export const isReported = (b: ListBill): boolean => b.status === 'OPEN' && (b.reported ?? 0) > 0;
 
 const STAGE_OF: Record<BillStatus, StatusStage> = {
   PENDING_APPROVAL: 'pending',
@@ -65,28 +75,29 @@ const STAGE_OF: Record<BillStatus, StatusStage> = {
 export const stageOf = (status: BillStatus): StatusStage => STAGE_OF[status] ?? 'open';
 
 /** How many khoản fall under each chip, over the whole list (a search does not change them). */
-export function stageCounts(list: MyCreatedBill[]): Record<StageFilter, number> {
-  const out: Record<StageFilter, number> = { all: list.length, pending: 0, open: 0, unpaid: 0, done: 0, rejected: 0, cancelled: 0 };
+export function stageCounts(list: ListBill[]): Record<StageFilter, number> {
+  const out: Record<StageFilter, number> = { all: list.length, pending: 0, open: 0, unpaid: 0, reported: 0, done: 0, rejected: 0, cancelled: 0 };
   for (const b of list) {
     out[stageOf(b.status)] += 1;
     if (b.unpaid > 0) out.unpaid += 1;
+    if (isReported(b)) out.reported += 1;
   }
   return out;
 }
 
 /** Newest day first, then the later number; the server's order is by creation, which is not a month's order. */
-export function sortForList(list: MyCreatedBill[]): MyCreatedBill[] {
+export function sortForList<T extends MyCreatedBill>(list: T[]): T[] {
   return [...list].sort((a, b) => (a.date === b.date ? Number(b.billId) - Number(a.billId) : a.date < b.date ? 1 : -1));
 }
 
 /** The chip and the search applied, without accents ("hoan ung" finds "Hoàn ứng"; "#12" and "12" find khoản 12). */
-export function filterList(list: MyCreatedBill[], stage: StageFilter, query: string): MyCreatedBill[] {
+export function filterList<T extends ListBill>(list: T[], stage: StageFilter, query: string): T[] {
   const q = foldText(query.trim().replace(/^#/, ''));
   return sortForList(list).filter((b) => {
-    if (stage === 'unpaid' ? b.unpaid <= 0 : stage !== 'all' && stageOf(b.status) !== stage) return false;
+    if (stage === 'unpaid' ? b.unpaid <= 0 : stage === 'reported' ? !isReported(b) : stage !== 'all' && stageOf(b.status) !== stage) return false;
     if (!q) return true;
     const kind = KIND_LABEL[b.kind];
-    return foldText(`${b.billId} ${b.description} ${kind} ${stageBadge(b.kind, b.status).label} ${b.total}`).includes(q);
+    return foldText(`${b.billId} ${b.description} ${b.payerName} ${b.createdByName} ${kind} ${stageBadge(b.kind, b.status).label} ${b.total}`).includes(q);
   });
 }
 
@@ -100,8 +111,8 @@ export function monthLabel(day: string): string {
  * Rows of one page with a month header before each run, so a page that starts mid-month still names
  * its month. Pure: the screen only draws the result.
  */
-export function withMonthHeaders(rows: MyCreatedBill[]): Array<{ header: string } | { bill: MyCreatedBill }> {
-  const out: Array<{ header: string } | { bill: MyCreatedBill }> = [];
+export function withMonthHeaders<T extends MyCreatedBill>(rows: T[]): Array<{ header: string } | { bill: T }> {
+  const out: Array<{ header: string } | { bill: T }> = [];
   let last = '';
   for (const bill of rows) {
     const label = monthLabel(bill.date);

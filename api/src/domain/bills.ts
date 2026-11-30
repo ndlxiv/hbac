@@ -1,4 +1,4 @@
-import { bankComplete, splitEqually, vnDate, vnMs, type BillAction, type BillActionResult, type CreateBillInput, type CreateBillResult, type Me, type MyCreatedBill, formatMoney } from '@hbac/contract';
+import { bankComplete, splitEqually, vnDate, vnMs, type BillAction, type BillActionResult, type CreateBillInput, type CreateBillResult, type Me, type ClubBill, type MyCreatedBill, formatMoney } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { failedMailCounts, queueNoticeStatement } from './bill-mail';
 import { billOpened, billPendingApproval, billSelfApproved } from './events';
@@ -209,6 +209,45 @@ export async function createBill(env: Env, actor: Me, data: CreateBillInput): Pr
   // The mail is not sent here: creating answers at once, and the creator's screen sends the queue
   // in rounds (sendBillMail), showing the progress; the 5-minute job sends what it leaves.
   return { billId, status, ...(mailToSend ? { mailToSend } : {}) };
+}
+
+/** The most khoản Thu/Chi → Toàn CLB reads (Plan DK 1): the club has far fewer, this only bounds the answer. */
+export const CLUB_BILLS_LIMIT = 500;
+
+/**
+ * Every khoản of the club, any state, newest first (Plan DK 1, auth bills.viewAll). Read only: the same row as a member's
+ * own list plus how many shares were reported and wait on the payer. Names and sums only, never a bank detail or an email.
+ */
+export async function getClubBills(env: Env, member: Me): Promise<ClubBill[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT b.id, b.kind, b.description, b.total_amount, b.bill_date, b.status,
+            p.full_name AS payer_name, c.full_name AS creator_name,
+            (SELECT COUNT(*) FROM splits s WHERE s.bill_id = b.id AND s.member_id != b.paid_by_member_id AND s.paid_status != 'PAID') AS unpaid,
+            (SELECT COUNT(*) FROM splits s WHERE s.bill_id = b.id AND s.member_id != b.paid_by_member_id AND s.paid_status = 'PENDING') AS reported,
+            b.paid_by_member_id AS payer_id
+     FROM bills b JOIN members p ON p.id = b.paid_by_member_id JOIN members c ON c.id = b.created_by
+     ORDER BY b.id DESC LIMIT ${CLUB_BILLS_LIMIT}`,
+  ).all<{
+    id: number; kind: ClubBill['kind']; description: string; total_amount: number; bill_date: string; status: ClubBill['status'];
+    payer_name: string; creator_name: string; unpaid: number; reported: number; payer_id: number;
+  }>();
+  return results.map((r) => {
+    const open = r.status === 'OPEN';
+    return {
+      billId: String(r.id),
+      kind: r.kind,
+      description: r.description,
+      total: r.total_amount,
+      date: r.bill_date,
+      status: r.status,
+      payerName: r.payer_name,
+      createdByName: r.creator_name,
+      unpaid: open ? Number(r.unpaid) : 0,
+      reported: open ? Number(r.reported) : 0,
+      // Only the one who fronted it has these to confirm.
+      toConfirm: open && String(r.payer_id) === String(member.memberId) ? Number(r.reported) : 0,
+    };
+  });
 }
 
 export async function getMyCreatedBills(env: Env, member: Me): Promise<MyCreatedBill[]> {

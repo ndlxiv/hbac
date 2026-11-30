@@ -239,7 +239,7 @@ of what a member created moved to Thu/Chi (`/bills`, "Khoản của tôi"); the 
 once for someone with nothing created and no draft; the "+" buttons open the form; creating returns to the
 list. Former members keep the list, not the form. The club-wide pending payments (92 rows on production)
 are a permission, `bills.viewAll`, not a role's name: the system role holds it, nobody else is granted it at
-deploy, and `getAllPendingPayments` needs it. Approvers still see Duyệt khoản mới and Quỹ trả người ứng by
+deploy, and `getClubBills` needs it (it was `getAllPendingPayments` until Plan DK, 30/11/2026, which lists every khoản). Approvers still see Duyệt khoản mới and Quỹ trả người ứng by
 `bills.approve`. Where a khoản stands reads one way everywhere (`bill-stage.ts`): Chờ duyệt, Đang thu, Đã thu
 đủ for a shared khoản; Chờ duyệt, Chờ hoàn ứng, Đã hoàn ứng for a fund payment; "duyệt" only ever means
 approving a new khoản. The six old `?tab=` names still work (`legacyTabTarget`).

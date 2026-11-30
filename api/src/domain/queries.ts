@@ -1,5 +1,5 @@
-import { VN_OFFSET_MS, dueOf, vnIso } from '@hbac/contract';
-import type { AgingBucket, DashboardData, DebtItem, Me, MemberDebts, MonthlyPoint, PendingCounts, PendingPayment, UnpaidDebtSummaryRow, UnsettledShare } from '@hbac/contract';
+import { VN_OFFSET_MS, dueOf } from '@hbac/contract';
+import type { AgingBucket, DashboardData, DebtItem, Me, MemberDebts, MonthlyPoint, PendingCounts, UnpaidDebtSummaryRow, UnsettledShare } from '@hbac/contract';
 import { tasksForMeStatement } from '../db/tasks';
 import { getConfigValue } from '../db/config';
 import { can } from './rbac';
@@ -316,34 +316,6 @@ export async function getUnpaidDebtSummary(env: Env): Promise<UnpaidDebtSummaryR
     fullName: r.full_name,
     totalDebt: Number(r.total),
   }));
-}
-
-const PENDING_PAYMENT_SELECT = `
-  SELECT s.bill_id, s.member_id, m.full_name AS member_name, b.description, s.amount,
-         p.full_name AS payer_name, b.paid_by_member_id AS payer_id, b.bill_date, s.claimed_at
-  FROM splits s
-  JOIN bills   b ON b.id = s.bill_id
-  JOIN members m ON m.id = s.member_id
-  JOIN members p ON p.id = b.paid_by_member_id
-  WHERE s.paid_status = 'PENDING' AND b.status IN ('OPEN', 'DONE')`;
-
-function toPendingPayment(r: any): PendingPayment {
-  return {
-    billId: Number(r.bill_id),
-    memberId: String(r.member_id),
-    memberName: r.member_name,
-    description: r.description,
-    amount: Number(r.amount),
-    payerName: r.payer_name,
-    payerId: String(r.payer_id),
-    billDate: r.bill_date,
-    claimedAt: vnIso(r.claimed_at),
-  };
-}
-
-export async function getAllPendingPayments(env: Env): Promise<PendingPayment[]> {
-  const { results } = await env.DB.prepare(`${PENDING_PAYMENT_SELECT} ORDER BY s.bill_id DESC`).all<any>();
-  return results.map(toPendingPayment);
 }
 
 /** JSON with every object's keys in order, so the same profile always gives the same text. */

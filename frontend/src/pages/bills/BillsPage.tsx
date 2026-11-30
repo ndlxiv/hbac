@@ -1,5 +1,4 @@
-import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
-import type { MyCreatedBill } from '@hbac/contract';
+import { ErrorState } from '../../components/ui/StatePanel';
 import { Bell, HandCoins, MailWarning, MessageSquareWarning, PencilLine, Plus, Search, Users } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
@@ -18,12 +17,11 @@ import { useSelection } from '../../hooks/use-selection';
 import { allIn, someIn } from '../../lib/selection';
 import { dayVN, formatCurrency } from '../../lib/format';
 import { paths } from '../../routes/paths';
-import { useAllPendingPayments, useBillDraft, useMyCreatedBills, useMyDebts } from '../../services/queries';
+import { useBillDraft, useClubBills, useMyCreatedBills, useMyDebts } from '../../services/queries';
 import { useBillLink } from './use-bill-link';
 import { OwedCard } from './OwedCard';
-import { groupByBill, matchShares } from '../approvals/approval-groups';
 import { pickDraft, readDraft, readDraftAt, sessionStore } from './bill-draft';
-import { filterList, KIND_LABEL, STAGE_FILTERS, stageBadge, stageCounts, withMonthHeaders, type StageFilter } from './bill-stage';
+import { filterList, KIND_LABEL, stageBadge, stageCounts, stageFiltersFor, STAGE_FILTERS, withMonthHeaders, type ListBill, type StageFilter } from './bill-stage';
 import { BillDetailModal } from './BillDetailModal';
 import { landing } from './bill-landing';
 import { remindable, remindWhy } from './bill-bulk';
@@ -32,7 +30,7 @@ import { useBulkBills } from './use-bulk-bills';
 /**
  * Thu/Chi, the list (Plan BT, widened by Plan BV): every khoản the member created or fronted, to follow
  * and to look back on, with the ones still waiting for someone to pay one chip away; and for a holder of
- * bills.viewAll a second view, Toàn CLB, the club's khoản waiting on a payer's confirmation, to watch.
+ * bills.viewAll a second view, Toàn CLB (Plan DK): every khoản of the club, in the same list, to watch.
  * It is also the way into writing a new one. A member who has created nothing and has nothing half written goes
  * straight to the form instead, as the menu always did. A former member (alumnus) only follows what
  * they created before: no button, no form.
@@ -46,37 +44,45 @@ export function BillsPage() {
   const serverDraft = useBillDraft();
   const debts = useMyDebts();
   const [params, setParams] = useSearchParams();
-  const asked = params.get('stage');
-  const stage: StageFilter = isStage(asked) ? asked : 'all';
-  const q = params.get('q') ?? '';
   // Shown to the holder of bills.viewAll only, by permission and never by a role's name.
   const viewAll = can('bills.viewAll');
   const scope: 'mine' | 'club' = viewAll && params.get('scope') === 'club' ? 'club' : 'mine';
+  const club = scope === 'club';
+  const asked = params.get('stage');
+  const q = params.get('q') ?? '';
+  const clubBills = useClubBills(club);
   // A link from a notification carries ?bill=<uuid>: open that khoản, or say why it cannot be (Plan CK).
   const { openId, setOpenId, gone: billGone, failure: billFailure, close: closeBill } = useBillLink();
 
+  const source = club ? clubBills : created;
+  const list: ListBill[] = useMemo(() => source.data ?? [], [source.data]);
+  const counts = useMemo(() => stageCounts(list), [list]);
+  // Toàn CLB opens on the khoản waiting for a payer's confirmation, what it showed before Plan DK (all of them when none
+  // wait, so it never opens on an empty list); "Tất cả" is then ?stage=all.
+  const stage: StageFilter = isStage(asked) && (club || asked !== 'reported') ? asked : club && asked === null && counts.reported > 0 ? 'reported' : 'all';
+  const defaultStage = club && counts.reported > 0 ? 'reported' : 'all';
   const setFilter = (key: 'stage' | 'q' | 'scope', value: string) => {
     const next = new URLSearchParams(params);
-    if (key === 'scope') for (const k of ['stage', 'q', 'page', 'size', 'clubPage', 'clubSize']) next.delete(k);
-    if (!value || value === 'all' || value === 'mine') next.delete(key);
+    if (key === 'scope') for (const k of ['stage', 'q', 'page', 'size']) next.delete(k);
+    // On Toàn CLB the default chip is Chờ xác nhận, so "Tất cả" has to be written.
+    if (!value || (value === 'all' && !(key === 'stage' && club && defaultStage === 'reported')) || value === 'mine') next.delete(key);
     else next.set(key, value);
     setParams(next, { replace: true });
   };
 
   const clearFilters = () => setParams((current) => {
     const next = new URLSearchParams(current);
-    for (const key of ['stage', 'q', 'page', 'clubPage']) next.delete(key);
+    for (const key of ['stage', 'q', 'page']) next.delete(key);
     return next;
   }, { replace: true });
 
-  const list = useMemo(() => created.data ?? [], [created.data]);
-  const counts = useMemo(() => stageCounts(list), [list]);
   const shown = useMemo(() => filterList(list, stage, q), [list, stage, q]);
-  const paged = usePaged(shown, { id: 'bills', rowEstimate: 84, resetKey: `${stage}|${q}` });
+  const paged = usePaged(shown, { id: 'bills', rowEstimate: 84, resetKey: `${scope}|${stage}|${q}` });
   // Chọn (Plan BW): remind the people who have not paid, on several khoản at once.
   const selection = useSelection<string>();
   const bulk = useBulkBills();
-  const remindIds = paged.rows.filter(remindable).map((b) => b.billId);
+  // Choosing to remind is for one's own khoản; Toàn CLB is to read (Plan DK).
+  const remindIds = club ? [] : paged.rows.filter(remindable).map((b) => b.billId);
   const remindKey = remindIds.join(',');
   useEffect(() => {
     selection.keepOnly(remindKey ? remindKey.split(',') : []);
@@ -91,7 +97,7 @@ export function BillsPage() {
   // Nothing created and nothing begun: the form, as the menu used to open. Replace, so Back does not bounce.
   const where = landing({
     alumni: isAlumni, listPending: created.isPending, listFetching: created.isFetching, draftPending: serverDraft.isPending,
-    created: list.length, hasDraft: draft !== null, opensBill: Boolean(params.get('bill')) || scope === 'club',
+    created: created.data?.length ?? 0, hasDraft: draft !== null, opensBill: Boolean(params.get('bill')) || scope === 'club',
     debtsPending: debts.isPending, owes: (debts.data?.debts.length ?? 0) > 0,
   });
   if (where === 'form' && !created.isError) return <Navigate to={paths.create} replace />;
@@ -112,17 +118,17 @@ export function BillsPage() {
     value: stage,
     onChange: (k: typeof stage) => setFilter('stage', k),
     // The short name on every screen, the long one on hover (Plan DE C): seven long names did not fit beside the search.
-    items: STAGE_FILTERS.map((f) => ({ key: f.key, label: f.short ?? f.label, ...(f.short ? { title: f.label } : {}), count: counts[f.key] })),
+    items: stageFiltersFor(club).map((f) => ({ key: f.key, label: f.short ?? f.label, ...(f.short ? { title: f.label } : {}), count: counts[f.key] })),
   };
-  const filtered = stage !== 'all' || q.trim() !== '';
+  const filtered = stage !== defaultStage || q.trim() !== '';
 
   return (
     <div className={`${ui.page.manage} ${ui.stack}`} data-testid="bills-page">
       {/* On a phone the tab says the same, and the bar's "+" starts a khoản: the list stands first (Plan BY). */}
       <PageHeader
         className={scope === 'mine' ? 'hidden md:flex' : ''}
-        title="Khoản của tôi"
-        description={scope === 'club' ? 'Các khoản có người báo đã thanh toán, đang chờ người ứng xác nhận. Chỉ để xem.' : 'Mọi khoản bạn đã tạo hoặc ứng tiền, ở mọi trạng thái.'}
+        title={club ? 'Khoản của CLB' : 'Khoản của tôi'}
+        description={club ? 'Mọi khoản của CLB. Chỉ để xem, việc của bạn ở Duyệt.' : 'Mọi khoản bạn đã tạo hoặc ứng tiền, ở mọi trạng thái.'}
         actions={
           !isAlumni && (
             <Link to={paths.create} className={`${ui.button.primary} hidden md:inline-flex`} data-testid="bills-new">
@@ -141,8 +147,6 @@ export function BillsPage() {
         />
       )}
 
-      {scope === 'club' && <ClubKhoan q={q} onClearFilters={clearFilters} onQuery={(v) => setFilter('q', v)} onOpen={setOpenId} />}
-
       {scope === 'mine' && <OwedCard />}
 
       {scope === 'mine' && draft && (
@@ -158,14 +162,18 @@ export function BillsPage() {
         </p>
       )}
 
-      {scope === 'club' ? null : created.isError && !created.data ? (
-        <ErrorState detail="Chưa tải được danh sách thu chi của bạn." retry={() => void created.refetch()} />
+      {source.isError && !source.data ? (
+        <ErrorState detail={club ? 'Chưa tải được các khoản của CLB.' : 'Chưa tải được danh sách thu chi của bạn.'} retry={() => void source.refetch()} />
+      ) : club && source.isPending ? (
+        <div className="space-y-2" aria-busy="true">
+          {[...Array(3)].map((_, i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-slate-200 dark:bg-navy-700" />)}
+        </div>
       ) : list.length === 0 ? (
         <p className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500 dark:border-navy-700 dark:text-slate-400" data-testid="bills-empty">
-          Bạn chưa tạo hay ứng tiền cho khoản nào.
+          {club ? 'CLB chưa có khoản nào.' : 'Bạn chưa tạo hay ứng tiền cho khoản nào.'}
         </p>
       ) : (
-        <div className={`${ui.card} !p-0 overflow-clip`}>
+        <div className={`${ui.card} !p-0 overflow-clip`} data-testid={club ? 'club-bills' : undefined}>
           {/* The state pills and the search in the list's head, as every list on the screens (Plan BD); while choosing, the bar of Chọn takes its place. */}
           {selection.active ? (
             <SelectionHeader
@@ -188,7 +196,7 @@ export function BillsPage() {
             <div className="flex items-center gap-2 2xl:ml-auto">
               <div className="relative min-w-0 flex-1 2xl:w-72 2xl:flex-none">
                 <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-                <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder="Tìm theo tên, số khoản…" aria-label="Tìm trong các khoản của tôi" className={`${ui.field} pl-9`} />
+                <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder={club ? 'Tìm theo tên, người tạo, số khoản…' : 'Tìm theo tên, số khoản…'} aria-label={club ? 'Tìm trong các khoản của CLB' : 'Tìm trong các khoản của tôi'} className={`${ui.field} pl-9`} />
               </div>
               <FilterButton allKey={'all' as const} {...stageFilter} />
               {remindIds.length > 0 && <SelectToggle quiet active={false} onEnter={selection.enter} onExit={selection.exit} label="Chọn nhiều khoản để nhắc người chưa trả" />}
@@ -213,7 +221,7 @@ export function BillsPage() {
                   <BillRow
                     key={r.bill.billId}
                     bill={r.bill}
-                    me={member?.fullName ?? ''}
+                    me={club ? '' : member?.fullName ?? ''}
                     onOpen={() => setOpenId(Number(r.bill.billId))}
                     select={selection.active ? { open: remindable(r.bill), checked: selection.has(r.bill.billId), why: remindWhy(r.bill), onToggle: () => selection.toggle(r.bill.billId) } : undefined}
                   />
@@ -231,7 +239,7 @@ export function BillsPage() {
 }
 
 /** One khoản: what it was, the day and the sum, where it stands, and a fund payment told by its name. */
-function BillRow({ bill: b, me, onOpen, select }: { bill: MyCreatedBill; me: string; onOpen: () => void; select?: { open: boolean; checked: boolean; why: string; onToggle: () => void } }) {
+function BillRow({ bill: b, me, onOpen, select }: { bill: ListBill; me: string; onOpen: () => void; select?: { open: boolean; checked: boolean; why: string; onToggle: () => void } }) {
   const st = stageBadge(b.kind, b.status);
   const fund = b.kind === 'reimburse';
   // While choosing, a row is ticked, not opened; one that cannot be chosen has no tick and says why.
@@ -290,56 +298,5 @@ function BillRow({ bill: b, me, onOpen, select }: { bill: MyCreatedBill; me: str
         </div>
       </div>
     </li>
-  );
-}
-
-/** Toàn CLB (bills.viewAll): the khoản with shares reported as paid and waiting for their payer, one row each, to read. */
-function ClubKhoan({ q, onClearFilters, onQuery, onOpen }: { q: string; onClearFilters: () => void; onQuery: (v: string) => void; onOpen: (id: number) => void }) {
-  const all = useAllPendingPayments();
-  const groups = useMemo(() => groupByBill(matchShares(all.data ?? [], q)), [all.data, q]);
-  const filtered = Boolean(q.trim());
-  const paged = usePaged(groups, { id: 'club-bills', prefix: 'club', rowEstimate: 76, resetKey: q });
-  return (
-    <div className={`${ui.card} !p-0 overflow-hidden`} data-testid="club-bills">
-      <div className="border-b border-slate-100 px-4 py-3 sm:px-5 dark:border-navy-700">
-        <div className="relative lg:ml-auto lg:w-72">
-          <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-          <input value={q} onChange={(e) => onQuery(e.target.value)} placeholder="Tìm theo tên, số khoản…" aria-label="Tìm trong các khoản của CLB" className={`${ui.field} pl-9`} />
-        </div>
-      </div>
-      {all.isPending ? (
-        <div className="space-y-2 p-4" aria-busy="true">
-          {[...Array(3)].map((_, i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-slate-200 dark:bg-navy-700" />)}
-        </div>
-      ) : all.isError && !all.data ? (
-        <ErrorState detail="Chưa tải được các khoản của CLB." retry={() => void all.refetch()} />
-      ) : groups.length === 0 ? (
-        <EmptyState title={filtered ? 'Không có khoản nào khớp.' : 'Không có khoản nào đang chờ xác nhận.'}
-          detail={filtered ? 'Bỏ lọc để xem các khoản khác.' : undefined}
-          action={filtered && <button type="button" className={ui.button.secondarySm} onClick={onClearFilters}>Bỏ lọc</button>} />
-      ) : (
-        <ul ref={paged.listRef as React.Ref<HTMLUListElement>} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined}>
-          {paged.rows.map((g) => (
-            <li key={g.billId} className="border-t border-slate-100 first:border-t-0 dark:border-navy-700">
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={() => onOpen(g.billId)}
-                onKeyDown={(e) => e.key === 'Enter' && onOpen(g.billId)}
-                className="cursor-pointer px-4 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 sm:px-5 dark:hover:bg-navy-700/40 dark:focus-visible:ring-brand-400"
-              >
-                <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">#{g.billId}: {g.description}</p>
-                <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                  <span>{dayVN(g.rows[0]?.billDate)}</span>
-                  <span>Người ứng: {g.rows[0]?.payerName}</span>
-                  <span className="font-semibold text-brand-700 dark:text-brand-400">{g.rows.length} phần chờ xác nhận, {formatCurrency(g.total)}</span>
-                </p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-      <PageBar paged={paged} noun="khoản" />
-    </div>
   );
 }
