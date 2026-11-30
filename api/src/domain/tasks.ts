@@ -233,8 +233,10 @@ async function projectOut(env: Env, id: number): Promise<Project> {
  * The event a project may be tied to (Plan DI D): one that exists and has no other project. Said in words, since the
  * unique index would only say "UNIQUE". `own` is the project being edited, which may keep its event.
  */
-async function checkProjectEvent(env: Env, eventId: number | null | undefined, own: number | null): Promise<void> {
+async function checkProjectEvent(env: Env, me: Me, eventId: number | null | undefined, own: number | null, ownEvent: number | null = null): Promise<void> {
   if (eventId == null) return;
+  // Naming an event is the events' side of the link: whoever may not list events does not tie a project to one (letting go is open).
+  if (eventId !== ownEvent && !can(me, 'events.manage')) throw fieldError('eventId', 'Bạn không có quyền gắn sự kiện. Nhờ người phụ trách sự kiện gắn từ phía sự kiện.');
   const row = await env.DB.prepare('SELECT e.title, p.id AS project_id FROM events e LEFT JOIN projects p ON p.event_id = e.id WHERE e.id = ?').bind(eventId).first<{ title: string; project_id: number | null }>();
   if (!row) throw fieldError('eventId', 'Không tìm thấy sự kiện.');
   if (row.project_id !== null && row.project_id !== own) throw fieldError('eventId', `Sự kiện "${row.title}" đã có dự án khác.`);
@@ -278,7 +280,7 @@ export async function createProject(env: Env, me: Me, raw: unknown): Promise<Pro
   const draft = sanitizeProject({ ...(raw as object), members: [...(((raw as ProjectInput | null)?.members) ?? []), { memberId: me.memberId, role: 'manager' }] });
   await checkProjectMembers(env, draft);
   await checkTeamLead(env.DB, { teamId: draft.teamId ?? null, partnerTeamIds: draft.partnerTeamIds ?? [] });
-  if (draft.kind === 'event') await checkProjectEvent(env, draft.eventId, null);
+  if (draft.kind === 'event') await checkProjectEvent(env, me, draft.eventId, null);
   if (await nameTaken(env.DB, 'projects', draft.name, null)) throw fieldError('name', 'Đã có dự án cùng tên.');
   let id: number;
   try {
@@ -304,7 +306,7 @@ export async function updateProject(env: Env, me: Me, id: number, raw: unknown):
   const before = members.map((m) => m.member_id);
   await checkProjectMembers(env, input, before);
   await checkTeamLead(env.DB, { teamId: input.teamId ?? null, partnerTeamIds: input.partnerTeamIds ?? [] }, { teamId: project.team_id, partnerTeamIds: idList(project.partner_team_ids) });
-  if (input.kind === 'event') await checkProjectEvent(env, input.eventId, id);
+  if (input.kind === 'event') await checkProjectEvent(env, me, input.eventId, id, project.event_id);
   const after = new Set(input.members.map((m) => Number(m.memberId)));
   const removed = before.filter((m) => !after.has(m));
   const stuck = await openAssignments(env.DB, id, removed);

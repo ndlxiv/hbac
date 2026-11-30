@@ -110,11 +110,12 @@ describe('from the project side', () => {
   it('a project takes an event with no project, and an event already taken is refused', async () => {
     const { env } = setup();
     const e = await createEvent(env, who('1'), event());
-    const p = await createProject(env, who('1', ['projects.create']), proj('P', '1', { eventId: e.id }));
+    await expect(createProject(env, who('1', ['projects.create']), proj('X', '1', { eventId: e.id }))).rejects.toThrow('không có quyền gắn sự kiện');
+    const p = await createProject(env, who('1', ['projects.create', 'events.manage']), proj('P', '1', { eventId: e.id }));
     expect(p.eventId).toBe(e.id);
     const q = await createProject(env, who('1', ['projects.create']), proj('Q', '1'));
-    await expect(updateProject(env, who('1'), q.id, proj('Q', '1', { eventId: e.id }))).rejects.toThrow('đã có dự án khác');
-    const kept = await updateProject(env, who('1'), p.id, proj('P', '1'));
+    await expect(updateProject(env, who('1', ['events.manage']), q.id, proj('Q', '1', { eventId: e.id }))).rejects.toThrow('đã có dự án khác');
+    const kept = await updateProject(env, who('1'), p.id, proj('P', '1', { eventId: e.id }));
     expect(kept.eventId).toBe(e.id);
     const freed = await updateProject(env, who('1'), p.id, proj('P', '1', { eventId: null }));
     expect(freed.eventId).toBeNull();
