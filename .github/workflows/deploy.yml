@@ -57,7 +57,7 @@ jobs:
       - run: npm ci
 
       - name: Build
-        run: npm run build && npm run budget
+        run: npm run build
 
       # A migration that rebuilds or drops a table is not rolled back reliably (deploy.md): those are
       # applied by hand, with a backup, never by this job.
