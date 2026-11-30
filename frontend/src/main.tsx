@@ -10,6 +10,7 @@ import { ToastProvider } from './contexts/toast';
 import './fonts.css';
 import './index.css';
 import { reportSessionLost } from './lib/session-lost';
+import { handOver, hiddenHost, SSR_SELECTOR } from './lib/ssr-handoff';
 import { router } from './routes/router';
 import { seedPublicBoot } from './services/public-queries';
 
@@ -62,7 +63,10 @@ function start(transport: Transport): void {
   installApi(transport);
   const container = document.getElementById('root');
   if (!container) throw new Error('#root missing from index.html');
-  createRoot(container).render(
+  // An article's page arrives with its text already in `#root` (Plan DL 1): build the app beside it and swap when ready.
+  const ssr = container.querySelector(SSR_SELECTOR);
+  const target = ssr ? hiddenHost(container) : container;
+  createRoot(target).render(
     <ThemeProvider>
       <ToastProvider>
         <ConfirmProvider>
@@ -75,6 +79,7 @@ function start(transport: Transport): void {
       </ToastProvider>
     </ThemeProvider>,
   );
+  if (ssr) handOver(target, ssr);
 }
 
 /**

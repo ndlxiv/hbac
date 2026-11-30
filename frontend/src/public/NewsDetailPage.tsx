@@ -1,8 +1,9 @@
+import { ARTICLE_BACK_CLASS, ArticleBackLabel } from '@hbac/article';
 import { ArrowLeft } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { publicPaths } from '../routes/paths';
 import { usePublicPost } from '../services/public-queries';
-import { ArticleView } from './components/ArticleView';
+import { ArticleFrame } from './components/ArticleView';
 import { BackHome } from './components/BackHome';
 import { useDocumentTitle } from '../hooks/use-document-title';
 
@@ -44,16 +45,17 @@ export function NewsDetailPage() {
   }
 
   return (
-    <article className="mx-auto w-full max-w-4xl px-4 py-12 md:px-6 md:py-16">
-      {/* One way back, to the news it was read from (the header's logo already goes home). */}
-      <Link
-        to={publicPaths.news}
-        className="-my-2 inline-flex items-center gap-1.5 py-2 text-sm font-semibold text-brand-700 hover:underline dark:text-brand-400"
-      >
-        <ArrowLeft size={15} aria-hidden /> Tin tức
-      </Link>
-
-      <ArticleView post={post} />
-    </article>
+    <ArticleFrame
+      post={post}
+      // One way back, to the news it was read from (the header's logo already goes home).
+      back={
+        <Link
+          to={publicPaths.news}
+          className={ARTICLE_BACK_CLASS}
+        >
+          <ArticleBackLabel />
+        </Link>
+      }
+    />
   );
 }

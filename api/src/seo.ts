@@ -1,4 +1,5 @@
 import { articleSlugOf, postsFilterFor, vnIso, type PublicBoot } from '@hbac/contract';
+import { renderArticleHtml } from './article-ssr';
 import { getPublishedPost, listPublishedPosts } from './domain/posts';
 import type { Env } from './env';
 import { isSecondaryHost, searchOrigin } from './sitemap';
@@ -204,7 +205,10 @@ export async function renderShellWithMeta(env: Env, request: Request, shell: Res
 
   // Not executed (a data block), so the CSP's script hashes do not apply; `<` is escaped so it cannot close the tag.
   const bootTag = Object.keys(boot).length ? `\n    <script type="application/json" id="hbac-boot">${jsonForScript(boot)}</script>` : '';
-  const html = (await shell.text()).replace(/<title>.*?<\/title>/s, tags + bootTag);
+  let html = (await shell.text()).replace(/<title>.*?<\/title>/s, tags + bootTag);
+  // The article's text in the page itself (Plan DL 1): it paints with the HTML, the browser swaps in the real page.
+  const articleHtml = boot.post ? renderArticleHtml(boot.post.data) : '';
+  if (articleHtml) html = html.replace('<div id="root"></div>', () => `<div id="root">${articleHtml}</div>`);
 
   // Cache briefly at the edge: crawlers and repeat visitors hit this a lot,
   // and an article's metadata changes rarely.

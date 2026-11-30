@@ -15,7 +15,7 @@
   "scripts": {
     "dev": "npm run dev -w @hbac/api",
     "dev:frontend": "npm run dev -w @hbac/frontend",
-    "build": "npm run build -w @hbac/contract && npm run build -w @hbac/frontend",
+    "build": "npm run build -w @hbac/contract && npm run build -w @hbac/article && npm run build -w @hbac/frontend",
     "budget": "node tools/perf-budget.mjs",
     "typecheck": "tsc -b --pretty",
     "lint": "eslint . --max-warnings 31",

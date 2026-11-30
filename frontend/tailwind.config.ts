@@ -6,7 +6,8 @@ import type { Config } from 'tailwindcss';
  * v4 move would mean rewriting this palette as CSS @theme (not planned).
  */
 export default {
-  content: ['./index.html', './src/**/*.{ts,tsx}'],
+  // The article's markup lives in the shared package (Plan DL 1): Tailwind must read it too.
+  content: ['./index.html', './src/**/*.{ts,tsx}', '../shared/article/src/**/*.{ts,tsx}'],
   darkMode: 'class',
   // hover: only where a real pointer hovers (Plan CF): on a touch screen a tapped button kept its hover
   // colour until the next tap. Tailwind v4 does this by default.

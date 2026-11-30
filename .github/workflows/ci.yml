@@ -32,8 +32,8 @@ jobs:
 
       - run: npm ci
 
-      - name: Build the contract
-        run: npm run build -w @hbac/contract
+      - name: Build the contract and the article package
+        run: npm run build -w @hbac/contract && npm run build -w @hbac/article
 
       # Unused locals, imports and parameters fail here too (tsconfig.base.json).
       - name: Typecheck

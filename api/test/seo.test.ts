@@ -14,7 +14,7 @@ function fakeEnv(rows: Array<Record<string, unknown>>, publicOrigin?: string): E
   return { DB: { prepare: () => stmt }, PUBLIC_ORIGIN: publicOrigin } as unknown as Env;
 }
 
-const SHELL = '<html><head><title>HBAC</title></head><body></body></html>';
+const SHELL = '<html><head><title>HBAC</title></head><body><div id="root"></div></body></html>';
 const shell = () => new Response(SHELL, { headers: { 'Content-Type': 'text/html' } });
 
 describe('sitemap.ts stays on the public side of the boundary', () => {
@@ -99,7 +99,7 @@ describe('seo.ts: canonical address, structured data, noindex', () => {
   });
 
   it('describes an article, and a title cannot break out of the script tag', async () => {
-    const env = fakeEnv([{ title: 'Kết quả </script><script>alert(1)</script>', excerpt: 'Tóm tắt', cover_url: '/api/public/media/img/a.webp', published_at: '2026-09-20 10:00:00', updated_at: '2026-09-21 10:00:00' }], 'https://hbac.io.vn');
+    const env = fakeEnv([{ title: 'Kết quả </script><script>alert(1)</script>', excerpt: 'Tóm tắt', cover_url: '/api/public/media/img/a.webp', published_at: '2026-09-20 10:00:00', updated_at: '2026-09-21 10:00:00', slug: 'ket-qua', body: 'Nội dung', category: 'tin-tuc', author_name: 'An' }], 'https://hbac.io.vn');
     const res = await renderShellWithMeta(env, new Request('https://hbac.io.vn/news/ket-qua'), shell());
     const html = await res.text();
     expect(html).toContain('"@type":"NewsArticle"');
@@ -120,6 +120,16 @@ describe('seo.ts: canonical address, structured data, noindex', () => {
     expect(boot.post.slug).toBe('ket-qua');
     expect(boot.post.data.title).toContain('</script>');
     expect(JSON.stringify(boot)).not.toMatch(/email|bank_|password/);
+    // The article's text is in #root too (Plan DL 1), with the title escaped as text.
+    expect(html).toMatch(/<div id="root"><div [^>]*data-ssr-article/);
+    expect(html).toContain('Nội dung');
+    expect(html).not.toContain('<script>alert(1)');
+  });
+
+  it('puts nothing of an article in #root when there is none to show (a draft or a missing slug)', async () => {
+    const html = await (await renderShellWithMeta(fakeEnv([], 'https://hbac.io.vn'), new Request('https://hbac.io.vn/news/ban-nhap'), shell())).text();
+    expect(html).toContain('<div id="root"></div>');
+    expect(html).not.toContain('data-ssr-article');
   });
 
   it('keeps a missing or unpublished article out of the index', async () => {
