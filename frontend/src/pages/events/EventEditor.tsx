@@ -1,4 +1,4 @@
-import { ApiError, EVENT_KIND_LABEL, vnNowString, type Audience, type ClubEvent, type EventInput, type EventKind, type TeamLead } from '@hbac/contract';
+import { ApiError, EVENT_KIND_LABEL, vnNowString, type Audience, type ClubEvent, type EventInput, type EventKind, type EventProjectChoice, type TeamLead } from '@hbac/contract';
 import { Loader2, X } from 'lucide-react';
 import { useState } from 'react';
 import { AudiencePicker, audienceProblem } from '../../components/AudiencePicker';
@@ -10,6 +10,7 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useSaveEvent } from '../../services/queries';
 import * as ui from '../../components/ui/styles';
 import { Modal } from '../../components/ui/Modal';
+import { EventProjectField } from './EventProjectField';
 
 const FIELD = ui.field;
 const LABEL = ui.label;
@@ -20,7 +21,7 @@ export function EventEditor({ event, onClose, onSaved }: { event: ClubEvent | nu
   const toast = useToast();
   const handleAuthError = useAuthGuard();
   // The server names the input a refusal is about (Plan CN 3); these are the ids the inputs already have.
-  const fe = useFieldErrors({ prefix: 'ev', ids: { title: 'ev-title', location: 'ev-location', startsAt: 'ev-start', endsAt: 'ev-end', lateMinutes: 'ev-late' } });
+  const fe = useFieldErrors({ prefix: 'ev', ids: { title: 'ev-title', location: 'ev-location', startsAt: 'ev-start', endsAt: 'ev-end', lateMinutes: 'ev-late', project: 'ev-project' } });
   const [title, setTitle] = useState(event?.title ?? '');
   const [kind, setKind] = useState<EventKind>(event?.kind ?? 'event');
   const [location, setLocation] = useState(event?.location ?? '');
@@ -33,13 +34,17 @@ export function EventEditor({ event, onClose, onSaved }: { event: ClubEvent | nu
   const [remindTouched, setRemindTouched] = useState(event !== null);
   const [lead, setLead] = useState<TeamLead>({ teamId: event?.teamId ?? null, partnerTeamIds: event?.partnerTeamIds ?? [] });
 
+  // undefined leaves the event's project as it is; a choice is sent (Plan DI D).
+  const [project, setProject] = useState<EventProjectChoice | undefined>(undefined);
+
   const submit = async () => {
     fe.clear();
     if (!title.trim()) return fe.fail(new ApiError('Nhập tên sự kiện.', 'title'));
     const problem = audienceProblem(audience);
     if (problem) return fe.fail(new ApiError(problem));
     if (endsAt && endsAt <= startsAt) return fe.fail(new ApiError('Giờ kết thúc phải sau giờ bắt đầu.', 'endsAt'));
-    const data: EventInput = { title, kind, location, startsAt, lateMinutes: Number(lateMinutes), audience, endsAt: endsAt || null, remindByMail, ...lead };
+    if (project?.mode === 'link' && !project.projectId) return fe.fail(new ApiError('Chọn dự án để gắn, hoặc chọn "Không gắn".', 'project'));
+    const data: EventInput = { title, kind, location, startsAt, lateMinutes: Number(lateMinutes), audience, endsAt: endsAt || null, remindByMail, ...lead, ...(project ? { project } : {}) };
     try {
       const saved = await save.mutateAsync({ id: event?.id ?? null, data });
       toast.success(event ? 'Đã lưu sự kiện' : 'Đã tạo sự kiện');
@@ -116,6 +121,10 @@ export function EventEditor({ event, onClose, onSaved }: { event: ClubEvent | nu
           </label>
           <AudiencePicker label="Ai phải có mặt" value={audience} onChange={setAudience} />
           <TeamLeadPicker idPrefix="ev" value={lead} onChange={setLead} />
+          <div>
+            <EventProjectField event={event} value={project} onChange={(v) => { setProject(v); fe.touch('project'); }} />
+            <FieldError {...fe.slot('project')} />
+          </div>
         </div>
         <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 p-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] dark:border-navy-700">
           <button onClick={onClose} className="rounded-xl bg-slate-100 min-h-11 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200">

@@ -30,6 +30,16 @@ export interface EventInput {
   partnerTeamIds?: number[];
   /** Plan DI F: mail the people invited the day before (the job in Thông báo, Tự động); the form offers it on for a Họp. */
   remindByMail?: boolean;
+  /**
+   * Its project (Plan DI D): none, an existing one it is linked to, or a new one made with it. Left out, the link is
+   * not touched. `new` needs `projects.create`; `link` a project the caller manages.
+   */
+  project?: EventProjectChoice;
+}
+
+export interface EventProjectChoice {
+  mode: 'none' | 'link' | 'new';
+  projectId?: number;
 }
 
 export interface ClubEvent extends EventInput {
@@ -48,6 +58,10 @@ export interface ClubEvent extends EventInput {
   /** The presentation screen is open right now (its QR works). */
   live: boolean;
   createdByName: string;
+  /** The project linked to it (Plan DI D), if any. */
+  projectId: number | null;
+  projectPublicId: string | null;
+  projectName: string | null;
 }
 
 export type AttendanceStatus = 'present' | 'late' | 'absent';

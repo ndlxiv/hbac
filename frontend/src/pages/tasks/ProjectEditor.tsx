@@ -7,12 +7,14 @@ import { useToast } from '../../contexts/toast';
 import { useFieldErrors } from '../../hooks/use-field-errors';
 import { FieldError, FormError } from '../../components/ui/FieldError';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useAppData, useArchiveProject, useAvatarOf, useDeleteProject, useSaveProject } from '../../services/queries';
+import { useAppData, useArchiveProject, useAvatarOf, useDeleteProject, useEvents, useSaveProject } from '../../services/queries';
 import { fold } from '../members/directory-filter';
 import { MemberLink } from '../../components/MemberLink';
 import { Avatar } from '../../components/ui/Avatar';
 import { TeamLeadPicker } from '../../components/TeamLeadPicker';
 import { projectMeta } from './task-board';
+import { linkableEvents } from '../events/event-project';
+import { eventWhen } from '../events/events-list';
 import * as ui from '../../components/ui/styles';
 import { Modal } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
@@ -66,7 +68,7 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
   onClose: () => void;
   onSaved?: (p: Project) => void;
 }) {
-  const { member } = useAuth();
+  const { member, can } = useAuth();
   const { data: appData, dataUpdatedAt } = useAppData();
   // A reload shows the tab's copy of the app data while it is read again (Plan AU 1):
   // whole Ban are added only from a confirmed list, never from that copy.
@@ -87,9 +89,14 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
   const [roles, setRoles] = useState<Map<string, ProjectRole>>(
     () => new Map(project ? project.members.map((m) => [m.memberId, m.role]) : member ? [[member.memberId, 'manager' as const]] : []),
   );
+  // The event it belongs to (Plan DI D). Only those who may list events pick one; the others keep what is there.
+  const canPickEvent = can('events.manage');
+  const { data: events } = useEvents();
+  const [eventId, setEventId] = useState<number | null>(project?.eventId ?? null);
+  const eventChoices = useMemo(() => linkableEvents(events ?? [], project?.eventId ?? null), [events, project]);
   const [q, setQ] = useState('');
   // The server names the input a refusal is about (Plan CN 3).
-  const fe = useFieldErrors({ prefix: 'project', ids: { name: 'project-name', description: 'project-desc', startsOn: 'project-start', endsOn: 'project-end' } });
+  const fe = useFieldErrors({ prefix: 'project', ids: { name: 'project-name', description: 'project-desc', startsOn: 'project-start', endsOn: 'project-end', eventId: 'project-event' } });
 
 
   // Current club members, plus anyone already in the project.
@@ -149,6 +156,7 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
       endsOn: kind === 'event' ? endsOn || null : null,
       members: [...roles].map(([memberId, role]) => ({ memberId, role })),
       ...lead,
+      ...(kind === 'event' && canPickEvent ? { eventId } : {}),
     };
     try {
       const saved = await save.mutateAsync({ id: project?.id ?? null, data });
@@ -213,6 +221,7 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
         {!canEdit && project ? (
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
             {projectMeta(project) && <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{projectMeta(project)}</p>}
+            {project.eventTitle && <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Sự kiện: {project.eventTitle}</p>}
             {project.description && <p className="whitespace-pre-wrap break-words text-sm text-slate-600 dark:text-slate-300">{project.description}</p>}
             <ul className="divide-y divide-slate-100 dark:divide-navy-700/60" data-testid="project-members">
               {project.members.map((m) => (
@@ -253,6 +262,21 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
                     ))}
                   </div>
                 </div>
+                {kind === 'event' && canPickEvent && (
+                  <div>
+                    <label htmlFor="project-event" className={LABEL}>Sự kiện (không bắt buộc)</label>
+                    <Select
+                      {...fe.props('eventId')}
+                      value={eventId ?? ''}
+                      onChange={(e) => { setEventId(e.target.value ? Number(e.target.value) : null); fe.touch('eventId'); }}
+                      className={`${ui.fieldBox} w-full pl-3 pr-9`}
+                    >
+                      <option value="">Không gắn sự kiện</option>
+                      {eventChoices.map((ev) => <option key={ev.id} value={ev.id}>{ev.title} ({eventWhen(ev.startsAt)})</option>)}
+                    </Select>
+                    <FieldError {...fe.slot('eventId')} />
+                  </div>
+                )}
                 {kind === 'event' && (
                   <div className="grid grid-cols-2 gap-3">
                     <div>
