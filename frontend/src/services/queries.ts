@@ -1054,10 +1054,15 @@ export function useEvent(id: string | number, pollMs: number | false = 5000) {
 
 export function useSaveEvent() {
   const qc = useQueryClient();
+  const invalidateTasks = useInvalidateTasks();
   return useMutation({
     mutationFn: ({ id, data }: { id: number | null; data: EventInput }) =>
       id === null ? api().createEvent(data) : api().updateEvent(id, data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.events }),
+    // The event's project (Plan DI D) is on the board too.
+    onSuccess: (_saved, { data }) => {
+      void qc.invalidateQueries({ queryKey: qk.events });
+      if (data.project) invalidateTasks();
+    },
   });
 }
 
