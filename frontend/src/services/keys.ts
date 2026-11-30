@@ -11,6 +11,8 @@ export const qk = {
   appData: ['app-data'] as const,
   myDebts: ['me', 'debts'] as const,
   myCreatedBills: ['me', 'bills'] as const,
+  /** Thu/Chi → Toàn CLB (Plan DK): under the member's bills prefix, so every write that reads Của tôi again reads it too. */
+  clubBills: ['me', 'bills', 'club'] as const,
   dashboard: ['dashboard'] as const,
   unpaidDebts: ['reports', 'unpaid-debts'] as const,
   scheduleRuns: ['settings', 'schedule-runs'] as const,

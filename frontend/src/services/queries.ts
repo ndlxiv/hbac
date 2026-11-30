@@ -165,6 +165,12 @@ export function useMyCreatedBills() {
   return useQuery({ queryKey: qk.myCreatedBills, queryFn: () => api().getMyCreatedBills(), enabled: Boolean(token) });
 }
 
+/** Every khoản of the club (Plan DK), read only; asked for only while Toàn CLB is open and the member may view it. */
+export function useClubBills(enabled: boolean) {
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.clubBills, queryFn: () => api().getClubBills(), enabled: enabled && can('bills.viewAll') });
+}
+
 export function useDashboard() {
   const { can } = useAuth();
   return useQuery({ queryKey: qk.dashboard, queryFn: () => api().getDashboardData(), enabled: can('reports.view') });
