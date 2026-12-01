@@ -378,7 +378,7 @@ export function AppLayout() {
       {/* ===== Mobile bottom nav ===== */}
       {/* Hidden on screens that dock their own action bar at the bottom: two stacked bars left a gap content slid through. */}
       <nav className={`fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 pb-safe backdrop-blur dark:border-navy-700 dark:bg-navy-900/95 md:hidden ${actionScreen ? 'hidden' : ''}`}>
-        <div className="relative flex h-14 items-stretch justify-around px-1.5">
+        <div className="relative flex h-[60px] items-stretch justify-around px-2">
           {mobileBar.map((item) =>
             item.key === 'create' && creatable.length > 1 ? (
               <button
@@ -390,10 +390,10 @@ export function AppLayout() {
                 data-testid="create-open"
                 className="group flex flex-1 flex-col items-center justify-end gap-0.5 pb-1 text-slate-600 focus-visible:outline-none dark:text-slate-400"
               >
-                <span className="-mt-5 flex h-11 w-11 items-center justify-center rounded-full bg-brand-700 shadow-md shadow-brand-300 transition-transform group-active:scale-90 group-focus-visible:ring-2 group-focus-visible:ring-brand-600 group-focus-visible:ring-offset-2 dark:shadow-brand-900">
-                  <Plus size={22} color="white" strokeWidth={2.75} aria-hidden />
+                <span className="-mt-6 flex h-[52px] w-[52px] items-center justify-center rounded-full bg-brand-700 shadow-lg shadow-brand-300 transition-transform group-active:scale-90 group-focus-visible:ring-2 group-focus-visible:ring-brand-600 group-focus-visible:ring-offset-2 dark:shadow-brand-900">
+                  <Plus size={26} color="white" strokeWidth={3} aria-hidden />
                 </span>
-                <span className="text-[10.5px] font-semibold">{item.label}</span>
+                <span className="text-[11px] font-semibold">{item.label}</span>
               </button>
             ) : item.key === 'create' ? (
               // The middle button says what it does in words too, like the four around it (UX audit, 17/10/2026).
@@ -407,13 +407,13 @@ export function AppLayout() {
                 {({ isActive }) => (
                   <>
                     <span
-                      className={`-mt-5 flex h-11 w-11 items-center justify-center rounded-full shadow-md transition-transform group-active:scale-90 group-focus-visible:ring-2 group-focus-visible:ring-brand-600 group-focus-visible:ring-offset-2 dark:group-focus-visible:ring-brand-400 dark:group-focus-visible:ring-offset-navy-900 ${
+                      className={`-mt-6 flex h-[52px] w-[52px] items-center justify-center rounded-full shadow-lg transition-transform group-active:scale-90 group-focus-visible:ring-2 group-focus-visible:ring-brand-600 group-focus-visible:ring-offset-2 dark:group-focus-visible:ring-brand-400 dark:group-focus-visible:ring-offset-navy-900 ${
                         isActive ? 'bg-brand-900 ring-4 ring-brand-100 dark:ring-brand-500/30' : 'bg-brand-700 shadow-brand-300 dark:shadow-brand-900'
                       }`}
                     >
-                      <Plus size={22} color="white" strokeWidth={2.75} aria-hidden />
+                      <Plus size={26} color="white" strokeWidth={3} aria-hidden />
                     </span>
-                    <span className="text-[10.5px] font-semibold">{item.label}</span>
+                    <span className="text-[11px] font-semibold">{item.label}</span>
                   </>
                 )}
               </NavLink>
@@ -423,15 +423,15 @@ export function AppLayout() {
                 to={item.path}
                 {...warm(item.key)}
                 className={({ isActive }) =>
-                  `flex min-h-[40px] flex-1 flex-col items-center justify-center gap-0.5 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
+                  `flex min-h-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
                     isActive ? 'text-brand-700 dark:text-brand-400' : 'text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
                   }`
                 }
               >
                 {({ isActive }) => (
                   <>
-                    <NavIcon icon={item.icon} size={19} strokeWidth={isActive ? 2.4 : 2} badge={badgeFor(item.key)} />
-                    <span className="text-[10.5px] font-semibold">{item.label}</span>
+                    <NavIcon icon={item.icon} size={22} strokeWidth={isActive ? 2.5 : 2} badge={badgeFor(item.key)} />
+                    <span className="text-[11px] font-semibold">{item.label}</span>
                   </>
                 )}
               </NavLink>
