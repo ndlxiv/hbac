@@ -79,7 +79,11 @@ test('the one who fronted it sees who waits on them in the list', async ({ page 
   await signIn(page);
   await page.goto('/bills');
   const row = page.getByTestId('bill-row').filter({ hasText: 'Thuê sân CE' });
-  await expect(row.getByTestId('bill-row-confirm')).toHaveText('1 người chờ bạn xác nhận đã nhận tiền');
+  // Since #116 the compact row carries the title and its state chip; the people waiting on the payer are in the dialog.
+  await expect(row).toBeVisible();
+  await row.click();
+  await expect(page.getByRole('dialog')).toContainText('1 người chờ bạn xác nhận');
+  await page.keyboard.press('Escape');
   await expect(row).not.toContainText('chưa thanh toán');
 });
 
