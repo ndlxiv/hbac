@@ -28,7 +28,7 @@ export interface EventInput {
   /** The Ban leading it and the Ban taking part (Plan U): labels for the reports, the audience is still `audience`. */
   teamId?: number | null;
   partnerTeamIds?: number[];
-  /** Plan DI F: mail the people invited the day before (the job in Thông báo, Tự động); the form offers it on for a Họp. */
+  /** Plan DI F: mail the people invited the day before (the job in Cài đặt, Thông báo tự động); the form offers it on for a Họp. */
   remindByMail?: boolean;
   /**
    * Its project (Plan DI D): none, an existing one it is linked to, or a new one made with it. Left out, the link is

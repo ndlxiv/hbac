@@ -8,7 +8,7 @@ import { deliverEach } from './inbox';
 
 /**
  * The mail that reminds people of an event the day before (Plan DI F). A job of the hourly cron (`events`, switched
- * on and timed in Thông báo, Tự động) takes the events starting `daysBefore` days from today that chose to remind
+ * on and timed in Cài đặt, Thông báo tự động) takes the events starting `daysBefore` days from today that chose to remind
  * (`events.remind_by_mail`) and tells the people invited, except those already checked in. The reminder is an in-app
  * notification (`EVENT_REMINDER`) that also goes by mail through the one outbox, like every system mail.
  *

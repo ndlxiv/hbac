@@ -9,6 +9,8 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAppData, useInvalidateAppData } from '../../services/queries';
 import { BanksPanel } from './BanksPanel';
 import { MailSettingsPanel } from './MailSettingsPanel';
+import { MailKindsPanel } from './MailKindsPanel';
+import { SchedulesPanel } from './SchedulesPanel';
 import { MembersPanel } from './MembersPanel';
 import { RolesPanel } from './RolesPanel';
 import type { SettingsKey } from './settings-sections';
@@ -29,6 +31,7 @@ export function ClubSection({ section }: { section: SettingsKey }) {
     <div className={ui.stack} data-testid={`settings-${section}`}>
       {section === 'system' && <SystemTab />}
       {section === 'email' && <MailSettingsPanel />}
+      {section === 'automation' && (appData?.settings ? <><SchedulesPanel settings={appData.settings} /><MailKindsPanel settings={appData.settings} /></> : <Spinner />)}
       {section === 'google' && (
         <Suspense fallback={<Spinner />}>
           <GooglePanel />

@@ -1,5 +1,5 @@
 import { friendlyError, MAIL_GROUP_LABEL, MAIL_GROUPS, type Bank, type MailGroup } from '@hbac/contract';
-import { BellRing, Camera, ChartColumn, ChevronLeft, ChevronRight, Info, Landmark, LayoutGrid, Loader2, Lock, Mail, ShieldCheck, Sheet, SunMoon, UserRound, Users, X, type LucideIcon, KeyRound } from 'lucide-react';
+import { BellRing, Camera, Clock, ChartColumn, ChevronLeft, ChevronRight, Info, Landmark, LayoutGrid, Loader2, Lock, Mail, ShieldCheck, Sheet, SunMoon, UserRound, Users, X, type LucideIcon, KeyRound } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { getApi } from '../../api';
@@ -17,7 +17,7 @@ import { Modal } from '../../components/ui/Modal';
 import { useFieldErrors } from '../../hooks/use-field-errors';
 import { FieldError, FormError } from '../../components/ui/FieldError';
 import { useAdoptProfile, useAppData, useGenChipsOf, useMyMailPrefs, useSetMyAvatar, useSetMyMailPrefs } from '../../services/queries';
-import { Switch } from './SchedulesPanel';
+import { Switch } from '../../components/ui/Switch';
 import { GenChips } from '../../components/ui/MemberBadges';
 import { ACCOUNT_SECTIONS, MENU, SETTINGS_PARAM, accountView, withAccountDialog, type AccountSection, type AccountSectionKey, type SettingsEntry } from './account-dialog';
 import { AvatarEditor } from './AvatarEditor';
@@ -38,6 +38,7 @@ const ICONS: Record<AccountSectionKey | SettingsKey, LucideIcon> = {
   roles: ShieldCheck,
   system: Info,
   email: Mail,
+  automation: Clock,
   google: Sheet,
   banks: Landmark,
   analytics: ChartColumn,
