@@ -38,6 +38,7 @@ test('who stayed carries both gens, who left keeps the old one, who came in only
   await expect(row('Người Rời Đi')).not.toContainText(GEN2);
 
   // "Gen E2E 2" is everyone who was in it: the one who stayed too.
+  await page.getByTestId('member-filter-button').click();
   await page.locator('#member-filter-gen').selectOption({ label: GEN2 });
   await expect(page.locator('tr', { hasText: 'Người Ở Lại' })).toBeVisible();
   await expect(page.locator('tr', { hasText: 'Người Mới Vào' })).toBeVisible();
