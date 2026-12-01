@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 📖 Tra cứu Tài liệu Nghiệp vụ (GitHub Wiki)
+    url: https://github.com/ndlxiv/hbac/wiki
+    about: Xem PRD, luồng nghiệp vụ và thiết kế Figma trước khi tạo WP.
+  - name: ⚙️ Tra cứu Tài liệu Kỹ thuật (/docs)
+    url: https://github.com/ndlxiv/hbac/tree/main/docs
+    about: Xem kiến trúc hệ thống, API specs và hướng dẫn cài đặt local.

@@ -27,3 +27,9 @@ dist-types/
 
 # Raw media for design mocks (photos, the 235 MB recap video): never committed
 /assets/
+
+# Local QA against staging and production: screenshots may show members' data, never committed.
+/test-results/
+e2e/results/
+e2e/staging-qa/
+docs/production-features.md

@@ -30,13 +30,7 @@ for (const [label, width, height] of [['computer', 1280, 800], ['phone', 390, 84
     await editor.screenshot({ path: info.outputPath('role-editor.png') });
     await page.keyboard.press('Escape');
 
-    // Thông báo, Tự động: the kinds of mail; Đã gửi: the composer's two choices.
-    await page.goto('/notifications?tab=auto');
-    await expect(page.getByTestId('mail-kinds-save')).toBeVisible();
-    const kinds = await offsets(page.locator('main'));
-    expect(kinds.length).toBeGreaterThan(3);
-    expect(Math.max(...kinds)).toBeLessThanOrEqual(1.5);
-
+    // Đã gửi: the composer's two choices. (The kinds of mail are switches since Plan DN.)
     await page.goto('/notifications?tab=sent');
     // Below xl the composer opens from its button; the button stands once the screen has loaded.
     if (width < 1280) await page.getByTestId('ann-compose-open').click();

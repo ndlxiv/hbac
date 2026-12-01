@@ -1377,9 +1377,9 @@ points at it.
 ### Scheduled jobs
 
 One cron fires **every hour** (`0 * * * *`, Plan X1). `scheduled.ts` runs each
-job at the hour set for it in **Thông báo → Tự động** (`/notifications?tab=auto`,
-`settings.manage`; moved out of Cài đặt, Plan Y), Vietnam time, when switched
-on; which jobs are due is the pure `jobsDue` in `domain/schedule.ts`:
+job at the hour set for it in **Cài đặt → Thông báo tự động** (`?settings=automation`,
+`settings.manage`; a row and a switch per job, a switch saved as pressed, back from Thông báo → Tự động with Plan DN;
+the old `/notifications?tab=auto` opens it), Vietnam time, when switched on; which jobs are due is the pure `jobsDue` in `domain/schedule.ts`:
 
 | Job | Keys in `system_config` |
 |---|---|

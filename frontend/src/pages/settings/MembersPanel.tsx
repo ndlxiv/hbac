@@ -17,7 +17,7 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { usePaged } from '../../hooks/use-paged';
 import { useSelection } from '../../hooks/use-selection';
-import { useAppData, useGenChipsOf, useMemberAdmin, useSetMemberStatus } from '../../services/queries';
+import { useAppData, useGenChipsOf, useMemberAdmin, useSetMemberStatus, useTeamAdmin } from '../../services/queries';
 import { ImportMembersDialog } from './ImportMembersDialog';
 import { LeaveSheet } from './LeaveSheet';
 import { MemberBulkBar } from './MemberBulkBar';
@@ -29,6 +29,7 @@ import { MemberFilters } from './MemberFilters';
 import { AddMemberForm, EditMemberDialog } from './MemberForms';
 import { DeleteMemberDialog } from './MemberDelete';
 import { SettingsCard } from './settings-ui';
+import { TeamPickSheet } from './TeamPickSheet';
 import { SettingsActions, useSettingsAbout } from './settings-actions';
 import { MemberLink } from '../../components/MemberLink';
 
@@ -103,6 +104,8 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
   const [editing, setEditing] = useState<Member | null>(null);
   const [deleting, setDeleting] = useState<Member | null>(null);
   const [rolesFor, setRolesFor] = useState<Member | null>(null);
+  const [teamFor, setTeamFor] = useState<Member | null>(null);
+  const teamAdmin = useTeamAdmin();
   const [leaving, setLeaving] = useState<Member | null>(null);
   const [importing, setImporting] = useState(false);
 
@@ -152,6 +155,18 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
     try {
       await setStatus.mutateAsync({ memberId: m.memberId, status: 'active', reason: '' });
       toast.success(`${m.fullName} đã là thành viên trở lại`);
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    }
+  };
+
+  /** One member into a Ban, or out of any (Plan DM): the same call as Chọn's Chuyển vào ban. */
+  const handleTeam = async (m: Member, teamId: number | null, name: string) => {
+    setTeamFor(null);
+    try {
+      const r = await teamAdmin.move([m.memberId], teamId);
+      if (r.moved === 0) toast.info(r.skipped.length ? `Không chuyển được: ${r.skipped.join(', ')}` : 'Không có gì thay đổi.');
+      else toast.success(teamId === null ? `Đã bỏ ${m.fullName} khỏi ban` : `Đã chuyển ${m.fullName} vào ban ${name}`);
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
     }
@@ -307,10 +322,12 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
           member={actionMember}
           isMe={actionMember.memberId === me?.memberId}
           canReset={can('members.resetPassword')}
+          teamName={teamName(actionMember.teamId)}
           onClose={() => setActionMember(null)}
           onEdit={() => setEditing(actionMember)}
           onReset={() => void handleReset(actionMember)}
           onRoles={() => setRolesFor(actionMember)}
+          onTeam={can('teams.manage') ? () => setTeamFor(actionMember) : undefined}
           onLeave={() => setLeaving(actionMember)}
           onReturn={() => void handleReturn(actionMember)}
           onToggleActive={() => void handleToggleActive(actionMember)}
@@ -321,6 +338,15 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
       {deleting && <DeleteMemberDialog member={deleting} onClose={() => setDeleting(null)} onDeleted={onMembersChanged} onLeave={() => setLeaving(deleting)} />}
 
       {importing && <ImportMembersDialog members={members} onClose={() => setImporting(false)} onAdded={onImported} />}
+      {teamFor && (
+        <TeamPickSheet
+          title={`Chuyển ${teamFor.fullName} vào ban`}
+          current={teamName(teamFor.teamId) ? teamFor.teamId : null}
+          note="Mỗi người một ban. Ban không đổi quyền của ai."
+          onClose={() => setTeamFor(null)}
+          onPick={(id, name) => void handleTeam(teamFor, id, name)}
+        />
+      )}
       {rolesFor && <RoleAssignSheet member={rolesFor} onClose={() => setRolesFor(null)} />}
       {leaving && <LeaveSheet member={leaving} onClose={() => setLeaving(null)} />}
     </SettingsCard>

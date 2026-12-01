@@ -1,5 +1,5 @@
 import type { Member } from '@hbac/contract';
-import { CheckCircle, FileText, GraduationCap, KeyRound, Tag, Trash2, XCircle } from 'lucide-react';
+import { CheckCircle, FileText, GraduationCap, KeyRound, Tag, Trash2, Users, XCircle } from 'lucide-react';
 import { Avatar } from '../../components/ui/Avatar';
 import { Modal } from '../../components/ui/Modal';
 import { StateText } from './member-bits';
@@ -8,14 +8,18 @@ import { StateText } from './member-bits';
  * What can be done to one member, opened by the ⋯ of their row: a sheet at the foot of a phone, a small
  * dialog on a computer, on the native `<dialog>` (Plan CC). Each choice closes it, then acts.
  */
-export function MemberActions({ member: m, isMe, canReset, onClose, onEdit, onReset, onRoles, onLeave, onReturn, onToggleActive, onDelete }: {
+export function MemberActions({ member: m, isMe, canReset, teamName, onClose, onEdit, onReset, onRoles, onTeam, onLeave, onReturn, onToggleActive, onDelete }: {
   member: Member;
   isMe: boolean;
   canReset: boolean;
+  /** The member's Ban by name ('' in none). */
+  teamName: string;
   onClose: () => void;
   onEdit: () => void;
   onReset: () => void;
   onRoles: () => void;
+  /** Holders of `teams.manage` only (Plan DM), as Chọn's Chuyển vào ban. */
+  onTeam?: () => void;
   onLeave: () => void;
   onReturn: () => void;
   onToggleActive: () => void;
@@ -67,6 +71,15 @@ export function MemberActions({ member: m, isMe, canReset, onClose, onEdit, onRe
         {m.status === 'active' && (
           <button type="button" onClick={pick(onRoles)} className={`${item} text-slate-600 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-navy-700`}>
             <Tag size={16} aria-hidden /> Phân vai trò
+          </button>
+        )}
+        {m.status === 'active' && onTeam && (
+          <button type="button" onClick={pick(onTeam)} className={`${item} text-slate-600 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-navy-700`}>
+            <Users size={16} aria-hidden />
+            <span>
+              Chuyển ban
+              <span className="block text-xs font-normal text-slate-500 dark:text-slate-400">{teamName ? `Đang ở ${teamName}` : 'Chưa vào ban nào'}</span>
+            </span>
           </button>
         )}
         <button
