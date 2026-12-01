@@ -224,7 +224,7 @@ export const MAILABLE_KINDS: Partial<Record<NotificationKind, { group: MailGroup
   CAMPAIGN_SELF_SENT: { group: 'club', label: 'Người duyệt tự gửi đợt của mình (gửi người duyệt khác)' },
 };
 
-/** Chosen 27/11/2026: what goes by mail until an administrator changes it (Thông báo → Tự động). */
+/** Chosen 27/11/2026: what goes by mail until an administrator changes it (Cài đặt → Thông báo tự động). */
 export const DEFAULT_MAILED_KINDS: readonly NotificationKind[] = [
   'BILL_PENDING_APPROVAL', 'PAYMENT_CLAIMED', 'PAYMENT_APPROVED', 'PAYMENT_REJECTED', 'PAYMENT_SETTLED', 'PAYMENT_UNSETTLED',
   'REIMBURSE_TO_PAY', 'REIMBURSED', 'TASK_ASSIGNED', 'TASK_DUE', 'TASK_RETURNED', 'PROJECT_ADDED', 'ROLE_GRANTED', 'ROLE_REVOKED',

@@ -70,3 +70,15 @@ test('a member without settings.manage has no such section', async ({ page }) =>
   await expect(page.getByTestId('job-reminder')).toHaveCount(0);
   await expect(page.getByRole('link', { name: /Thông báo tự động/ })).toHaveCount(0);
 });
+
+test('the old address of Thông báo, Tự động opens the section, and Thông báo has no such tab', async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/notifications?tab=auto');
+  await expect(page).toHaveURL(/settings=automation/);
+  await expect(page.getByTestId('job-reminder')).toBeVisible();
+  await page.goto('/notifications');
+  await expect(page.getByTestId('notifications-page')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tự động', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Tự động', exact: true })).toHaveCount(0);
+});

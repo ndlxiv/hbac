@@ -1,18 +1,17 @@
 import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
 import { friendlyError } from '@hbac/contract';
-import { Check, CheckCheck, Clock, Inbox, Library, Loader2, Mail, Megaphone, Search, type LucideIcon } from 'lucide-react';
+import { Check, CheckCheck, Inbox, Library, Loader2, Mail, Megaphone, Search, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useSelection } from '../../hooks/use-selection';
 import { allIn, someIn } from '../../lib/selection';
 import {
-  useAppData, useMarkNotificationsRead, useNotificationFeed, usePendingCounts,
+  useMarkNotificationsRead, useNotificationFeed, usePendingCounts,
 } from '../../services/queries';
-import { SchedulesPanel } from '../settings/SchedulesPanel';
-import { MailKindsPanel } from '../settings/MailKindsPanel';
+import { withAccountDialog } from '../settings/account-dialog';
 import { AnnouncementsPanel } from './AnnouncementsPanel';
 import { NotificationItem } from './NotificationItem';
 import { useOpenNotification } from './use-open-notification';
@@ -26,28 +25,30 @@ import { AppliedFilter, FilterButton } from '../../components/ui/PhoneFilter';
 import { HUB_BAR, HUB_BODY, HUB_FRAME, HUB_HEAD, HUB_LIST, HubNav, NEUTRAL_TINT } from '../../components/ui/HubNav';
 import { fold } from '../members/directory-filter';
 
-type Tab = 'inbox' | 'sent' | 'auto';
+type Tab = 'inbox' | 'sent';
 /** Hộp thư's filter (Plan CU), in the address (?filter=unread|ack). */
 type InboxFilter = 'all' | 'unread' | 'ack';
 
 /**
  * Everything members are told, in one place (Plan CU, 28/11/2026: a hub like Tài liệu, Bài viết and Gửi mail): the
- * parts down the left from lg (Hộp thư for everyone, Gửi thông báo for notifications.send, Tự động for settings.manage;
- * moved here from Cài đặt by Plan Y) and, on Hộp thư, its filters; tabs below lg. The part and the filter are in the
+ * parts down the left from lg (Hộp thư for everyone, Gửi thông báo for notifications.send; Tự động went to Cài đặt →
+ * Thông báo tự động with Plan DN) and, on Hộp thư, its filters; tabs below lg. The part and the filter are in the
  * address (?tab=sent, ?filter=unread), so a link can point at them.
  */
 export function NotificationsPage() {
   const { can } = useAuth();
-  const { data: appData } = useAppData();
   const [params, setParams] = useSearchParams();
   const { data: counts } = usePendingCounts();
   const tabs: Array<TabItem<Tab>> = [
     { key: 'inbox', label: 'Hộp thư', count: counts?.unreadNotifications || undefined, alert: true },
     ...(can('notifications.send') ? [{ key: 'sent' as Tab, label: 'Gửi thông báo', short: 'Gửi' }] : []),
-    ...(can('settings.manage') ? [{ key: 'auto' as Tab, label: 'Tự động' }] : []),
   ];
-  const asked = params.get('tab') as Tab | null;
-  const tab: Tab = tabs.some((t) => t.key === asked) ? asked! : 'inbox';
+  const asked = params.get('tab') as Tab | 'auto' | null;
+  // Tự động is Cài đặt → Thông báo tự động since Plan DN; its old address (in mail and links) opens it there.
+  if (asked === 'auto' && can('settings.manage')) {
+    return <Navigate replace to={{ pathname: '/notifications', search: withAccountDialog('', 'automation') }} state={{ acct: 1 }} />;
+  }
+  const tab: Tab = tabs.some((t) => t.key === asked) ? (asked as Tab) : 'inbox';
   const f = params.get('filter');
   const filter: InboxFilter = f === 'unread' || f === 'ack' ? f : 'all';
   const setTab = (k: Tab) => setParams(k === 'inbox' ? {} : { tab: k }, { replace: true });
@@ -85,15 +86,6 @@ export function NotificationsPage() {
 
         {tab === 'sent' ? (
           <div className="pt-3 lg:pt-0"><AnnouncementsPanel /></div>
-        ) : tab === 'auto' ? (
-          appData?.settings ? (
-            <div className="space-y-4 pt-3 lg:pt-0">
-              <SchedulesPanel settings={appData.settings} />
-              <MailKindsPanel settings={appData.settings} />
-            </div>
-          ) : (
-            <Spinner />
-          )
         ) : (
           <InboxList filter={filter} onFilter={setFilter} />
         )}
@@ -106,7 +98,6 @@ export function NotificationsPage() {
 const TAB_LOOK: Record<Tab, { icon: LucideIcon; tint: string }> = {
   inbox: { icon: Inbox, tint: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' },
   sent: { icon: Megaphone, tint: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
-  auto: { icon: Clock, tint: 'bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300' },
 };
 const INBOX_FILTERS: Array<{ key: InboxFilter; label: string; icon: LucideIcon; tint: string }> = [
   { key: 'all', label: 'Tất cả', icon: Library, tint: NEUTRAL_TINT },

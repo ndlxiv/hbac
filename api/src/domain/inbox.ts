@@ -96,7 +96,7 @@ const OUTBOX_NOW = 50;
 
 async function mailToo(env: Env, kind: NotificationKind, rows: Array<{ id: number; member_id: number }>): Promise<void> {
   if (rows.length === 0) return;
-  // What the club mails is the administrator's choice (Thông báo → Tự động), the defaults chosen 27/11/2026 until then.
+  // What the club mails is the administrator's choice (Cài đặt → Thông báo tự động), the defaults chosen 27/11/2026 until then.
   if (!mailedKinds(await getConfigValue(env.DB, MAIL_NOTIFY_KEY, '')).includes(kind)) return;
   await enqueue(env, rows.map((r) => ({ kind: 'notification' as const, refId: r.id, memberId: r.member_id })));
   // The first rows at once (a list of ids binds one parameter each, D1 takes 100); the minute job sends the rest.
