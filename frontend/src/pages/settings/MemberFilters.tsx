@@ -58,7 +58,7 @@ export function MemberFilters({ query, setQuery, stateCounts, loading, teams, ro
               type="search"
               value={query.q}
               onChange={(e) => setQuery({ q: e.target.value })}
-              placeholder="Tìm tên, email…"
+              placeholder="Tìm tên, email"
               className={`${ui.field} h-8 py-0 pl-8 sm:h-9 sm:pl-9`}
             />
           </div>
