@@ -1,5 +1,5 @@
-name: 🐛 Báo cáo Lỗi (Bug Report)
-description: Ghi nhận lỗi phát sinh trong quá trình test hoặc vận hành
+name: Báo cáo Lỗi
+description: Ghi nhận lỗi phát sinh trong quá trình kiểm thử hoặc vận hành
 title: "[BUG] "
 labels: ["type:bug"]
 body:
@@ -8,10 +8,10 @@ body:
     attributes:
       label: Mức độ nghiêm trọng
       options:
-        - Critical (Chặn luồng chính, sập hệ thống)
-        - High (Sai nghiệp vụ chính, chưa có giải pháp tạm)
-        - Medium (Lỗi chức năng phụ)
-        - Low (Lỗi giao diện nhỏ)
+        - Nghiêm trọng - Chặn luồng chính, sập hệ thống
+        - Cao - Sai nghiệp vụ chính, chưa có giải pháp tạm
+        - Trung bình - Lỗi chức năng phụ
+        - Thấp - Lỗi giao diện nhỏ
     validations:
       required: true
 
@@ -30,10 +30,10 @@ body:
   - type: textarea
     id: result
     attributes:
-      label: Kết quả Thực tế vs. Mong đợi
+      label: Kết quả Thực tế và Mong đợi
       value: |
-        - **Thực tế (Actual):** 
-        - **Mong đợi (Expected):** 
+        - **Thực tế:** 
+        - **Mong đợi:** 
     validations:
       required: true
 
@@ -41,4 +41,4 @@ body:
     id: evidence
     attributes:
       label: Bằng chứng (Ảnh / Video / Log)
-      description: Kéo thả ảnh, dán link Jam.dev hoặc log lỗi API/Console.
+      description: Kéo thả ảnh, dán link video hoặc log lỗi API/Console.
