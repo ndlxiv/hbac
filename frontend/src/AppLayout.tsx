@@ -359,9 +359,9 @@ export function AppLayout() {
             `relative`: anything absolutely placed inside (a screen reader's hidden line) stays in this
             scrolling box; without it, one deep in a list made the whole page taller and Safari scrolled
             the frame up, showing bare background under it (24/10/2026). */}
-        <main id="main" ref={mainRef} tabIndex={-1} className={`relative flex-1 overflow-y-auto [scrollbar-gutter:stable] focus:outline-none ${actionScreen ? '' : 'pb-20 md:pb-10'}`}>
+        <main id="main" ref={mainRef} tabIndex={-1} className={`relative flex-1 overflow-y-auto [scrollbar-gutter:stable] focus:outline-none ${actionScreen ? '' : 'pb-[calc(60px+env(safe-area-inset-bottom)+1.5rem)] md:pb-10'}`}>
           {/* key on the path so the fade replays on navigation. */}
-          <div key={location.pathname} className={`tab-fade mx-auto w-full px-3 py-2.5 md:py-6 ${fullWidth ? 'md:px-6' : 'max-w-screen-2xl md:px-8'}`}>
+          <div key={location.pathname} className={`tab-fade mx-auto w-full px-4 py-4 md:px-6 md:py-6 lg:px-8 ${fullWidth ? '' : 'max-w-screen-2xl'}`}>
             <PageTitleContext.Provider value={activeLabel}>
               <Outlet />
             </PageTitleContext.Provider>
@@ -388,7 +388,7 @@ export function AppLayout() {
                 aria-haspopup="dialog"
                 aria-label="Tạo mới"
                 data-testid="create-open"
-                className="group flex flex-1 flex-col items-center justify-end gap-0.5 pb-1 text-slate-600 focus-visible:outline-none dark:text-slate-400"
+                className="group flex flex-1 flex-col items-center justify-end gap-1 pb-1.5 text-slate-600 focus-visible:outline-none dark:text-slate-400"
               >
                 <span className="-mt-6 flex h-[52px] w-[52px] items-center justify-center rounded-full bg-brand-700 shadow-lg shadow-brand-300 transition-transform group-active:scale-90 group-focus-visible:ring-2 group-focus-visible:ring-brand-600 group-focus-visible:ring-offset-2 dark:shadow-brand-900">
                   <Plus size={26} color="white" strokeWidth={3} aria-hidden />
@@ -401,7 +401,7 @@ export function AppLayout() {
                 key={item.key}
                 to={item.path}
                 className={({ isActive }) =>
-                  `group flex flex-1 flex-col items-center justify-end gap-0.5 pb-1 focus-visible:outline-none ${isActive ? 'text-brand-700 dark:text-brand-400' : 'text-slate-600 dark:text-slate-400'}`
+                  `group flex flex-1 flex-col items-center justify-end gap-1 pb-1.5 focus-visible:outline-none ${isActive ? 'text-brand-700 dark:text-brand-400' : 'text-slate-600 dark:text-slate-400'}`
                 }
               >
                 {({ isActive }) => (
@@ -477,7 +477,7 @@ export function AppLayout() {
                   {...warm(item.key)}
                   onClick={() => setShowMore(false)}
                   className={({ isActive: here }) => { const isActive = lit(item, here); return (
-                    `flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-xl px-1 py-2 text-center text-xs font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
+                    `flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-xl px-1 py-2 text-center text-[11px] font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
                       isActive
                         ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-white'
                         : 'text-slate-600 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/5'
