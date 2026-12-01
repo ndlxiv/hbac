@@ -28,7 +28,7 @@ test.beforeEach(async ({ page }) => {
 
 test('who stayed carries both gens, who left keeps the old one, who came in only the new', async ({ page }) => {
   await page.goto('/settings?tab=members');
-  await page.getByPlaceholder('Tìm tên hoặc email').fill('o-');
+  await page.getByLabel('Tìm thành viên').fill('o-');
   const row = (name: string) => page.locator('tr', { hasText: name }).getByTestId('gen-chips');
   await expect(row('Người Ở Lại')).toContainText(`Gen hiện tại, ${GEN2}`);
   await expect(row('Người Ở Lại')).toContainText('2');
@@ -46,7 +46,7 @@ test('who stayed carries both gens, who left keeps the old one, who came in only
 
 test('an administrator corrects the gens someone was in', async ({ page }) => {
   await page.goto('/settings?tab=members');
-  await page.getByPlaceholder('Tìm tên hoặc email').fill('o-leave');
+  await page.getByLabel('Tìm thành viên').fill('o-leave');
   await page.getByRole('button', { name: 'Thao tác với Người Rời Đi' }).first().click();
   await page.getByRole('button', { name: 'Sửa tên và email' }).click();
   const edit = page.getByTestId('member-edit');

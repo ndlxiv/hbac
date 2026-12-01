@@ -45,7 +45,7 @@ test('a send with fields left empty marks them all and goes to the first', async
 test('a member is edited in one dialog, filled with what they are now', async ({ page }) => {
   await call('POST', '/members/import', { rows: [{ fullName: 'Người Sẽ Sửa', email: 'nguoisesua@cc.test' }] });
   await page.goto('/settings?tab=members');
-  await page.getByPlaceholder('Tìm tên hoặc email').fill('nguoisesua');
+  await page.getByLabel('Tìm thành viên').fill('nguoisesua');
   const opener = page.getByRole('button', { name: 'Thao tác với Người Sẽ Sửa' }).first();
   await opener.click();
 
@@ -72,7 +72,7 @@ test('a member is edited in one dialog, filled with what they are now', async ({
 test('a confirmation is the native dialog: the page behind cannot be reached, Esc cancels', async ({ page }) => {
   await call('POST', '/members/import', { rows: [{ fullName: 'Người Sẽ Khoá', email: 'nguoisekhoa@cc.test' }] });
   await page.goto('/settings?tab=members');
-  await page.getByPlaceholder('Tìm tên hoặc email').fill('nguoisekhoa');
+  await page.getByLabel('Tìm thành viên').fill('nguoisekhoa');
   await page.getByRole('button', { name: 'Thao tác với Người Sẽ Khoá' }).first().click();
   await page.getByRole('button', { name: 'Khoá tài khoản' }).click();
   const ask = page.getByRole('alertdialog');
@@ -88,7 +88,7 @@ test('a confirmation is the native dialog: the page behind cannot be reached, Es
 test('a member added by mistake is deleted for good, after their email is typed back', async ({ page }) => {
   await call('POST', '/members/import', { rows: [{ fullName: 'Thêm Nhầm Người', email: 'themnham@cc.test' }] });
   await page.goto('/settings?tab=members');
-  await page.getByPlaceholder('Tìm tên hoặc email').fill('themnham');
+  await page.getByLabel('Tìm thành viên').fill('themnham');
   await page.getByRole('button', { name: 'Thao tác với Thêm Nhầm Người' }).first().click();
   await page.getByRole('button', { name: /Xoá hẳn thành viên/ }).click();
 
@@ -116,7 +116,7 @@ test('a member with a share in a khoản is not deleted: what holds them is name
   expect(bill.ok).toBe(true);
 
   await page.goto('/settings?tab=members');
-  await page.getByPlaceholder('Tìm tên hoặc email').fill('cophanchia');
+  await page.getByLabel('Tìm thành viên').fill('cophanchia');
   await page.getByRole('button', { name: 'Thao tác với Có Phần Chia' }).first().click();
   await page.getByRole('button', { name: /Xoá hẳn thành viên/ }).click();
   const blocked = page.getByTestId('member-delete-blocked');
