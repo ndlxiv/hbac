@@ -17,7 +17,7 @@ import { Modal } from '../../components/ui/Modal';
 import { useFieldErrors } from '../../hooks/use-field-errors';
 import { FieldError, FormError } from '../../components/ui/FieldError';
 import { useAdoptProfile, useAppData, useGenChipsOf, useMyMailPrefs, useSetMyAvatar, useSetMyMailPrefs } from '../../services/queries';
-import { Switch } from './SchedulesPanel';
+import { Switch } from '../../components/ui/Switch';
 import { GenChips } from '../../components/ui/MemberBadges';
 import { ACCOUNT_SECTIONS, MENU, SETTINGS_PARAM, accountView, withAccountDialog, type AccountSection, type AccountSectionKey, type SettingsEntry } from './account-dialog';
 import { AvatarEditor } from './AvatarEditor';

@@ -4,7 +4,7 @@ import * as ui from '../../components/ui/styles';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useUpdateSettings } from '../../services/queries';
-import { Switch } from './SchedulesPanel';
+import { Switch } from '../../components/ui/Switch';
 import { SettingsCard, SettingsRow } from './settings-ui';
 import { kindRow } from './mail-kinds';
 
