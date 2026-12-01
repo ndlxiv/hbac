@@ -1,0 +1,40 @@
+name: 📋 WP Nghiệp vụ (Epic / User Story)
+description: Tạo đầu việc nghiệp vụ từ tài liệu Wiki để chia nhỏ thành Sub-issues cho team thực hiện
+title: "[WP] "
+labels: ["type:business-wp"]
+body:
+  - type: input
+    id: wiki-link
+    attributes:
+      label: Link tài liệu đặc tả trên Wiki
+      description: Dán đường dẫn trang Wiki chứa PRD/User Flow chi tiết của tính năng này.
+      placeholder: "https://github.com/ndlxiv/hbac/wiki/PRD-..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Tóm tắt mục tiêu & Phạm vi (Scope)
+      description: Mô tả ngắn gọn giá trị nghiệp vụ và giới hạn phạm vi trong Sprint này.
+      placeholder: "Là [vai trò], tôi muốn [hành động] để [mục đích]..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Tiêu chí nghiệm thu (Acceptance Criteria)
+      description: Các điều kiện bắt buộc phải đạt để QA/BA nghiệm thu WP này.
+      value: |
+        - [ ] Luồng chính hoạt động đúng theo đặc tả trên Wiki.
+        - [ ] Đã xử lý đầy đủ các trường hợp ngoại lệ (edge cases).
+        - [ ] Đã cập nhật lại trang Wiki (nếu có thay đổi nghiệp vụ trong lúc dev).
+    validations:
+      required: true
+
+  - type: input
+    id: figma-link
+    attributes:
+      label: Link thiết kế Figma (nếu có)
+      placeholder: "https://www.figma.com/file/..."
