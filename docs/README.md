@@ -6,10 +6,11 @@ Tài liệu trong thư mục này được quản lý theo mô hình **Docs-as-C
 - **Bảng theo dõi tiến độ (Work Packages):** Xem tại tab **Projects** của repository.
 
 ## Danh mục tài liệu kỹ thuật
-1. [Kiến trúc hệ thống & Cơ sở dữ liệu](./architecture.md)
-2. [Hướng dẫn cài đặt môi trường Local](./setup-local.md)
-3. [Đặc tả API](./api-specs.md)
-4. [Templates copy sang GitHub Wiki](./wiki-templates/)
+1. [Quy trình quản lý dự án & tài liệu (Workflow)](./workflow.md)
+2. [Kiến trúc hệ thống & Cơ sở dữ liệu](./architecture.md)
+3. [Hướng dẫn cài đặt môi trường Local](./setup-local.md)
+4. [Đặc tả API](./api-specs.md)
+5. [Templates copy sang GitHub Wiki](./wiki-templates/)
 
 ## Tài liệu chuyên sâu của hệ thống HBAC
 - [Quyết định đã chốt (`decisions.md`)](./decisions.md) — nguồn ưu tiên cao nhất khi các tài liệu khác nhau
