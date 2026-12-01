@@ -38,22 +38,28 @@ export function MiniCalendar() {
 
   return (
     <section aria-labelledby="portal-cal" className={`${ui.card} !p-0 overflow-hidden`} data-testid="mini-calendar">
-      <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3 dark:border-navy-700">
-        <h2 id="portal-cal" className="text-sm font-bold text-slate-800 dark:text-slate-100">Lịch tháng {Number(m)}/{y}</h2>
-        <div className="flex items-center gap-1">
-          <button type="button" onClick={() => go(-1)} aria-label="Tháng trước" className="grid h-9 w-9 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-navy-700">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-1 dark:border-navy-700">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+          <h2 id="portal-cal" className="text-sm font-bold text-slate-800 dark:text-slate-100">Lịch tháng {Number(m)}/{y}</h2>
+          <p className="flex gap-x-3 text-xs text-slate-600 dark:text-slate-300">
+            <span className="flex items-center gap-1"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-brand-600 dark:bg-brand-400" />Sự kiện</span>
+            <span className="flex items-center gap-1"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-amber-500" />Hạn việc</span>
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center">
+          <button type="button" onClick={() => go(-1)} aria-label="Tháng trước" className="grid h-10 w-10 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-navy-700">
             <ChevronLeft className="h-4 w-4" aria-hidden />
           </button>
-          <button type="button" onClick={() => go(1)} aria-label="Tháng sau" className="grid h-9 w-9 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-navy-700">
+          <button type="button" onClick={() => go(1)} aria-label="Tháng sau" className="grid h-10 w-10place-items-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-navy-700">
             <ChevronRight className="h-4 w-4" aria-hidden />
           </button>
         </div>
       </div>
-      <div className="px-3 py-3 sm:px-4">
+      <div className="px-2 pb-2 pt-1 sm:px-4">
         <div className="grid grid-cols-7 text-center text-xs font-semibold text-slate-500 dark:text-slate-400" aria-hidden>
-          {WEEKDAYS.map((w) => <span key={w} className="py-1">{w}</span>)}
+          {WEEKDAYS.map((w) => <span key={w} className="py-0.5">{w}</span>)}
         </div>
-        <div className="grid grid-cols-7 gap-y-1">
+        <div className="grid grid-cols-7 gap-y-0.5">
           {grid.flat().map((d, i) => {
             if (!d) return <span key={`b${i}`} />;
             const mk = marks.get(d);
@@ -67,7 +73,7 @@ export function MiniCalendar() {
                 aria-label={dayLabel(d, mk, isToday)}
                 aria-pressed={isPicked}
                 data-day={d}
-                className={`mx-auto flex h-11 w-11 flex-col items-center justify-center rounded-xl text-sm tabular-nums hover:bg-slate-100 dark:hover:bg-navy-700 ${isToday ? 'font-bold text-brand-700 ring-2 ring-brand-500 dark:text-brand-300' : 'text-slate-800 dark:text-slate-100'} ${isPicked ? 'bg-brand-50 dark:bg-navy-700' : ''}`}
+                className={`flex h-9 w-full flex-col items-center justify-center rounded-lg text-sm leading-none tabular-nums sm:h-10 hover:bg-slate-100 dark:hover:bg-navy-700 ${isToday ? 'font-bold text-brand-700 ring-2 ring-brand-500 dark:text-brand-300' : 'text-slate-800 dark:text-slate-100'} ${isPicked ? 'bg-brand-50 dark:bg-navy-700' : ''}`}
               >
                 <span aria-hidden>{Number(d.slice(8, 10))}</span>
                 <span aria-hidden className="mt-0.5 flex h-1.5 gap-0.5">
@@ -78,10 +84,6 @@ export function MiniCalendar() {
             );
           })}
         </div>
-        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
-          <span className="flex items-center gap-1.5"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-brand-600 dark:bg-brand-400" />Sự kiện</span>
-          <span className="flex items-center gap-1.5"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-amber-500" />Hạn việc</span>
-        </p>
       </div>
       {day && (
         <div className="border-t border-slate-100 dark:border-navy-700" data-testid="calendar-day">
