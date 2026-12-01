@@ -238,7 +238,7 @@ export function BillsPage() {
           {/* Single-row desktop header, simplified 1-row mobile header (Plan DM). */}
           {selection.active ? (
             <SelectionHeader
-              className="border-b border-slate-100 px-4 py-2 sm:px-5 dark:border-navy-700"
+              className="border-b border-slate-100 px-3 py-2 sm:px-5 dark:border-navy-700"
               count={selection.count}
               noun="khoản"
               total={remindIds.length}
@@ -410,7 +410,7 @@ function BillRow({ bill: b, onOpen, select }: { bill: ListBill; onOpen: () => vo
         <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2.5 sm:gap-3">
           <div className="min-w-0">
-            <p className="truncate text-[13px] font-semibold text-slate-800 sm:text-sm dark:text-slate-100">
+            <p className="line-clamp-2 break-words text-[13px] font-semibold text-slate-800 sm:truncate sm:text-sm dark:text-slate-100">
               #{b.billId}: {b.description}
             </p>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-slate-500 sm:gap-x-2.5 sm:text-xs dark:text-slate-400">
