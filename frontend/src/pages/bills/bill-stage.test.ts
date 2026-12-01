@@ -126,3 +126,38 @@ describe('the club view (Plan DK)', () => {
     expect(filterList(club, 'all', '#3').map((b) => b.billId)).toEqual(['3']);
   });
 });
+
+describe('3-tier bill views and refinements (Plan DM)', () => {
+  const mixed = [
+    { ...bill(1, { status: 'PENDING_APPROVAL', kind: 'split' }), unpaid: 0, reported: 0 },
+    { ...bill(2, { status: 'OPEN', kind: 'split' }), unpaid: 3, reported: 2 },
+    { ...bill(3, { status: 'OPEN', kind: 'reimburse' }), unpaid: 0, reported: 0 },
+    { ...bill(4, { status: 'DONE', kind: 'split' }), unpaid: 0, reported: 0 },
+    { ...bill(5, { status: 'REJECTED', kind: 'reimburse' }), unpaid: 0, reported: 0 },
+    { ...bill(6, { status: 'CANCELLED', kind: 'split' }), unpaid: 0, reported: 0 },
+  ];
+
+  it('counts mutually-exclusive primary tabs that always add up to all', async () => {
+    const { billViewCounts } = await import('./bill-stage');
+    const c = billViewCounts(mixed);
+    expect(c).toEqual({ all: 6, active: 3, done: 1, closed: 2 });
+    expect(c.active + c.done + c.closed).toBe(c.all);
+  });
+
+  it('combines view tab, secondary refinement, and search', async () => {
+    const { filterBills, NO_BILL_REFINEMENT } = await import('./bill-stage');
+    expect(filterBills(mixed, 'active', { ...NO_BILL_REFINEMENT, kind: 'reimburse' }, '').map((b) => b.billId)).toEqual(['3']);
+    expect(filterBills(mixed, 'all', { ...NO_BILL_REFINEMENT, reported: true }, '').map((b) => b.billId)).toEqual(['2']);
+    expect(filterBills(mixed, 'closed', { ...NO_BILL_REFINEMENT, status: 'cancelled' }, '').map((b) => b.billId)).toEqual(['6']);
+  });
+
+  it('maps legacy ?stage= links into the 3-tier model', async () => {
+    const { legacyStageToFilters } = await import('./bill-stage');
+    expect(legacyStageToFilters('reported', true)).toMatchObject({ view: 'all', refinement: { reported: true } });
+    expect(legacyStageToFilters('reported', false)).toBeNull();
+    expect(legacyStageToFilters('unpaid', false)).toMatchObject({ view: 'all', refinement: { unpaid: true } });
+    expect(legacyStageToFilters('pending', false)).toMatchObject({ view: 'active', refinement: { status: 'pending' } });
+    expect(legacyStageToFilters('done', false)).toMatchObject({ view: 'done' });
+  });
+});
+

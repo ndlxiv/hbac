@@ -101,6 +101,79 @@ export function filterList<T extends ListBill>(list: T[], stage: StageFilter, qu
   });
 }
 
+/** Tier 1 mutually-exclusive primary tabs (Plan DM): active + done + closed always equals all. */
+export type BillViewTab = 'all' | 'active' | 'done' | 'closed';
+
+export const BILL_VIEW_TABS: ReadonlyArray<{ key: BillViewTab; label: string }> = [
+  { key: 'all', label: 'Tất cả' },
+  { key: 'active', label: 'Đang xử lý' },
+  { key: 'done', label: 'Đã xong' },
+  { key: 'closed', label: 'Đã đóng' },
+];
+
+export type BillDetailStatus = 'all' | 'pending' | 'open' | 'rejected' | 'cancelled';
+
+export const BILL_DETAIL_STATUS_LABEL: Record<Exclude<BillDetailStatus, 'all'>, string> = {
+  pending: 'Chờ duyệt',
+  open: 'Đang thu hoặc chờ hoàn',
+  rejected: 'Bị từ chối',
+  cancelled: 'Đã huỷ',
+};
+
+/** Tier 2 secondary filters inside the FilterPopover (Plan DM). */
+export interface BillRefinement {
+  kind: 'all' | BillKind;
+  status: BillDetailStatus;
+  unpaid: boolean;
+  reported: boolean;
+}
+
+export const NO_BILL_REFINEMENT: BillRefinement = { kind: 'all', status: 'all', unpaid: false, reported: false };
+
+export function billViewOf(status: BillStatus): Exclude<BillViewTab, 'all'> {
+  if (status === 'DONE') return 'done';
+  if (status === 'REJECTED' || status === 'CANCELLED') return 'closed';
+  return 'active';
+}
+
+/** Mutually-exclusive counts for Tier 1 tabs: active + done + closed === all. */
+export function billViewCounts(list: ListBill[]): Record<BillViewTab, number> {
+  const out: Record<BillViewTab, number> = { all: list.length, active: 0, done: 0, closed: 0 };
+  for (const b of list) out[billViewOf(b.status)] += 1;
+  return out;
+}
+
+export function billRefinementCount(r: BillRefinement): number {
+  return (r.kind !== 'all' ? 1 : 0) + (r.status !== 'all' ? 1 : 0) + (r.unpaid ? 1 : 0) + (r.reported ? 1 : 0);
+}
+
+/** Maps legacy ?stage= URLs (Plan DE/DK) into the 3-tier model so old links keep working. */
+export function legacyStageToFilters(stage: StageFilter | null, club: boolean): { view: BillViewTab; refinement: BillRefinement } | null {
+  if (!stage || stage === 'all') return null;
+  if (stage === 'done') return { view: 'done', refinement: NO_BILL_REFINEMENT };
+  if (stage === 'pending') return { view: 'active', refinement: { ...NO_BILL_REFINEMENT, status: 'pending' } };
+  if (stage === 'open') return { view: 'active', refinement: { ...NO_BILL_REFINEMENT, status: 'open' } };
+  if (stage === 'rejected') return { view: 'closed', refinement: { ...NO_BILL_REFINEMENT, status: 'rejected' } };
+  if (stage === 'cancelled') return { view: 'closed', refinement: { ...NO_BILL_REFINEMENT, status: 'cancelled' } };
+  if (stage === 'unpaid') return { view: 'all', refinement: { ...NO_BILL_REFINEMENT, unpaid: true } };
+  if (stage === 'reported' && club) return { view: 'all', refinement: { ...NO_BILL_REFINEMENT, reported: true } };
+  return null;
+}
+
+export function filterBills<T extends ListBill>(list: T[], view: BillViewTab, ref: BillRefinement, query: string): T[] {
+  const q = foldText(query.trim().replace(/^#/, ''));
+  return sortForList(list).filter((b) => {
+    if (view !== 'all' && billViewOf(b.status) !== view) return false;
+    if (ref.kind !== 'all' && b.kind !== ref.kind) return false;
+    if (ref.status !== 'all' && stageOf(b.status) !== ref.status) return false;
+    if (ref.unpaid && b.unpaid <= 0) return false;
+    if (ref.reported && !isReported(b)) return false;
+    if (!q) return true;
+    const kind = KIND_LABEL[b.kind];
+    return foldText(`${b.billId} ${b.description} ${b.payerName} ${b.createdByName} ${kind} ${stageBadge(b.kind, b.status).label} ${b.total}`).includes(q);
+  });
+}
+
 /** "Tháng 10/2026" for a khoản's day; the header over its run of rows. */
 export function monthLabel(day: string): string {
   const m = /^(\d{4})-(\d{2})/.exec(day);

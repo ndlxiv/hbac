@@ -9,6 +9,7 @@
 
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
+- **Plan DM:** Gọn bộ lọc ở các màn hình nhiều tiêu chí lọc (Thành viên, Công việc, Thu/Chi, Bài viết, Gửi mail, Thống kê): một khung popover/sheet dùng chung, hàng chip hiển thị và gỡ nhanh từng bộ lọc đang bật, không xếp chồng nhiều hàng thanh dính (yêu cầu 30/11/2026, CHỜ DUYỆT; chi tiết ở mục "Plan DM" ngay dưới)
 - **Plan DG:** Sắp lại vai trò để mỗi quyền nằm ở một vai trò: cốt lõi, chức vụ, công việc; Biên tập trang công khai thành Đăng bài; vai trò Thành viên và quyền mail tách đôi; bài viết và mail đã gửi mọi thành viên xem; Trưởng ban cấp tạm đăng 1 bài, gửi 1 đợt mail (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026, làm theo 3 PR A, B, C; chi tiết ở mục "Plan DG" ngay dưới)
 - **Plan DF:** Bỏ trang Tuyển thành viên (yêu cầu 29/11/2026, CHỜ DUYỆT; vai trò Biên tập chuyển sang Plan DG; chi tiết ở mục "Plan DF" ngay dưới)
 - **Plan DE:** Ba phần gộp làm một: việc chưa giao cho ai và nhận việc (A), sửa trong 5 phút và xoá bình luận của mình (B), bớt nút lọc và không nút nào bị che (C) (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026; chi tiết ở mục "Plan DE" ngay dưới)
@@ -118,6 +119,74 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan DM: Chuẩn hoá UI bộ lọc theo kiến trúc 3 tầng (yêu cầu 30/11/2026, ĐÃ DUYỆT 01/12/2026)
+
+Anh: lên plan chỉnh lại UI các màn hình nhiều filter, tham khảo `Tunhoclaptrinh/Code-n-Cash` và các sản phẩm thương mại (Stripe, Shopify Polaris, Linear); hiện tại đang chia nhiều quá và hiển thị chưa tối ưu (kèm ảnh Thu/Chi).
+
+## Chẩn đoán từ hiện trạng và đối chiếu với chuẩn thương mại
+
+1. **Chia trạng thái quá vụn và chồng chéo (thấy rõ ở ảnh Thu/Chi):**
+   - `bill-stage.ts` đang có tới **8 nút lọc** trộn lẫn 2 loại khái niệm khác nhau: 5 trạng thái vòng đời (`Chờ duyệt`, `Đang thu/chờ hoàn`, `Đã xong`, `Từ chối`, `Đã huỷ`) và 2 điều kiện con chồng chéo (`Còn người chưa thanh toán`, `Chờ xác nhận`). Vì chồng chéo nên số đếm không cộng ra tổng (`Tất cả 22`, nhưng `8 + 8 + 2 + 13 + 1 = 32`).
+   - 6–8 viên thuốc có viền xếp ngang chung hàng với ô tìm kiếm chiếm 70–100% bề rộng thanh đầu thẻ, rớt 2 dòng ở laptop 1280–1440 px và đang đặt `sticky`, chiếm > 18% chiều cao khung nhìn.
+2. **Dàn trải nhiều `<Select>` hoặc menu tự viết ở các màn nhiều chiều lọc:**
+   - **Cài đặt → Thành viên (`MemberFilters.tsx`):** 4 pill + ô tìm + 3 `<Select>` (`Ban`, `Vai trò`, `Gen`) + `Sắp xếp` nằm trong hộp thoại `52–60 rem`; trên điện thoại bung lưới inline đẩy danh sách xuống.
+   - **Công việc (`TasksPage.tsx`):** `FilterMenu` tự viết (`absolute` + listener thủ công), đóng menu chỉ thấy `Lọc (2)` mà không biết đang lọc gì.
+   - **Bài viết (`PostsAdmin.tsx`) và Gửi mail (`MailPage.tsx`) ở màn `< lg`:** xếp chồng 3 tầng (`HUB_BAR` + `Tabs` + `FilterPills`).
+   - **Thống kê (`StatsPage.tsx`, `ClubActivity.tsx`):** không có chip hiển thị/gỡ nhanh khi đang lọc Ban.
+3. **Cách `Code-n-Cash` và các sản phẩm thương mại (Stripe, Shopify Polaris, Linear) giải quyết:**
+   - **`Code-n-Cash` (`@codecash/ui` `DataTable` + `FilterBuilder`):** tách dứt khoát phần đầu danh sách thành **2 lớp sạch**: (1) **Tab gạch chân** cho các nhóm trạng thái chính (không chồng chéo, ẩn mục = 0) nằm sát viền dưới đầu thẻ; (2) **Thanh công cụ 1 dòng duy nhất** gồm nút thao tác ở trái, ô tìm kiếm + **1 nút `Bộ lọc` có badge số lượng `(N)`** ở phải; mọi tiêu chí phụ/nhiều chiều mở trong bảng lọc theo yêu cầu (on-demand).
+   - **Stripe Dashboard / Shopify Polaris (`IndexFilters`) / Linear:** tối đa **4–5 view/tab chính** loại trừ nhau 100% (tổng các tab = `Tất cả`); không bao giờ xếp 6–8 pill viền chung hàng với ô tìm kiếm; mọi lọc phụ (loại, ban, vai trò, gen, chờ xác nhận, quá hạn…) mở từ 1 nút `Lọc` và khi bật sẽ hiện **1 hàng chip gọn** (`Ban: Truyền thông ×`, `Chờ xác nhận ×`, `Xoá hết`) ngay dưới thanh tìm kiếm — **ẩn hoàn toàn** khi không lọc phụ.
+
+## Kiến trúc 3 tầng thống nhất cho HBAC (`components/ui/FilterBar.tsx`)
+
+Dựng một bộ widget gọn dùng chung (giữ đúng bảng màu `brand`/`navy`, `dark:`, WCAG 2.2 AA, `Select` và `BottomSheet` có sẵn):
+
+1. **Tầng 1 — `ViewTabs` (tab gạch chân cho trạng thái chính, tối đa 4–5 mục không chồng chéo):**
+   - Kiểu tab gạch chân mảnh (underline tab, có số đếm `tabular-nums`, ẩn mục = 0 nếu bật `hideEmpty`), tách riêng phía trên thanh tìm kiếm thay vì viên thuốc viền nặng đứng chen với ô tìm.
+   - Chỉ chứa các nhóm **loại trừ nhau 100%** (cộng lại đúng bằng `Tất cả`). Trên điện thoại cuộn ngang nhẹ có mờ mép (`useScrollFade`), hoặc gộp vào `BottomSheet` khi cần.
+2. **Tầng 2 — Thanh công cụ 1 dòng duy nhất (Search + nút `FilterPopover` + nút thao tác):**
+   - Ô tìm kiếm giãn vừa phải + **1 nút `Lọc`** (`Lọc (N)` tô nhẹ `brand-50` khi có lọc phụ) + nút hành động (`Chọn`, `Xuất CSV`, `Thêm việc`…).
+   - **Trên máy tính (`sm+`):** `FilterPopover` dùng Native Popover API (`popover="auto"`) neo vào nút bằng CSS Anchor Positioning (`position-area: block-end span-inline-start`, `position-try-fallbacks: flip-block, flip-inline`, có fallback định vị JS trong `@supports not (position-area: block-end)`). Tự đóng khi bấm ngoài hoặc `Esc`, trả focus về nút.
+   - **Trên điện thoại (`< sm`):** cùng nút `Lọc` mở `BottomSheet` có tiêu đề, nút Đóng và nút `Xoá bộ lọc`.
+3. **Tầng 3 — `ActiveFilters` (hàng chip bộ lọc phụ đang bật):**
+   - Chỉ render khi có ít nhất 1 tiêu chí lọc phụ đang bật (0 px chiều cao khi không lọc).
+   - Hiện trên **cả máy tính và điện thoại**: mỗi chip dạng `Tiêu chí: Giá trị ×` gỡ bằng 1 bấm, và nút `Xoá hết` khi có từ 2 chip trở lên.
+
+## Áp dụng cụ thể theo từng màn hình
+
+1. **Thu/Chi (`pages/bills/BillsPage.tsx`, `bill-stage.ts`) — ưu tiên cao nhất:**
+   - **Tầng 1 (`ViewTabs` — 4 nhóm không chồng chéo, tổng = `Tất cả`):**
+     - `Tất cả` · `Đang xử lý` *(gồm Chờ duyệt + Đang thu/chờ hoàn)* · `Đã xong` · `Đã đóng` *(gồm Từ chối + Đã huỷ; ẩn nếu = 0)* *(không dùng dấu `·` trong UI, chỉ ngăn bằng khoảng trống).*
+   - **Tầng 2 (1 dòng duy nhất, không `sticky` khối lọc nhiều tầng — chỉ `sticky` `SelectionHeader` khi đang chọn):**
+     - Ô tìm kiếm + nút `Lọc` (chứa các tiêu chí chi tiết: **Loại khoản** `Thu từ thành viên / Chi từ quỹ`, **Trạng thái chi tiết** `Chờ duyệt / Đang thu / Bị từ chối / Đã huỷ`, và **Cần chú ý** `Còn người chưa thanh toán`, `Chờ xác nhận` ở Toàn CLB) + nút `Chọn`.
+   - **Tầng 3 (`ActiveFilters`):** hiện chip cho mọi lọc phụ đang bật (ví dụ `Cần chú ý: Chờ xác nhận ×`, `Loại: Chi từ quỹ ×`).
+   - Giữ tương thích URL `?stage=` cũ (map link cũ như `?stage=reported` hay `?stage=unpaid` sang bộ lọc tương ứng để link đã gửi trong mail không hỏng).
+2. **Cài đặt → Thành viên (`pages/settings/MemberFilters.tsx`, `member-bits.tsx`):**
+   - **Tầng 1 (`ViewTabs`):** 4 trạng thái loại trừ nhau (`Tất cả`, `Hoạt động`, `Cựu`, `Khoá`).
+   - **Tầng 2 (1 dòng duy nhất):** ô tìm kiếm + nút `Lọc` gom **Ban**, **Vai trò**, **Gen** (và trên `< xl` gom **Sắp xếp** + chiều tăng/giảm). Bỏ 3 `<Select>` xếp chen chúc trên desktop, bỏ lưới bung inline trên điện thoại, bỏ hằng `FILTER` cục bộ.
+   - **Tầng 3 (`ActiveFilters`):** hiện chip cho Ban / Vai trò / Gen đang chọn.
+3. **Công việc (`pages/tasks/TasksPage.tsx`):**
+   - Thay `FilterMenu` tự viết bằng `FilterPopover` dùng chung (popover neo nút trên `sm+`, `BottomSheet` trên `< sm`).
+   - Thêm hàng `ActiveFilters` ngay dưới thanh công cụ để thấy rõ và gỡ nhanh từng tiêu chí đang bật (`Việc giao cho tôi`, `Chưa giao cho ai`, `Ưu tiên cao`, `Hạn trong 7 ngày`).
+4. **Bài viết (`pages/posts/PostsAdmin.tsx`) và Gửi mail (`pages/mail/MailPage.tsx`) dưới `lg` (`< 1024 px`):**
+   - Trên `lg+`: giữ nguyên cột `HubNav` bên trái (đã rõ, không chồng tầng).
+   - Dưới `lg`: bỏ việc xếp chồng 3 tầng (`HUB_BAR` + `Tabs` + `FilterPills`), gom **Loại bài + Trạng thái** (Bài viết) và **Trạng thái** (Gửi mail) vào 1 nút `FilterPopover` ngay trong `HUB_BAR` + hàng `ActiveFilters` khi đang lọc.
+5. **Thống kê (`pages/stats/StatsPage.tsx`, `pages/members/ClubActivity.tsx`):**
+   - Giữ `PeriodPicker` và `Ban` ở hàng đầu (vì đổi số liệu của 4 `StatCard`), thêm `ActiveFilters` khi đang chọn một Ban cụ thể để gỡ bằng 1 bấm, và đồng nhất chiều cao các ô.
+
+*(Các màn ít lọc như Duyệt, Sự kiện, Điểm danh, Nhật ký, Tài liệu ở `lg+` giữ nguyên để không làm phức tạp thêm.)*
+
+## Kiểm thử và tài liệu
+
+- Unit test cho `ViewTabs`, `FilterPopover`, `ActiveFilters` và logic gộp/tương thích ngược `stage` ở `bill-stage.test.ts`; cập nhật `phone-filter-screens.test.ts`.
+- Kiểm tra `no-separators.test.ts`, `one-select.test.ts`, `one-dialog.test.ts`, `npx tsc -b`, `npm run lint`, `npm run test`.
+- E2E + axe trên `390`, `768`, `1280`, `1440` cho Thu/Chi, Cài đặt → Thành viên, Công việc, Bài viết, Gửi mail: không tràn ngang, tổng số đếm các tab chính cộng ra đúng `Tất cả`, popover không bị cắt mép, `Esc` trả focus về nút `Lọc`, mọi lọc phụ hiển thị chip và gỡ được bằng 1 bấm, đầy đủ dark mode.
+- Cập nhật quy ước bộ lọc trong `.agents/rules/ui-conventions.md`.
+
+Một nhánh `feat/filter-ui-dm`, chia commit theo từng phần (bộ component chung → Thu/Chi → Thành viên → Công việc → Bài viết & Gửi mail & Thống kê → test & tài liệu), một PR vào `staging`.
 
 ---
 
