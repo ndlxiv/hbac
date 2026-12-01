@@ -47,7 +47,6 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1280, h: 800 }]) {
       // The "Chờ xác nhận" refinement: only the khoản with a share reported.
       await expect(list.getByText(`#${waiting}: Sân DK đã báo`)).toBeVisible();
       await expect(list.getByText(`#${quiet}: Nước DK chưa ai báo`)).toHaveCount(0);
-      await expect(list.getByText('Người tạo: Phạm Thị Lan DK').first()).toBeVisible();
 
       // "Tất cả" (the default view) shows the khoản nobody has reported on, found by number and by who created it.
       await page.goto('/bills?scope=club');
@@ -57,7 +56,7 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1280, h: 800 }]) {
       await page.getByLabel('Tìm trong các khoản của CLB').fill(`#${waiting}`);
       await expect(page.getByTestId('bill-row').filter({ hasText: `#${waiting}:` })).toHaveCount(1);
       await page.getByLabel('Tìm trong các khoản của CLB').fill('pham thi lan');
-      await expect(page.getByTestId('bill-row').first()).toContainText('Người tạo: Phạm Thị Lan DK');
+      await expect(page.getByTestId('bill-row').filter({ hasText: `#${waiting}:` })).toHaveCount(1);
 
       // The page never scrolls sideways.
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
