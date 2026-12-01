@@ -326,16 +326,16 @@ export function AppLayout() {
       </div>
       {/* ===== Main column ===== */}
       <div className="flex flex-1 flex-col overflow-hidden">
-        <header className="sticky top-0 z-20 flex h-12 shrink-0 items-center justify-between border-b border-slate-100 bg-white/80 px-3 backdrop-blur-md dark:border-navy-800 dark:bg-navy-900/95 md:h-16 md:px-8">
-          <div className="flex min-w-0 items-center gap-2">
-            <img src="/logo/ava.webp" alt="HBAC" width={26} height={26} loading="lazy" decoding="async" className="h-6.5 w-6.5 rounded-full md:hidden" />
+        <header className="sticky top-0 z-20 flex shrink-0 items-center justify-between border-b border-slate-100 bg-white/80 h-[52px] px-4 backdrop-blur-md dark:border-navy-800 dark:bg-navy-900/95 md:h-16 md:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <img src="/logo/ava.webp" alt="HBAC" width={28} height={28} loading="lazy" decoding="async" className="h-7 w-7 rounded-full md:hidden" />
             <div className="min-w-0">
-              <h1 className="truncate text-[15px] font-bold tracking-tight text-slate-800 dark:text-slate-100 md:text-xl">
+              <h1 className="truncate text-[17px] font-bold tracking-tight text-slate-800 dark:text-slate-100 md:text-xl">
                 {activeLabel}
               </h1>
             </div>
           </div>
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-2">
             <NotificationBell className="bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700" />
             {/* A phone keeps the header to what is used daily (Plan BY): the theme is in Cài đặt, Giao diện. */}
             <ThemeToggle className="hidden bg-slate-100 text-slate-600 hover:bg-slate-200 md:flex dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700" />
@@ -344,11 +344,11 @@ export function AppLayout() {
               onClick={() => setShowMore((v) => !v)}
               aria-label="Menu"
               aria-expanded={showMore}
-              className="relative flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700 md:hidden"
+              className="relative flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700 md:hidden"
             >
-              {showMore ? <X size={16} /> : <Menu size={16} />}
+              {showMore ? <X size={18} /> : <Menu size={18} />}
               {!showMore && visibleNav.some((i) => badgeFor(i.key)) && (
-                <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-rose-600 ring-2 ring-white dark:ring-navy-900" />
+                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-600 ring-2 ring-white dark:ring-navy-900" />
               )}
             </button>
           </div>
