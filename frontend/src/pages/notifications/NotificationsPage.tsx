@@ -55,7 +55,7 @@ export function NotificationsPage() {
   const setFilter = (k: InboxFilter) => setParams(k === 'all' ? {} : { filter: k }, { replace: true });
 
   return (
-    <div className={HUB_FRAME} data-testid="notifications-page">
+    <div className={`${HUB_FRAME} max-lg:!rounded-none max-lg:!border-0`} data-testid="notifications-page">
       <HubNav
         label="Thông báo"
         groups={[
