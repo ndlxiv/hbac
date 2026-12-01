@@ -13,6 +13,8 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page);
     await page.goto('/portal?settings=members');
+    // The filters sit behind the one Lọc button (PR #116).
+    await page.getByTestId('member-filter-button').click();
     const select = roleFilter(page);
     await expect(select).toBeVisible();
     expect(await select.evaluate((el) => getComputedStyle(el).appearance)).toBe('base-select');
@@ -48,9 +50,8 @@ test.describe('a phone', () => {
   test('keeps its own picker', async ({ page }) => {
     await signIn(page);
     await page.goto('/portal?settings=members');
-    const filter = page.getByRole('button', { name: /Lọc/ }).first();
-    // Below sm the filters sit behind Lọc; the select itself is what matters, wherever it is.
-    if (await filter.count()) await filter.click().catch(() => {});
+    // Below sm the filters sit behind Lọc, in a sheet.
+    await page.getByTestId('member-filter-button').click();
     const anySelect = page.locator('select.hb-select').first();
     await anySelect.waitFor({ state: 'attached' });
     expect(await anySelect.evaluate((el) => getComputedStyle(el).appearance)).not.toBe('base-select');

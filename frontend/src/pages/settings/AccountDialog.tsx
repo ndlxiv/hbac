@@ -58,6 +58,9 @@ const groupHead = 'px-3 pb-1.5 pt-5 text-xs font-bold uppercase tracking-wider t
  * section does beyond its fields (a member's roles, a new Ban) opens a dialog over it. Unsaved changes
  * are asked about before they are left behind, since a press beside the dialog is an easy slip.
  */
+/** The phone head's round buttons: 40 px, in the 52 px bar. */
+const PHONE_ROUND = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-slate-300 dark:hover:bg-navy-700 dark:focus-visible:ring-brand-400';
+
 export function AccountDialog() {
   const [params] = useSearchParams();
   const location = useLocation();
@@ -188,7 +191,7 @@ export function AccountDialog() {
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <div ref={setSlot} className="flex flex-wrap items-center justify-end gap-2 empty:hidden" />
-                <button type="button" onClick={close} aria-label="Đóng cài đặt" className={ui.iconButton}>
+                <button type="button" onClick={close} aria-label="Đóng cài đặt" className={PHONE_ROUND}>
                   <X size={20} aria-hidden />
                 </button>
               </div>
@@ -220,13 +223,13 @@ export function AccountDialog() {
   const listBox = 'divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:divide-navy-700 dark:border-navy-700 dark:bg-navy-800';
   return (
     <Modal open onClose={close} size="work" labelledBy="account-dialog-title" className={view ? '' : '!bg-slate-50 dark:!bg-navy-950'} testId="account-dialog">
-      <div className="flex h-14 shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-2 dark:border-navy-700 dark:bg-navy-800">
+      <div className="flex h-[52px] shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-2 dark:border-navy-700 dark:bg-navy-800">
         {view && (
-          <button type="button" onClick={() => (depth > 1 ? navigate(-1) : go(MENU))} aria-label="Quay lại danh sách cài đặt" className={ui.iconButton}>
+          <button type="button" onClick={() => (depth > 1 ? navigate(-1) : go(MENU))} aria-label="Quay lại danh sách cài đặt" className={PHONE_ROUND}>
             <ChevronLeft size={22} aria-hidden />
           </button>
         )}
-        <h2 ref={heading} tabIndex={-1} data-autofocus id="account-dialog-title" className={`flex-1 truncate text-[17px] font-bold text-slate-900 focus:outline-none dark:text-white ${view ? '' : 'pl-2'}`}>
+        <h2 ref={heading} tabIndex={-1} data-autofocus id="account-dialog-title" className={`flex-1 truncate text-[17px] font-bold leading-none text-slate-900 focus:outline-none dark:text-white ${view ? '' : 'pl-2'}`}>
           {view?.label ?? 'Cài đặt'}
         </h2>
         <button type="button" onClick={close} aria-label="Đóng cài đặt" className={ui.iconButton}>
