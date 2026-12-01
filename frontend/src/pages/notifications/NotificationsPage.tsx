@@ -22,7 +22,7 @@ import * as ui from '../../components/ui/styles';
 import { Tabs, type TabItem } from '../../components/ui/Tabs';
 import { FilterPills } from '../../components/ui/FilterPills';
 import { AppliedFilter, FilterButton } from '../../components/ui/PhoneFilter';
-import { HUB_BAR, HUB_BODY, HUB_FRAME, HUB_HEAD, HUB_LIST, HubNav, NEUTRAL_TINT } from '../../components/ui/HubNav';
+import { HUB_BAR, HUB_BODY, HUB_FRAME, HUB_HEAD, HubNav, NEUTRAL_TINT } from '../../components/ui/HubNav';
 import { fold } from '../members/directory-filter';
 
 type Tab = 'inbox' | 'sent';
@@ -182,7 +182,7 @@ function InboxList({ filter, onFilter }: { filter: InboxFilter; onFilter: (f: In
       <div className="lg:hidden"><FilterPills className="hidden sm:flex" label="Lọc thông báo" items={filterItems} value={filter} onChange={onFilter} /></div>
       <AppliedFilter allKey={'all' as const} items={filterItems} value={filter} onChange={onFilter} />
 
-    <section aria-label="Hộp thư" className={HUB_LIST}>
+    <section aria-label="Hộp thư" className="overflow-clip lg:rounded-xl lg:border lg:border-slate-200 lg:dark:border-navy-700">
       {selection.active ? (
         <SelectionHeader
           className="!top-[4.25rem] border-b border-slate-100 px-3.5 py-2 sm:px-5 dark:border-navy-700"
