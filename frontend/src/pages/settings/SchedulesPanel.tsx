@@ -1,5 +1,5 @@
 import { friendlyError, type ScheduleJob, type ScheduleRun, type Settings } from '@hbac/contract';
-import { Clock, Loader2 } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import * as ui from '../../components/ui/styles';
 import { useToast } from '../../contexts/toast';
@@ -7,6 +7,7 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useScheduleRuns, useUpdateSettings } from '../../services/queries';
 import { formatRun, scheduleForm, scheduleChanges, type ScheduleForm } from './schedule-form';
 import { Select } from '../../components/ui/Select';
+import { SaveBar, SettingsCard } from './settings-ui';
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
@@ -45,41 +46,55 @@ function NumberField({ id, label, value, min, max, onChange }: { id: string; lab
   );
 }
 
-/** One job: what it does, its switch, its settings when on, and when it last ran. */
+/** Each job's fields side by side from sm. */
 const COLS = { 1: '', 2: 'sm:grid-cols-2', 4: 'sm:grid-cols-2 lg:grid-cols-4' } as const;
 
-/** One job, as drawn (Plan BF): a white tile, its switch, its settings in a row when on, when it last ran under a line. */
-function Job({ job, title, about, on, onToggle, run, cols, children }: {
+/** The switches are saved as pressed; only the hours and days wait for the save bar. */
+const SWITCHES = ['reminderOn', 'digestOn', 'tasksOn', 'eventsOn'] as const;
+type SwitchField = (typeof SWITCHES)[number];
+const SWITCH_KEY: Record<SwitchField, string> = {
+  reminderOn: 'AUTO_REMINDER_ENABLED',
+  digestOn: 'ADMIN_REPORT_ENABLED',
+  tasksOn: 'TASK_REMINDER_ENABLED',
+  eventsOn: 'EVENT_REMINDER_ENABLED',
+};
+
+/**
+ * One job as a row of Cài đặt (Plan DN, after Claude's Thông báo): its name, what it does and its switch at the right;
+ * when on, its hour and days under it and when it last ran.
+ */
+function Job({ job, title, about, on, busy, onToggle, run, cols, children }: {
   job: ScheduleJob;
   title: string;
   about: string;
   on: boolean;
+  busy: boolean;
   onToggle: (v: boolean) => void;
   run: ScheduleRun | undefined;
   cols: keyof typeof COLS;
   children: React.ReactNode;
 }) {
   return (
-    <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-navy-700 dark:bg-navy-800" data-testid={`job-${job}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">{title}</h3>
-          <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-300">{about}</p>
+    <div className="border-b border-slate-100 px-4 py-4 last:border-b-0 sm:px-6 sm:py-5 dark:border-navy-700" data-testid={`job-${job}`}>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 lg:gap-6">
+        <div>
+          <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</p>
+          <p className="mt-1 text-[13px] leading-5 text-slate-500 dark:text-slate-400">{about}</p>
         </div>
-        <Switch on={on} label={title} onChange={onToggle} />
+        <Switch on={on} label={title} disabled={busy} onChange={onToggle} />
       </div>
-      {on && <div className={`grid gap-3 ${COLS[cols]}`}>{children}</div>}
-      <p className="flex items-center gap-1.5 border-t border-slate-100 pt-2.5 text-xs text-slate-500 dark:border-navy-700 dark:text-slate-400">
+      {on && <div className={`mt-4 grid gap-3 ${COLS[cols]}`}>{children}</div>}
+      <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
         <Clock size={14} className="shrink-0" aria-hidden /> {on ? formatRun(run) : 'Đang tắt'}
       </p>
-    </section>
+    </div>
   );
 }
 
 /**
- * The automatic jobs (Plan X1): each one's switch, hour (Vietnam time) and
- * rhythm, saved together. The server runs a check every hour and starts each
- * job at its hour, so a change takes effect without a deploy.
+ * The automatic jobs (Plan X1), in Cài đặt → Thông báo tự động since Plan DN: a switch saves at once, the hours
+ * (Vietnam time) and days through the card's save bar. The server checks every hour and starts each job at its hour,
+ * so a change takes effect without a deploy.
  */
 export function SchedulesPanel({ settings }: { settings: Settings }) {
   const toast = useToast();
@@ -88,40 +103,58 @@ export function SchedulesPanel({ settings }: { settings: Settings }) {
   const save = useUpdateSettings();
   const [saved, setSaved] = useState<ScheduleForm>(() => scheduleForm(settings.configs));
   const [form, setForm] = useState<ScheduleForm>(saved);
-  // Fresh settings from the server (after a save, or a refetch) become the saved values; the form
-  // follows them only when nothing is being edited, so a refetch never overwrites typing.
+  const [toggling, setToggling] = useState<SwitchField | null>(null);
+  // Fresh settings from the server (after a save, or a refetch) become the saved values; the fields follow them only
+  // when nothing is being edited, so a refetch never overwrites typing. The switches always follow.
   const latest = useRef({ saved, form });
   latest.current = { saved, form };
   useEffect(() => {
     const fresh = scheduleForm(settings.configs);
-    const editing = Object.keys(scheduleChanges(latest.current.saved, latest.current.form)).length > 0;
+    const editing = Object.keys(fieldChanges(latest.current.saved, latest.current.form)).length > 0;
     setSaved(fresh);
-    if (!editing) setForm(fresh);
+    setForm((f) => (editing ? { ...f, ...pickSwitches(fresh) } : fresh));
   }, [settings]);
 
-  const changes = scheduleChanges(saved, form);
+  const changes = fieldChanges(saved, form);
   const dirty = Object.keys(changes).length > 0;
   const set = (patch: Partial<ScheduleForm>) => setForm((f) => ({ ...f, ...patch }));
   const run = (job: ScheduleJob) => runs?.find((r) => r.job === job);
 
+  const toggle = (field: SwitchField, title: string) => async (on: boolean) => {
+    set({ [field]: on });
+    setToggling(field);
+    try {
+      await save.mutateAsync({ [SWITCH_KEY[field]]: on });
+      toast.success(on ? `Đã bật ${title.toLowerCase()}` : `Đã tắt ${title.toLowerCase()}`);
+    } catch (e) {
+      set({ [field]: !on });
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    } finally {
+      setToggling(null);
+    }
+  };
+  const job = (field: SwitchField, title: string) => ({ title, on: form[field], busy: toggling !== null, onToggle: (v: boolean) => void toggle(field, title)(v) });
+
   const submit = async () => {
     try {
       await save.mutateAsync(changes);
-      toast.success('Đã lưu lịch tác vụ');
+      toast.success('Đã lưu giờ chạy');
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
     }
   };
 
   return (
-    <section aria-labelledby="jobs-title" className={`${ui.card} !p-0 overflow-hidden`}>
-      <div className="border-b border-slate-100 px-5 py-4 dark:border-navy-700">
-        <h2 id="jobs-title" className="text-sm font-bold text-slate-800 dark:text-slate-100">Tác vụ tự động</h2>
-        <p className="text-xs text-slate-500 dark:text-slate-400">Giờ Việt Nam. Hệ thống kiểm tra mỗi giờ, tác vụ chạy một lần mỗi ngày vào giờ đã chọn.</p>
-      </div>
-      <div className="space-y-4 p-5">
+    <SettingsCard
+      label="Tác vụ tự động"
+      title="Tác vụ tự động"
+      footer={<SaveBar dirty={dirty} saving={save.isPending && toggling === null} onSave={() => void submit()} onReset={() => setForm((f) => ({ ...saved, ...pickSwitches(f) }))} testId="jobs-save" />}
+    >
+      <p className="border-b border-slate-100 px-4 py-3 text-[13px] text-slate-500 sm:px-6 dark:border-navy-700 dark:text-slate-400">
+        Giờ Việt Nam. Hệ thống kiểm tra mỗi giờ, mỗi tác vụ chạy một lần mỗi ngày vào giờ đã chọn.
+      </p>
 
-      <Job job="reminder" title="Nhắc thanh toán qua email" about="Gửi mail cho người chưa thanh toán quá hạn, kèm mã QR chuyển khoản." on={form.reminderOn} onToggle={(v) => set({ reminderOn: v })} run={run('reminder')} cols={4}>
+      <Job job="reminder" about="Gửi mail cho người chưa thanh toán quá hạn, kèm mã QR chuyển khoản. Gmail cho gửi khoảng 500 mail mỗi ngày, tính chung với đợt gửi mail." run={run('reminder')} cols={4} {...job('reminderOn', 'Nhắc thanh toán qua email')}>
         <div>
           <label htmlFor="reminder-hour" className={ui.label}>Giờ gửi</label>
           <HourSelect id="reminder-hour" value={form.reminderHour} onChange={(v) => set({ reminderHour: v })} />
@@ -130,16 +163,15 @@ export function SchedulesPanel({ settings }: { settings: Settings }) {
         <NumberField id="reminder-every" label="Nhắc lại mỗi (ngày)" value={form.reminderEvery} min={1} max={30} onChange={(v) => set({ reminderEvery: v })} />
         <NumberField id="reminder-max" label="Tối đa (lần, 0 = không giới hạn)" value={form.reminderMax} min={0} max={20} onChange={(v) => set({ reminderMax: v })} />
       </Job>
-      <p className="-mt-1 text-xs text-slate-500 dark:text-slate-400">Gmail cho gửi khoảng 500 mail mỗi ngày, tính chung với đợt gửi mail.</p>
 
-      <Job job="digest" title="Báo thanh toán chờ duyệt" about="Mỗi người ứng nhận một mail tóm tắt các khoản đang chờ họ xác nhận." on={form.digestOn} onToggle={(v) => set({ digestOn: v })} run={run('digest')} cols={1}>
+      <Job job="digest" about="Mỗi người ứng nhận một mail tóm tắt các khoản đang chờ họ xác nhận." run={run('digest')} cols={1} {...job('digestOn', 'Báo thanh toán chờ duyệt')}>
         <div>
           <label htmlFor="digest-hour" className={ui.label}>Giờ gửi</label>
           <HourSelect id="digest-hour" value={form.digestHour} onChange={(v) => set({ digestHour: v })} />
         </div>
       </Job>
 
-      <Job job="tasks" title="Nhắc hạn công việc" about="Thông báo trong app cho người được giao trước khi đến hạn." on={form.tasksOn} onToggle={(v) => set({ tasksOn: v })} run={run('tasks')} cols={2}>
+      <Job job="tasks" about="Thông báo trong app cho người được giao trước khi đến hạn." run={run('tasks')} cols={2} {...job('tasksOn', 'Nhắc hạn công việc')}>
         <div>
           <label htmlFor="tasks-hour" className={ui.label}>Giờ nhắc</label>
           <HourSelect id="tasks-hour" value={form.tasksHour} onChange={(v) => set({ tasksHour: v })} />
@@ -147,18 +179,23 @@ export function SchedulesPanel({ settings }: { settings: Settings }) {
         <NumberField id="tasks-before" label="Nhắc trước hạn (ngày)" value={form.tasksBefore} min={0} max={14} onChange={(v) => set({ tasksBefore: v })} />
       </Job>
 
-      <Job job="events" title="Mail nhắc sự kiện" about="Mail và thông báo cho người được mời, trừ người đã điểm danh, trước sự kiện có bật ô Gửi mail nhắc trước." on={form.eventsOn} onToggle={(v) => set({ eventsOn: v })} run={run('events')} cols={2}>
+      <Job job="events" about="Mail và thông báo cho người được mời, trừ người đã điểm danh, trước sự kiện có bật ô Gửi mail nhắc trước." run={run('events')} cols={2} {...job('eventsOn', 'Mail nhắc sự kiện')}>
         <div>
           <label htmlFor="events-hour" className={ui.label}>Giờ gửi</label>
           <HourSelect id="events-hour" value={form.eventsHour} onChange={(v) => set({ eventsHour: v })} />
         </div>
         <NumberField id="events-before" label="Nhắc trước sự kiện (ngày)" value={form.eventsBefore} min={0} max={14} onChange={(v) => set({ eventsBefore: v })} />
       </Job>
-
-      <button type="button" onClick={() => void submit()} disabled={!dirty || save.isPending} className={`${ui.button.primary} w-full`}>
-        {save.isPending && <Loader2 size={16} className="animate-spin" aria-hidden />} {dirty ? 'Lưu lịch tác vụ' : 'Đã lưu'}
-      </button>
-      </div>
-    </section>
+    </SettingsCard>
   );
+}
+
+const pickSwitches = (f: ScheduleForm): Pick<ScheduleForm, SwitchField> =>
+  ({ reminderOn: f.reminderOn, digestOn: f.digestOn, tasksOn: f.tasksOn, eventsOn: f.eventsOn });
+
+/** What the save bar saves: the hours and days changed, never a switch (saved as pressed). */
+function fieldChanges(saved: ScheduleForm, form: ScheduleForm): Record<string, string | boolean> {
+  const all = scheduleChanges(saved, form);
+  for (const f of SWITCHES) delete all[SWITCH_KEY[f]];
+  return all;
 }
