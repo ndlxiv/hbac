@@ -7,8 +7,9 @@ import * as ui from '../../components/ui/styles';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
-import { useAppData, useMemberAdmin, useRoles, useTeamAdmin } from '../../services/queries';
+import { useMemberAdmin, useRoles, useTeamAdmin } from '../../services/queries';
 import { Modal } from '../../components/ui/Modal';
+import { TeamPickSheet } from './TeamPickSheet';
 
 interface Outcome {
   fullName: string;
@@ -180,7 +181,7 @@ export function MemberBulkBar({ selected, onClear, onExit, all, note }: { select
     <>
       {/* The bar of Chọn (Plan BW) at the head of the list: no one action is the main one here, so every action is in the "Thao tác" menu, the ones that take something away apart at its foot. */}
       <SelectionHeader count={n} noun="người" total={all.total} checked={all.checked} some={all.some} onToggleAll={all.onToggle} more={actions} moreLabel="Thao tác" onCancel={onExit} busy={busy} hint="Chọn thành viên" note={note} className="px-3" />
-      {teamPick && <TeamPickSheet count={n} onClose={() => setTeamPick(false)} onPick={(id, name) => void applyTeam(id, name)} />}
+      {teamPick && <TeamPickSheet title={`Chuyển ${n} người vào ban`} note="Mỗi người một ban: ai đang ở ban khác sẽ được chuyển sang. Cựu thành viên được bỏ qua. Ban không đổi quyền của ai." onClose={() => setTeamPick(false)} onPick={(id, name) => void applyTeam(id, name)} />}
       {rolePick && <RolePickSheet mode={rolePick} onClose={() => setRolePick(null)} onPick={(id, name) => void applyRole(rolePick, id, name)} count={n} />}
       {run && <RunDialog run={run} onClose={() => { setRun(null); if (run.failures.length === 0) onClear(); }} />}
     </>
@@ -214,30 +215,6 @@ function RolePickSheet({ mode, count, onPick, onClose }: { mode: 'add' | 'remove
           <button type="button" disabled={!role} onClick={() => role && onPick(role.id, role.name)} className={mode === 'add' ? ui.button.primary : ui.button.danger}>
             {mode === 'add' ? 'Thêm' : 'Gỡ'}
           </button>
-        </div>
-    </Modal>
-  );
-}
-
-function TeamPickSheet({ count, onPick, onClose }: { count: number; onPick: (id: number, name: string) => void; onClose: () => void }) {
-  const teams = (useAppData().data?.teams ?? []).filter((t) => !t.archivedAt);
-  const [picked, setPicked] = useState<number | null>(null);
-  const team = teams.find((t) => t.id === picked);
-  return (
-    <Modal open onClose={onClose} size="list" label="Chuyển vào ban" className="space-y-3 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        <p className="font-bold text-slate-800 dark:text-slate-100">Chuyển {count} người vào ban</p>
-        <div className="max-h-72 space-y-1 overflow-y-auto" role="radiogroup">
-          {teams.map((t) => (
-            <label key={t.id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 hover:bg-slate-50 dark:hover:bg-navy-700">
-              <input type="radio" name="bulk-team" checked={picked === t.id} onChange={() => setPicked(t.id)} />
-              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{t.name}</span>
-            </label>
-          ))}
-        </div>
-        <p className="text-xs text-slate-500 dark:text-slate-400">Mỗi người một ban: ai đang ở ban khác sẽ được chuyển sang. Cựu thành viên được bỏ qua. Ban không đổi quyền của ai.</p>
-        <div className="grid grid-cols-2 gap-2">
-          <button type="button" onClick={onClose} className={ui.button.secondary}>Huỷ</button>
-          <button type="button" disabled={!team} onClick={() => team && onPick(team.id, team.name)} className={ui.button.primary}>Chuyển</button>
         </div>
     </Modal>
   );
