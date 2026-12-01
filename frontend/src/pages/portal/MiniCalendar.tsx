@@ -50,7 +50,7 @@ export function MiniCalendar() {
           <button type="button" onClick={() => go(-1)} aria-label="Tháng trước" className="grid h-10 w-10 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-navy-700">
             <ChevronLeft className="h-4 w-4" aria-hidden />
           </button>
-          <button type="button" onClick={() => go(1)} aria-label="Tháng sau" className="grid h-10 w-10place-items-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-navy-700">
+          <button type="button" onClick={() => go(1)} aria-label="Tháng sau" className="grid h-10 w-10 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-navy-700">
             <ChevronRight className="h-4 w-4" aria-hidden />
           </button>
         </div>
