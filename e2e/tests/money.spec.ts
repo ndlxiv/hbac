@@ -75,12 +75,14 @@ test('Thu/Chi shows what a member owes instead of the form', async ({ page }) =>
   await expect(page).toHaveURL(/\/portal/);
 });
 
-test('the one who fronted it sees who waits on them in the list', async ({ page }) => {
+test('the one who fronted it opens the bill to see who is waiting for confirmation', async ({ page }) => {
   await signIn(page);
   await page.goto('/bills');
   const row = page.getByTestId('bill-row').filter({ hasText: 'Thuê sân CE' });
-  await expect(row.getByTestId('bill-row-confirm')).toHaveText('1 người chờ bạn xác nhận đã nhận tiền');
-  await expect(row).not.toContainText('chưa thanh toán');
+  await row.click();
+  const work = page.getByTestId('bill-work');
+  await expect(work).toContainText('1 người chờ bạn xác nhận');
+  await expect(page.getByTestId('bill-people')).toContainText('Trần Quốc Bảo');
 });
 
 test('a phone shows the same groups, a card each, nothing wider than the screen', async ({ page }) => {

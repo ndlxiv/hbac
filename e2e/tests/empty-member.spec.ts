@@ -17,6 +17,10 @@ test('a new member sees what to do next on their empty and restricted screens', 
   await page.goto('/tasks');
   await expect(page.getByRole('heading', { name: /Chưa có dự án|Bạn chưa có việc được giao/i })).toBeVisible();
 
+  await expect(page.getByRole('group', { name: 'Cách xem' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Tìm việc' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Lọc công việc' })).toBeHidden();
+
   await page.goto('/approvals');
   await expect(page.getByRole('heading', { name: 'Không có khoản nào đang chờ bạn.' })).toBeVisible();
   // An empty list says so in one line (28/11/2026): no "will show here", no button back to where one came from.

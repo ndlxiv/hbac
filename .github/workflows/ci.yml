@@ -59,7 +59,7 @@ jobs:
   # Two halves side by side (each on its own runner and its own empty database): about half the wait.
   e2e:
     if: github.head_ref != 'staging'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -77,12 +77,10 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Install the browser
-        run: npx playwright install --with-deps chromium
-        working-directory: e2e
-
       # Playwright itself, not `npm run e2e --`: through two npm scripts the flag was eaten, and each half ran all.
       - name: End to end
+        env:
+          E2E_CHANNEL: chrome
         run: npx playwright test --shard=${{ matrix.shard }}/2
         working-directory: e2e
 
