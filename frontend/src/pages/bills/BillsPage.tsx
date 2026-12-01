@@ -238,7 +238,7 @@ export function BillsPage() {
           {/* Single-row desktop header, simplified 1-row mobile header (Plan DM). */}
           {selection.active ? (
             <SelectionHeader
-              className="border-b border-slate-100 px-4 py-2 sm:px-5 dark:border-navy-700"
+              className="border-b border-slate-100 px-3 py-2 sm:px-5 dark:border-navy-700"
               count={selection.count}
               noun="khoản"
               total={remindIds.length}
