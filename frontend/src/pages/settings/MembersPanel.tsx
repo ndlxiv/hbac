@@ -75,11 +75,17 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
     return [...byId].sort((a, b) => a[1].localeCompare(b[1], 'vi'));
   }, [members]);
 
-  // Under the title: "48 người, đang ở Gen 7". A gen still called by its default name ("Gen hiện tại") is not
-  // repeated: it read "Gen hiện tại là gen hiện tại" (Plan CD).
+  // Under the title: live filtered count ("1 / 4 người") when filtered, else "48 người, đang ở Gen 7".
   const currentGen = gens.find((g) => g.current)?.name;
   const current = members.filter((m) => m.status === 'active').length;
-  useSettingsAbout(loading ? null : `${current} người${currentGen && currentGen.toLowerCase() !== 'gen hiện tại' ? `, đang ở ${currentGen}` : ''}`);
+  const isFiltered = query.q !== '' || query.state !== 'all' || query.team !== 'all' || query.role !== 'all' || query.gen !== 'all';
+  useSettingsAbout(
+    loading
+      ? null
+      : isFiltered
+        ? `${rows.length} / ${members.length} người`
+        : `${current} người${currentGen && currentGen.toLowerCase() !== 'gen hiện tại' ? `, đang ở ${currentGen}` : ''}`,
+  );
 
   // Chọn (Plan BN): the tick boxes and the bar of actions appear once the person presses Chọn.
   const selection = useSelection<string>();

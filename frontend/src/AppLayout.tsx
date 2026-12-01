@@ -326,16 +326,16 @@ export function AppLayout() {
       </div>
       {/* ===== Main column ===== */}
       <div className="flex flex-1 flex-col overflow-hidden">
-        <header className="sticky top-0 z-20 flex shrink-0 items-center justify-between border-b border-slate-100 bg-white/80 px-4 py-2 backdrop-blur-md dark:border-navy-800 dark:bg-navy-900/95 md:h-16 md:px-8 md:py-0">
-          <div className="flex min-w-0 items-center gap-3">
-            <img src="/logo/ava.webp" alt="HBAC" width={32} height={32} loading="lazy" decoding="async" className="h-8 w-8 rounded-full md:hidden" />
+        <header className="sticky top-0 z-20 flex h-12 shrink-0 items-center justify-between border-b border-slate-100 bg-white/80 px-3 backdrop-blur-md dark:border-navy-800 dark:bg-navy-900/95 md:h-16 md:px-8">
+          <div className="flex min-w-0 items-center gap-2">
+            <img src="/logo/ava.webp" alt="HBAC" width={26} height={26} loading="lazy" decoding="async" className="h-6.5 w-6.5 rounded-full md:hidden" />
             <div className="min-w-0">
-              <h1 className="truncate text-lg font-bold tracking-tight text-slate-800 dark:text-slate-100 md:text-xl">
+              <h1 className="truncate text-[15px] font-bold tracking-tight text-slate-800 dark:text-slate-100 md:text-xl">
                 {activeLabel}
               </h1>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <NotificationBell className="bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700" />
             {/* A phone keeps the header to what is used daily (Plan BY): the theme is in Cài đặt, Giao diện. */}
             <ThemeToggle className="hidden bg-slate-100 text-slate-600 hover:bg-slate-200 md:flex dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700" />
@@ -344,11 +344,11 @@ export function AppLayout() {
               onClick={() => setShowMore((v) => !v)}
               aria-label="Menu"
               aria-expanded={showMore}
-              className="relative flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700 md:hidden"
+              className="relative flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700 md:hidden"
             >
-              {showMore ? <X size={20} /> : <Menu size={20} />}
+              {showMore ? <X size={16} /> : <Menu size={16} />}
               {!showMore && visibleNav.some((i) => badgeFor(i.key)) && (
-                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-600 ring-2 ring-white dark:ring-navy-900" />
+                <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-rose-600 ring-2 ring-white dark:ring-navy-900" />
               )}
             </button>
           </div>
@@ -359,9 +359,9 @@ export function AppLayout() {
             `relative`: anything absolutely placed inside (a screen reader's hidden line) stays in this
             scrolling box; without it, one deep in a list made the whole page taller and Safari scrolled
             the frame up, showing bare background under it (24/10/2026). */}
-        <main id="main" ref={mainRef} tabIndex={-1} className={`relative flex-1 overflow-y-auto [scrollbar-gutter:stable] focus:outline-none ${actionScreen ? '' : 'pb-28 md:pb-10'}`}>
+        <main id="main" ref={mainRef} tabIndex={-1} className={`relative flex-1 overflow-y-auto [scrollbar-gutter:stable] focus:outline-none ${actionScreen ? '' : 'pb-20 md:pb-10'}`}>
           {/* key on the path so the fade replays on navigation. */}
-          <div key={location.pathname} className={`tab-fade mx-auto w-full px-4 py-4 md:py-6 ${fullWidth ? 'md:px-6' : 'max-w-screen-2xl md:px-8'}`}>
+          <div key={location.pathname} className={`tab-fade mx-auto w-full px-3 py-2.5 md:py-6 ${fullWidth ? 'md:px-6' : 'max-w-screen-2xl md:px-8'}`}>
             <PageTitleContext.Provider value={activeLabel}>
               <Outlet />
             </PageTitleContext.Provider>
@@ -378,7 +378,7 @@ export function AppLayout() {
       {/* ===== Mobile bottom nav ===== */}
       {/* Hidden on screens that dock their own action bar at the bottom: two stacked bars left a gap content slid through. */}
       <nav className={`fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 pb-safe backdrop-blur dark:border-navy-700 dark:bg-navy-900/95 md:hidden ${actionScreen ? 'hidden' : ''}`}>
-        <div className="relative flex h-16 items-stretch justify-around px-2">
+        <div className="relative flex h-14 items-stretch justify-around px-1.5">
           {mobileBar.map((item) =>
             item.key === 'create' && creatable.length > 1 ? (
               <button
@@ -388,12 +388,12 @@ export function AppLayout() {
                 aria-haspopup="dialog"
                 aria-label="Tạo mới"
                 data-testid="create-open"
-                className="group flex flex-1 flex-col items-center justify-end gap-1 pb-1.5 text-slate-600 focus-visible:outline-none dark:text-slate-400"
+                className="group flex flex-1 flex-col items-center justify-end gap-0.5 pb-1 text-slate-600 focus-visible:outline-none dark:text-slate-400"
               >
-                <span className="-mt-8 flex h-14 w-14 items-center justify-center rounded-full bg-brand-700 shadow-lg shadow-brand-300 transition-transform group-active:scale-90 group-focus-visible:ring-2 group-focus-visible:ring-brand-600 group-focus-visible:ring-offset-2 dark:shadow-brand-900">
-                  <Plus size={28} color="white" strokeWidth={3} aria-hidden />
+                <span className="-mt-5 flex h-11 w-11 items-center justify-center rounded-full bg-brand-700 shadow-md shadow-brand-300 transition-transform group-active:scale-90 group-focus-visible:ring-2 group-focus-visible:ring-brand-600 group-focus-visible:ring-offset-2 dark:shadow-brand-900">
+                  <Plus size={22} color="white" strokeWidth={2.75} aria-hidden />
                 </span>
-                <span className="text-xs font-semibold">{item.label}</span>
+                <span className="text-[10.5px] font-semibold">{item.label}</span>
               </button>
             ) : item.key === 'create' ? (
               // The middle button says what it does in words too, like the four around it (UX audit, 17/10/2026).
@@ -401,19 +401,19 @@ export function AppLayout() {
                 key={item.key}
                 to={item.path}
                 className={({ isActive }) =>
-                  `group flex flex-1 flex-col items-center justify-end gap-1 pb-1.5 focus-visible:outline-none ${isActive ? 'text-brand-700 dark:text-brand-400' : 'text-slate-600 dark:text-slate-400'}`
+                  `group flex flex-1 flex-col items-center justify-end gap-0.5 pb-1 focus-visible:outline-none ${isActive ? 'text-brand-700 dark:text-brand-400' : 'text-slate-600 dark:text-slate-400'}`
                 }
               >
                 {({ isActive }) => (
                   <>
                     <span
-                      className={`-mt-8 flex h-14 w-14 items-center justify-center rounded-full shadow-lg transition-transform group-active:scale-90 group-focus-visible:ring-2 group-focus-visible:ring-brand-600 group-focus-visible:ring-offset-2 dark:group-focus-visible:ring-brand-400 dark:group-focus-visible:ring-offset-navy-900 ${
+                      className={`-mt-5 flex h-11 w-11 items-center justify-center rounded-full shadow-md transition-transform group-active:scale-90 group-focus-visible:ring-2 group-focus-visible:ring-brand-600 group-focus-visible:ring-offset-2 dark:group-focus-visible:ring-brand-400 dark:group-focus-visible:ring-offset-navy-900 ${
                         isActive ? 'bg-brand-900 ring-4 ring-brand-100 dark:ring-brand-500/30' : 'bg-brand-700 shadow-brand-300 dark:shadow-brand-900'
                       }`}
                     >
-                      <Plus size={28} color="white" strokeWidth={3} aria-hidden />
+                      <Plus size={22} color="white" strokeWidth={2.75} aria-hidden />
                     </span>
-                    <span className="text-xs font-semibold">{item.label}</span>
+                    <span className="text-[10.5px] font-semibold">{item.label}</span>
                   </>
                 )}
               </NavLink>
@@ -423,15 +423,15 @@ export function AppLayout() {
                 to={item.path}
                 {...warm(item.key)}
                 className={({ isActive }) =>
-                  `flex min-h-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
+                  `flex min-h-[40px] flex-1 flex-col items-center justify-center gap-0.5 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
                     isActive ? 'text-brand-700 dark:text-brand-400' : 'text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
                   }`
                 }
               >
                 {({ isActive }) => (
                   <>
-                    <NavIcon icon={item.icon} size={24} strokeWidth={isActive ? 2.5 : 2} badge={badgeFor(item.key)} />
-                    <span className="text-xs font-semibold">{item.label}</span>
+                    <NavIcon icon={item.icon} size={19} strokeWidth={isActive ? 2.4 : 2} badge={badgeFor(item.key)} />
+                    <span className="text-[10.5px] font-semibold">{item.label}</span>
                   </>
                 )}
               </NavLink>

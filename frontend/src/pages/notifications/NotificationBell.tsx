@@ -49,12 +49,12 @@ export function NotificationBell({ className = '' }: { className?: string }) {
         onClick={() => setOpen((o) => !o)}
         aria-label={unread > 0 ? `Thông báo, ${unread} chưa đọc` : 'Thông báo'}
         aria-expanded={open}
-        className={`relative flex h-10 w-10 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${className}`}
+        className={`relative flex h-8 w-8 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 md:h-9 md:w-9 dark:focus-visible:ring-brand-400 ${className}`}
       >
-        <Bell size={19} />
+        <Bell size={16} className="md:h-[18px] md:w-[18px]" />
         {unread > 0 && (
           // A dot, as drawn (Plan BF): how many is in the button's name and on the inbox's tab.
-          <span data-testid="bell-badge" aria-hidden className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-600 ring-2 ring-white dark:ring-navy-900" />
+          <span data-testid="bell-badge" aria-hidden className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-rose-600 ring-2 ring-white md:right-1.5 md:top-1.5 md:h-2 md:w-2 dark:ring-navy-900" />
         )}
       </button>
 

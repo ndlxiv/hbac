@@ -8,19 +8,19 @@ import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { mailFormsQuery, mailTemplatesQuery, mailThreadsQuery } from '../../services/screen-queries';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { FilterPills } from '../../components/ui/FilterPills';
+import { FilterPopover } from '../../components/ui/FilterBar';
 import { Tabs } from '../../components/ui/Tabs';
 import { useConfirm } from '../../contexts/confirm';
 import { campaignBadge, campaignLine, filterCampaigns, isScheduled, leftToSend, retriedMessage, splitAttention, statusCounts, type CampaignFilter, type CampaignTone } from './campaign-list';
 import { HUB_BAR, HUB_BODY, HUB_CARD, HUB_FRAME, HUB_HEAD, HUB_LIST, HUB_ROW_HOVER, HubNav, NEUTRAL_TINT } from '../../components/ui/HubNav';
 import { MoreMenu } from '../../components/ui/MoreMenu';
+import { Select } from '../../components/ui/Select';
 import { SelectBox } from '../../components/ui/SelectBox';
 import { SelectionHeader } from '../../components/ui/SelectionHeader';
 import { SelectToggle } from '../../components/ui/SelectToggle';
 import { FormsPanel } from './FormsPanel';
 import { TemplatesPanel } from './TemplatesPanel';
 import { TemplateCards, useTemplateChoices } from './TemplateCards';
-import { AppliedFilter, FilterButton } from '../../components/ui/PhoneFilter';
 import * as ui from '../../components/ui/styles';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
@@ -403,8 +403,8 @@ export function MailPage() {
 
       <div className={HUB_BODY}>
         {/* Below lg, where the column is not: the parts as tabs. */}
-        <div className="pt-3 lg:hidden">
-          <Tabs label="Gửi mail" value={tab} onChange={setTab} onWarm={warm} items={tabItems} />
+        <div className="pt-2.5 lg:hidden">
+          <Tabs label="Gửi mail" value={tab} onChange={setTab} onWarm={warm} items={tabItems.map((it) => ({ ...it, count: undefined }))} />
         </div>
 
         {tab === 'replies' ? <RepliesPanel /> : tab === 'templates' ? <TemplatesPanel /> : tab === 'forms' ? <FormsPanel /> : (
@@ -412,10 +412,30 @@ export function MailPage() {
             {/* The search and Tạo đợt gửi stay on top while the list scrolls (28/11/2026). */}
             <div className={HUB_BAR}>
               <div className="relative min-w-0 flex-1 sm:max-w-xl">
-                <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm đợt gửi" aria-label="Tìm đợt gửi" enterKeyHint="search" className={`${ui.field} pl-9`} />
+                <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 sm:left-3 dark:text-slate-400" />
+                <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm đợt gửi" aria-label="Tìm đợt gửi" enterKeyHint="search" className={`${ui.field} h-8 py-0 pl-8 sm:h-9 sm:pl-9`} />
               </div>
-              <FilterButton allKey={'all' as const} {...statusFilter} />
+              <FilterPopover
+                label="Lọc đợt gửi"
+                count={filter !== 'all' ? 1 : 0}
+                onClear={() => setFilter('all')}
+                className="lg:hidden"
+                testId="mail-filter-button"
+              >
+                <div>
+                  <label htmlFor="mail-filter-status" className={ui.label}>Trạng thái</label>
+                  <Select
+                    id="mail-filter-status"
+                    value={filter}
+                    onChange={(e) => setFilter(e.target.value as CampaignFilter)}
+                    className={`${ui.field} pr-9`}
+                  >
+                    {statusFilter.items.map((it) => (
+                      <option key={it.key} value={it.key}>{it.label}</option>
+                    ))}
+                  </Select>
+                </div>
+              </FilterPopover>
               {canLend && (
                 <>
                   <button type="button" onClick={() => setLending(true)} className={`${ui.button.secondary} ml-auto hidden md:inline-flex`} data-testid="lend-open-button">
@@ -433,8 +453,6 @@ export function MailPage() {
                 </button>
               )}
             </div>
-            <div className="lg:hidden"><FilterPills className="hidden sm:flex" {...statusFilter} /></div>
-            <AppliedFilter allKey={'all' as const} items={statusFilter.items} value={statusFilter.value} onChange={statusFilter.onChange} />
 
             {/* No mail can go at all (Plan CA): said before anyone writes a campaign, not when it fails. */}
             {budget.data?.problem && (
