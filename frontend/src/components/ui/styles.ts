@@ -38,27 +38,27 @@ export const auth = {
 export const sectionTitle = 'text-xs font-semibold text-slate-500 dark:text-slate-400';
 
 /** A white panel on the page. */
-export const card = 'rounded-2xl border border-slate-100 bg-white p-3 sm:p-5 dark:border-navy-700 dark:bg-navy-800';
+export const card = 'rounded-2xl border border-slate-100 bg-white p-4 sm:p-5 dark:border-navy-700 dark:bg-navy-800';
 
 const buttonBase =
   'inline-flex items-center justify-center gap-2 rounded-xl font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:cursor-not-allowed disabled:opacity-60';
 
-/** Buttons: compact on phones (34-36px) and comfortable on desktop (36-40px). */
+/** Buttons: 44px on a phone, 40px (actions) and 36px (lists, toolbars) from sm (Plan DP). */
 export const button = {
-  primary: `${buttonBase} min-h-9 px-3 text-[13px] sm:min-h-10 sm:px-4 sm:text-sm bg-brand-700 text-white hover:bg-brand-800`,
-  secondary: `${buttonBase} min-h-9 px-3 text-[13px] sm:min-h-10 sm:px-4 sm:text-sm bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600`,
-  danger: `${buttonBase} min-h-9 px-3 text-[13px] sm:min-h-10 sm:px-4 sm:text-sm bg-rose-600 text-white hover:bg-rose-700`,
+  primary: `${buttonBase} min-h-11 px-4 text-sm sm:min-h-10 bg-brand-700 text-white hover:bg-brand-800`,
+  secondary: `${buttonBase} min-h-11 px-4 text-sm sm:min-h-10 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600`,
+  danger: `${buttonBase} min-h-11 px-4 text-sm sm:min-h-10 bg-rose-600 text-white hover:bg-rose-700`,
   /** A destructive action that is not the main one on the screen (delete at the foot of an editor). */
-  dangerSoft: `${buttonBase} min-h-9 px-3 text-[13px] sm:min-h-10 sm:px-4 sm:text-sm bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-500/10 dark:text-rose-400 dark:hover:bg-rose-500/20`,
+  dangerSoft: `${buttonBase} min-h-11 px-4 text-sm sm:min-h-10 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-500/10 dark:text-rose-400 dark:hover:bg-rose-500/20`,
   /** Money that has actually moved: paid back, received. */
-  success: `${buttonBase} min-h-9 px-3 text-[13px] sm:min-h-10 sm:px-4 sm:text-sm bg-emerald-700 text-white hover:bg-emerald-800`,
-  primarySm: `${buttonBase} min-h-8 px-2.5 text-[13px] sm:min-h-9 sm:px-3 sm:text-sm bg-brand-700 text-white hover:bg-brand-800`,
-  secondarySm: `${buttonBase} min-h-8 px-2.5 text-[13px] sm:min-h-9 sm:px-3 sm:text-sm bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600`,
+  success: `${buttonBase} min-h-11 px-4 text-sm sm:min-h-10 bg-emerald-700 text-white hover:bg-emerald-800`,
+  primarySm: `${buttonBase} min-h-11 px-3 text-sm sm:min-h-9 bg-brand-700 text-white hover:bg-brand-800`,
+  secondarySm: `${buttonBase} min-h-11 px-3 text-sm sm:min-h-9 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600`,
 } as const;
 
-/** A 32-36px icon-only button (edit, delete, close). Give it an aria-label. */
+/** A 40px (phone) or 36px icon-only button (edit, delete, close). Give it an aria-label. */
 export const iconButton =
-  'grid h-8 w-8 shrink-0 place-items-center rounded-lg sm:h-9 sm:w-9 text-slate-500 dark:text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:hover:bg-navy-700 dark:hover:text-slate-200';
+  'grid h-10 w-10 shrink-0 place-items-center rounded-lg sm:h-9 sm:w-9 text-slate-500 dark:text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:hover:bg-navy-700 dark:hover:text-slate-200';
 
 /** A dropdown panel we draw ourselves (pickers, menus). */
 export const popover = 'rounded-2xl border border-slate-100 bg-white p-1.5 shadow-xl dark:border-navy-700 dark:bg-navy-800';
@@ -84,4 +84,4 @@ export const page = {
 } as const;
 
 /** The space between a screen's blocks: the same everywhere. */
-export const stack = 'space-y-3 sm:space-y-5';
+export const stack = 'space-y-4 sm:space-y-5';
