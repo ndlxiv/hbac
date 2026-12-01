@@ -36,7 +36,7 @@ npm run dev
 
 Sau khi chạy `npm run dev`, truy cập ứng dụng (cả SPA và API) tại `http://localhost:8787`.
 
-### Chế độ chỉ giao diện (Mock)
+### Chế độ chỉ giao diện với dữ liệu giả
 
 Nếu chỉ chỉnh sửa UI mà không cần chạy Worker hoặc D1:
 

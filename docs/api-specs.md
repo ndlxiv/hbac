@@ -41,12 +41,12 @@ Danh sách chi tiết từng endpoint (method, path, kiểu input/output) nằm 
 | **Auth & Public** | Đăng nhập, OTP/đặt lại mật khẩu, đọc bài viết công khai | `public` |
 | **Account & Session** | Hồ sơ cá nhân, đổi mật khẩu, ảnh đại diện, ngân hàng nhận tiền | `session` |
 | **Bills & Approvals** | Tạo/sửa/duyệt/huỷ/xoá khoản thu chi, xác nhận thanh toán, hoàn quỹ, hoá đơn, hàng đợi mail | `session` / `bills.approve` / `fund.pay` / `bills.delete` |
-| **Members, Gen & Roles** | Quản lý thành viên, nhập CSV, chuyển gen, cựu thành viên, phân quyền RBAC, Ban (Teams) | `session` / `members.manage` / `roles.manage` / `teams.manage` |
+| **Members, Gen & Roles** | Quản lý thành viên, nhập CSV, chuyển gen, cựu thành viên, phân quyền RBAC, Ban | `session` / `members.manage` / `roles.manage` / `teams.manage` |
 | **Notifications & Announcements** | Hộp thư thông báo cá nhân, gửi thông báo nội bộ | `session` / quyền thông báo |
 | **Events & Check-in** | Sự kiện, điểm danh QR, thống kê tham dự | `session` / quyền sự kiện |
 | **Projects & Tasks** | Bảng Kanban dự án, công việc, bình luận | `session` (phân quyền theo dự án) |
 | **Documents** | Kho tài liệu nội bộ thành viên (không công khai) | `session` (kiểm tra `docAccess`) |
-| **Articles (CMS)** | Quản lý bài viết tin tức công khai | `posts.manage` |
+| **Articles** | Quản lý bài viết tin tức công khai | `posts.manage` |
 | **Mail Campaigns & Operations** | Gửi mail theo danh sách, mẫu mail, báo cáo, cài đặt hệ thống, nhật ký | `mail.campaigns` / `reports.view` / `logs.view` (admin-only) |
 
 ## 5. Chi tiết quy trình thêm hoặc sửa Endpoint
