@@ -174,9 +174,12 @@ function InboxList({ filter, onFilter }: { filter: InboxFilter; onFilter: (f: In
           type="button"
           onClick={() => void markAll()}
           disabled={unread === 0 || markRead.isPending}
-          className={`${ui.button.secondarySm} ml-auto shrink-0`}
+          aria-label="Đánh dấu đã đọc tất cả"
+          title="Đánh dấu đã đọc tất cả"
+          // On a phone only the tick (Plan DP): with its words the search was squeezed to "Tìm th" at 360 px.
+          className={`${ui.button.secondarySm} ml-auto w-11 shrink-0 !px-0 sm:w-auto sm:!px-3`}
         >
-          <Check size={15} aria-hidden /> <span className="sm:hidden">Đọc hết</span><span className="hidden sm:inline">Đánh dấu đã đọc tất cả</span>
+          <Check size={16} aria-hidden /> <span className="hidden sm:inline">Đánh dấu đã đọc tất cả</span>
         </button>
       </div>
       <div className="lg:hidden"><FilterPills className="hidden sm:flex" label="Lọc thông báo" items={filterItems} value={filter} onChange={onFilter} /></div>
