@@ -1,0 +1,34 @@
+name: ⚙️ Task Kỹ thuật (BE / FE / DB / QA)
+description: Đầu việc kỹ thuật cụ thể (thường được gắn làm Sub-issue của WP Nghiệp vụ)
+title: "[TASK] "
+labels: ["type:task"]
+body:
+  - type: dropdown
+    id: domain
+    attributes:
+      label: Mảng công việc
+      options:
+        - Backend / API
+        - Frontend / UI
+        - Database
+        - QA / Testing
+        - DevOps / Infrastructure
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: Chi tiết triển khai kỹ thuật
+      placeholder: Mô tả API cần viết, màn hình cần dựng hoặc kịch bản cần test.
+    validations:
+      required: true
+
+  - type: textarea
+    id: dod
+    attributes:
+      label: Checklist hoàn thành (Definition of Done)
+      value: |
+        - [ ] Code hoàn thiện, không lỗi build/lint.
+        - [ ] Đã tự test trên môi trường local/dev.
+        - [ ] Đã cập nhật tài liệu kỹ thuật trong `/docs` (nếu có thay đổi API/DB).

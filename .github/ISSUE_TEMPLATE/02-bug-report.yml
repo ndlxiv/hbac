@@ -1,0 +1,44 @@
+name: 🐛 Báo cáo Lỗi (Bug Report)
+description: Ghi nhận lỗi phát sinh trong quá trình test hoặc vận hành
+title: "[BUG] "
+labels: ["type:bug"]
+body:
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Mức độ nghiêm trọng
+      options:
+        - Critical (Chặn luồng chính, sập hệ thống)
+        - High (Sai nghiệp vụ chính, chưa có giải pháp tạm)
+        - Medium (Lỗi chức năng phụ)
+        - Low (Lỗi giao diện nhỏ)
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Các bước tái hiện & Môi trường
+      value: |
+        - **Môi trường:** Local / Staging / Production
+        - **Các bước thực hiện:**
+          1. 
+          2. 
+    validations:
+      required: true
+
+  - type: textarea
+    id: result
+    attributes:
+      label: Kết quả Thực tế vs. Mong đợi
+      value: |
+        - **Thực tế (Actual):** 
+        - **Mong đợi (Expected):** 
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Bằng chứng (Ảnh / Video / Log)
+      description: Kéo thả ảnh, dán link Jam.dev hoặc log lỗi API/Console.
