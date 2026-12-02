@@ -1,50 +1,83 @@
-# Lịch sử thanh toán: cho ăn nhập với màn Thu/Chi (chờ duyệt)
+# Thanh toán của tôi: dựng lại cho cùng khung với Thu/Chi (chờ duyệt)
 
-Màn `/bills?payment=1&view=history` ("Lịch sử thanh toán", `MyPayments.tsx`) khác hẳn màn Thu/Chi mà nó được mở từ đó (`/bills`, `BillsPage.tsx`).
-Đã chụp cả hai ở 1280 và 390 px trên dữ liệu mẫu.
+## 1. Nguồn gốc và phạm vi
 
-## Chỗ không ăn nhập
+`/bills?payment=1` (`pages/bills/MyPayments.tsx`, 407 dòng) vào cùng PR #128 (commit `96f1053`, 02/12/2026), chuyển gần nguyên mã từ màn Cá nhân cũ (`Portal.tsx`)
+mà không dựng lại theo khung của `/bills` (`BillsList`). Màn này là **hai chế độ trong một**, nên phạm vi phải nói rõ:
 
-| | Thu/Chi (`/bills`) | Lịch sử thanh toán |
+| Chế độ | Địa chỉ | Làm gì |
 |---|---|---|
-| Tiêu đề trang | "Khoản của tôi" + nút xanh "Tạo khoản" | Không có tiêu đề; một nút xám nhỏ "Danh sách thu chi" nằm trong thẻ, trông như nút chứ không phải đường quay lại |
-| Tóm tắt | `OwedCard`: "Tôi cần trả", từng người, nút Chuyển tiền | Thẻ hai dòng chữ trơn "Tôi cần trả 200.000 đ", "Đã báo chuyển ..." |
-| Danh sách | Nhóm theo tháng, thanh chip lọc, tìm kiếm, Lọc, Chọn; mỗi dòng `#số: tên`, ngày, số tiền, chip trạng thái | Một bảng ba cột (Khoản, Trạng thái, Số tiền) trong thẻ có tab "Chưa xong / Đã xong" |
-| Thẻ phải | Không có | "Chưa thanh toán cho bạn" (xếp cột phải từ xl, dưới danh sách trên điện thoại), liên kết sang `/approvals?tab=unsettled` là tên tab cũ phải đổi qua `legacyTabTarget` |
-| Tên gọi | "Lịch sử thanh toán" (nút) | "Khoản cần trả" (tiêu đề thẻ), "Đã xong" (tab): ba tên cho một việc |
-| Điện thoại | Danh sách cùng một khung | Thẻ rời từng khoản, tab nằm ngang với tiêu đề, khoảng trống lớn dưới cùng |
+| **Chưa xong** (mặc định) | `?payment=1` | Cần trả theo người ứng: QR một lần cho nhiều khoản, "Đã chuyển", mở khoản. **Nhiều nơi trỏ vào:** `OwedCard` (hai chỗ), Trang chủ (`Portal.tsx:151`), `my-actions.ts:73`, thông báo và mail (`?bill=`), e2e `home-hub`, `money`, `link-gone`. |
+| **Đã xong** | `?payment=1&view=history` | Lịch sử các phần đã trả (`paidHistory`, 200 gần nhất). Chỉ nút "Lịch sử thanh toán" ở `BillsPage.tsx:220` trỏ vào. |
 
-## Thêm từ ảnh chụp dữ liệu thật của bạn
+Quyết định (khuyến nghị, đổi được trước khi làm): **giữ địa chỉ và hai chế độ**, không gộp vào `/bills`. Lý do: luồng trả tiền có QR, "Đã chuyển", mở khoản
+từ mail; gộp vào danh sách khoản đã tạo sẽ trộn hai thứ khác nhau (khoản tôi tạo / phần tôi phải trả) và đổi mọi liên kết đã gửi. Cái cần sửa là **khung và chi tiết**, không phải số màn.
 
-- **Nút "Lịch sử thanh toán" dính sát nhóm tab "Của tôi / Toàn CLB"** trên `/bills`: hai khối cùng màu nền, không có khoảng cách, nên trông như tab thứ ba của nhóm nhưng lại là một liên kết sang màn khác.
-- **Ngày trả sai định dạng:** chip ghi `Đã trả 2026-11-05` (ISO) trong khi mọi chỗ khác là `31/10/2026`. Khoản cũ không có ngày nên chỉ ghi "Đã trả", cùng cột mà lúc có lúc không.
-- **Bố cục lệch:** thẻ tóm tắt rộng hết khung, thẻ danh sách chỉ chiếm 3/5, 2/5 bên phải trống khi không ai nợ mình (thẻ "Chưa thanh toán cho bạn" ẩn đi); thẻ "Tôi cần trả 0 đ" gần như trống.
-- **Thứ tự:** sắp theo ngày của khoản, không theo ngày trả, nên "Đã trả 2026-11-05" đứng trên "Đã trả 2026-10-19".
+Không đổi: hợp đồng API, D1, quyền, hành động (`confirmPayment`, QR, `useBillLink`), địa chỉ và tham số (`?bill=`, `?view=`, `?debtPage`).
 
-## Hướng sửa
+## 2. Lỗi (đối chiếu ảnh dữ liệu thật và dữ liệu mẫu, 1280 và 390 px)
 
-Giữ nguyên dữ liệu và hành động (không đổi API, hợp đồng, D1): chỉ dựng lại phần hiển thị cho cùng một khung với `/bills`.
+| # | Lỗi | Vị trí | Nguyên nhân |
+|---|---|---|---|
+| L1 | Nút "Lịch sử thanh toán" dính sát nhóm tab "Của tôi / Toàn CLB", trông như tab thứ ba | `BillsPage.tsx:218-221` | `Link` đặt ngay dưới `OwedCard`; khi có `Tabs` phạm vi thì hai khối chồng sát nhau, cùng màu nền `ui.button.secondarySm` |
+| L2 | Không có tiêu đề trang; nút "Danh sách thu chi" bé trong thẻ, không rõ là quay lại | `MyPayments.tsx` đầu return | thẻ `ui.card` chứa `Link secondarySm` |
+| L3 | Thẻ tóm tắt hai dòng chữ trơn, "Tôi cần trả 0 đ" gần như trống | cùng chỗ | khác `OwedCard`; luôn hiện kể cả khi không nợ |
+| L4 | Ngày trả ISO `Đã trả 2026-11-05`, chỗ khác `31/10/2026`; khoản cũ chỉ "Đã trả" (không có `paid_date`) | `stateChip` | `paidDate` là `YYYY-MM-DD` thô, in nguyên |
+| L5 | Thứ tự theo số khoản, không theo ngày trả | `queries.ts` `getMyDebts` | `ORDER BY s.bill_id DESC LIMIT 200` |
+| L6 | Bố cục lệch: thẻ tóm tắt rộng hết khung, danh sách 3/5, 2/5 phải trống khi không ai nợ mình | grid `xl:grid-cols-[3fr_2fr]` | thẻ "Chưa thanh toán cho bạn" ẩn khi rỗng nhưng cột vẫn giữ |
+| L7 | Ba tên cho một việc: "Lịch sử thanh toán" / "Khoản cần trả" / "Đã xong"; tab "Chưa xong" / "Đã xong" nằm trong thẻ | cả màn | đặt tên theo từng nơi |
+| L8 | Bảng ba cột (`DataTable`) khác danh sách khoản (`BillRow`, nhóm theo tháng, ngày, số tiền, chip) | `MyPayments.tsx` | mã chuyển nguyên |
+| L9 | Điện thoại: thẻ rời từng khoản, tab ngang với tiêu đề, khoảng trống dài ở cuối | cả màn | hai nhánh bố cục riêng (`lg:hidden` / `hidden lg:block`) |
+| L10 | "Chưa thanh toán cho bạn" trỏ `/approvals?tab=unsettled` (tên tab cũ, đi qua `legacyTabTarget`) | cuối `MyPayments.tsx` | chưa đổi sang đường mới (`?tab=todo`) |
 
-0. **Nút vào màn này:** đặt cách nhóm tab một khoảng và đổi kiểu thành liên kết rõ ràng (chữ + mũi tên, `ui.button.secondarySm` đứng riêng bên phải hàng tab), hoặc bỏ hẳn nếu chọn gộp vào `/bills` (câu hỏi 2).
-1. **Khung trang:** tiêu đề "Lịch sử thanh toán" cùng cỡ với "Khoản của tôi", mũi tên quay lại "Thu/Chi" (`ui.button` ghost, có nhãn truy cập), không còn nút xám trong thẻ. Nút "Tạo khoản" giữ bên phải như `/bills`.
-2. **Tóm tắt:** dùng chính `OwedCard` như màn Thu/Chi (một nguồn dữ liệu, cùng nút Chuyển tiền) thay cho thẻ hai dòng chữ.
-3. **Ngày trả:** `dd/mm/yyyy` bằng `dayVN` như mọi nơi (không còn ISO); khoản không ghi ngày trả thì chỉ ghi "Đã trả" ở cùng vị trí và chữ nhạt hơn một bậc, sắp theo ngày trả mới nhất trước, khoản không có ngày xuống cuối.
-   **Danh sách "Đã xong":** dùng lại hàng của danh sách khoản (nhóm theo tháng, ngày, số tiền, chip "Đã trả dd/mm/yyyy") thay cho `DataTable` ba cột; có tìm kiếm không dấu như `/bills`. Điện thoại và máy tính dùng cùng một hàng, không còn thẻ rời.
-4. **Tab và tên gọi:** một tên "Đã xong" ở mọi nơi (nút mở, tiêu đề, tab); "Chưa xong" giữ cho danh sách còn nợ.
-5. **"Chưa thanh toán cho bạn":** đưa vào dưới tóm tắt, cùng kiểu hàng với `OwedCard`; liên kết dùng đường mới (`/approvals?tab=todo`), không đi vòng qua tên tab cũ.
-6. **Điện thoại:** không có khoảng trống lớn ở cuối; thanh tạo/điều hướng dưới giữ như các màn khác.
+## 3. Thiết kế
 
-## Việc cần làm, mỗi mục một commit
-1. Khung trang và tên gọi (mục 1, 4).
-2. `OwedCard` làm phần tóm tắt, bỏ thẻ hai dòng (mục 2).
-3. Hàng danh sách dùng chung cho "Đã xong", có nhóm tháng và tìm kiếm (mục 3).
-4. "Chưa thanh toán cho bạn" và đường dẫn mới (mục 5).
-5. e2e và axe ở 390 và 1280 px, sáng và tối (có sẵn trong `e2e/tests/` cho Thu/Chi; thêm màn này), chụp trước và sau để bạn so.
+### 3.1 Khung chung (L2, L7, L9)
+- `PageHeader` như `BillsList` (`hidden md:flex`, cùng cỡ chữ): tiêu đề **"Thanh toán của tôi"**, bên phải nút "Tạo khoản" (ẩn với alumni, như `BillsList`). Trên điện thoại tiêu đề đã nằm ở thanh trên ("Thu/Chi"), nên không lặp.
+- Quay lại: `Link` "Thu/Chi" với mũi tên trái, kiểu ghost (như các màn con khác trong repo), đặt trên tiêu đề; bỏ nút xám trong thẻ.
+- Một cỡ trang `ui.page.manage` + `ui.stack`, một cột (bỏ grid 3fr/2fr: L6).
 
-## Rủi ro
-- `MyPayments.tsx` còn được dùng bởi nơi nào khác (hộp thoại Cá nhân, thông báo) cần kiểm; các test id `portal-*` đang có test giữ, đổi phải sửa test theo.
-- Ngân sách bundle entry (149,5 / 150 KB): màn này là chunk riêng, không đụng.
+### 3.2 Tóm tắt (L3)
+- Dùng chính `OwedCard` (một nguồn dữ liệu, cùng nút "Chuyển tiền" và danh sách theo người). Ở chế độ "Chưa xong" nó **là** phần tóm tắt và dẫn xuống danh sách chi tiết `PayGroups`; ở "Đã xong" nó giữ nguyên nếu còn nợ, ẩn nếu không (hành vi sẵn có của `OwedCard`).
+- Bỏ thẻ hai dòng chữ; test id `portal-to-pay` và `portal-reported` chuyển sang `OwedCard` (giữ nguyên tên để e2e `money` không đổi, chỉ đổi chỗ).
+- "Chưa thanh toán cho bạn" (tiền người khác nợ mình) thành thẻ **cùng kiểu** `OwedCard` (tiêu đề, chip "N người", hàng avatar + tên + số tiền), nằm dưới tóm tắt khi có, không còn cột phải (L6). Đường dẫn `?tab=todo` (L10).
 
-## Cần bạn xác nhận
-1. ~~Danh sách chỗ lỗi~~: đã thêm từ ảnh của bạn (nút dính tab, ngày ISO, bố cục lệch, thứ tự). Còn chỗ nào khác không?
-2. Giữ "Lịch sử thanh toán" là một màn riêng, hay gộp luôn thành tab "Đã xong" ngay trong `/bills` (bỏ màn này)?
+### 3.3 Tab và danh sách (L7, L8)
+- Hai chế độ là `ViewTabs` như `BillsList` ("Chưa xong", "Đã xong", có số đếm) trong đầu thẻ danh sách; địa chỉ `?view=` giữ.
+- **Đã xong** dùng cùng khung thẻ với `/bills`: đầu thẻ có tab, ô tìm kiếm không dấu (tìm theo tên khoản, người ứng, số khoản; `foldText` có sẵn), dưới là danh sách **nhóm theo tháng của ngày trả** (`withMonthHeaders` tổng quát hoá nhận trường ngày), mỗi hàng:
+  `#số: tên khoản`, "Người ứng X, dd/mm/yyyy", số tiền bên phải, chip "Đã trả dd/mm/yyyy". Một hàng cho mọi cỡ màn hình (bỏ `DataTable` và thẻ rời), `PageBar` như hiện nay (`usePaged`, `rowEstimate` một giá trị).
+  Cuối thẻ: dòng tổng "N khoản, tổng X đ" như `bills-summary`.
+- Hàng mở khoản như cũ (`setOpenBill`), `id="portal-bill-<id>"` giữ để cuộn và nháy khung (`?bill=`), chỉ còn một phần tử mỗi khoản nên bỏ phép tìm `portal-bill-m-` (đơn giản hoá `useEffect` deep link, giữ hành vi).
+- **Chưa xong**: giữ `PayGroups` (một QR, "Đã chuyển") nhưng đặt trong khung thẻ cùng kiểu; chữ giải thích "Mỗi người ứng một lần chuyển..." thành một dòng dưới tab.
+
+### 3.4 Ngày và thứ tự (L4, L5)
+- Giao diện: `dayVN(paidDate)` (`dd/mm/yyyy`); không có `paidDate`: chip chỉ "Đã trả" (không còn lúc có lúc không trong cùng cột vì cả chip và hàng đã đổi bố cục), chữ nhạt hơn một bậc và xuống cuối nhóm.
+- Máy chủ: `getMyDebts` sắp `ORDER BY s.paid_date IS NULL, s.paid_date DESC, s.bill_id DESC LIMIT 200` cho phần đã trả. Chỉ đổi thứ tự và tập 200 hàng: không đổi kiểu trả về. Rows read: cùng truy vấn, đã có chỉ mục theo `member_id`; đo rows_read trước và sau trên staging (200 hàng).
+- Nhóm tháng theo ngày trả; hàng không có ngày vào nhóm "Chưa ghi ngày trả" cuối danh sách.
+
+### 3.5 Nút vào "Đã xong" (L1)
+- Bỏ nút trong `BillsPage`. Thay bằng liên kết "Lịch sử thanh toán" **cuối `OwedCard`** (dòng chân thẻ, chữ nhỏ + mũi tên) và, khi không nợ ai (`OwedCard` ẩn), một dòng chữ-liên kết riêng ở đầu danh sách, không bao giờ nằm sát `Tabs` phạm vi. Cả hai trỏ `?payment=1&view=history`.
+
+## 4. Việc cần làm, mỗi mục một commit (đều giữ test xanh)
+
+1. **Ngày trả và thứ tự (L4, L5)**: `dayVN` cho chip; `getMyDebts` sắp theo ngày trả; test `api/test/` cho thứ tự (có ngày giảm dần, không ngày cuối, hoà theo số khoản) và `frontend` cho hàm định dạng chip.
+2. **Khung trang (L2, L7, L9 phần khung)**: `PageHeader`, quay lại, `ui.stack`, bỏ thẻ hai dòng; chuyển `portal-to-pay`/`portal-reported` sang `OwedCard`; test e2e `money` chỉnh chỗ.
+3. **Tab, danh sách "Đã xong" (L8, L9)**: `ViewTabs`, hàng chung, nhóm theo tháng, tìm kiếm, tổng; xoá `DataTable` và nhánh thẻ rời khỏi `MyPayments`; rút gọn deep link; test thuần cho nhóm tháng theo ngày trả và tìm kiếm.
+4. **"Chưa xong" trong khung mới (L6, L10)**: `PayGroups` trong thẻ cùng kiểu, "Chưa thanh toán cho bạn" dạng `OwedCard`, `?tab=todo`.
+5. **Nút vào "Đã xong" (L1)**: bỏ nút ở `BillsPage`, liên kết ở chân `OwedCard` và dòng riêng khi không nợ.
+6. **e2e và chụp**: spec mới `payment-history.spec.ts` (đúng thứ tự theo ngày trả, ngày `dd/mm/yyyy`, tìm kiếm không dấu, nhóm tháng, mở khoản, `?bill=` cuộn đúng hàng, khoản không ngày), axe, tràn ngang, 390 và 1280 px, sáng và tối; chụp **trước và sau** cho từng chế độ để bạn so (lưu cạnh `e2e/test-results`).
+
+## 5. Rủi ro và kiểm tra
+
+- Nhiều liên kết vào `?payment=1`: không đổi địa chỉ nên không vỡ; kiểm `home-hub`, `money`, `link-gone` và mọi `?bill=` (mail, thông báo).
+- `MyPayments` có `useEffect` deep link phức tạp (chuyển chế độ, sang trang, cuộn, nháy): đơn giản hoá chỉ ở mục 3, có e2e giữ (`money`/`link-gone`) và thêm ca `?bill=` cho hàng ở trang 2 của "Đã xong".
+- Thứ tự mới thay đổi **tập 200 hàng** khi có hơn 200 phần đã trả (lấy 200 gần nhất theo ngày trả thay vì theo số khoản): chấp nhận được, nêu trong PR.
+- Bundle entry 149,5 / 150 KB: màn là chunk riêng; kiểm `tools/perf-budget.mjs`. Quy tắc giao diện: không dùng `·` hay `—`, chữ nhỏ `text-slate-600` trở lên để đạt tương phản, kit `Modal`/`DataTable`/`Select` (bỏ `DataTable` khỏi màn này **phải** sửa `one-table.test.ts` nếu nó liệt kê màn; kiểm trước).
+- Triển khai: PR vào `staging`, thử ở https://staging.hbac.io.vn trên dữ liệu bản sao production; chỉ lên `main` khi bạn đồng ý.
+
+## 6. Cần bạn quyết (có khuyến nghị)
+
+1. **Giữ hai chế độ ở một địa chỉ** (khuyến nghị) hay gộp "Đã xong" vào `/bills` thành tab?
+2. Tên trang **"Thanh toán của tôi"**: đồng ý, hay muốn tên khác (ví dụ "Tôi cần trả")?
+3. Nhóm theo tháng **của ngày trả** (khuyến nghị) hay của ngày khoản?
+4. Hàng không có ngày trả: nhóm "Chưa ghi ngày trả" cuối danh sách (khuyến nghị) hay xen theo ngày khoản?
