@@ -1,3 +1,4 @@
+import { FilterPills } from '../components/ui/FilterPills';
 import { CATEGORY_SLUGS, POST_CATEGORY_LABELS, categoryFromSlug, newsListFilter, type PostCategory } from '@hbac/contract';
 import { Inbox } from 'lucide-react';
 import { useEffect } from 'react';
@@ -71,23 +72,7 @@ export function NewsListPage() {
         Hoạt động, thông báo và sự kiện của câu lạc bộ.
       </p>
 
-      {/* One row on a phone, scrolled sideways, rather than two lines of chips. */}
-      <div className="no-scrollbar -mx-4 mt-6 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
-        {FILTERS.map((f) => (
-          <button
-            key={f.key}
-            onClick={() => pick(f.key)}
-            aria-pressed={category === f.key}
-            className={`min-h-10 shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
-              category === f.key
-                ? 'bg-brand-700 text-white'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700'
-            }`}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
+      <FilterPills className="mt-6" label="Lọc tin tức" items={FILTERS} value={category} onChange={pick} />
 
       <div className={`mt-8 grid gap-5 transition-opacity sm:grid-cols-2 lg:grid-cols-3 ${isFetching && isPlaceholderData ? 'opacity-60' : ''}`}>
         {isPending

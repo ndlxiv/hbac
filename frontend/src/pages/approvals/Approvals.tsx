@@ -1,8 +1,8 @@
 import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
-import type { ApprovalDone, MyApprovalRow, MyApprovalsQuery } from '@hbac/contract';
+import type { ApprovalDone, MyApprovalRow } from '@hbac/contract';
 import { Check, HandCoins, Search, ThumbsUp, XCircle } from 'lucide-react';
 import { useEffect } from 'react';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { FilterPills } from '../../components/ui/FilterPills';
 import { SelectBox } from '../../components/ui/SelectBox';
 import { SelectionHeader } from '../../components/ui/SelectionHeader';
@@ -13,15 +13,14 @@ import { Tabs, type TabItem } from '../../components/ui/Tabs';
 import { useSelection } from '../../hooks/use-selection';
 import { dayVN } from '../../lib/format';
 import { allIn, lockedKind, pickable, someIn } from '../../lib/selection';
-import { paths } from '../../routes/paths';
+import { approvalsQueryFor } from '../../routes/bills-sections';
 import { useMyApprovals } from '../../services/queries';
 import { useBillLink } from '../bills/use-bill-link';
 import { KIND_LABEL, stageBadge } from '../bills/bill-stage';
 import { BillDetailModal } from '../bills/BillDetailModal';
 import { bulkKind, bulkWhy } from './approval-bulk';
 import { DONE_CHIPS, rowSentence } from './approval-rows';
-import { APPROVALS_SHOWN } from '../../services/screen-queries';
-import { isApprovalTab, legacyTabTarget, type ApprovalTab } from './approval-tabs';
+import { type ApprovalTab } from './approval-tabs';
 import { useBulkApprovals } from './use-bulk-approvals';
 
 /**
@@ -31,32 +30,18 @@ import { useBulkApprovals } from './use-bulk-approvals';
  * Which rows a person gets is decided by the server from the record and their permissions; nothing
  * here looks at a role. What waits on other people is on Thu/Chi.
  */
-/** The most the server answers at once (PAGE_MAX in `domain/my-approvals.ts`). */
-const SHOWN = APPROVALS_SHOWN;
 
-const isDoneChip = (v: string | null): v is ApprovalDone => DONE_CHIPS.some((c) => c.key === v);
 
-export function Approvals() {
+export function Approvals({ todoCount }: { todoCount?: number }) {
   const [params, setParams] = useSearchParams();
-  const rawTab = params.get('tab');
-  const legacy = legacyTabTarget(rawTab);
-  const tab: ApprovalTab = isApprovalTab(rawTab) ? rawTab : 'todo';
-  const askedChip = params.get('chip');
-  const chip = tab === 'done' && isDoneChip(askedChip) ? askedChip : undefined;
+  const query = approvalsQueryFor(params);
+  const { view: tab, chip } = query;
   const q = params.get('q') ?? '';
   // A link from a notification carries ?bill=<uuid>: open that khoản, or say why it cannot be (Plan CK).
   const { openId, setOpenId, gone: billGone, failure: billFailure, close: closeBill } = useBillLink();
   // Chọn (Plan BW): several khoản of the first tab at once, all of one kind.
   const selection = useSelection<number>();
   const bulk = useBulkApprovals();
-
-  // The old names of a tab in mail already sent: the work waiting on the viewer is the first tab.
-  useEffect(() => {
-    if (!legacy || 'bills' in legacy) return;
-    const next = new URLSearchParams(params);
-    next.set('tab', legacy.tab);
-    setParams(next, { replace: true });
-  }, [legacy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(params);
@@ -66,35 +51,21 @@ export function Approvals() {
   };
   const pick = (k: ApprovalTab) => {
     const next = new URLSearchParams(params);
-    next.set('tab', k);
+    if (k === 'done') next.set('tab', k);
+    else next.delete('tab');
     for (const key of ['bill', 'chip', 'q', 'page']) next.delete(key);
     selection.exit();
-    setParams(next, { replace: true });
+    setParams(next);
   };
 
   // No pages here (Plan BX): few khoản wait on anyone. The server answers at most SHOWN at once; past
   // that the list says so under its rows, and the search still reaches every khoản.
-  const query: MyApprovalsQuery = { view: tab, ...(chip ? { chip } : {}), ...(q.trim() ? { search: q.trim() } : {}), pageSize: SHOWN };
   const list = useMyApprovals(query);
-  // The first tab's number, kept whichever tab is open, to name the work waiting. On that tab the list already holds it
-  // (`all` counts the whole tab, before any search or chip), so it is not asked for twice (Plan DQ).
-  const todoIsOpen = tab === 'todo';
-  const todo = useMyApprovals({ view: 'todo', pageSize: 1 }, !todoIsOpen);
-  const todoCount = todoIsOpen ? list.data?.all : todo.data?.all;
   // A khoản that left the list (acted on) is no longer chosen.
   const choosableKey = (list.data?.rows ?? []).filter((r) => bulkKind(r) !== null).map((r) => r.billId).join(',');
   useEffect(() => {
     selection.keepOnly(choosableKey ? choosableKey.split(',').map(Number) : []);
   }, [choosableKey]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // The old links to what waits on others lead to Thu/Chi, with the filter they were about.
-  if (legacy && 'bills' in legacy) {
-    const next = new URLSearchParams(legacy.query ?? {});
-    const bill = params.get('bill');
-    if (bill) next.set('bill', bill);
-    const qs = next.toString();
-    return <Navigate to={`${paths.bills}${qs ? `?${qs}` : ''}`} replace />;
-  }
 
   const tabs: Array<TabItem<ApprovalTab>> = [
     { key: 'todo', label: 'Cần xử lý', count: todoCount, alert: true },
@@ -123,7 +94,7 @@ export function Approvals() {
   };
 
   return (
-    <div className={`${ui.page.manage} ${ui.stack}`} data-testid="approvals-page">
+    <div className={ui.stack} data-testid="approvals-page">
       <Tabs label="Mục duyệt" items={tabs} value={tab} onChange={pick} />
 
       <div className={`${ui.card} !p-0 overflow-clip`}>

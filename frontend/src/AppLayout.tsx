@@ -34,7 +34,7 @@ const PEEK_CLOSE_MS = 300;
 const peekPointer = (type: string) => type === 'mouse' || type === 'pen';
 
 /** The phone bar's four slots around "+", in order of preference among what the member can see. */
-const BAR_ORDER: NavItem['key'][] = ['portal', 'tasks', 'approvals', 'dashboard', 'events'];
+const BAR_ORDER: NavItem['key'][] = ['portal', 'tasks', 'bills', 'dashboard', 'events'];
 
 /**
  * The application shell: sidebar, header, mobile nav, and an <Outlet> for the
@@ -182,7 +182,7 @@ export function AppLayout() {
   const lit = (item: NavItem, here: boolean) => (item.key === 'settings' ? settingsOpen : (here && !settingsOpen) || litFor(item, location.pathname));
 
   /**
-   * Dot on Duyệt: the work waiting on the viewer, as the Cần xử lý tab lists it (Plan BV): shares
+   * Dot on Thu/Chi: the work waiting on the viewer, as the Cần xử lý tab lists it (Plan BV): shares
    * reported as paid on a khoản they fronted, and for an approver the khoản awaiting approval and
    * the club's reimbursements still to pay back (never their own). Only a dot at the corner of the
    * icon, never a number: the numbers are on the screen inside.
@@ -193,7 +193,7 @@ export function AppLayout() {
     if (key === 'portal') return counts.unpaidForMe ?? 0;
     if (key === 'mail') return counts.campaignsToApprove ?? 0;
     if (key === 'tasks') return counts.tasksForMe;
-    if (key !== 'approvals') return 0;
+    if (key !== 'bills') return 0;
     // The reimbursements to pay back come counted for holders of fund.pay only (Plan AR).
     return counts.ownerPending + (approver ? counts.pendingBills : 0) + (counts.reimbursePending ?? 0);
   };
@@ -274,12 +274,12 @@ export function AppLayout() {
                         {({ isActive: here }) => { const isActive = lit(item, here); return (
                           <>
                             {/* Folded, a dot on the icon; open, the count at the end of the row (canvas, 17/10/2026). */}
-                            <NavIcon icon={item.icon} size={18} strokeWidth={isActive ? 2.4 : 2} badge={narrow ? badgeFor(item.key) : 0} />
+                            <NavIcon icon={item.icon} size={18} strokeWidth={isActive ? 2.4 : 2} badge={narrow || item.key === 'bills' ? badgeFor(item.key) : 0} />
                             <span className={`min-w-0 flex-1 whitespace-nowrap transition-opacity duration-200 ${narrow ? 'opacity-0' : 'opacity-100'}`}>
                               {item.label}
-                              {item.key === 'approvals' && badgeFor(item.key) > 0 && <span className="sr-only"> cần xử lý</span>}
+                              {item.key === 'bills' && badgeFor(item.key) > 0 && <span className="sr-only"> cần xử lý</span>}
                             </span>
-                            {badgeFor(item.key) > 0 && (
+                            {item.key !== 'bills' && badgeFor(item.key) > 0 && (
                               <span aria-hidden={narrow} className={`flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-rose-600 px-1.5 text-xs font-bold tabular-nums leading-none text-white transition-opacity duration-200 ${narrow ? 'opacity-0' : 'opacity-100'}`}>
                                 {badgeFor(item.key) > 99 ? '99+' : badgeFor(item.key)}
                                 <span className="sr-only"> cần xem</span>
@@ -501,7 +501,7 @@ const litFor = (item: NavItem, pathname: string) => item.key === 'bills' && path
 
 /** Which part of the menu a screen belongs to: the club's activity, its content, its administration. */
 const NAV_GROUP: Record<NavItem['key'], 'daily' | 'content' | 'admin'> = {
-  portal: 'daily', notifications: 'daily', tasks: 'daily', events: 'daily', bills: 'daily', create: 'daily', approvals: 'daily', dashboard: 'daily',
+  portal: 'daily', notifications: 'daily', tasks: 'daily', events: 'daily', bills: 'daily', create: 'daily', dashboard: 'daily',
   docs: 'content', posts: 'content', mail: 'content',
   generations: 'admin', settings: 'admin', logs: 'admin',
 } as Record<NavItem['key'], 'daily' | 'content' | 'admin'>;

@@ -1,3 +1,4 @@
+import { segmentChoice, segmentItem, segmentRow } from '../../components/ui/segmented-control';
 import { ACTIVITY_PERIOD_LABEL, type ActivityPeriod, type MemberActivity } from '@hbac/contract';
 import { useState } from 'react';
 import * as ui from '../../components/ui/styles';
@@ -19,7 +20,7 @@ const TONE: Record<ReturnType<typeof rateTone>, string> = {
 export function PeriodPicker({ value, onChange }: { value: ActivityPeriod; onChange: (p: ActivityPeriod) => void }) {
   return (
     // A segmented bar, as the app's tabs (Plan BD).
-    <div role="radiogroup" aria-label="Khoảng thời gian" className="no-scrollbar flex max-w-full gap-1 self-start overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-navy-800">
+    <div role="radiogroup" aria-label="Khoảng thời gian" className={`flex self-start ${segmentRow}`}>
       {PERIODS.map((p) => (
         <button
           key={p}
@@ -27,9 +28,7 @@ export function PeriodPicker({ value, onChange }: { value: ActivityPeriod; onCha
           role="radio"
           aria-checked={value === p}
           onClick={() => onChange(p)}
-          className={`min-h-9 shrink-0 whitespace-nowrap rounded-lg px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
-            value === p ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100'
-          }`}
+          className={`min-h-9 shrink-0 whitespace-nowrap px-3 text-sm font-bold ${segmentItem} ${segmentChoice(value === p)}`}
         >
           {ACTIVITY_PERIOD_LABEL[p]}
         </button>

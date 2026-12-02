@@ -35,3 +35,5 @@ export function rowSentence(r: MyApprovalRow, nowMs: number): string {
     case 'reimbursed': return `Bạn đã hoàn tiền${when ? ` ${when}` : ''}`;
   }
 }
+
+export const isDoneChip = (value: string | null): value is ApprovalDone => DONE_CHIPS.some((chip) => chip.key === value);

@@ -26,7 +26,7 @@ describe('buildMyActions', () => {
       bankMissing: true,
     });
     expect(list.map((a) => a.id)).toEqual(['pay:An', 'approve', 'event:2026-11-27T19:00:Họp ban', 'task:soon', 'task:later', 'bank']);
-    expect(list[0]).toMatchObject({ title: 'Chuyển 120.000 đ cho An', detail: '2 khoản. Quá hạn từ 20/11.', link: '/bills?payment=1', urgency: 2 });
+    expect(list[0]).toMatchObject({ title: 'Chuyển 120.000 đ cho An', detail: '2 khoản. Quá hạn từ 20/11.', link: '/bills?section=payments', urgency: 2 });
     expect(list.find((a) => a.id === 'task:soon')).toMatchObject({ detail: 'Workshop. Hạn ngày mai.', link: '/tasks?task=soon', urgency: 1 });
     expect(list.find((a) => a.kind === 'event')!.detail).toBe('Hôm nay lúc 19:00, D9. Nhớ quét mã QR điểm danh.');
   });

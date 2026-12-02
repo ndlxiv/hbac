@@ -1,12 +1,11 @@
-import { friendlyError, vnDate } from '@hbac/contract';
+import { BILL_PAYMENTS_PATH, billWorkLink, friendlyError, vnDate } from '@hbac/contract';
 import { Modal } from '../../components/ui/Modal';
 import type { DebtItem } from '@hbac/contract';
 import { PayGroups } from '../portal/PayGroups';
 import { groupQrUrl, groupTransferContent, payGroups, type PayGroup } from '../portal/pay-groups';
-import { ArrowLeft, Plus, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useSearchParams, Link } from 'react-router-dom';
-import { paths } from '../../routes/paths';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
@@ -22,15 +21,12 @@ import { BankAppActions } from '../../components/BankAppActions';
 import { CopyValue } from '../../components/CopyValue';
 import * as ui from '../../components/ui/styles';
 import { ViewTabs } from '../../components/ui/FilterBar';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { useAuth } from '../../contexts/auth';
 import { OwedCard } from './OwedCard';
 import { PaymentHistoryList } from './PaymentHistoryList';
 
 type View = 'unpaid' | 'history';
 
 export function MyPayments() {
-  const { isAlumni } = useAuth();
   const handleAuthError = useAuthGuard();
   const toast = useToast();
   const confirm = useConfirm();
@@ -201,11 +197,7 @@ export function MyPayments() {
   };
 
   return (
-    <div className={`${ui.page.manage} ${ui.stack}`}>
-      <Link to={paths.bills} className={`${ui.button.secondarySm} self-start`}><ArrowLeft size={16} aria-hidden /> Thu/Chi</Link>
-      <PageHeader title="Thanh toán của tôi" actions={!isAlumni && (
-        <Link to={paths.create} className={`${ui.button.primary} hidden md:inline-flex`}><Plus size={16} aria-hidden /> Tạo khoản</Link>
-      )} />
+    <div className={ui.stack} data-testid="my-payments">
       <OwedCard onPaymentsPage={view === 'unpaid'} history={view === 'history'} />
       {debtQuery.isError && !debts && (
         <p role="alert" className={ui.card}>Chưa tải được khoản cần trả. <button type="button" className="underline" onClick={() => void debtQuery.refetch()}>Thử lại</button></p>
@@ -260,7 +252,7 @@ export function MyPayments() {
             <ul className="divide-y divide-slate-100 dark:divide-navy-700">
               {owed.slice(0, 5).map((x) => (
                 <li key={`${x.billId}-${x.memberId}`}>
-                  <Link to={`${paths.approvals}?tab=todo`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50 dark:hover:bg-navy-700/40">
+                  <Link to={x.paidStatus === 'PENDING' ? billWorkLink(String(x.billId)) : `/bills?unpaid=1&bill=${x.billId}`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50 dark:hover:bg-navy-700/40">
                     <span className="flex min-w-0 items-center gap-3">
                       <Avatar name={x.memberName} url={avatarOf(x.memberId)} className="h-7 w-7 text-xs" />
                       <span className="min-w-0">
@@ -353,7 +345,7 @@ function QrDialog({ item, onClose }: { item: Transfer; onClose: () => void }) {
           <>
             <img src={item.qrUrl} alt={`Mã VietQR chuyển cho ${item.payerName}`} className="mx-auto mt-3 aspect-[27/32] w-full max-w-[11rem] rounded-xl bg-white object-contain p-1 md:max-w-[16rem]" />
             <p className="mt-1 hidden text-center text-xs text-slate-500 md:block dark:text-slate-400">Quét bằng app ngân hàng để chuyển</p>
-            <BankAppActions transfer={{ ...bank, amount: item.amount, content: item.content }} qrUrl={item.qrUrl} backTo={`${paths.bills}?payment=1`} />
+            <BankAppActions transfer={{ ...bank, amount: item.amount, content: item.content }} qrUrl={item.qrUrl} backTo={BILL_PAYMENTS_PATH} />
             <div className="mt-3 space-y-0.5 rounded-xl bg-slate-50 px-3 py-1 dark:bg-navy-900" data-testid="transfer-details">
               <CopyValue label="Ngân hàng" value={bank.bankCode} />
               <CopyValue label="Số tài khoản" value={bank.bankNumber} />

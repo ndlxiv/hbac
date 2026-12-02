@@ -1,3 +1,4 @@
+import { BILL_WORK_PATH, billWorkLink } from '@hbac/contract';
 import { formatMoney } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import { activeHoldersOf } from '../db/notification-delivery';
@@ -99,7 +100,7 @@ export function billPendingApproval(env: Env, billId: number): Promise<void> {
           ? `${bill.creator_name} đề nghị quỹ CLB hoàn ${vnd(bill.total_amount)} cho ${bill.payer_name}.`
           : `${bill.creator_name} tạo khoản ${vnd(bill.total_amount)}, cần duyệt trước khi chia tiền.`,
       // The khoản itself on Duyệt (Plan CL 3): the mail's button and the bell open where it is approved.
-      link: `/approvals?bill=${bill.public_id}`,
+      link: billWorkLink(bill.public_id),
     });
   });
 }
@@ -115,7 +116,7 @@ export function billApproved(env: Env, billId: number, actorId: string): Promise
         bill.kind === 'reimburse'
           ? `${vnd(bill.total_amount)} sẽ được quỹ CLB chuyển khoản hoàn lại cho ${bill.payer_name}.`
           : `Khoản #${bill.id} (${vnd(bill.total_amount)}) đã được duyệt và chia tiền cho mọi người.`,
-      link: '/approvals',
+      link: BILL_WORK_PATH,
     });
     await billOpened(env, billId);
   });
@@ -129,7 +130,7 @@ export function billRejected(env: Env, billId: number, reason: string, actorId: 
       kind: 'BILL_REJECTED',
       title: bill.kind === 'reimburse' ? `Khoản hoàn ứng bị từ chối: ${bill.description}` : `Khoản bị từ chối: ${bill.description}`,
       body: `Lý do: ${reason}`,
-      link: '/approvals',
+      link: BILL_WORK_PATH,
     });
   });
 }
@@ -176,7 +177,7 @@ export function paymentClaimed(env: Env, billId: number, memberId: string, membe
       kind: 'PAYMENT_CLAIMED',
       title: `${memberName} báo đã chuyển tiền`,
       body: `${share ? vnd(share.amount) : 'Một khoản'} cho "${bill.description}". Kiểm tra tài khoản rồi xác nhận.`,
-      link: '/approvals',
+      link: BILL_WORK_PATH,
     });
   });
 }
@@ -250,7 +251,7 @@ export function billSelfApproved(env: Env, billId: number, actorId: string, acto
       kind: 'BILL_SELF_APPROVED',
       title: `Khoản có lợi cho người duyệt: ${bill.description}`,
       body: `${actorName} ${how === 'created' ? 'tạo và mở ngay' : 'tự duyệt'} khoản ${vnd(bill.total_amount)} do ${bill.payer_name} ứng. Mở để xem lại.`,
-      link: `/approvals?bill=${bill.public_id}`,
+      link: billWorkLink(bill.public_id),
     });
   });
 }
@@ -281,7 +282,7 @@ export function billMailFailed(env: Env, billId: number, count: number): Promise
       kind: 'BILL_MAIL_FAILED',
       title: `Mail chưa đến ${count} người: ${bill.description}`,
       body: `Hệ thống đã thử gửi 3 lần nhưng chưa được. Mở khoản #${bill.id} để xem lý do và gửi lại.`,
-      link: `/approvals?bill=${bill.public_id}`,
+      link: billWorkLink(bill.public_id),
     });
   });
 }

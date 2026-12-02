@@ -29,10 +29,12 @@ describe('screenPrefetch (Plan DL 4)', () => {
     expect(keys('/mail', '', ['mail.campaigns'])).toEqual([JSON.stringify(qk.campaigns), JSON.stringify([...qk.campaigns, 'budget'])]);
     expect(keys('/mail', '?tab=forms', ['mail.campaigns'])).toEqual([]);
   });
-  it('reads the tab of Duyệt that is open, and leaves an old address to its redirect', () => {
-    expect(keys('/approvals', '', [])).toHaveLength(2);
-    expect(keys('/approvals', '?tab=done&chip=approved', [])).toHaveLength(2);
-    expect(keys('/approvals', '?tab=payments', [])).toEqual([]);
+  it('reads the finance section in view and prefetches old links at the new keys', () => {
+    expect(keys('/approvals', '', [])).toEqual(keys('/bills', '?section=work', []));
+    expect(keys('/bills', '?section=work', [])).toHaveLength(1);
+    expect(keys('/approvals', '?tab=done&chip=approved', [])).toHaveLength(1);
+    expect(keys('/approvals', '?tab=payments', [])).toEqual(keys('/bills', '?section=work', []));
+    expect(keys('/bills', '?scope=club', ['bills.viewAll'])).toEqual([JSON.stringify(qk.clubBills)]);
   });
   it('leaves the other tabs of Thông báo alone', () => {
     expect(keys('/notifications', '?tab=sent', ['notifications.send'])).toEqual([]);

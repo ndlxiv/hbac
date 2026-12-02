@@ -1,5 +1,76 @@
 # Implementation Plans
 
+# Plan DT: Chuẩn hóa kiểu tab trên toàn bộ màn hình (đã duyệt triển khai)
+
+## Kiểu hiển thị
+
+Đưa các hàng tab và hàng chọn chế độ một lựa chọn về **một thanh chung, dáng chữ nhật bo góc nhẹ**. Dùng kiểu thanh `Tabs` hiện có làm chuẩn: nền chung, các mục nằm sát trong thanh, mục đang chọn có nền nổi, nhãn và số đếm đọc rõ. Ảnh Sự kiện anh gửi là mẫu hiện trạng cần đổi: **Tất cả 3 / Sắp tới 0 / Đã qua 3** đang là ba nút bo tròn rời, mỗi nút có viền riêng. Sau khi đổi, cả ba nằm trong cùng một khung chữ nhật bo nhẹ; nền nổi đánh dấu mục đang chọn và số đếm vẫn nằm cạnh nhãn. Dùng cùng kiểu cho **Khoản / Thanh toán / Xử lý** trong plan Thu/Chi.
+
+## Phạm vi và cách làm
+
+1. **Rà toàn bộ màn hình**: lập danh sách các chỗ dùng `Tabs`, `ViewTabs`, `FilterPills`, `HubNav` và hàng tab tự dựng, gồm màn chính, màn con, dialog và trang công khai có hàng tab. Ghi vị trí, vai trò của điều khiển, bố cục trên điện thoại và ngoại lệ dựa trên hành vi. Một hàng chọn đúng một chế độ hiển thị dùng kiểu thanh chung. Ô lọc nhiều lựa chọn, chip trạng thái, thẻ số liệu và nút hành động giữ vai trò hiện tại.
+2. **Tái sử dụng kiểu giao diện chung**: dùng số đo, màu sáng/tối và trạng thái focus của UI kit. Tab đổi nội dung giữ ngữ nghĩa tab; bộ lọc một lựa chọn như Sự kiện giữ ngữ nghĩa bộ lọc, số đếm và URL; liên kết giữa các trang vẫn dùng link. Chia sẻ kiểu dáng ở component chung, không viết lại từng hàng ở từng màn. Giữ các bộ lọc trên điện thoại đang mở qua nút Lọc theo Plan DM; áp dụng kiểu thanh chung ở chỗ hàng lựa chọn được hiển thị.
+3. **Áp dụng toàn hệ thống**: sửa Sự kiện làm ca đối chiếu đầu tiên, sau đó rà từng nhóm màn qua component chung và chuyển các hàng tự dựng cần đổi. Kiểm trạng thái đang chọn, hover, focus, dấu báo và số đếm. Tại màn hẹp, hàng ngắn vừa chiều ngang; hàng dài cuộn trong chính thanh và đưa mục đang chọn vào tầm nhìn. Giữ thứ tự, nhãn, quyền, hành vi bấm và các điều khiển sắp xếp hiện có.
+4. **Nghiệm thu**: đối chiếu ảnh trước/sau ở 360, 390, 768 và 1280 px, sáng/tối. Kiểm bàn phím theo từng loại điều khiển, axe, tràn ngang, nhãn dài và link mở thẳng vào mục cuối. Test hồi quy phải xác nhận Sự kiện lọc và đặt lại trang đúng, các màn nhiều tiêu chí vẫn mở được Lọc trên điện thoại và Thu/Chi giữ phân trang theo từng mục.
+5. **Quy tắc repo**: sau khi duyệt, cập nhật quy tắc giao diện về `FilterPills` và `ViewTabs` để hình thức mới thành chuẩn. Trước triển khai UI đọc modern-web-guidance. Code, comment và commit bằng tiếng Anh; UI tiếng Việt. PR vào staging, CI xanh trước khi merge, kiểm lại staging sau deploy.
+
+---
+
+# Plan DU: Thu/Chi hợp nhất Khoản, Thanh toán và Xử lý (đã duyệt triển khai)
+
+## Mục tiêu và căn cứ
+
+Đưa Duyệt vào Thu/Chi và sắp lại luồng để thành viên tìm được khoản, trả tiền hoặc xử lý việc đang chờ ngay trong một mục điều hướng. Đối chiếu code staging tại commit 434839d, đã có phân trang toàn bộ lịch sử thanh toán của PR #132. Hiện Thu/Chi có phạm vi Của tôi/Toàn CLB, Thanh toán mở bằng URL riêng trong /bills, còn Duyệt có mục menu riêng và hai chế độ Cần xử lý/Đã xử lý.
+
+Đề xuất này thay vị trí điều hướng của Plan BV. Giữ cách tính Cần xử lý, phạm vi Đã xử lý, quyền theo từng khoản, xác nhận từ người ứng, chi quỹ và xử lý trong hộp chi tiết như các quyết định hiện hành. Giữ quy tắc Plan BX cho danh sách xử lý và phân trang hiện tại cho danh sách khoản, lịch sử thanh toán. Không có migration hay thay đổi API tài chính dự kiến.
+
+## 1. Bố cục đề xuất
+
+Một khung Thu/Chi, một nút Tạo khoản theo quyền hiện có, một hàng điều hướng cấp màn. Trên máy tính đặt điều hướng dưới tiêu đề và hành động tạo ở góc phải. Trên điện thoại dùng tiêu đề khung app, ba mục ngắn trên một hàng, nút tạo đi theo vị trí hiện hành của app. Bộ lọc và tìm kiếm nằm trong nội dung từng mục; dùng kit hiện có, không xếp nhiều thanh dính.
+
+| Mục ở Thu/Chi | Nội dung | Điều khiển |
+|---|---|---|
+| **Khoản** | Khoản mình tạo hoặc ứng tiền; người có `bills.viewAll` xem được Toàn CLB | Của tôi mặc định, Toàn CLB theo quyền. Giữ lọc theo trạng thái, loại, còn người chưa trả, tìm kiếm, phân trang, nhắc theo khoản và nhắc hàng loạt. Dòng bản nháp chỉ hiện ở Của tôi. |
+| **Thanh toán** | Phần mình cần trả và toàn bộ phần mình đã trả | Chưa xong giữ nhóm theo người ứng, QR và nút Đã chuyển. Đã xong giữ tìm không dấu, nhóm tháng theo ngày trả, tổng kết quả lọc và phân trang từ máy chủ của #132. |
+| **Xử lý** | Việc tài chính đang chờ mình và những khoản mình đã xử lý | Cần xử lý mặc định, Đã xử lý giữ bộ lọc theo hành động. Mỗi khoản một dòng. Chọn nhiều theo cùng loại, thao tác cá nhân trong hộp chi tiết. |
+
+- Khi mở Thu/Chi từ menu, mặc định vào Khoản → Của tôi. Người mới trống danh sách vẫn thấy đủ ba mục và nút Tạo khoản nếu đủ điều kiện; đề xuất bỏ tự chuyển sang form để họ có thể vào Xử lý và Thanh toán. Thay mặc định mở form của Plan BT. Luồng Tạo khoản trực tiếp vẫn mở đúng form, bản nháp và bước đang làm.
+- Trong Khoản → Của tôi giữ một dòng tóm tắt số cần trả/đã báo chuyển nếu có, dẫn qua Thanh toán → Chưa xong; phần tóm tắt theo từng người nằm ở Thanh toán. Dùng mục Thanh toán làm lối vào ổn định cho cả người không có khoản tự tạo. Bỏ chip dẫn trùng “Tôi đã trả”. Mọi mail mới dùng URL chuẩn; các liên kết đã gửi vẫn mở được trong thời gian chuyển tiếp.
+- Trong Thanh toán, nếu người khác báo đã chuyển cho mình, có lối sang Xử lý → Cần xử lý. Khoản còn chờ người khác trả tiếp tục nằm ở Khoản → Của tôi với bộ lọc tương ứng. Kiểm hai tình huống này riêng để nhãn dẫn đúng việc.
+- Chuyển chấm đỏ của mục Duyệt sang Thu/Chi trên menu ngang/dọc và thiết bị nào đang có dấu tương ứng. Mục Xử lý chỉ hiện số khoản đang chờ mình, kể cả khi đang xem Đã xử lý; dùng số khoản duy nhất theo dữ liệu máy chủ, không cộng ba số đếm nếu một khoản xuất hiện ở nhiều loại việc. Số chính xác trên mục chỉ dùng dữ liệu sẵn có hoặc truy vấn nhẹ khi cần, không tải cả danh sách. Bỏ mục Duyệt độc lập khỏi điều hướng sau khi các lối vào mới hoạt động.
+
+## 2. Điều hướng và liên kết đã gửi
+
+Dùng URL làm nguồn trạng thái. Chọn `section` cho cấp màn để giữ ngữ nghĩa các tham số lọc hiện có.
+
+| Đích | URL đề xuất |
+|---|---|
+| Khoản của tôi / Toàn CLB | `/bills` / `/bills?scope=club` |
+| Thanh toán chưa xong / đã xong | `/bills?section=payments` / `/bills?section=payments&view=history` |
+| Cần xử lý / Đã xử lý | `/bills?section=work` / `/bills?section=work&tab=done` |
+
+- Giữ /approvals như địa chỉ tương thích có xác thực, điều hướng replace sang đích mới, tránh thêm một bước Back. Giữ `bill`, `q` và bộ lọc cùng nghĩa. `todo`/rỗng/giá trị lạ và `payments`, `bills`, `refunds` vào Cần xử lý; `done` giữ `chip` và tìm kiếm; `unsettled`/ `track` sang Khoản còn người chưa trả, `others` sang Toàn CLB, `mine` sang Của tôi. Tiếp tục nhận đường dẫn tiếng Việt đã gửi từ bảng legacyPath. Người thiếu `bills.viewAll` mở URL phạm vi CLB sẽ về phạm vi của mình, kể cả khi quyền bị thu hồi giữa phiên; không tái sử dụng dữ liệu cache của Toàn CLB để vẽ mục này.
+- `?payment=1` và `?payment=1&view=history` tiếp tục mở đúng chế độ, giữ `debtPage`, `debtSize`, tìm kiếm, mã khoản và hash trỏ nhóm người ứng. Link `/bills?bill=...` không chỉ định mục vẫn mở chi tiết từ Khoản; link từ Xử lý giữ ngữ cảnh Xử lý. Giữ xử lý UUID và ID số cũ, link không hở sự tồn tại của khoản ngoài quyền, lỗi mạng có Thử lại.
+- Dùng cùng bộ dựng link và quy tắc chuẩn hóa giữa router, prefetch, mail/thông báo mới, Việc của bạn, Thống kê và đường quay lại sau chuyển qua app ngân hàng. Chính sách Back/Forward: chuyển mục và chế độ tạo bước điều hướng, gõ tìm kiếm cập nhật bằng replace, bộ lọc từng mục không áp chéo; Back khôi phục mục, tìm kiếm và trang trước đó. Đóng hộp chi tiết giữ bộ lọc và trang gốc. Liên kết cũ tiếp tục hoạt động khi trình duyệt tải lại hoặc sau đăng nhập.
+
+## 3. Phân quyền, tải dữ liệu và thao tác
+
+- Một khung chung, ba phần nội dung tái sử dụng từ BillsList, MyPayments và Approvals. Chỉ phần đang xem truy vấn danh sách của nó. Cập nhật route preload/prefetch theo `section`, tránh dựng hoặc tải cả ba danh sách ngay khi vào Thu/Chi. Giữ invalidation và kênh live hiện có của tiền; thử cập nhật đồng thời hai tab sau duyệt, báo chuyển, xác nhận và hoàn ứng.
+- Xử lý là mục cho thành viên có phiên, bao gồm cựu thành viên còn xử lý khoản cũ theo quyền hiện hành. Phần người ứng xác nhận đúng khoản của họ; `bills.approve` duyệt khoản; `fund.pay` chi quỹ; `bills.viewAll` cho phạm vi Toàn CLB theo rule hiện hành. Máy chủ vẫn quyết định từng dòng và hành động; nút chỉ đọc dữ liệu hành động hiện có. Giữ phân loại nhóm, điều kiện lựa chọn hàng loạt, xác nhận, lý do và minh chứng. Đã xử lý chỉ gồm thao tác của chính người xem.
+- Giữ giới hạn và cảnh báo của Xử lý theo Plan BX. Khi có trên 100 khoản ở nhóm đang xem, hiện chỉ dẫn tìm kiếm toàn bộ trên máy chủ. Lịch sử thanh toán giữ đầy đủ phân trang, kiểm 10/20/50/100 trên desktop, 10 trên điện thoại, số dư trang cuối và các khoản sau dòng 200; danh sách đủ một trang giữ cách ẩn thanh phân trang hiện hành.
+
+## 4. Các commit và nghiệm thu
+
+1. **Điều hướng và liên kết**: hàm chuẩn hóa và kiểm thử bảng URL cũ/mới, lối vào từ mail, thông báo, Việc của bạn, ngân hàng và các màn khác; giữ xác thực, noindex và tương thích route.
+2. **Khung Thu/Chi**: điều hướng cấp màn, trình bày responsive của Khoản/Thanh toán/Xử lý, trạng thái rỗng và quyền. Chuyển dấu báo và bỏ mục Duyệt cũ khi đã có lối vào tương đương. Cập nhật prefetch, preload và điều hướng sau Tạo khoản.
+3. **Kiểm thử luồng**: mở một khoản từ link cũ khi còn quyền và sau khi bị thu hồi quyền, thành viên thường xác nhận phần mình ứng, người có quyền duyệt/hoàn quỹ, người chỉ có quyền xem CLB, cựu thành viên, quyền thay đổi giữa phiên. Chạy luồng Chọn nhiều, xác nhận huỷ hoặc lỗi một phần, thao tác hai tab, Back/Forward xuyên các mục, danh sách trống, lịch sử sau dòng 200, tải lại qua link có trang và bộ lọc. Đối chiếu e2e liên quan Thu/Chi, Duyệt, home, link cũ và lịch sử thanh toán.
+4. **So giao diện và tải dữ liệu**: 360, 390, 768 và 1280 px, sáng/tối. Kiểm axe, bàn phím, focus khi đổi mục/đóng hộp, dấu báo, không tràn ngang, không lặp tiêu đề và không tăng bundle entry quá ngân sách. Kiểm network khi mở từng mục, không tải đồng thời các danh sách.
+5. **Quy tắc repo**: đọc quyết định và các rule theo phạm vi trước khi sửa; chạy modern-web-guidance trước triển khai UI. Tiếng Việt cho UI; code, comment và commit tiếng Anh. Commit theo mẫu loại và Plan của CONTRIBUTING.md sau khi chốt mã plan. Chạy typecheck cả e2e, lint, unit, build, budget và CI e2e trên PR từ nhánh tách ở staging. Nếu GitHub không tạo check, chẩn đoán CI trước khi merge. Sau duyệt và merge, theo dõi deploy staging, chạy smoke test với các tài khoản theo quyền và ghi kết quả. Chỉ lên main khi được duyệt riêng.
+
+**Đã chốt triển khai**: ba mục chính Khoản/Thanh toán/Xử lý. Ưu tiên URL chuẩn và cập nhật toàn bộ nguồn sinh liên kết mới. Giữ Plan BX cho Xử lý.
+
+---
+
 # Thanh toán của tôi — phân trang toàn bộ lịch sử (chờ duyệt)
 
 ## Mục tiêu và phạm vi

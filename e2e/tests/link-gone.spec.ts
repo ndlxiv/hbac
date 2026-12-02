@@ -100,7 +100,7 @@ test('a khoản link that fails to resolve says so, tries once more by itself, a
     await failed.getByRole('button', { name: 'Thử lại' }).click();
     if (screen === '/home') {
       // The old link lands on the matching payment row. Its details are one click away.
-      await expect(page).toHaveURL(/\/bills\?[^#]*payment=1/);
+      await expect(page).toHaveURL(/\/bills\?[^#]*section=payments/);
       await page.locator(`#portal-bill-${bill.id}`).getByRole('button').click();
     }
     await expect(page.getByRole('dialog', { name: `Khoản #${bill.id}` }).getByText('Khoản link lỗi mạng CK')).toBeVisible();

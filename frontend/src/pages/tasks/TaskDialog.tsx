@@ -1,3 +1,4 @@
+import { Tabs } from '../../components/ui/Tabs';
 import {
   canEditTask, claimProblem, friendlyError, TASK_PRIORITY_LABEL, TASK_STATUS_LABEL, type Project, type TaskActivity, type TaskStatus,
 } from '@hbac/contract';
@@ -589,25 +590,14 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
       ) : (
         // A phone: the details or the conversation, one at a time (Plan AT 4).
         <>
-          <div role="tablist" aria-label="Phần của việc" className="flex shrink-0 gap-1 border-b border-slate-100 px-3 dark:border-navy-700">
-            {(['details', 'activity'] as const).map((k) => (
-              <button
-                key={k}
-                type="button"
-                role="tab"
-                aria-selected={tab === k}
-                onClick={() => {
-                  // Opening the conversation shows its end.
-                  if (k === 'activity') stick.current = true;
-                  setTab(k);
-                }}
-                className={`-mb-px min-h-11 border-b-2 px-3 text-sm font-bold transition-colors ${
-                  tab === k ? 'border-brand-600 text-brand-700 dark:border-brand-400 dark:text-brand-300' : 'border-transparent text-slate-500 dark:text-slate-400'
-                }`}
-              >
-                {k === 'details' ? 'Chi tiết' : `Hoạt động${comments ? ` (${comments})` : ''}`}
-              </button>
-            ))}
+          <div className="shrink-0 px-3">
+            <Tabs label="Phần của việc" value={tab} items={[
+              { key: 'details', label: 'Chi tiết' },
+              { key: 'activity', label: 'Hoạt động', count: comments || undefined },
+            ]} onChange={(key) => {
+              if (key === 'activity') stick.current = true;
+              setTab(key);
+            }} stretch />
           </div>
           <div ref={scroller} onScroll={tab === 'activity' ? followEnd : undefined} role="tabpanel" className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
             {tab === 'details' ? (

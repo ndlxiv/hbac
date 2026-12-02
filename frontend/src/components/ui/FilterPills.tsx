@@ -1,14 +1,6 @@
-import { useRef } from 'react';
-import { useScrollFade } from '../../hooks/use-scroll-fade';
+import { segmentChoice, segmentItem, segmentRow, useSegmentRow } from './segmented-control';
 
-/**
- * A row of filters drawn as pills, each with its count (Plan BD, as on the canvas): the chosen one
- * light brand with a brand outline, the others white with a grey outline. One look for every list
- * that filters by state or kind (mail campaigns, articles, documents, attendance); before this each
- * screen drew its own, three of them in solid brand.
- *
- * Buttons with aria-pressed inside a labelled group; the row scrolls sideways on a phone.
- */
+/** Single-choice list filters with counts, sharing the visual treatment of Tabs. */
 export interface FilterPill<K extends string> {
   key: K;
   label: string;
@@ -35,12 +27,11 @@ export function FilterPills<K extends string>({ items, value, onChange, label, c
   /** Leaves out a pill that would show nothing (count 0), never the first (Tất cả) nor the one chosen (Plan DE C). */
   hideEmpty?: boolean;
 }) {
-  const row = useRef<HTMLDivElement>(null);
-  const fade = useScrollFade(row, [items.length]);
+  const visible = shownPills(items, value, hideEmpty);
+  const { row, fade } = useSegmentRow(value, visible.length);
   return (
-    <div ref={row} role="group" aria-label={label} className={`${fade} no-scrollbar flex gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible ${className}`}>
-      {/* From sm the pills wrap rather than scroll out of sight behind what stands beside them (Plan DE C). */}
-      {shownPills(items, value, hideEmpty).map((it) => {
+    <div ref={row} role="group" aria-label={label} className={`${fade} inline-flex w-fit ${segmentRow} ${className}`}>
+      {visible.map((it) => {
         const on = it.key === value;
         return (
           <button
@@ -49,11 +40,7 @@ export function FilterPills<K extends string>({ items, value, onChange, label, c
             onClick={() => onChange(it.key)}
             aria-pressed={on}
             title={it.title}
-            className={`flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
-              on
-                ? 'border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-500/40 dark:bg-brand-500/15 dark:text-brand-200'
-                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700'
-            }`}
+            className={`flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 text-[13px] font-bold sm:px-4 sm:text-sm ${segmentItem} ${segmentChoice(on)}`}
           >
             {it.short ? (
               <>
@@ -64,7 +51,7 @@ export function FilterPills<K extends string>({ items, value, onChange, label, c
               it.label
             )}
             {it.count !== undefined && (
-              <span className={`tabular-nums ${on ? 'text-brand-700 dark:text-brand-200' : 'text-slate-500 dark:text-slate-400'}`}>{it.count}</span>
+              <span className={`tabular-nums ${on ? 'text-brand-700 dark:text-brand-200' : 'text-slate-600 dark:text-slate-300'}`}>{it.count}</span>
             )}
           </button>
         );
