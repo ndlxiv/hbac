@@ -846,14 +846,15 @@ which the filters already say, are one line there, and Thông báo opens on what
 
 Measured with Playwright on staging (`perf@hbac.test`, staging only): signing in
 7 → 5 requests and 38.8 → 19.9 KB (it already returns the app data, which goes
-straight into the cache, `useKeepAppData`); a comment or a field edit 2 → 1 (the
+straight into the cache); a comment or a field edit 2 → 1 (the
 counts are read again only when a task's status or people change, `countsMayMove`);
 marking notifications read updates the lists in place with the unread count the
 server returns; money news (`staleAfter`) reads the money lists only, never the
 profile or a receipt's bytes; a bill edit invalidates the bill exactly, not its
-receipts. A reload shows the tab's copy of the app data (sessionStorage, per
-member, `app-data-cache.ts`) at once and reads it again behind it, so F5 still
-brings changes. Every interaction answers in 5–330 ms on a 4x slower CPU.
+receipts. **A reload no longer shows a stored copy of the app data:** only the session token
+is kept in the browser (`lib/auth-session.ts`), so after F5 `RequireAuth` shows a skeleton until `getMyProfile` answers,
+then the app data is read; the old sessionStorage copy (`app-data-cache.ts`) is removed and scrubbed. The price is one
+read before a member screen shows. Every interaction answers in 5–330 ms on a 4x slower CPU.
 
 **A screen opened directly (Plan DL 4 to 7, 30/11/2026).** `routes/screen-prefetch.ts` starts the first reads of
 `/posts`, `/mail`, `/bills`, `/approvals`, `/tasks` and `/notifications` as the app shell mounts, beside the screen's
