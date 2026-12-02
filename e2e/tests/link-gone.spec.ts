@@ -98,6 +98,11 @@ test('a khoản link that fails to resolve says so, tries once more by itself, a
     expect(left(), screen).toBe(0);
     await expect(page.getByTestId('bill-gone')).toHaveCount(0);
     await failed.getByRole('button', { name: 'Thử lại' }).click();
+    if (screen === '/portal') {
+      // The old link lands on the matching payment row. Its details are one click away.
+      await expect(page).toHaveURL(/\/bills\?[^#]*payment=1/);
+      await page.getByRole('button', { name: `Xem chi tiết và lịch sử khoản #${bill.id}` }).click();
+    }
     await expect(page.getByRole('dialog', { name: `Khoản #${bill.id}` }).getByText('Khoản link lỗi mạng CK')).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`bill=${bill.publicId}`));
     await page.unrouteAll();
