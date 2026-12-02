@@ -7485,3 +7485,59 @@ và Sắp tới đã có ở `/members/<id>` và trong Cài đặt, nên không 
 - Giữ `/portal`, tuần bắt đầu Thứ Hai. Dự án đang hoạt động của mình, tin chung đã gửi tới mình, sự kiện thuộc lịch của mình và tài liệu được đọc. Thẻ tài chính ẩn khi cả hai số bằng 0 với thành viên hiện tại.
 - Chuyển nhóm thanh toán, QR và lịch sử vào `/bills?payment=1`. Link cũ chuyển sang đúng luồng. Thành viên mở sự kiện từ lịch tháng, người quản lý mở được trang báo cáo riêng.
 - Dùng bố cục từ Kaneo làm tham chiếu cho lời chào, lịch tuần và hoạt động. Dùng các thành phần giao diện của HBAC và các quyền hiện có.
+
+## Thông báo tự động: mỗi loại thông báo một dòng, hết trùng (chờ duyệt)
+
+**Vấn đề.** Cài đặt → Thông báo tự động có hai thẻ cùng nói về một việc, mỗi thẻ một chỗ lưu:
+
+- **Tác vụ tự động** (`SchedulesPanel`): công tắc và giờ chạy của 4 việc (`AUTO_REMINDER_*`, `ADMIN_REPORT_*`, `TASK_REMINDER_*`,
+  `EVENT_REMINDER_*` trong `system_config`).
+- **Gửi kèm mail** (`MailKindsPanel`): một công tắc mỗi loại thông báo, lưu chung trong `MAIL_NOTIFY_KINDS`.
+
+| Tác vụ tự động | Công tắc "Gửi kèm mail" | Cái trùng |
+|---|---|---|
+| Mail nhắc sự kiện (`EVENT_REMINDER_ENABLED`) | Nhắc trước sự kiện (`EVENT_REMINDER`) | Hai công tắc cho một việc. Mặc định việc tắt (`false`) nhưng loại thư bật (`DEFAULT_MAILED_KINDS`), nên màn hình nói "có gửi mail" mà không có gì chạy. Thêm ô "Gửi mail nhắc trước" ở từng sự kiện là lớp thứ ba. |
+| Nhắc hạn công việc (`TASK_REMINDER_*`, chỉ trong app) | Việc sắp đến hạn (`TASK_DUE`) | Cùng thông báo; giờ ở một thẻ, có gửi mail hay không ở thẻ kia. |
+| Báo thanh toán chờ duyệt (`ADMIN_REPORT_*`, mail tóm tắt mỗi ngày) | Có người báo đã chuyển tiền (`PAYMENT_CLAIMED`) | Cùng người nhận, cùng chủ đề: mail ngay từng lần báo cộng mail tóm tắt hằng ngày. Hai việc khác nhau nhưng đặt xa nhau, không có chữ nào nói chúng bổ sung cho nhau. |
+
+Nhắc thanh toán quá hạn (`AUTO_REMINDER_*`) không có cặp, nhưng là việc chỉ gửi mail và chung hạn mức 500 mail mỗi ngày.
+
+**Hướng làm: chỉ đổi giao diện, không đổi dữ liệu.** Không có migration, không đổi khoá `system_config`, không đổi
+`scheduled.ts`, `event-reminders.ts` hay `inbox.ts`: hành vi của hệ thống giữ nguyên, chỉ gộp chỗ cấu hình và nói rõ hơn.
+
+### Giao diện mới
+
+Một thẻ cho mỗi nhóm (`MAIL_GROUPS`: Tiền, Công việc, Vai trò và gen, Thông báo CLB), mỗi loại thông báo **một dòng**:
+
+1. Tên loại và ai nhận (`kindRow`), như bây giờ.
+2. Công tắc **Gửi kèm mail** (`MAIL_NOTIFY_KINDS`), như bây giờ.
+3. Nếu loại đó do một tác vụ theo giờ tạo ra (nhắc sự kiện, nhắc hạn việc), thêm công tắc **Tự nhắc** (`*_ENABLED`) và, mở ngay dưới dòng, các ô **Giờ** và **Nhắc trước (ngày)**, lưu bằng thanh lưu của thẻ. Tên tác vụ bỏ chữ "Mail" (nhắc là một việc, mail là việc khác).
+4. Công tắc Gửi kèm mail mờ, kèm một dòng chữ lý do, khi tác vụ tạo ra nó đang tắt ("Cần bật Tự nhắc").
+5. Dưới dòng của tác vụ: lần chạy gần nhất (`getScheduleRuns`), như đang có.
+
+Hai việc không có thông báo tương ứng thành dòng riêng trong nhóm Tiền, ngay cạnh cặp gần nhất:
+
+- **Nhắc khoản quá hạn** (`AUTO_REMINDER_*`): công tắc, giờ, quá hạn sau, nhắc lại mỗi, tối đa. Ghi rõ "luôn gửi bằng mail".
+- **Tóm tắt khoản chờ xác nhận mỗi ngày** (`ADMIN_REPORT_*`): đặt ngay dưới "Có người báo đã chuyển tiền", mô tả "Mail ngay mỗi lần có người báo; mail tóm tắt mỗi ngày gom những khoản còn chờ".
+
+Thẻ "Mặc định của CLB" giữ nguyên. Cài đặt → Thông báo của từng thành viên (tắt theo nhóm) không đổi.
+
+### Việc cần làm, mỗi mục một commit
+
+1. **Bảng dòng** thuần trong hợp đồng (`shared/contract`, `NOTICE_RULES`): mỗi dòng là một loại thông báo hoặc một tác vụ, có nhóm, loại thư (nếu có), tác vụ (nếu có) và các ô của nó. Test giữ: mỗi `ScheduleJob` có đúng một dòng, mỗi loại trong `MAILABLE_KINDS` xuất hiện nhiều nhất một lần, nên không ai thêm lại chỗ trùng.
+2. **`NoticeRulesPanel`** thay `SchedulesPanel` và `MailKindsPanel` trong `ClubSection` (giữ `schedule-form.ts`, `mail-kinds.ts` và test của chúng). Công tắc lưu ngay như bây giờ; giờ và ngày qua thanh lưu.
+3. **e2e**: `mail-notify.spec.ts` và `settings-automation.spec.ts` theo dòng mới (hai test id `mail-kinds`, `jobs-save` được giữ, cộng axe, 390 px và 1280 px, sáng và tối).
+4. **Chữ và tài liệu**: nhãn thẻ và `hint` trong `settings-sections.ts`; nhãn ô "Gửi mail nhắc trước" ở form sự kiện nói đó là "chọn sự kiện nào được nhắc"; `AGENTS.md` (Scheduled jobs), `docs/decisions.md`.
+
+### Giới hạn
+
+- Không đụng API hay D1: không có truy vấn mới; rủi ro chủ yếu là giao diện và e2e.
+- Trang là một chunk riêng (đã lazy); ngân sách entry 149,5 / 150 KB không được chạm.
+- Triển khai: PR vào `staging`, thử ở https://staging.hbac.io.vn, `main` chỉ sau khi bạn đồng ý.
+
+### Câu hỏi cần bạn quyết
+
+1. Gộp hẳn như trên (khuyến nghị), hay chỉ thêm dòng gợi ý dưới mỗi tác vụ và giữ hai thẻ?
+2. Mặc định hiện tại: nhắc sự kiện **tắt** nhưng mail nhắc sự kiện **bật**. Muốn bật nhắc sự kiện mặc định cho khớp, hay tắt mail nhắc sự kiện cho khớp?
+3. Mail tóm tắt hằng ngày cho người ứng (đang tắt mặc định) giữ là một dòng riêng như trên, hay bỏ luôn vì đã có mail ngay mỗi lần có người báo?
+4. Ô "Gửi mail nhắc trước" ở từng sự kiện giữ nguyên (chỉ đổi nhãn), hay bỏ để mọi sự kiện có người mời đều được nhắc khi tác vụ bật?
