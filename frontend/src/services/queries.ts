@@ -212,11 +212,11 @@ export function useUpdateSettings() {
 }
 
 /** Duyệt (Plan BV): the khoản waiting on the viewer, or the ones they dealt with; the page stays up while the next loads. */
-export function useMyApprovals(query: MyApprovalsQuery) {
+export function useMyApprovals(query: MyApprovalsQuery, wanted = true) {
   const { token } = useAuth();
   return useQuery({
     ...myApprovalsQuery(query),
-    enabled: Boolean(token),
+    enabled: Boolean(token) && wanted,
     // A new page or filter keeps the rows on screen; the other tab does not borrow them.
     placeholderData: (prev, prevQuery) => ((prevQuery?.queryKey[2] as MyApprovalsQuery | undefined)?.view === query.view ? prev : undefined),
   });
@@ -973,10 +973,14 @@ export function useDeletePostDraft() {
   return useMutation({ mutationFn: (postKey: string) => api().deletePostDraft(postKey) });
 }
 
-/** The bill being written, kept on the account (Plan BM): read once when the create screen opens. */
+/**
+ * The bill being written, kept on the account (Plan BM): read when the create screen opens. Kept 2 seconds after its
+ * last screen goes (Plan DQ), not 0: Thu/Chi sends a member with nothing yet to the form, and each read it again. The
+ * copy is kept right by `setQueryData` on every save and delete; 2 seconds is too short for another member to sign in.
+ */
 export function useBillDraft() {
   const { token } = useAuth();
-  return useQuery({ queryKey: qk.billDraft, queryFn: () => api().getBillDraft(), enabled: Boolean(token), staleTime: Infinity, gcTime: 0, retry: false });
+  return useQuery({ queryKey: qk.billDraft, queryFn: () => api().getBillDraft(), enabled: Boolean(token), staleTime: Infinity, gcTime: 2_000, retry: false });
 }
 
 export function useSaveBillDraft() {
