@@ -9,6 +9,7 @@ import { CRON_ROUND, drainQueue, purgeOldRecipients, releaseDueCampaigns } from 
 import { checkForms, formComposer } from './domain/mail-forms';
 import { remindTasksDue } from './domain/tasks';
 import { remindEventsDue } from './domain/event-reminders';
+import { remindTimedTasksDue } from './domain/task-reminders';
 import { publishDuePosts } from './domain/posts';
 import { snapshotStartedEvents } from './domain/club-events';
 import type { Env } from './env';
@@ -140,6 +141,17 @@ async function remindEvents(env: Env): Promise<void> {
   }
 }
 
+/** The same for a task with a time (`due_time`), under the tasks switch; a task with only a day keeps the daily job. */
+async function remindTimedTasks(env: Env): Promise<void> {
+  try {
+    if ((await getConfigValue(env.DB, 'TASK_REMINDER_ENABLED', 'true')) !== 'true') return;
+    const r = await remindTimedTasksDue(env);
+    if (r.people > 0) await logEvent(env.DB, r.ok ? 'INFO' : 'WARN', 'CRON_RUN', `tasks: ${r.summary}`);
+  } catch (e) {
+    await logEvent(env.DB, 'WARN', 'CRON_RUN', `tasks: lỗi: ${String(e).slice(0, 200)}`).catch(() => undefined);
+  }
+}
+
 /** Every minute: send what is queued (Plan AB). Never throws: the next tick tries again. */
 export async function mailTick(env: Env): Promise<void> {
   try {
@@ -147,6 +159,7 @@ export async function mailTick(env: Env): Promise<void> {
     await releaseDueCampaigns(env);
     await checkForms(env);
     await remindEvents(env);
+    await remindTimedTasks(env);
     const r = await drainQueue(env, CRON_ROUND, undefined, formComposer(env));
     if (r.sent || r.failed) await logEvent(env.DB, r.failed ? 'WARN' : 'INFO', 'MAIL_QUEUE', `sent=${r.sent} failed=${r.failed}${r.paused ? ' paused' : ''}`);
     // A bill's mail a screen did not send (closed tab) and failed mail to retry (Plan BM). Rows

@@ -617,6 +617,11 @@ within five minutes and deletes it at any time** (Plan DE B, `commentChangeProbl
 (`TaskSaved.replaced`, `removedActivityId`), nobody is told, and a deleted comment is gone (comments are kept in no
 archive copy, as an archived task's copy leaves them out).
 
+- **A deadline may carry a time (03/12/2026, migrations 0075 and 0076).** `tasks.due_time` (`HH:MM`, Vietnam time, only with a
+  `due_date`; the editor and the dialog's Hạn chót take both, Bỏ hạn clears both). A task **with** a time is reminded at the
+  moments the club chose (`TASK_REMINDER_OFFSETS`, 1 hour until chosen) by the minute job (`remindTimedTasksDue`,
+  `task_reminder_marks`), to its people or its creator while nobody has it; a task with **only a day** keeps the daily job
+  (`remindTasksDue`, `TASK_REMINDER_TIME`, `TASK_REMINDER_DAYS_BEFORE`). The board, the week strip and Trang chủ still show the day only.
 - A project is a **team's** ("Dự án ban": belongs to the gen it was made in)
   or an **event / joint project** (optional start and end dates). When the gen
   changes, or an event is over, its managers are offered **archiving**

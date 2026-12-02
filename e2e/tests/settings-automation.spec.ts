@@ -33,7 +33,7 @@ test('a switch saves at once, an hour waits for Lưu thay đổi', async ({ page
   // On, its hour shows under it; a new hour waits for the save bar.
   if (was) await on.click();
   await expect(on).toHaveAttribute('aria-checked', 'true');
-  await job.getByLabel('Giờ nhắc').selectOption('7');
+  await job.getByLabel('Việc chỉ có ngày: giờ nhắc').selectOption('7');
   await expect(page.getByText('Có thay đổi chưa lưu')).toBeVisible();
   expect(config('TASK_REMINDER_TIME')).not.toBe('7');
   await page.getByTestId('jobs-save').click();
@@ -43,7 +43,7 @@ test('a switch saves at once, an hour waits for Lưu thay đổi', async ({ page
   // Off, it folds and says so.
   await on.click();
   await expect(job).toContainText('Đang tắt');
-  await expect(job.getByLabel('Giờ nhắc')).toHaveCount(0);
+  await expect(job.getByLabel('Việc chỉ có ngày: giờ nhắc')).toHaveCount(0);
 });
 
 for (const [name, width, height] of [['computer', 1280, 800], ['phone', 390, 844]] as const) {

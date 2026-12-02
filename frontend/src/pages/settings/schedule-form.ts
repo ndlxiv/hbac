@@ -10,6 +10,8 @@ export interface ScheduleForm {
   tasksOn: boolean;
   tasksHour: string;
   tasksBefore: string;
+  /** Minutes before a task's time, as stored: '1440,60'. */
+  tasksOffsets: string;
   eventsOn: boolean;
   /** Minutes before the start, as stored: '1440,60'. */
   eventsOffsets: string;
@@ -25,6 +27,7 @@ const KEYS: Record<keyof ScheduleForm, string> = {
   tasksOn: 'TASK_REMINDER_ENABLED',
   tasksHour: 'TASK_REMINDER_TIME',
   tasksBefore: 'TASK_REMINDER_DAYS_BEFORE',
+  tasksOffsets: 'TASK_REMINDER_OFFSETS',
   eventsOn: 'EVENT_REMINDER_ENABLED',
   eventsOffsets: 'EVENT_REMINDER_OFFSETS',
 };
@@ -32,7 +35,7 @@ const KEYS: Record<keyof ScheduleForm, string> = {
 /** Defaults the server uses when a key was never saved. */
 const DEFAULTS: ScheduleForm = {
   reminderOn: false, reminderHour: '9', reminderAfter: '2', reminderEvery: '1', reminderMax: '3',
-  tasksOn: true, tasksHour: '9', tasksBefore: '1',
+  tasksOn: true, tasksHour: '9', tasksBefore: '1', tasksOffsets: '60',
   eventsOn: true, eventsOffsets: '60',
 };
 

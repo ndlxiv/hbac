@@ -24,6 +24,7 @@ export const DEFAULTS: Record<string, string> = {
   // Plan DI F: the event reminder mail, off until the club turns it on.
   EVENT_REMINDER_ENABLED: 'true',
   EVENT_REMINDER_OFFSETS: '60',
+  TASK_REMINDER_OFFSETS: '60',
   MAIL_PROVIDER: 'smtp',
 };
 
@@ -54,6 +55,7 @@ const CLIENT_SAFE = new Set([
   'TASK_REMINDER_DAYS_BEFORE',
   'EVENT_REMINDER_ENABLED',
   'EVENT_REMINDER_OFFSETS',
+  'TASK_REMINDER_OFFSETS',
 ]);
 
 export async function loadConfig(db: D1Database): Promise<Map<string, string>> {
