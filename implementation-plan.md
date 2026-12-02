@@ -7416,3 +7416,11 @@ frame-src https://www.youtube-nocookie.com https://www.facebook.com
    dọc.
 2. **Nhiều video** (tối đa 6, mỗi mùa một video; khuyến nghị) hay chỉ **một**
    video recap?
+
+## Wiki nội bộ — tìm kiếm, phân trang và bố cục đọc (đã duyệt)
+
+- Dùng một luồng tìm toàn nội dung tại `/docs`. Ô tìm từ trang đọc dẫn về kết quả. Lưu từ khóa, nhóm và số trang trong URL, về trang 1 khi đổi từ khóa hoặc nhóm. Hiện tóm tắt sẵn có trong kết quả.
+- Phân trang danh sách sau khi lọc quyền, từ khóa và nhóm. Đề xuất 20 dòng mỗi trang, dùng điều khiển phân trang sẵn có, ẩn khi chỉ có một trang. Tài liệu ghim hiện một lần trên trang đầu của danh sách mặc định. Giữ thứ tự ổn định khi tài liệu có cùng thời điểm cập nhật. Phân trang phía giao diện trên danh sách tóm tắt hiện có.
+- Trang đọc ưu tiên chiều rộng bài viết. Màn rộng có danh sách tài liệu, bài viết và mục lục khi đủ chỗ. Màn vừa giữ danh sách cạnh bài và đưa mục lục về đầu bài. Điện thoại dùng một cột, mở danh sách từ nút Tài liệu và thu gọn mục lục. Bài viết cuộn theo trang. Chỉ vùng điều hướng dài cần cuộn riêng. Số trang của danh sách không giới hạn danh sách điều hướng trong bài.
+- Kiểm tra trên điện thoại, màn vừa và màn rộng, gồm tìm không dấu theo nội dung, Back về đúng kết quả và trang, liên kết mục lục, trang cuối sau khi xóa và tài liệu giới hạn quyền. Giữ URL bài và quyền hiện tại.
+- Mục phân trang thay đổi quyết định trước đây của Plan BX theo phạm vi đã duyệt.

@@ -20,8 +20,8 @@ const storedSize = (id: string): PageSize | null => {
  * list's top back into view. Put `listRef` on the element holding the rows, and change `resetKey`
  * with the filters to go back to page 1.
  */
-export function usePaged<T>(items: T[], opts: { id: string; prefix?: string; rowEstimate: number; resetKey?: unknown; /** False inside a dialog: a new page is no step of Back, which closes it. */ push?: boolean }) {
-  const { id, prefix = '', rowEstimate, resetKey, push: pushPages = true } = opts;
+export function usePaged<T>(items: T[], opts: { id: string; prefix?: string; rowEstimate: number; fixedSize?: PageSize; resetKey?: unknown; /** False inside a dialog: a new page is no step of Back, which closes it. */ push?: boolean }) {
+  const { id, prefix = '', rowEstimate, fixedSize, resetKey, push: pushPages = true } = opts;
   const [params, setParams] = useSearchParams();
   const { state: locationState } = useLocation();
   const keys = pagingKeys(prefix);
@@ -39,7 +39,7 @@ export function usePaged<T>(items: T[], opts: { id: string; prefix?: string; row
     return () => window.removeEventListener('resize', follow);
   }, []);
   const urlSize = parseSize(params.get(keys.size));
-  const size: PageSize = rowsPerPage(phone, urlSize ?? remembered, byWindow);
+  const size: PageSize = fixedSize ?? rowsPerPage(phone, urlSize ?? remembered, byWindow);
 
   const per = size;
   const win = pageWindow(items.length, parsePage(params.get(keys.page)), per);
@@ -114,7 +114,7 @@ export function usePaged<T>(items: T[], opts: { id: string; prefix?: string; row
     size,
     per,
     /** Whether the bar offers rows per page. */
-    picker: offersPageSize({ phone, pages: win.pages, total: items.length, byWindow }),
+    picker: !fixedSize && offersPageSize({ phone, pages: win.pages, total: items.length, byWindow }),
     setPage,
     setSize,
     listRef: listRef as React.MutableRefObject<never>,

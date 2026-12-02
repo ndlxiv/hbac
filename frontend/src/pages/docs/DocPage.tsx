@@ -1,7 +1,7 @@
-import { ApiError, DOC_CATEGORY_LABEL, foldText } from '@hbac/contract';
+import { ApiError, DOC_CATEGORY_LABEL } from '@hbac/contract';
 import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Link2, ListTree, Lock, Pencil, Search, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import * as ui from '../../components/ui/styles';
 import { useToast } from '../../contexts/toast';
 import { useDocumentTitle } from '../../hooks/use-document-title';
@@ -79,10 +79,12 @@ function Toc({ items, at }: { items: OutlineItem[]; at?: string | null }) {
 export function DocPage() {
   const { slug } = useParams();
   const toast = useToast();
-  const { hash } = useLocation();
+  const { hash, state } = useLocation();
+  const navigate = useNavigate();
+  const docsSearch = typeof state?.docsSearch === 'string' ? state.docsSearch : '';
   const [search, setSearch] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const wide = useMediaQuery('(min-width: 1280px)');
+  const showTree = useMediaQuery('(min-width: 1024px)');
   const { data: docs } = useDocs('');
   const { data: doc, isPending, isError, error, refetch } = useDoc(slug);
   const { data: roles } = useRoles();
@@ -94,7 +96,7 @@ export function DocPage() {
   useDocumentTitle(doc ? `${doc.title} | Tài liệu | HBAC` : null);
 
   const back = (
-    <Link to="/docs" className="-my-2 inline-flex items-center gap-1.5 py-2 text-sm font-semibold text-slate-500 hover:text-brand-600 dark:text-slate-400">
+    <Link to={{ pathname: '/docs', search: docsSearch }} className="-my-2 inline-flex items-center gap-1.5 py-2 text-sm font-semibold text-slate-500 hover:text-brand-600 dark:text-slate-400">
       <ArrowLeft size={15} /> Tài liệu
     </Link>
   );
@@ -118,20 +120,24 @@ export function DocPage() {
   const siblings = (docs ?? []).filter((item) => item.category === doc.category);
   const position = siblings.findIndex((item) => item.slug === doc.slug);
   const adjacent = position < 0 ? [] : [siblings[position - 1], siblings[position + 1]];
-  const visible = (docs ?? []).filter((item) => foldText(item.title).includes(foldText(search.trim())));
+  const visible = docs ?? [];
 
   const tree = (
     <div className="space-y-3">
-      <span className="relative block">
-        <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-        <input type="search" className={`${ui.field} pl-9`} aria-label="Tìm tài liệu" placeholder="Tìm tài liệu" value={search} onChange={(event) => setSearch(event.target.value)} />
-      </span>
+      <form className="relative" role="search" onSubmit={(event) => {
+        event.preventDefault();
+        const q = search.trim();
+        navigate({ pathname: '/docs', search: q ? new URLSearchParams({ q }).toString() : '' });
+      }}>
+        <button type="submit" aria-label="Tìm tài liệu" className="absolute inset-y-0 right-0 grid w-11 place-items-center text-slate-500 dark:text-slate-400"><Search size={15} aria-hidden /></button>
+        <input type="search" className={`${ui.field} pr-11`} aria-label="Tìm tài liệu" placeholder="Tìm tài liệu" value={search} onChange={(event) => setSearch(event.target.value)} />
+      </form>
       <nav aria-label="Danh sách tài liệu" className="space-y-1">
         {Object.entries(DOC_CATEGORY_LABEL).map(([category, label]) => {
           const items = visible.filter((item) => item.category === category);
           if (!items.length) return null;
           return (
-            <details key={category} open={category === doc.category || Boolean(search)} className="group">
+            <details key={category} open={category === doc.category} className="group">
               <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg px-2 text-[13px] font-bold text-slate-800 hover:bg-slate-50 dark:text-slate-100 dark:hover:bg-navy-700/60 [&::-webkit-details-marker]:hidden">
                 <ChevronRight size={15} aria-hidden className="shrink-0 text-slate-500 transition-transform group-open:rotate-90 dark:text-slate-400" />
                 <span className="flex-1">{label}</span>
@@ -142,7 +148,7 @@ export function DocPage() {
                   <Link
                     onClick={() => setDrawerOpen(false)}
                     key={item.slug}
-                    to={`/docs/${item.slug}`}
+                    to={`/docs/${item.slug}`} state={state}
                     aria-current={item.slug === doc.slug ? 'page' : undefined}
                     className="-ml-[9px] block border-l-2 border-transparent py-1.5 pl-3 pr-2 text-sm leading-5 text-slate-600 hover:text-slate-900 aria-[current=page]:border-brand-600 aria-[current=page]:font-semibold aria-[current=page]:text-brand-700 dark:text-slate-300 dark:hover:text-white dark:aria-[current=page]:border-brand-400 dark:aria-[current=page]:text-brand-300"
                   >
@@ -160,9 +166,9 @@ export function DocPage() {
 
   // Read like a docs site (28/11/2026, after developers.cloudflare.com): one surface the width of the screen, the tree at
   // its left and the outline at its right sticking while the words scroll, the words at a readable width between them.
-  // Below 1280 px the tree opens from a button and the outline folds above the words.
+  // On smaller screens, the outline folds above the article and the tree opens from a button.
   return (
-    <div className="space-y-3" data-testid="doc-page">
+    <div className="min-w-0 space-y-3" data-testid="doc-page">
       {/* The trail stays at the top while the words scroll (28/11/2026), on the page's own colour so nothing shows
           through; the tree and the outline stick just under it. */}
       <div className="sticky top-0 z-20 -mx-4 -mt-4 flex min-h-12 items-center justify-between gap-2 border-b border-slate-200/70 bg-slate-50/95 px-4 backdrop-blur md:-mx-6 md:-mt-6 md:px-6 dark:border-navy-800 dark:bg-navy-950/95" data-testid="doc-trail">
@@ -173,13 +179,13 @@ export function DocPage() {
           <span aria-hidden className="hidden text-slate-400 sm:inline">/</span>
           <span aria-current="page" className="hidden truncate text-slate-900 sm:inline dark:text-slate-100">{doc.title}</span>
         </nav>
-        {!wide && (
+        {!showTree && (
           <button type="button" onClick={() => setDrawerOpen(true)} aria-label="Danh sách tài liệu" className={`${ui.iconButton} shrink-0`}>
             <ListTree size={18} aria-hidden />
           </button>
         )}
       </div>
-      {!wide && drawerOpen && (
+      {!showTree && drawerOpen && (
         <Modal open label="Danh sách tài liệu" onClose={() => setDrawerOpen(false)} size="form"
           className="!my-0 !ml-0 !h-app !max-h-none !w-[min(22rem,100%)] !rounded-none">
           <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-4 py-2 dark:border-navy-700">
@@ -189,13 +195,13 @@ export function DocPage() {
           <div className="min-h-0 flex-1 overflow-y-auto p-4">{tree}</div>
         </Modal>
       )}
-      <div className="grid items-start rounded-2xl border border-slate-200 bg-white xl:grid-cols-[16rem_minmax(0,1fr)_14rem] dark:border-navy-700 dark:bg-navy-800">
-        {wide && (
+      <div className={`grid items-start rounded-2xl border border-slate-200 bg-white lg:grid-cols-[13rem_minmax(0,1fr)] dark:border-navy-700 dark:bg-navy-800 ${toc.length ? '2xl:grid-cols-[15rem_minmax(0,1fr)_13rem]' : ''}`}>
+        {showTree && (
           <aside aria-label="Cây tài liệu" className="sticky top-12 max-h-[calc(100dvh-7rem)] min-w-0 self-start overflow-y-auto border-r border-slate-100 p-4 dark:border-navy-700">
             {tree}
           </aside>
         )}
-        <article className="min-w-0 px-4 py-6 sm:px-8 lg:px-12 lg:py-10">
+        <article className="min-w-0 px-4 py-6 sm:px-8 2xl:px-10 lg:py-10">
           <div className="mx-auto max-w-3xl space-y-6">
             <header className="space-y-3">
               {/* The tags at the left, the page's two actions as icons at the top right (28/11/2026). */}
@@ -220,12 +226,12 @@ export function DocPage() {
                 )}
               </div>
               </div>
-              <h2 className="text-[26px] font-extrabold leading-tight text-slate-900 sm:text-[32px] dark:text-white">{doc.title}</h2>
+              <h2 className="break-words text-[26px] font-extrabold leading-tight text-slate-900 sm:text-[32px] dark:text-white">{doc.title}</h2>
               {doc.summary && <p className="text-base leading-7 text-slate-600 dark:text-slate-300">{doc.summary}</p>}
             </header>
 
             {toc.length > 0 && (
-              <details className="group rounded-xl border border-slate-200 xl:hidden dark:border-navy-700">
+              <details className="group rounded-xl border border-slate-200 2xl:hidden dark:border-navy-700">
                 {/* A control that looks like one: a full-height row with a chevron that turns. */}
                 <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-sm font-bold text-slate-700 dark:text-slate-200 [&::-webkit-details-marker]:hidden">
                   <ListTree size={16} className="text-brand-700 dark:text-brand-300" aria-hidden /> Mục lục
@@ -257,7 +263,7 @@ export function DocPage() {
             {adjacent.some(Boolean) && (
               <nav aria-label="Tài liệu cùng nhóm" className="grid gap-3 sm:grid-cols-2">
                 {adjacent.map((item, index) => item ? (
-                  <Link key={item.slug} to={`/docs/${item.slug}`} className={`group flex flex-col gap-0.5 rounded-xl border border-slate-200 px-4 py-3 hover:border-brand-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:border-navy-700 dark:hover:border-brand-500/50 ${index === 1 ? 'sm:col-start-2 sm:items-end sm:text-right' : ''}`}>
+                  <Link key={item.slug} to={`/docs/${item.slug}`} state={state} className={`group flex flex-col gap-0.5 rounded-xl border border-slate-200 px-4 py-3 hover:border-brand-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:border-navy-700 dark:hover:border-brand-500/50 ${index === 1 ? 'sm:col-start-2 sm:items-end sm:text-right' : ''}`}>
                     <span className="flex items-center gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
                       {index === 0 && <ChevronLeft size={14} aria-hidden />}{index === 0 ? 'Trước' : 'Tiếp theo'}{index === 1 && <ChevronRight size={14} aria-hidden />}
                     </span>
@@ -269,12 +275,12 @@ export function DocPage() {
           </div>
         </article>
 
-        {wide && toc.length > 0 ? (
-          <aside aria-label="Trên trang này" className="sticky top-12 max-h-[calc(100dvh-7rem)] self-start overflow-y-auto border-l border-slate-100 p-4 dark:border-navy-700">
+        {toc.length > 0 && (
+          <aside aria-label="Trên trang này" className="sticky top-12 hidden max-h-[calc(100dvh-7rem)] self-start 2xl:block overflow-y-auto border-l border-slate-100 p-4 dark:border-navy-700">
             <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Trên trang này</p>
             <Toc items={toc} at={reading} />
           </aside>
-        ) : wide ? <div aria-hidden /> : null}
+        )}
       </div>
     </div>
   );
