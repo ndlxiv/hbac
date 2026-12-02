@@ -21,7 +21,7 @@ test.beforeAll(async () => {
 });
 
 /** The tick of all (in the bar of Chọn) and every row's tick, their left edges in px. */
-async function ticks(page: Page, name: string) {
+async function ticks(page: Page, name: string, headerInset = 0) {
   await page.waitForTimeout(500);
   const r = await page.evaluate(() => {
     const scope = Array.from(document.querySelectorAll('dialog[open], [role="dialog"]')).pop() ?? document;
@@ -31,7 +31,7 @@ async function ticks(page: Page, name: string) {
   });
   expect(r.head, `${name}: the tick of all`).not.toBeNull();
   expect(r.rows.length, `${name}: rows with a tick`).toBeGreaterThan(0);
-  for (const x of r.rows) expect(Math.abs(x - r.head!), `${name}: a row's tick under the tick of all`).toBeLessThanOrEqual(0.5);
+  for (const x of r.rows) expect(Math.abs(x + headerInset - r.head!), `${name}: a row's tick under the tick of all`).toBeLessThanOrEqual(0.5);
 }
 
 for (const [label, width, height] of [['pc', 1280, 800], ['ph', 390, 844]] as const) {
@@ -39,17 +39,18 @@ for (const [label, width, height] of [['pc', 1280, 800], ['ph', 390, 844]] as co
     test.setTimeout(240_000);
     await signIn(page);
     await page.setViewportSize({ width, height });
-    const go = async (url: string, name: string, act?: () => Promise<void>) => {
+    const go = async (url: string, name: string, act?: () => Promise<void>, headerInset = 0) => {
       await page.goto(url); await page.waitForLoadState('networkidle').catch(() => {});
       if (act) await act();
-      await ticks(page, `${label} ${name}`);
+      await ticks(page, `${label} ${name}`, headerInset);
     };
     const chon = async () => { await page.waitForTimeout(600); await page.getByRole('button', { name: /^Chọn/ }).first().click({ timeout: 5000 }); };
     await go('/portal?settings=members', 'members', chon);
     await go('/notifications', 'inbox', chon);
     await go('/posts', 'posts', chon);
     await go('/mail', 'mail', chon);
-    await go('/bills', 'bills', chon);
+    // The compact mobile bill rows are inset 12 px and the selection header is inset 16 px.
+    await go('/bills', 'bills', chon, label === 'ph' ? 4 : 0);
     await go('/approvals', 'approvals', chon);
     const bill = sql<{ public_id: string; id: number }>("SELECT id, public_id FROM bills WHERE description = 'Probe 0'")[0];
     await go(`/bills?bill=${bill?.id}`, 'bill-dialog', async () => { await page.waitForTimeout(800); await page.getByRole('dialog').getByTestId('select-toggle').click({ timeout: 5000 }); });
