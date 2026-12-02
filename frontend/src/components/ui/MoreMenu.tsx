@@ -116,9 +116,9 @@ export function MoreMenu({ items, label = 'Thêm thao tác', triggerLabel, promi
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
-        className={triggerLabel ? (prominent ? ui.button.primary : ui.button.secondarySm) : `${ui.iconButton} h-10 w-10`}
+        className={triggerLabel ? (prominent ? `${ui.button.primary} gap-1.5 shadow-sm shadow-brand-700/25` : ui.button.secondarySm) : `${ui.iconButton} h-10 w-10`}
       >
-        {triggerLabel ? <>{prominent && <Plus size={17} aria-hidden />}{triggerLabel} <ChevronDown size={16} aria-hidden /></> : <MoreHorizontal size={18} />}
+        {triggerLabel ? <>{prominent && <Plus size={17} aria-hidden />}{triggerLabel}{!prominent && <> <ChevronDown size={16} aria-hidden /></>}</> : <MoreHorizontal size={18} />}
       </button>
       {open && sheet && (
         <BottomSheet title={label} onClose={() => setOpen(false)}>
