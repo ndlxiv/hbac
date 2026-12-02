@@ -9,6 +9,7 @@ vi.mock('../src/live/task-push', () => ({ kickFromTasks: async () => undefined }
 import { adminGuardStatement, batchKeepingAnAdmin, LAST_ADMIN_MESSAGE, otherActiveAdministrators } from '../src/db/roles';
 import { setMemberActive } from '../src/domain/members';
 import { setMemberRoles } from '../src/domain/roles';
+import { openGrant } from '../src/domain/temp-grants';
 import { setMemberStatus } from '../src/domain/generations';
 import type { Env } from '../src/env';
 
@@ -162,4 +163,19 @@ describe('every way of removing the last administrator', () => {
     await setMemberActive(t.env, t.actor, '4', false);
     expect(t.admins()).toEqual([1]);
   });
+});
+
+it('ends a member’s unused grants when leaving, including legacy rows when returning', async () => {
+  t.grant(1);
+  const insert = (kind: 'post' | 'campaign') => t.sql(`INSERT INTO temp_grants (member_id, kind, expires_at)
+    VALUES (2, '${kind}', datetime('now', '+7 hours', '+3 days'))`);
+  insert('post');
+  expect(await openGrant(t.env, 2, 'post')).not.toBeNull();
+  await setMemberStatus(t.env, t.actor, '2', 'alumni', '');
+  expect(await openGrant(t.env, 2, 'post')).toBeNull();
+  insert('campaign'); // Simulate a row left open before this change.
+  expect(await openGrant(t.env, 2, 'campaign')).toBeNull();
+  await setMemberStatus(t.env, t.actor, '2', 'active', '');
+  expect(await openGrant(t.env, 2, 'post')).toBeNull();
+  expect(await openGrant(t.env, 2, 'campaign')).toBeNull();
 });

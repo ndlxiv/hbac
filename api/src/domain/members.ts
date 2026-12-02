@@ -166,16 +166,20 @@ export async function updateMemberInfo(
   if (genIds !== undefined && genIds !== null && gens === null) throw badRequest('Danh sách gen không hợp lệ.');
 
   const before = await env.DB.prepare('SELECT email FROM members WHERE id = ?').bind(Number(memberId)).first<{ email: string }>();
+  let emailChanged: boolean;
   try {
-    await env.DB.batch([
+    const [revocation] = await env.DB.batch([
+      env.DB.prepare('UPDATE members SET token_version = token_version + 1 WHERE id = ? AND email != ? COLLATE NOCASE').bind(Number(memberId), mail),
       env.DB.prepare('UPDATE members SET full_name = ?, email = ? WHERE id = ?').bind(name, mail, Number(memberId)),
       ...(gens ? setMemberGensStatements(env.DB, Number(memberId), gens) : []),
     ]);
+    emailChanged = Boolean(revocation?.meta.changes);
   } catch (e) {
     if (String(e).includes('UNIQUE')) throw fieldError('email', 'Email đã được dùng bởi thành viên khác.');
     throw e;
   }
 
+  if (emailChanged) await kickFromTasks(env, [Number(memberId)]);
   await logEvent(env.DB, 'INFO', 'UPDATE_MEMBER', `${memberId}: ${name} <${mail}>${gens ? `, gen ${gens.join(', ') || 'không có'}` : ''}`, actor.fullName);
   // The old address learns it was changed, the new one that it is the sign-in now; never the one editing themselves.
   if (before && before.email.toLowerCase() !== mail.toLowerCase() && memberId !== actor.memberId) {

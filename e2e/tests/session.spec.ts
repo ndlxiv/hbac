@@ -35,3 +35,25 @@ test('a member locked while signed in is signed out by the next request', async 
   await expect(page).toHaveURL(/\/login/);
   await expect(page.getByText(/ngừng hoạt động|đăng nhập lại/).first()).toBeVisible();
 });
+
+test('an open inbox changes account and signs out with the other tab', async ({ page, context }) => {
+  const first = await person('session-first@e2e.test', 'Fixture First');
+  const second = await person('session-second@e2e.test', 'Fixture Second');
+  sql(`INSERT INTO notifications (member_id, kind, title) VALUES
+    (${first.id}, 'ANNOUNCEMENT', 'Fixture inbox A'), (${second.id}, 'ANNOUNCEMENT', 'Fixture inbox B')`);
+  const other = await context.newPage();
+  await other.goto('/login');
+  const setOtherToken = (token: string) => other.evaluate((value) => {
+    localStorage.setItem('hbac-auth', JSON.stringify({ token: value }));
+  }, token);
+
+  await setOtherToken(first.token);
+  await page.goto('/notifications');
+  await expect(page.getByText('Fixture inbox A', { exact: true }).first()).toBeVisible();
+  await setOtherToken(second.token);
+  await expect(page.getByText('Fixture inbox B', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Fixture inbox A', { exact: true })).toHaveCount(0);
+  await other.evaluate(() => localStorage.removeItem('hbac-auth'));
+  await expect(page).toHaveURL(/\/login/);
+  await expect(page.getByText('Fixture inbox B', { exact: true })).toHaveCount(0);
+});

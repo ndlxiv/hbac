@@ -510,7 +510,10 @@ production on its own database, KV, bucket and Durable Objects, so members can
 try a change before it ships. **Every change is deployed to staging first**; the
 user then decides whether it goes to production, which only ever runs code
 already running on staging. Staging's data was emptied to one account (member
-#1) the same day; `npm run staging:refresh` can copy production in when asked. The only difference, by the user's choice: **every
+#1) the same day. `npm run staging:refresh` adds synthetic QA fixtures. On request,
+`npm run staging:refresh -- --from-production` also uses common bill workflow shapes
+filtered in production D1 to select additional synthetic scenarios. See the
+[deployment runbook](../.agents/rules/deploy.md). By the user’s choice, **every
 email goes to one address** (`MAIL_REDIRECT_TO`, a secret), its subject naming
 the real recipient, and a staging Worker without that address sends nothing.
 Sign-in codes land there too, so whoever holds that inbox passes them on.

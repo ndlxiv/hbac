@@ -7,7 +7,6 @@ import { OtpInput } from '../../components/ui/OtpInput';
 import { TurnstileBox, type TurnstileHandle } from '../../components/ui/TurnstileBox';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
-import { useKeepAppData } from '../../services/queries';
 import { paths } from '../../routes/paths';
 import { LoginArt, LoginBand, LoginFooter } from './LoginArt';
 import * as ui from '../../components/ui/styles';
@@ -20,7 +19,6 @@ type Mode = 'login' | 'forgot' | 'reset';
 /** Login / first-time password / forgot-password screen. */
 export function LoginScreen() {
   const auth = useAuth();
-  const keepAppData = useKeepAppData();
   const toast = useToast();
   const api = getApi();
   const navigate = useNavigate();
@@ -96,8 +94,7 @@ export function LoginScreen() {
     try {
       const res = await api.login(email.trim(), password, await captcha());
       // Signing in already returned the app data: it is used, not asked for again (Plan AU 1).
-      keepAppData(res);
-      auth.login(res.token, res.profile);
+      auth.login(res.token, res.profile, res.appData);
     } catch (e) {
       if (errorCodeOf(e) === 'NO_PASSWORD_SET') {
         toast.info(ERROR_MESSAGES.NO_PASSWORD_SET);
@@ -147,8 +144,7 @@ export function LoginScreen() {
     try {
       const res = await api.setPasswordWithCode(email.trim(), code.trim(), newPass, await captcha());
       toast.success('Đã đặt mật khẩu');
-      keepAppData(res);
-      auth.login(res.token, res.profile);
+      auth.login(res.token, res.profile, res.appData);
     } catch (e) {
       fail(friendlyError(e));
     } finally {
@@ -166,9 +162,8 @@ export function LoginScreen() {
     try {
       const res = await api.resetPasswordWithLink(resetToken, newPass, await captcha());
       toast.success('Đã đặt mật khẩu mới');
-      keepAppData(res);
       setResetToken('');
-      auth.login(res.token, res.profile);
+      auth.login(res.token, res.profile, res.appData);
     } catch (e) {
       if (errorCodeOf(e) === 'RESET_LINK_INVALID') setResetDead(true);
       else fail(friendlyError(e));

@@ -145,6 +145,9 @@ describe('a reply arriving', () => {
     const spoofed = incoming((await replyAddressFor(env, 41))!, rawMail({}), { 'arc-authentication-results': 'dkim=fail; spf=fail' });
     expect(await receiveReply(env, spoofed.message)).toBe('dropped');
     expect(count('SELECT COUNT(*) AS n FROM mail_messages')).toBe(0);
+    const log = await env.DB.prepare("SELECT details FROM system_log WHERE action = 'MAIL_REPLY_DROPPED'").first<{ details: string }>();
+    expect(log?.details).toContain('SPF');
+    expect(log?.details).not.toContain(spoofed.message.from);
   });
 
   it('reads Email Routing\'s checks: refused only when SPF failed and DKIM did not pass', () => {

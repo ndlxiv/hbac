@@ -7,7 +7,7 @@ import type { HeldDetail } from './task-changes';
  * new?" read brings it up to date.
  *
  * localStorage, per member, cleared on sign-out and when someone else signs in.
- * Unlike the app data (app-data-cache.ts, sessionStorage), it holds no email or
+ * It holds no email or
  * bank detail: task titles, people's names and comments that every current
  * member may read anyway, on a device whose session already stays signed in in
  * localStorage. The live channel's ticket is never kept.

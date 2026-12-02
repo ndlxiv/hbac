@@ -76,7 +76,7 @@ npm run test             # all workspaces
 npm run build && npm run e2e         # end to end; E2E_CHANNEL=chrome uses the installed browser
 npm run deploy           # build + wrangler deploy
 npm run deploy:staging   # the same, to staging.hbac.io.vn
-npm run staging:refresh  # copy production's data into staging
+npm run staging:refresh  # add synthetic QA fixtures to staging
 
 npm run db:migrate:local
 npm run db:migrate:remote

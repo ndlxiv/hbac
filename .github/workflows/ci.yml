@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   check:
-    if: github.head_ref != 'staging'
+    if: github.base_ref != 'main' || github.head_ref != 'staging' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -58,7 +58,7 @@ jobs:
   # The whole app on the runner: the real Worker, D1 and KV under wrangler dev, no mail account.
   # Two halves side by side (each on its own runner and its own empty database): about half the wait.
   e2e:
-    if: github.head_ref != 'staging'
+    if: github.base_ref != 'main' || github.head_ref != 'staging' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:

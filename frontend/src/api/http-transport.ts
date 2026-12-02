@@ -3,6 +3,17 @@ import {
 } from '@hbac/contract';
 import type { Transport } from './transport';
 
+function rateLimitError(res: Response): ApiError {
+  const retryAfter = res.headers.get('Retry-After')?.trim();
+  const seconds = retryAfter && /^\d+$/.test(retryAfter)
+    ? Number(retryAfter)
+    : retryAfter ? Math.ceil((Date.parse(retryAfter) - Date.now()) / 1000) : NaN;
+  const retry = Number.isSafeInteger(seconds)
+    ? `Vui lòng thử lại sau ${Math.max(1, seconds)} giây.`
+    : 'Vui lòng đợi một lúc rồi thử lại.';
+  return new ApiError(`Có quá nhiều yêu cầu. ${retry}`, undefined, res.status);
+}
+
 /**
  * Talks to the Worker API.
  *
@@ -38,7 +49,7 @@ export class HttpTransport implements Transport {
     const init: RequestInit = { method: spec.method, headers: {} };
     const headers = init.headers as Record<string, string>;
 
-    const token = this.getToken();
+    const token = spec.auth === 'public' ? null : this.getToken();
     if (token) headers.Authorization = `Bearer ${token}`;
 
     if (rest.length > 0) {
@@ -77,12 +88,18 @@ export class HttpTransport implements Transport {
     }
 
     let payload: ApiResponse<ResultOf<A>>;
+    if (res.status === 429 && res.headers.get('Content-Type')?.includes('text/html')) {
+      // Cloudflare may answer before the Worker can produce a contract error.
+      throw rateLimitError(res);
+    }
     try {
       payload = (await res.json()) as ApiResponse<ResultOf<A>>;
     } catch {
+      if (res.status === 429) throw rateLimitError(res);
       throw new Error(`Máy chủ trả về dữ liệu không hợp lệ (${res.status}).`);
     }
 
+    if (res.status === 429 && (payload?.success !== false || typeof payload.error !== 'string')) throw rateLimitError(res);
     if (!payload.success) throw new ApiError(payload.error, payload.field, res.status);
     return payload.data;
   }

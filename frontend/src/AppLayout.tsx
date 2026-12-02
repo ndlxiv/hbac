@@ -13,7 +13,7 @@ import { NotificationBell } from './pages/notifications/NotificationBell';
 import { createEntries } from './routes/create-menu';
 import { navFor, paths, type NavItem } from './routes/paths';
 import { useSidebarState } from './routes/sidebar-state';
-import { useMyProfile, usePendingCounts, usePrefetchTasks } from './services/queries';
+import { usePendingCounts, usePrefetchTasks } from './services/queries';
 import { prefetchMemberArea } from './routes/lazy-pages';
 import { runPrefetch, screenPrefetch } from './routes/screen-prefetch';
 import { useQueryClient } from '@tanstack/react-query';
@@ -91,14 +91,6 @@ export function AppLayout() {
   const [showCreate, setShowCreate] = useState(false);
 
   const { data: counts } = usePendingCounts();
-  const { data: freshProfile } = useMyProfile();
-
-  // Roles can change while this tab is open. Adopt the server's view so the
-  // nav matches what the API will actually allow.
-  const { member, setMember } = auth;
-  useEffect(() => {
-    if (freshProfile && JSON.stringify(freshProfile) !== JSON.stringify(member)) setMember(freshProfile);
-  }, [freshProfile, member, setMember]);
 
   /**
    * Compatibility with links already sent by email.

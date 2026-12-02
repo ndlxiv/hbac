@@ -3,6 +3,7 @@ import { pushStale } from './live/stale-push';
 import { serveExport } from './domain/analytics';
 import { ACTIONS, ACTION_NAMES, AVATAR_PATH_PREFIX, MEDIA_PATH_PREFIX, legacyPath, pathParams, type ActionName, type HttpMethod, type Me } from '@hbac/contract';
 import { Hono, type Context } from 'hono';
+import { routePath } from 'hono/route';
 import { logEvent } from './db/log';
 import type { LogLevel } from '@hbac/contract';
 import { requireSession } from './domain/auth';
@@ -56,6 +57,7 @@ app.use('*', async (c, next) => {
   // Its security headers it gets all the same, so the end-to-end runs try every frame of the app under them.
   if (c.env.ENVIRONMENT === 'development') {
     await next();
+    if (c.res.status === 101) return;
     c.res = withSecurityHeaders(c.res);
     return;
   }
@@ -63,6 +65,7 @@ app.use('*', async (c, next) => {
   const to = hostRedirect(url, c.req.method, c.env.ENVIRONMENT === 'production' ? c.env.CANONICAL_ORIGIN : undefined);
   if (to) return c.redirect(to, 301);
   await next();
+  if (c.res.status === 101) return;
   c.res = withSecurityHeaders(withHsts(c.res, url));
 });
 
@@ -74,10 +77,16 @@ app.use('*', async (c, next) => {
 app.use('/api/*', async (c, next) => {
   const started = Date.now();
   await next();
+  if (c.res.status === 101) return;
+  if (!c.req.path.startsWith('/api/public/')) {
+    // Hono merges earlier headers when replacing a response. Set the policy on the mutable result.
+    c.res = new Response(c.res.body, c.res);
+    c.res.headers.set('Cache-Control', 'private, no-store');
+  }
   try {
     c.res.headers.set('Server-Timing', `app;dur=${Date.now() - started}`);
   } catch {
-    // An answer whose headers are fixed (a WebSocket upgrade) keeps them.
+    // A public response with immutable headers keeps them.
   }
 });
 
@@ -223,10 +232,11 @@ app.onError(async (err, c) => {
     return c.json(err.field ? { success: false, error: err.code, field: err.field } : { success: false, error: err.code }, err.status as never);
   }
 
-  const message = err instanceof Error ? err.message : String(err);
-  console.error('unhandled:', message, err);
+  const route = routePath(c) || '*';
+  const detail = `${c.req.method} ${route}`;
+  console.error('UNHANDLED', detail);
   try {
-    await logEvent(c.env.DB, 'ERROR', 'UNHANDLED', `${where}: ${message}`, actor);
+    await logEvent(c.env.DB, 'ERROR', 'UNHANDLED', detail);
   } catch {
     // As above.
   }

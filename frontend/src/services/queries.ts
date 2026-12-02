@@ -2,7 +2,7 @@ import type { TempGrantKind } from '@hbac/contract';
 import type {
   MailGroup,
   GenRef,
-  ActivityPeriod, AnnouncementInput, AppData, BillDraftData, AppNotification, Me, NotificationPage, PendingCounts, TaskHistoryPage, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TeamInput, UploadBytes, MediaItem, TaskMove, GenerationInput, HandoverPlan, LogFilter, MyApprovalsQuery, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
+  ActivityPeriod, AnnouncementInput, BillDraftData, AppNotification, Me, NotificationPage, PendingCounts, TaskHistoryPage, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TeamInput, UploadBytes, MediaItem, TaskMove, GenerationInput, HandoverPlan, LogFilter, MyApprovalsQuery, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
   UpdateBillInput, UploadAttachmentInput, UploadImageInput, BillDetail, BillMailKind, BillMailRound,
 } from '@hbac/contract';
 import { linkRetry } from '../lib/public-link';
@@ -15,7 +15,6 @@ import { useAuth } from '../contexts/auth';
 import { useToast } from '../contexts/toast';
 import { qk } from './keys';
 import { allPostsQuery, myApprovalsQuery, myCreatedBillsQuery, myDebtsQuery, notificationFeedQuery, tempGrantsQuery } from './screen-queries';
-import { readCachedAppData, writeCachedAppData } from '../lib/app-data-cache';
 import { every } from '../lib/jitter';
 import { applyToBoard, applyToDetail, countsMayMove, fromCard, refreshNeeded, type HeldDetail } from '../lib/task-changes';
 import { keepBoard, keepDetail, readKeptBoard, readKeptDetail } from '../lib/task-store';
@@ -36,42 +35,14 @@ import { genChips, type GenChip } from '../lib/gen-chips';
 const api = () => getApi();
 
 export function useAppData() {
-  const { token, member } = useAuth();
-  const me = member?.memberId ?? '';
+  const { token } = useAuth();
   return useQuery({
     queryKey: qk.appData,
-    queryFn: async () => {
-      const data = await api().getData();
-      writeCachedAppData(data, me);
-      return data;
-    },
+    queryFn: () => api().getData(),
     enabled: Boolean(token),
-    // Members, banks and settings change rarely; refetching on every mount
-    // just adds latency to tab switches.
+    // Members, banks and settings change rarely.
     staleTime: 5 * 60 * 1000,
-    // The last copy read in this tab shows at once on a reload, and is read
-    // again behind it (dated 0): F5 must bring what changed meanwhile, a Ban
-    // moved or a member added (Plan AU 1). Signing in sets it fresh instead.
-    initialData: () => readCachedAppData(me)?.data,
-    initialDataUpdatedAt: 0,
   });
-}
-
-/**
- * Signing in (or setting a password) already returns the app data: it goes
- * straight into the cache and the tab's copy, so the first screen does not ask
- * for it again (Plan AU 1).
- */
-export function useKeepAppData() {
-  const qc = useQueryClient();
-  return useCallback(
-    (res: { appData?: AppData | null; profile: { memberId: string } }) => {
-      if (!res.appData) return;
-      qc.setQueryData(qk.appData, res.appData);
-      writeCachedAppData(res.appData, res.profile.memberId);
-    },
-    [qc],
-  );
 }
 
 /** Each member's picture by id (Plan AA), from the members list the app already holds: no request per face. */
@@ -256,9 +227,6 @@ export function useRevokePayment() {
   });
 }
 
-/** The profile fingerprint last seen on the counts (Plan AU 2). */
-let seenProfileStamp: string | null = null;
-
 export function usePendingCounts() {
   const { token } = useAuth();
   const qc = useQueryClient();
@@ -268,8 +236,8 @@ export function usePendingCounts() {
       const counts = await api().getPendingCounts();
       // The profile is read again only when it changed (a role granted, a Ban
       // changed), not on a timer of its own: this poll already runs.
-      if (seenProfileStamp !== null && counts.profileStamp !== seenProfileStamp) void qc.invalidateQueries({ queryKey: qk.me });
-      seenProfileStamp = counts.profileStamp;
+      const previous = qc.getQueryData<PendingCounts>(qk.pendingCounts);
+      if (previous && counts.profileStamp !== previous.profileStamp) void qc.invalidateQueries({ queryKey: qk.me });
       return counts;
     },
     enabled: Boolean(token),
@@ -347,24 +315,6 @@ export function useCreateBill() {
         qc.invalidateQueries({ queryKey: qk.dashboard }),
         qc.invalidateQueries({ queryKey: ['approvals'] }),
       ]),
-  });
-}
-
-/**
- * Keeps the stored profile's roles and permissions current.
- *
- * The server resolves access on every request, so a role change is already
- * enforced; this only brings the UI (nav, buttons) into line without making
- * the member sign out and back in.
- */
-export function useMyProfile() {
-  const { token } = useAuth();
-  return useQuery({
-    queryKey: qk.me,
-    queryFn: () => api().getMyProfile(),
-    enabled: Boolean(token),
-    // No timer of its own (Plan AU 2): the counts poll carries a fingerprint of
-    // this profile and reads it again when that changes (usePendingCounts).
   });
 }
 
