@@ -6,7 +6,7 @@ import { person, signIn, signInAs, sql, until } from '../support/harness';
 
 const config = (key: string) => sql<{ value: string }>(`SELECT value FROM system_config WHERE key = '${key}'`)[0]?.value;
 let before: Array<{ key: string; value: string }> = [];
-const KEYS = ['TASK_REMINDER_ENABLED', 'TASK_REMINDER_TIME'];
+const KEYS = ['TASK_REMINDER_ENABLED', 'TASK_REMINDER_TIME', 'EVENT_REMINDER_OFFSETS'];
 
 test.beforeAll(() => {
   before = sql<{ key: string; value: string }>(`SELECT key, value FROM system_config WHERE key IN (${KEYS.map((k) => `'${k}'`).join(',')})`);
@@ -81,4 +81,16 @@ test('the old address of Thông báo, Tự động opens the section, and Thông
   await expect(page.getByTestId('notifications-page')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Tự động', exact: true })).toHaveCount(0);
   await expect(page.getByRole('tab', { name: 'Tự động', exact: true })).toHaveCount(0);
+});
+
+test('the moments before an event are chosen with ticks and saved with the bar', async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/home?settings=automation');
+  const moments = page.getByTestId('events-offsets');
+  await expect(moments.getByLabel('1 giờ')).toBeChecked();
+  await moments.getByLabel('30 phút').check();
+  await page.getByTestId('jobs-save').click();
+  await expect(page.getByText('Đã lưu giờ chạy')).toBeVisible();
+  await until('the moments are saved', async () => config('EVENT_REMINDER_OFFSETS') === '60,30');
 });

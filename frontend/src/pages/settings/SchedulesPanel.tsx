@@ -1,4 +1,4 @@
-import { friendlyError, type NotificationKind, type ScheduleJob, type ScheduleRun, type Settings } from '@hbac/contract';
+import { friendlyError, parseReminderOffsets, REMINDER_OFFSET_CHOICES, storeReminderOffsets, type NotificationKind, type ScheduleJob, type ScheduleRun, type Settings } from '@hbac/contract';
 import { Clock } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import * as ui from '../../components/ui/styles';
@@ -170,12 +170,26 @@ export function SchedulesPanel({ settings }: { settings: Settings }) {
         <NumberField id="tasks-before" label="Nhắc trước hạn (ngày)" value={form.tasksBefore} min={0} max={14} onChange={(v) => set({ tasksBefore: v })} />
       </Job>
 
-      <Job job="events" about="Mail và thông báo cho người được mời, trừ người đã điểm danh, trước sự kiện có bật ô Gửi mail nhắc trước." run={run('events')} cols={2} mail={mailOf('EVENT_REMINDER', 'Nhắc trước sự kiện')} {...job('eventsOn', 'Nhắc trước sự kiện')}>
-        <div>
-          <label htmlFor="events-hour" className={ui.label}>Giờ gửi</label>
-          <HourSelect id="events-hour" value={form.eventsHour} onChange={(v) => set({ eventsHour: v })} />
-        </div>
-        <NumberField id="events-before" label="Nhắc trước sự kiện (ngày)" value={form.eventsBefore} min={0} max={14} onChange={(v) => set({ eventsBefore: v })} />
+      <Job job="events" about="Nhắc người được mời, trừ người đã điểm danh, vào mốc chọn trước giờ bắt đầu." run={run('events')} cols={1} mail={mailOf('EVENT_REMINDER', 'Nhắc trước sự kiện')} {...job('eventsOn', 'Nhắc trước sự kiện')}>
+        <fieldset>
+          <legend className={ui.label}>Nhắc trước</legend>
+          <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1" data-testid="events-offsets">
+            {REMINDER_OFFSET_CHOICES.map((c) => (
+              <label key={c.minutes} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={parseReminderOffsets(form.eventsOffsets).includes(c.minutes)}
+                  onChange={(e) => {
+                    const now = parseReminderOffsets(form.eventsOffsets);
+                    set({ eventsOffsets: storeReminderOffsets(e.target.checked ? [...now, c.minutes] : now.filter((m) => m !== c.minutes)) });
+                  }}
+                  className="h-5 w-5 accent-brand-700"
+                />
+                {c.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
       </Job>
     </SettingsCard>
   );

@@ -1,4 +1,4 @@
-import { isMailAccountNo, storeMailedKinds } from '@hbac/contract';
+import { isMailAccountNo, REMINDER_OFFSET_CHOICES, storeMailedKinds, storeReminderOffsets } from '@hbac/contract';
 import { badRequest, fieldError } from '../lib/errors';
 
 /**
@@ -11,7 +11,7 @@ export const EDITABLE_SETTINGS = [
   'CLUB_NAME', 'REMINDER_DAYS_THRESHOLD', 'MAX_REMINDERS', 'PUBLIC_APP_URL',
   'AUTO_REMINDER_ENABLED', 'AUTO_REMINDER_TIME', 'REMINDER_REPEAT_DAYS',
   'TASK_REMINDER_ENABLED', 'TASK_REMINDER_TIME', 'TASK_REMINDER_DAYS_BEFORE',
-  'EVENT_REMINDER_ENABLED', 'EVENT_REMINDER_TIME', 'EVENT_REMINDER_DAYS_BEFORE',
+  'EVENT_REMINDER_ENABLED', 'EVENT_REMINDER_OFFSETS',
   // Which notifications also go by mail (Plan CL 3): kinds joined by commas, 'none', or '' for the defaults.
   'MAIL_NOTIFY_KINDS',
   // The system's own sender (Plan CL 2): an account number ('' for the club's order) and the name readers see.
@@ -60,7 +60,6 @@ export function sanitizeSettings(input: unknown): Array<[EditableSetting, string
         break;
       case 'AUTO_REMINDER_TIME':
       case 'TASK_REMINDER_TIME':
-      case 'EVENT_REMINDER_TIME':
         out.push([key, int(value, 'Giờ chạy', 0, 23)]);
         break;
       case 'REMINDER_REPEAT_DAYS':
@@ -86,9 +85,13 @@ export function sanitizeSettings(input: unknown): Array<[EditableSetting, string
       case 'TASK_REMINDER_DAYS_BEFORE':
         out.push([key, int(value, 'Nhắc trước hạn (ngày)', 0, 14)]);
         break;
-      case 'EVENT_REMINDER_DAYS_BEFORE':
-        out.push([key, int(value, 'Nhắc trước sự kiện (ngày)', 0, 14)]);
+      case 'EVENT_REMINDER_OFFSETS': {
+        const list = (Array.isArray(value) ? value : String(value ?? '').split(',')).map((x) => Number(String(x).trim())).filter((n) => Number.isFinite(n));
+        const allowed = new Set(REMINDER_OFFSET_CHOICES.map((c) => c.minutes));
+        if (list.some((n) => !allowed.has(n))) throw fieldError(key, 'Mốc nhắc không hợp lệ.');
+        out.push([key, storeReminderOffsets(list)]);
         break;
+      }
       case 'PUBLIC_APP_URL': {
         const s = String(value ?? '').trim();
         let u: URL;

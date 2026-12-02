@@ -11,8 +11,8 @@ export interface ScheduleForm {
   tasksHour: string;
   tasksBefore: string;
   eventsOn: boolean;
-  eventsHour: string;
-  eventsBefore: string;
+  /** Minutes before the start, as stored: '1440,60'. */
+  eventsOffsets: string;
 }
 
 /** Form field → system_config key. */
@@ -26,15 +26,14 @@ const KEYS: Record<keyof ScheduleForm, string> = {
   tasksHour: 'TASK_REMINDER_TIME',
   tasksBefore: 'TASK_REMINDER_DAYS_BEFORE',
   eventsOn: 'EVENT_REMINDER_ENABLED',
-  eventsHour: 'EVENT_REMINDER_TIME',
-  eventsBefore: 'EVENT_REMINDER_DAYS_BEFORE',
+  eventsOffsets: 'EVENT_REMINDER_OFFSETS',
 };
 
 /** Defaults the server uses when a key was never saved. */
 const DEFAULTS: ScheduleForm = {
   reminderOn: false, reminderHour: '9', reminderAfter: '2', reminderEvery: '1', reminderMax: '3',
   tasksOn: true, tasksHour: '9', tasksBefore: '1',
-  eventsOn: false, eventsHour: '20', eventsBefore: '1',
+  eventsOn: true, eventsOffsets: '60',
 };
 
 export function scheduleForm(configs: readonly ConfigEntry[]): ScheduleForm {

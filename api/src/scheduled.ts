@@ -83,7 +83,6 @@ export async function runJob(env: Env, job: ScheduleJob, nowMs = Date.now()): Pr
   try {
     result =
       job === 'reminder' ? await sendOverdueReminders(env)
-      : job === 'events' ? await remindEventsDue(env, nowMs)
       : await remindTasksDue(env, nowMs);
   } catch (e) {
     result = { ok: false, summary: `lỗi: ${String(e).slice(0, 200)}` };
@@ -130,12 +129,24 @@ export async function sendOverdueReminders(env: Env): Promise<JobResult> {
   };
 }
 
-/** Every five minutes: send what is queued (Plan AB). Never throws: the next tick tries again. */
+/** The reminders a fixed time before an event, every minute while switched on; a run that reminded nobody leaves no line. */
+async function remindEvents(env: Env): Promise<void> {
+  try {
+    if ((await getConfigValue(env.DB, 'EVENT_REMINDER_ENABLED', 'true')) !== 'true') return;
+    const r = await remindEventsDue(env);
+    if (r.people > 0) await logEvent(env.DB, r.ok ? 'INFO' : 'WARN', 'CRON_RUN', `events: ${r.summary}`);
+  } catch (e) {
+    await logEvent(env.DB, 'WARN', 'CRON_RUN', `events: lỗi: ${String(e).slice(0, 200)}`).catch(() => undefined);
+  }
+}
+
+/** Every minute: send what is queued (Plan AB). Never throws: the next tick tries again. */
 export async function mailTick(env: Env): Promise<void> {
   try {
     // Campaigns whose time has come join the queue (Plan CA, part 4), then new answers to watched forms (Plan AB part 2).
     await releaseDueCampaigns(env);
     await checkForms(env);
+    await remindEvents(env);
     const r = await drainQueue(env, CRON_ROUND, undefined, formComposer(env));
     if (r.sent || r.failed) await logEvent(env.DB, r.failed ? 'WARN' : 'INFO', 'MAIL_QUEUE', `sent=${r.sent} failed=${r.failed}${r.paused ? ' paused' : ''}`);
     // A bill's mail a screen did not send (closed tab) and failed mail to retry (Plan BM). Rows
