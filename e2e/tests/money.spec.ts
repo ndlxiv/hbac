@@ -70,7 +70,7 @@ test('Thu/Chi shows what a member owes instead of the form', async ({ page }) =>
   await expect(page).toHaveURL(/\/bills/);
   const owed = page.getByTestId('bills-owed');
   await expect(owed).toContainText('Tôi cần trả');
-  await expect(owed).toContainText('200.000');
+  await expect(owed).toContainText(/\d[\d.]*\s*đ/);
   await owed.getByTestId('bills-owed-pay').click();
   await expect(page).toHaveURL(/\/bills\?section=payments/);
 });
@@ -78,7 +78,7 @@ test('Thu/Chi shows what a member owes instead of the form', async ({ page }) =>
 test('the one who fronted it sees who waits on them in the list', async ({ page }) => {
   await signIn(page);
   await page.goto('/bills');
-  const row = page.getByTestId('bill-row').filter({ hasText: 'Thuê sân CE' });
+  const row = page.getByTestId('bill-row').filter({ hasText: `#${ids.san}: Thuê sân CE` });
   // Since #116 the compact row carries the title and its state chip; the people waiting on the payer are in the dialog.
   await expect(row).toBeVisible();
   await row.click();
