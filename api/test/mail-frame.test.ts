@@ -25,7 +25,6 @@ const all = (): Array<[string, { subject: string; html: string }]> => [
   ['billNotice', templates.billNotice(bill(payTo(bank, 160000, 'HBAC 18 ANH')), 'HBAC')],
   ['reminder', templates.reminder({ ...bill(payTo(bank, 160000, 'HBAC 18 ANH')), daysOverdue: 3 }, 'HBAC')],
   ['rejection', templates.rejection({ creatorName: 'An', billId: 18, description: 'x', total: 1000, reason: 'Thiếu hoá đơn' }, 'HBAC')],
-  ['approvalDigest', templates.approvalDigest({ ownerName: 'An', items: [{ memberName: 'Bình', description: 'x', amount: 1000 }], appUrl: APP }, 'HBAC')],
 ];
 
 describe('the system mails\' frame (Plan CS)', () => {

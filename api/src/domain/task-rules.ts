@@ -62,18 +62,20 @@ export function sanitizeTask(raw: unknown): TaskInput {
   const title = String(d.title ?? '').trim();
   const description = String(d.description ?? '').trim();
   const dueRaw = d.dueDate == null ? '' : String(d.dueDate).trim();
+  const timeRaw = d.dueTime == null ? '' : String(d.dueTime).trim();
   const priority = (d.priority ?? 'normal') as TaskPriority;
   if (!title) throw fieldError('title', 'Việc cần có tiêu đề.');
   if (title.length > TITLE_MAX) throw fieldError('title', `Tiêu đề tối đa ${TITLE_MAX} ký tự.`);
   if (description.length > DESCRIPTION_MAX) throw fieldError('description', `Mô tả tối đa ${DESCRIPTION_MAX} ký tự.`);
   if (dueRaw && !isCalendarDate(dueRaw)) throw fieldError('dueDate', 'Hạn chót không hợp lệ.');
+  if (timeRaw && !/^([01]\d|2[0-3]):[0-5]\d$/.test(timeRaw)) throw fieldError('dueTime', 'Giờ hạn không hợp lệ.');
   if (!PRIORITIES.includes(priority)) throw badRequest('Mức ưu tiên không hợp lệ.');
   if (!Array.isArray(d.assigneeIds)) throw badRequest('Chọn người được giao.');
   const assigneeIds = [...new Set(d.assigneeIds.map((x) => String(x)))];
   if (assigneeIds.some((x) => !/^\d+$/.test(x))) throw badRequest('Người được giao không hợp lệ.');
   // No one yet is allowed (Plan DE A): a task can wait for someone to take it.
   if (assigneeIds.length > ASSIGNEES_MAX) throw badRequest(`Tối đa ${ASSIGNEES_MAX} người được giao.`);
-  return { title, description, assigneeIds, dueDate: dueRaw || null, priority, links: sanitizeLinks(d.links) };
+  return { title, description, assigneeIds, dueDate: dueRaw || null, dueTime: dueRaw && timeRaw ? timeRaw : null, priority, links: sanitizeLinks(d.links) };
 }
 
 export const PROJECT_NAME_MAX = 80;
@@ -150,7 +152,7 @@ export function changedFields(before: TaskInput, after: TaskInput): string[] {
   const parts: string[] = [];
   if (before.title !== after.title) parts.push('tiêu đề');
   if (before.description !== after.description) parts.push('mô tả');
-  if (before.dueDate !== after.dueDate) parts.push('hạn chót');
+  if (before.dueDate !== after.dueDate || (before.dueTime ?? null) !== (after.dueTime ?? null)) parts.push('hạn chót');
   if (before.priority !== after.priority) parts.push('ưu tiên');
   if (JSON.stringify(before.links) !== JSON.stringify(after.links)) parts.push('link');
   return parts;

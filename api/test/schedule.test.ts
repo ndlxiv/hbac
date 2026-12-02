@@ -4,7 +4,7 @@ import { sanitizeSettings } from '../src/domain/settings';
 import { readFileSync } from 'node:fs';
 
 const cfg = (o: Record<string, string>) => new Map(Object.entries(o));
-const ON = { AUTO_REMINDER_ENABLED: 'true', AUTO_REMINDER_TIME: '9', ADMIN_REPORT_ENABLED: 'true', ADMIN_REPORT_TIME: '20', TASK_REMINDER_ENABLED: 'true', TASK_REMINDER_TIME: '9' };
+const ON = { AUTO_REMINDER_ENABLED: 'true', AUTO_REMINDER_TIME: '9', TASK_REMINDER_ENABLED: 'true', TASK_REMINDER_TIME: '9' };
 
 describe('vnHour', () => {
   it('is the hour in Vietnam, whatever the UTC day', () => {
@@ -17,7 +17,7 @@ describe('vnHour', () => {
 describe('jobsDue', () => {
   it('runs each switched-on job at its own hour', () => {
     expect(jobsDue(9, cfg(ON))).toEqual(['reminder', 'tasks']);
-    expect(jobsDue(20, cfg(ON))).toEqual(['digest']);
+    expect(jobsDue(20, cfg(ON))).toEqual([]);
     expect(jobsDue(10, cfg(ON))).toEqual([]);
   });
   it('skips a job switched off, and one whose hour is missing or broken', () => {
@@ -52,14 +52,14 @@ describe('taskDueTitle', () => {
 
 describe('sanitizeSettings, automatic jobs', () => {
   it('takes the switches, hours and rhythm', () => {
-    expect(sanitizeSettings({ AUTO_REMINDER_ENABLED: true, AUTO_REMINDER_TIME: '7', REMINDER_REPEAT_DAYS: '3', ADMIN_REPORT_ENABLED: 'false', ADMIN_REPORT_TIME: 21, TASK_REMINDER_ENABLED: 'true', TASK_REMINDER_TIME: '8', TASK_REMINDER_DAYS_BEFORE: '0' })).toEqual([
-      ['AUTO_REMINDER_ENABLED', 'true'], ['AUTO_REMINDER_TIME', '7'], ['REMINDER_REPEAT_DAYS', '3'], ['ADMIN_REPORT_ENABLED', 'false'],
-      ['ADMIN_REPORT_TIME', '21'], ['TASK_REMINDER_ENABLED', 'true'], ['TASK_REMINDER_TIME', '8'], ['TASK_REMINDER_DAYS_BEFORE', '0'],
+    expect(sanitizeSettings({ AUTO_REMINDER_ENABLED: true, AUTO_REMINDER_TIME: '7', REMINDER_REPEAT_DAYS: '3', TASK_REMINDER_ENABLED: 'true', TASK_REMINDER_TIME: '8', TASK_REMINDER_DAYS_BEFORE: '0' })).toEqual([
+      ['AUTO_REMINDER_ENABLED', 'true'], ['AUTO_REMINDER_TIME', '7'], ['REMINDER_REPEAT_DAYS', '3'],
+      ['TASK_REMINDER_ENABLED', 'true'], ['TASK_REMINDER_TIME', '8'], ['TASK_REMINDER_DAYS_BEFORE', '0'],
     ]);
   });
   it('refuses hours off the clock, a zero repeat and a switch that is not on or off', () => {
     expect(() => sanitizeSettings({ AUTO_REMINDER_TIME: '24' })).toThrow();
-    expect(() => sanitizeSettings({ ADMIN_REPORT_TIME: '-1' })).toThrow();
+    expect(() => sanitizeSettings({ TASK_REMINDER_TIME: '-1' })).toThrow();
     expect(() => sanitizeSettings({ REMINDER_REPEAT_DAYS: '0' })).toThrow();
     expect(() => sanitizeSettings({ TASK_REMINDER_DAYS_BEFORE: '15' })).toThrow();
     expect(() => sanitizeSettings({ TASK_REMINDER_ENABLED: 'yes' })).toThrow();

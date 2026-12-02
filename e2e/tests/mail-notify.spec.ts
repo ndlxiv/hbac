@@ -13,18 +13,21 @@ test('an administrator turns a kind off and on in Cài đặt, Thông báo tự 
   await page.goto('/home?settings=automation');
   const panel = page.getByTestId('mail-kinds');
   await expect(panel.getByTestId('mail-kinds-default')).toBeDisabled();
-  const due = panel.getByRole('switch', { name: 'Gửi kèm mail: Việc sắp đến hạn' });
+  const due = panel.getByRole('switch', { name: 'Gửi kèm mail: Được giao việc' });
   await expect(due).toHaveAttribute('aria-checked', 'true');
+  // A reminder's mail switch is on the reminder's row, never in this list too.
+  await expect(panel.getByRole('switch', { name: /Việc sắp đến hạn|Nhắc trước sự kiện/ })).toHaveCount(0);
+  await expect(page.getByTestId('job-tasks').getByRole('switch', { name: 'Gửi kèm mail: Nhắc hạn công việc' })).toHaveAttribute('aria-checked', 'true');
   await due.click();
-  await expect(page.getByText('Đã tắt mail: Việc sắp đến hạn')).toBeVisible();
-  await until('the kind is saved', async () => !String(sql<{ value: string }>("SELECT value FROM system_config WHERE key = 'MAIL_NOTIFY_KINDS'")[0]?.value ?? 'TASK_DUE').split(',').includes('TASK_DUE'));
+  await expect(page.getByText('Đã tắt mail: Được giao việc')).toBeVisible();
+  await until('the kind is saved', async () => !String(sql<{ value: string }>("SELECT value FROM system_config WHERE key = 'MAIL_NOTIFY_KINDS'")[0]?.value ?? 'TASK_ASSIGNED').split(',').includes('TASK_ASSIGNED'));
   const stored = sql<{ value: string }>("SELECT value FROM system_config WHERE key = 'MAIL_NOTIFY_KINDS'")[0]!.value;
   expect(stored.split(',')).toContain('BILL_PENDING_APPROVAL');
   await page.reload();
-  await expect(page.getByTestId('mail-kinds').getByRole('switch', { name: 'Gửi kèm mail: Việc sắp đến hạn' })).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByTestId('mail-kinds').getByRole('switch', { name: 'Gửi kèm mail: Được giao việc' })).toHaveAttribute('aria-checked', 'false');
   await page.getByTestId('mail-kinds-default').click();
   await expect(page.getByTestId('mail-kinds-default')).toHaveText('Đang dùng');
-  await expect(page.getByTestId('mail-kinds').getByRole('switch', { name: 'Gửi kèm mail: Việc sắp đến hạn' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('mail-kinds').getByRole('switch', { name: 'Gửi kèm mail: Được giao việc' })).toHaveAttribute('aria-checked', 'true');
 });
 
 test('a member turns the mail of a group off in Cài đặt, Thông báo qua mail, on a phone too', async ({ page }) => {

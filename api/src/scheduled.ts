@@ -9,13 +9,12 @@ import { CRON_ROUND, drainQueue, purgeOldRecipients, releaseDueCampaigns } from 
 import { checkForms, formComposer } from './domain/mail-forms';
 import { remindTasksDue } from './domain/tasks';
 import { remindEventsDue } from './domain/event-reminders';
+import { remindTimedTasksDue } from './domain/task-reminders';
 import { publishDuePosts } from './domain/posts';
 import { snapshotStartedEvents } from './domain/club-events';
 import type { Env } from './env';
 import type { ScheduleJob } from '@hbac/contract';
 import { vnDate } from '@hbac/contract';
-import { sendBatch } from './mail/send';
-import { templates } from './mail/templates';
 
 /** What a job did, for the log and the settings screen. */
 export interface JobResult {
@@ -85,8 +84,6 @@ export async function runJob(env: Env, job: ScheduleJob, nowMs = Date.now()): Pr
   try {
     result =
       job === 'reminder' ? await sendOverdueReminders(env)
-      : job === 'digest' ? await sendApprovalDigest(env)
-      : job === 'events' ? await remindEventsDue(env, nowMs)
       : await remindTasksDue(env, nowMs);
   } catch (e) {
     result = { ok: false, summary: `lỗi: ${String(e).slice(0, 200)}` };
@@ -133,59 +130,38 @@ export async function sendOverdueReminders(env: Env): Promise<JobResult> {
   };
 }
 
-export async function sendApprovalDigest(env: Env): Promise<JobResult> {
-  const [club, appUrl] = await Promise.all([
-    getConfigValue(env.DB, 'CLUB_NAME', 'HBAC'),
-    getConfigValue(env.DB, 'PUBLIC_APP_URL', ''),
-  ]);
-
-  // One query for every pending payment with its bill owner, grouped in
-  // memory — rather than a query per owner.
-  const { results } = await env.DB.prepare(`
-    SELECT b.paid_by_member_id AS owner_id, o.email AS owner_email, o.full_name AS owner_name,
-           m.full_name AS member_name, b.description, s.amount
-    FROM splits s
-    JOIN bills   b ON b.id = s.bill_id
-    JOIN members o ON o.id = b.paid_by_member_id
-    JOIN members m ON m.id = s.member_id
-    WHERE s.paid_status = 'PENDING' AND b.status IN ('OPEN', 'DONE')
-      AND o.email != '' AND o.active = 1
-    ORDER BY b.paid_by_member_id`).all<{
-    owner_id: number;
-    owner_email: string;
-    owner_name: string;
-    member_name: string;
-    description: string;
-    amount: number;
-  }>();
-
-  const byOwner = new Map<number, { email: string; name: string; items: Array<{ memberName: string; description: string; amount: number }> }>();
-  for (const r of results) {
-    const entry = byOwner.get(r.owner_id) ?? { email: r.owner_email, name: r.owner_name, items: [] };
-    entry.items.push({ memberName: r.member_name, description: r.description, amount: Number(r.amount) });
-    byOwner.set(r.owner_id, entry);
+/** The reminders a fixed time before an event, every minute while switched on; a run that reminded nobody leaves no line. */
+async function remindEvents(env: Env): Promise<void> {
+  try {
+    if ((await getConfigValue(env.DB, 'EVENT_REMINDER_ENABLED', 'true')) !== 'true') return;
+    const r = await remindEventsDue(env);
+    if (r.people > 0) await logEvent(env.DB, r.ok ? 'INFO' : 'WARN', 'CRON_RUN', `events: ${r.summary}`);
+  } catch (e) {
+    await logEvent(env.DB, 'WARN', 'CRON_RUN', `events: lỗi: ${String(e).slice(0, 200)}`).catch(() => undefined);
   }
-
-  const messages = [...byOwner.values()].map((owner) => {
-    const { subject, html } = templates.approvalDigest(
-      { ownerName: owner.name, items: owner.items, appUrl },
-      club,
-    );
-    return { to: owner.email, subject, html };
-  });
-
-  if (messages.length === 0) return { ok: true, summary: 'không có khoản chờ duyệt' };
-
-  const result = await sendBatch(env, messages);
-  return { ok: result.failed === 0, summary: `gửi ${result.sent} mail${result.failed ? `, lỗi ${result.failed}` : ''}` };
 }
 
-/** Every five minutes: send what is queued (Plan AB). Never throws: the next tick tries again. */
+const TIMED_JOB: ScheduleJob = 'tasks';
+
+/** The same for a task with a time (`due_time`), under the tasks switch; a task with only a day keeps the daily job. */
+async function remindTimedTasks(env: Env): Promise<void> {
+  try {
+    if ((await getConfigValue(env.DB, 'TASK_REMINDER_ENABLED', 'true')) !== 'true') return;
+    const r = await remindTimedTasksDue(env);
+    if (r.people > 0) await logEvent(env.DB, r.ok ? 'INFO' : 'WARN', 'CRON_RUN', `${TIMED_JOB}: ${r.summary}`);
+  } catch (e) {
+    await logEvent(env.DB, 'WARN', 'CRON_RUN', `${TIMED_JOB}: lỗi: ${String(e).slice(0, 200)}`).catch(() => undefined);
+  }
+}
+
+/** Every minute: send what is queued (Plan AB). Never throws: the next tick tries again. */
 export async function mailTick(env: Env): Promise<void> {
   try {
     // Campaigns whose time has come join the queue (Plan CA, part 4), then new answers to watched forms (Plan AB part 2).
     await releaseDueCampaigns(env);
     await checkForms(env);
+    await remindEvents(env);
+    await remindTimedTasks(env);
     const r = await drainQueue(env, CRON_ROUND, undefined, formComposer(env));
     if (r.sent || r.failed) await logEvent(env.DB, r.failed ? 'WARN' : 'INFO', 'MAIL_QUEUE', `sent=${r.sent} failed=${r.failed}${r.paused ? ' paused' : ''}`);
     // A bill's mail a screen did not send (closed tab) and failed mail to retry (Plan BM). Rows

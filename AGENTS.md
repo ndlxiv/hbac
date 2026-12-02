@@ -617,6 +617,11 @@ within five minutes and deletes it at any time** (Plan DE B, `commentChangeProbl
 (`TaskSaved.replaced`, `removedActivityId`), nobody is told, and a deleted comment is gone (comments are kept in no
 archive copy, as an archived task's copy leaves them out).
 
+- **A deadline may carry a time (03/12/2026, migrations 0075 and 0076).** `tasks.due_time` (`HH:MM`, Vietnam time, only with a
+  `due_date`; the editor and the dialog's Hạn chót take both, Bỏ hạn clears both). A task **with** a time is reminded at the
+  moments the club chose (`TASK_REMINDER_OFFSETS`, 1 hour until chosen) by the minute job (`remindTimedTasksDue`,
+  `task_reminder_marks`), to its people or its creator while nobody has it; a task with **only a day** keeps the daily job
+  (`remindTasksDue`, `TASK_REMINDER_TIME`, `TASK_REMINDER_DAYS_BEFORE`). The board, the week strip and Trang chủ still show the day only.
 - A project is a **team's** ("Dự án ban": belongs to the gen it was made in)
   or an **event / joint project** (optional start and end dates). When the gen
   changes, or an event is over, its managers are offered **archiving**
@@ -1385,8 +1390,17 @@ the old `/notifications?tab=auto` opens it), Vietnam time, when switched on; whi
 | Job | Keys in `system_config` |
 |---|---|
 | Debt reminders by email | `AUTO_REMINDER_ENABLED`, `AUTO_REMINDER_TIME`, `REMINDER_DAYS_THRESHOLD` (overdue after), `REMINDER_REPEAT_DAYS`, `MAX_REMINDERS` |
-| Approval digest to payers | `ADMIN_REPORT_ENABLED`, `ADMIN_REPORT_TIME` |
 | Tasks coming due (in-app) | `TASK_REMINDER_ENABLED`, `TASK_REMINDER_TIME`, `TASK_REMINDER_DAYS_BEFORE` |
+
+**Reminders a fixed time before the start (02/12/2026, migration 0074).** The reminder before an event is not an hourly job: the minute
+job (`mailTick`, `remindEventsDue`) sends it while `EVENT_REMINDER_ENABLED` is on (on by default), at each moment the club chose
+(`EVENT_REMINDER_OFFSETS`, minutes before the start, `60` until chosen; 1 day, 3 hours, 1 hour, 30 or 15 minutes, in the contract's
+`REMINDER_OFFSET_CHOICES`), to everyone invited except those checked in. There is no per-event tick (`events.remind_by_mail` is
+no longer written or read); the mail is the club's setting and a member turns it off for themselves. `event_reminder_marks` (one row
+per event, member and moment) stops a second mail; an event made after a moment passed is reminded at the nearest moment still ahead.
+The mail switch of a reminder (`EVENT_REMINDER`, `TASK_DUE`) sits on the reminder's row in Cài đặt → Thông báo tự động
+(`SCHEDULED_RULES`), the other kinds under "Gửi kèm mail" (`instantMailKinds`), so no kind is set in two places. The daily approval
+digest was removed (the mail sent at once for each report stays).
 
 A cron run is not exactly-once: each job claims the day in KV (`job:<name>`)
 before it starts, and the sweeps still skip what was reminded recently. Every

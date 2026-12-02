@@ -22,10 +22,11 @@ interface JobKeys {
 
 export const JOBS: readonly JobKeys[] = [
   { job: 'reminder', enabled: 'AUTO_REMINDER_ENABLED', hour: 'AUTO_REMINDER_TIME' },
-  { job: 'digest', enabled: 'ADMIN_REPORT_ENABLED', hour: 'ADMIN_REPORT_TIME' },
   { job: 'tasks', enabled: 'TASK_REMINDER_ENABLED', hour: 'TASK_REMINDER_TIME' },
-  { job: 'events', enabled: 'EVENT_REMINDER_ENABLED', hour: 'EVENT_REMINDER_TIME' },
 ];
+
+/** Jobs the minute cron runs (`mailTick`), not the hourly one: a reminder a fixed time before an event. */
+export const MINUTE_JOBS: readonly ScheduleJob[] = ['events'];
 
 /** The hour of the day in Vietnam, 0 to 23. */
 export function vnHour(nowMs: number): number {

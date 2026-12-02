@@ -15,18 +15,16 @@ export const DEFAULTS: Record<string, string> = {
   MAX_REMINDERS: '3',
   PUBLIC_APP_URL: 'https://hbac.io.vn/',
   AUTO_REMINDER_ENABLED: 'false',
-  ADMIN_REPORT_ENABLED: 'false',
   // The automatic jobs' hours and rhythm (Plan X1), Vietnam time. Until saved,
   // the hours the fixed crons used before: 09:00 and 20:00.
   REMINDER_REPEAT_DAYS: '1',
-  ADMIN_REPORT_TIME: '20',
   TASK_REMINDER_ENABLED: 'true',
   TASK_REMINDER_TIME: '9',
   TASK_REMINDER_DAYS_BEFORE: '1',
   // Plan DI F: the event reminder mail, off until the club turns it on.
-  EVENT_REMINDER_ENABLED: 'false',
-  EVENT_REMINDER_TIME: '20',
-  EVENT_REMINDER_DAYS_BEFORE: '1',
+  EVENT_REMINDER_ENABLED: 'true',
+  EVENT_REMINDER_OFFSETS: '60',
+  TASK_REMINDER_OFFSETS: '60',
   MAIL_PROVIDER: 'smtp',
 };
 
@@ -45,8 +43,6 @@ const CLIENT_SAFE = new Set([
   // The jobs' switches and hours: nothing private, and the settings screen reads them from here.
   'AUTO_REMINDER_ENABLED',
   'REMINDER_REPEAT_DAYS',
-  'ADMIN_REPORT_ENABLED',
-  'ADMIN_REPORT_TIME',
   // Which notifications also go by mail (Plan CL 3): kind names only.
   'MAIL_NOTIFY_KINDS',
   // The system's own sender: an account number and a display name, nothing secret.
@@ -58,8 +54,8 @@ const CLIENT_SAFE = new Set([
   'TASK_REMINDER_TIME',
   'TASK_REMINDER_DAYS_BEFORE',
   'EVENT_REMINDER_ENABLED',
-  'EVENT_REMINDER_TIME',
-  'EVENT_REMINDER_DAYS_BEFORE',
+  'EVENT_REMINDER_OFFSETS',
+  'TASK_REMINDER_OFFSETS',
 ]);
 
 export async function loadConfig(db: D1Database): Promise<Map<string, string>> {
@@ -91,7 +87,6 @@ export async function getSettings(db: D1Database): Promise<Settings> {
     configs,
     triggers: {
       autoReminder: cfg.get('AUTO_REMINDER_ENABLED') === 'true',
-      adminReport: cfg.get('ADMIN_REPORT_ENABLED') === 'true',
     },
   };
 }

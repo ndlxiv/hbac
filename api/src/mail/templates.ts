@@ -340,26 +340,4 @@ export const templates = {
       ),
     };
   },
-
-  approvalDigest(v: { ownerName: string; items: Array<{ memberName: string; description: string; amount: number }>; appUrl: string }, clubName: string) {
-    const rows = v.items
-      .map((it, i) => {
-        const top = i === 0 ? '' : 'border-top:1px solid #eef1f5;';
-        return `<tr><td style="padding:10px 16px;font-size:14px;font-weight:600;color:${NAVY};${top}">${escapeHtml(it.memberName)}</td><td style="padding:10px 16px;font-size:13px;color:${MUTED};${top}">${escapeHtml(it.description)}</td><td align="right" style="padding:10px 16px;font-size:14px;font-weight:700;color:${BRAND};white-space:nowrap;${top}">${escapeHtml(money(it.amount))}</td></tr>`;
-      })
-      .join('');
-    return {
-      subject: `[${clubName}] ${v.items.length} khoản thanh toán chờ xác nhận`,
-      html: layout(
-        BRAND,
-        'Chờ bạn xác nhận',
-        `${v.items.length} khoản đang chờ bạn xác nhận`,
-        `${hello(v.ownerName)}
-         ${para('Những người dưới đây báo đã chuyển tiền cho bạn. Hãy kiểm tra tài khoản và xác nhận trên HBAC.')}
-         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;border:1px solid ${LINE};border-radius:6px;border-collapse:separate;">${rows}</table>
-         ${button('Xác nhận đã nhận tiền', appLink(v.appUrl, '/approvals'))}`,
-        { appUrl: v.appUrl, clubName },
-      ),
-    };
-  },
 };

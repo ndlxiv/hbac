@@ -44,6 +44,7 @@ function toCard(r: TaskRow, assignees: AssigneeRow[]): TaskCard {
     status: r.status,
     priority: r.priority,
     dueDate: r.due_date,
+    dueTime: r.due_time,
     assignees: assignees.map((a) => person(a.member_id, a.full_name)),
     createdBy: person(r.created_by, r.created_by_name),
     updatedAt: iso(r.updated_at),
@@ -412,6 +413,7 @@ export async function updateTask(env: Env, me: Me, id: number, raw: unknown): Pr
     description: row.description,
     assigneeIds: assignees.map((a) => String(a.member_id)),
     dueDate: row.due_date,
+    dueTime: row.due_time,
     priority: row.priority,
     links: JSON.parse(row.links) as TaskLink[],
   };
@@ -464,6 +466,7 @@ export async function claimTask(env: Env, me: Me, id: number): Promise<TaskSaved
     description: row.description,
     assigneeIds: [],
     dueDate: row.due_date,
+    dueTime: row.due_time,
     priority: row.priority,
     links: JSON.parse(row.links) as TaskLink[],
   };
