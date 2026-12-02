@@ -7,6 +7,9 @@ const tag = Date.now();
 const fill = async (page: import('@playwright/test').Page, title: string) => {
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Tên sự kiện').fill(title);
+  // These linking tests share a database with the portal tests. Keep the events outside the upcoming window.
+  const futureDay = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+  await dialog.getByLabel('Bắt đầu (giờ VN)').fill(`${futureDay}T08:00`);
   return dialog;
 };
 
