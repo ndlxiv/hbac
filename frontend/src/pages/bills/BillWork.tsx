@@ -1,3 +1,4 @@
+import { BILL_WORK_PATH } from '@hbac/contract';
 import { vnDate, type BillDetail } from '@hbac/contract';
 import { useState } from 'react';
 import { NameList } from '../../components/ui/NameList';
@@ -8,7 +9,6 @@ import { BankAppActions } from '../../components/BankAppActions';
 import { CopyValue } from '../../components/CopyValue';
 import * as ui from '../../components/ui/styles';
 import { formatCurrency } from '../../lib/format';
-import { paths } from '../../routes/paths';
 import { hasWork, workSentence, type BillWork } from './bill-work';
 import type { useBillWork } from './use-bill-work';
 
@@ -48,7 +48,7 @@ export function BillWorkNote({ bill, work }: { bill: BillDetail; work: BillWork 
                 <img src={bill.refund.qrUrl} alt={`Mã QR chuyển ${formatCurrency(bill.total)} cho ${bill.payerName}`} className="mx-auto h-40 w-40 rounded-lg border border-slate-100 object-contain dark:border-navy-700" />
               )}
             </div>
-            {bill.refund.qrUrl && <BankAppActions transfer={{ bankCode: bill.refund.bankCode, bankNumber: bill.refund.bankNumber, bankOwner: bill.refund.bankOwner ?? '', amount: bill.total, content: bill.refund.transferContent }} qrUrl={bill.refund.qrUrl} backTo={paths.approvals} />}
+            {bill.refund.qrUrl && <BankAppActions transfer={{ bankCode: bill.refund.bankCode, bankNumber: bill.refund.bankNumber, bankOwner: bill.refund.bankOwner ?? '', amount: bill.total, content: bill.refund.transferContent }} qrUrl={bill.refund.qrUrl} backTo={BILL_WORK_PATH} />}
             </>
           ) : (
             <p className="flex items-start gap-2 text-xs text-amber-700 dark:text-amber-300">

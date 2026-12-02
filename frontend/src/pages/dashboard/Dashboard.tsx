@@ -1,8 +1,8 @@
+import { BILL_WORK_PATH } from '@hbac/contract';
 import { ErrorState } from '../../components/ui/StatePanel';
 import { friendlyError } from '@hbac/contract';
 import { PartyPopper } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { paths } from '../../routes/paths';
 import { useMemo, useState } from 'react';
 import { AgingChart } from '../../components/charts/AgingChart';
 import { MonthlyTrendChart } from '../../components/charts/MonthlyTrendChart';
@@ -115,7 +115,7 @@ export function Dashboard(_: { embedded?: boolean }) {
               {data.reimburse.owedCount} khoản{data.reimburse.paidThisMonth > 0 ? `, đã hoàn ${formatCurrency(data.reimburse.paidThisMonth)} tháng này` : ''}
             </p>
           </div>
-          <Link to={`${paths.approvals}?tab=refunds`} className={ui.button.secondarySm}>Mở Quỹ cần hoàn</Link>
+          <Link to={`${BILL_WORK_PATH}?tab=refunds`} className={ui.button.secondarySm}>Mở Quỹ cần hoàn</Link>
         </div>
         <section className={`${ui.card} !p-0 overflow-hidden`} aria-labelledby="fund-tags" data-testid="by-tag">
           <div className="border-b border-slate-100 px-5 py-4 dark:border-navy-700">

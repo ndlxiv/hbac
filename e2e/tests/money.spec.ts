@@ -70,9 +70,9 @@ test('Thu/Chi shows what a member owes instead of the form', async ({ page }) =>
   await expect(page).toHaveURL(/\/bills/);
   const owed = page.getByTestId('bills-owed');
   await expect(owed).toContainText('Tôi cần trả');
-  await expect(owed).toContainText('Trả cho Nguyễn Minh Anh');
+  await expect(owed).toContainText('200.000');
   await owed.getByTestId('bills-owed-pay').click();
-  await expect(page).toHaveURL(/\/bills\?payment=1/);
+  await expect(page).toHaveURL(/\/bills\?section=payments/);
 });
 
 test('the one who fronted it sees who waits on them in the list', async ({ page }) => {

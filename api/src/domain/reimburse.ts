@@ -1,3 +1,4 @@
+import { billWorkLink } from '@hbac/contract';
 import type { AttachmentFile, BillAttachment, BillTag, Me, Ok, UploadAttachmentInput } from '@hbac/contract';
 import { vnIso, vnMs, formatMoney } from '@hbac/contract';
 import { recordBillEvent } from '../db/bill-events';
@@ -223,7 +224,7 @@ export async function markReimbursed(env: Env, me: Me, billId: number): Promise<
       kind: 'REIMBURSED',
       title: `Đã hoàn ${vnd(bill.total_amount)}: ${bill.description}`,
       body: `${me.fullName} đã chuyển khoản hoàn ứng từ quỹ CLB.`,
-      link: `/approvals?bill=${bill.public_id}`,
+      link: billWorkLink(bill.public_id),
     });
   }
   return { success: true };
@@ -251,7 +252,7 @@ export async function undoReimbursed(env: Env, me: Me, billId: number, reason: u
   await logEvent(env.DB, 'WARN', 'UNDO_REIMBURSED', `#${billId}: ${text}`, me.fullName);
   const to = [...new Set([bill.paid_by_member_id, bill.created_by])].filter((m) => m !== Number(me.memberId));
   if (to.length) {
-    await deliver(env, to, { kind: 'UNREIMBURSED', title: `Khoản hoàn ứng quay lại chờ hoàn: ${bill.description}`, body: `${me.fullName}: ${text}`, link: `/approvals?bill=${bill.public_id}` });
+    await deliver(env, to, { kind: 'UNREIMBURSED', title: `Khoản hoàn ứng quay lại chờ hoàn: ${bill.description}`, body: `${me.fullName}: ${text}`, link: billWorkLink(bill.public_id) });
   }
   return { success: true };
 }
@@ -276,7 +277,7 @@ export async function reimbursementToPay(env: Env, billId: number, approverId: s
         title: `Cần hoàn ${vnd(bill.total_amount)} cho ${bill.full_name}`,
         body: bill.description,
         // The khoản itself (Plan CS): Duyệt opens its dialog, and the mail finds whom to pay back from it.
-        link: `/approvals?bill=${bill.public_id}`,
+        link: billWorkLink(bill.public_id),
       });
     }
   } catch {

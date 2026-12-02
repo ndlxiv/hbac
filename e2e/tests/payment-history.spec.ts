@@ -22,7 +22,9 @@ test('opens history from an empty Thu/Chi list and pages through every settlemen
   await signInAs(page, member);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/bills');
-  await page.getByTestId('bills-empty').getByRole('link', { name: 'Tôi đã trả' }).click();
+  await expect(page.getByTestId('bills-empty')).toBeVisible();
+  await page.getByRole('tab', { name: 'Thanh toán', exact: true }).click();
+  await page.getByRole('button', { name: 'Đã xong', exact: true }).click();
 
   const history = page.getByTestId('payment-history');
   const pager = page.getByRole('navigation', { name: 'Phân trang' });

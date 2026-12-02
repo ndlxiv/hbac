@@ -1,3 +1,4 @@
+import { segmentChoice, segmentItem, segmentSurface } from './segmented-control';
 import { Monitor, Smartphone, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Modal } from './Modal';
@@ -64,13 +65,11 @@ export function DeviceFrame({ device, desktopWidth, reserve, testId, children }:
 /** The switch between the two screens, the same everywhere a preview is. */
 export function DeviceSwitch({ value, onChange, dark = false }: { value: Device; onChange: (d: Device) => void; dark?: boolean }) {
   const seg = (on: boolean) =>
-    `inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
-      on
-        ? dark ? 'bg-white text-navy-900' : 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300'
-        : dark ? 'text-slate-200 hover:text-white' : 'text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100'
+    `inline-flex min-h-9 items-center gap-1.5 px-3 text-xs font-bold ${segmentItem} ${
+      dark ? on ? 'bg-white text-navy-900' : 'text-slate-200 hover:text-white' : segmentChoice(on)
     }`;
   return (
-    <div role="radiogroup" aria-label="Khung xem" className={`flex gap-1 rounded-xl p-1 ${dark ? 'bg-white/10' : 'bg-slate-200/70 dark:bg-navy-800'}`}>
+    <div role="radiogroup" aria-label="Khung xem" className={`flex ${segmentSurface} ${dark ? '!bg-white/10' : ''}`}>
       <button type="button" role="radio" aria-checked={value === 'desktop'} onClick={() => onChange('desktop')} className={seg(value === 'desktop')}>
         <Monitor size={14} aria-hidden /> Máy tính
       </button>

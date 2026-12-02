@@ -30,3 +30,4 @@ export * from './my-actions.js';
 export * from './bill-actions.js';
 export * from './temp-grants.js';
 export * from './home.js';
+export * from './finance-paths.js';

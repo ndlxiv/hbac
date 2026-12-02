@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Avatar } from '../../components/ui/Avatar';
 import * as ui from '../../components/ui/styles';
 import { formatCurrency } from '../../lib/format';
-import { paths } from '../../routes/paths';
+import { BILL_PAYMENTS_PATH } from '@hbac/contract';
 import { useAvatarOf, useMyDebts } from '../../services/queries';
 import { debtSummary, payGroups } from '../portal/pay-groups';
 
@@ -13,19 +13,19 @@ import { debtSummary, payGroups } from '../portal/pay-groups';
  * Now what they owe stands first, by person, with the way to pay it (the payment view, where one transfer covers a person).
  * Nothing owed and nothing waiting: nothing shown.
  */
-export function OwedCard({ onPaymentsPage = false, history = false }: { onPaymentsPage?: boolean; history?: boolean }) {
+export function OwedCard({ onPaymentsPage = false, history = false, compact = false }: { onPaymentsPage?: boolean; history?: boolean; compact?: boolean }) {
   const debts = useMyDebts();
   const avatarOf = useAvatarOf();
   const items = debts.data?.debts ?? [];
   if (items.length === 0) return null;
   const summary = debtSummary(items);
   const groups = payGroups(items);
-  const paymentPath = `${paths.bills}?payment=1`;
+  const paymentPath = BILL_PAYMENTS_PATH;
   const toGroup = (id?: string) => `#${id ? `pay-group-${id}` : 'pay-groups'}`;
   const groupLink = (id?: string) => onPaymentsPage ? toGroup(id) : history ? paymentPath + toGroup(id) : paymentPath;
   return (
     <section aria-labelledby="bills-owed-title" className={`${ui.card} !p-0 overflow-hidden`} data-testid="bills-owed">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 dark:border-navy-700">
+      <div className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5 ${compact ? '' : 'border-b border-slate-100 dark:border-navy-700'}`}>
         <div className="flex min-w-0 items-center gap-3">
           <HandCoins size={20} aria-hidden className="shrink-0 text-brand-700 dark:text-brand-300" />
           <div className="min-w-0">
@@ -39,13 +39,13 @@ export function OwedCard({ onPaymentsPage = false, history = false }: { onPaymen
             </p>
           </div>
         </div>
-        {summary.toPay > 0 && (
+        {(summary.toPay > 0 || compact) && (
           onPaymentsPage
             ? <a href={groupLink()} className={ui.button.primarySm}>Chuyển tiền</a>
             : <Link to={groupLink()} className={ui.button.primarySm} data-testid="bills-owed-pay">Chuyển tiền</Link>
         )}
       </div>
-      <ul className="divide-y divide-slate-100 dark:divide-navy-700">
+      {!compact && <ul className="divide-y divide-slate-100 dark:divide-navy-700">
         {groups.map((g) => {
           const className = 'flex items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50 sm:px-5 dark:hover:bg-navy-700/40';
           const content = (<>
@@ -72,7 +72,7 @@ export function OwedCard({ onPaymentsPage = false, history = false }: { onPaymen
             </li>
           );
         })}
-      </ul>
+      </ul>}
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { Tabs } from '../../components/ui/Tabs';
 import type { Announcement } from '@hbac/contract';
 import { CheckCircle2, Circle, Loader2, Search, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -35,19 +36,6 @@ export function ReceiptsDialog({ announcement, onClose }: { announcement: Announ
     return needle ? list.filter((r) => fold(r.fullName).includes(needle)) : list;
   }, [data, tab, q]);
 
-  const tabButton = (key: Tab, label: string, count: number | undefined) => (
-    <button
-      role="tab"
-      aria-selected={tab === key}
-      onClick={() => setTab(key)}
-      className={`flex-1 rounded-lg py-2 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
-        tab === key ? 'bg-white text-slate-800 shadow-sm dark:bg-navy-700 dark:text-white' : 'text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100'
-      }`}
-    >
-      {label} {count !== undefined && <span className="tabular-nums">({count})</span>}
-    </button>
-  );
-
   return (
     <Modal open onClose={onClose} size="list" label={`Ai đã đọc: ${announcement.title}`} testId="receipts-dialog">
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 p-5 pb-4 dark:border-navy-700">
@@ -64,10 +52,10 @@ export function ReceiptsDialog({ announcement, onClose }: { announcement: Announ
         </div>
 
         <div className="shrink-0 space-y-3 p-5 pb-3">
-          <div role="tablist" className="flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-navy-900">
-            {tabButton('read', 'Đã đọc', data?.read.length)}
-            {tabButton('unread', 'Chưa đọc', data?.unread.length)}
-          </div>
+          <Tabs<Tab> label="Trạng thái đọc" value={tab} onChange={setTab} stretch items={[
+            { key: 'read', label: 'Đã đọc', count: data?.read.length },
+            { key: 'unread', label: 'Chưa đọc', count: data?.unread.length },
+          ]} />
           <label className="relative block">
             <span className="sr-only">Tìm theo tên</span>
             <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />

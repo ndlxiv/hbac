@@ -4,7 +4,7 @@ import { NAV_ITEMS, navFor, paths } from './routes/paths';
 
 // Plan BT, "chuẩn RBAC": a screen decides what to show by permission, never by the name of a role, and the
 // menu of a former member keeps the screen where they follow what they created.
-const sources = import.meta.glob(['./pages/approvals/Approvals.tsx', './pages/bills/BillsPage.tsx', './pages/bills/bill-landing.ts', './pages/bills/bill-stage.ts'], {
+const sources = import.meta.glob(['./pages/approvals/Approvals.tsx', './pages/bills/BillsPage.tsx', './pages/bills/bill-stage.ts'], {
   query: '?raw',
   import: 'default',
   eager: true,
@@ -15,7 +15,7 @@ const code = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*
 describe('the screens of Plan BT decide by permission, not by role', () => {
   it('read the files they should', () => {
     expect(Object.keys(sources).sort()).toEqual([
-      './pages/approvals/Approvals.tsx', './pages/bills/BillsPage.tsx', './pages/bills/bill-landing.ts', './pages/bills/bill-stage.ts',
+      './pages/approvals/Approvals.tsx', './pages/bills/BillsPage.tsx', './pages/bills/bill-stage.ts',
     ]);
   });
 
@@ -52,9 +52,9 @@ describe('the menu', () => {
     expect(NAV_ITEMS.some((i) => i.path === paths.create)).toBe(false);
   });
 
-  it('keeps Thu/Chi and Duyệt for a former member, who follows what they created', () => {
+  it('keeps Thu/Chi as the single finance entry for a former member', () => {
     expect(keys([], true)).toContain('bills');
-    expect(keys([], true)).toContain('approvals');
+    expect(keys([], true)).not.toContain('approvals');
     expect(keys([], true)).not.toContain('tasks');
   });
 

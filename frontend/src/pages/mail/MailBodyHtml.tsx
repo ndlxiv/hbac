@@ -1,3 +1,4 @@
+import { segmentChoice, segmentItem, segmentSurface } from '../../components/ui/segmented-control';
 import { friendlyError, MAIL_CLIP_BYTES, starterMailHtml, type MailFormat, type MailStyle } from '@hbac/contract';
 import { Code2, FileUp, Loader2, Monitor, MousePointerClick, RotateCcw, ShieldAlert, Smartphone } from 'lucide-react';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
@@ -112,13 +113,13 @@ export const HtmlBodyEditor = forwardRef<BodyEditorHandle, {
   const removed = check.data?.removed ?? [];
   const bytes = check.data?.bytes ?? 0;
   const widthSwitch = (
-    <div role="radiogroup" aria-label="Khổ xem" className="flex rounded-lg bg-slate-100 p-0.5 dark:bg-navy-900">
+    <div role="radiogroup" aria-label="Khổ xem" className={`flex ${segmentSurface}`}>
       {([
         [false, 'Máy tính', Monitor],
         [true, 'Điện thoại', Smartphone],
       ] as const).map(([k, label, Icon]) => (
         <button key={label} type="button" role="radio" aria-checked={phone === k} aria-label={label} title={label} onClick={() => setPhone(k)}
-          className={`flex min-h-9 items-center rounded-md px-2.5 ${phone === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-600 dark:text-slate-300'}`}>
+          className={`flex min-h-9 items-center px-2.5 ${segmentItem} ${segmentChoice(phone === k)}`}>
           <Icon size={15} />
         </button>
       ))}
@@ -128,15 +129,13 @@ export const HtmlBodyEditor = forwardRef<BodyEditorHandle, {
   return (
     <div className="space-y-3" data-testid="html-editor">
       <div className="flex flex-wrap items-center gap-1.5">
-        <div role="radiogroup" aria-label="Cách sửa" className="flex rounded-xl bg-slate-100 p-1 dark:bg-navy-900" data-testid="edit-mode">
+        <div role="radiogroup" aria-label="Cách sửa" className={`flex ${segmentSurface}`} data-testid="edit-mode">
           {([
             ['visual', 'Sửa nhanh', MousePointerClick],
             ['code', 'Mã HTML', Code2],
           ] as const).map(([k, label, Icon]) => (
             <button key={k} type="button" role="radio" aria-checked={mode === k} onClick={() => setMode(k)}
-              className={`flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
-                mode === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100'
-              }`}>
+              className={`flex min-h-9 items-center gap-1.5 px-3 text-sm font-bold ${segmentItem} ${segmentChoice(mode === k)}`}>
               {!actions && <Icon size={15} aria-hidden />} {label}
             </button>
           ))}

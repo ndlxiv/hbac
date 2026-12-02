@@ -1,3 +1,4 @@
+import { BILL_PAYMENTS_PATH, BILL_WORK_PATH } from '@hbac/contract';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronRight, GraduationCap, History, Wallet } from 'lucide-react';
@@ -148,10 +149,10 @@ function FinanceSummary() {
   return (
     <section aria-labelledby="home-finance-title" className={`${ui.card} space-y-3`}>
       <h2 id="home-finance-title" className="flex items-center gap-2 text-sm font-bold"><Wallet size={17} aria-hidden /> Tài chính của tôi</h2>
-      <Link to={`${paths.bills}?payment=1`} className="flex items-center justify-between gap-3 py-2 text-sm hover:underline">
+      <Link to={BILL_PAYMENTS_PATH} className="flex items-center justify-between gap-3 py-2 text-sm hover:underline">
         Tôi cần trả <strong data-testid="portal-to-pay">{debts.isError ? 'Chưa tải được' : debts.isPending ? 'Đang tải…' : formatCurrency(amount)}</strong>
       </Link>
-      <Link to={paths.approvals} className="flex items-center justify-between gap-3 py-2 text-sm hover:underline">
+      <Link to={BILL_WORK_PATH} className="flex items-center justify-between gap-3 py-2 text-sm hover:underline">
         Chờ tôi xác nhận <strong>{counts.isError ? 'Chưa tải được' : counts.isPending ? 'Đang tải…' : pending}</strong>
       </Link>
       <Link to={paths.bills} className={ui.button.secondarySm}>Thu/Chi <ChevronRight size={16} aria-hidden /></Link>
