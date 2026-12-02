@@ -89,7 +89,7 @@ test('a khoản link that fails to resolve says so, tries once more by itself, a
   await signIn(page);
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  for (const screen of ['/bills', '/approvals', '/portal']) {
+  for (const screen of ['/bills', '/approvals', '/home']) {
     // The lookup and its one automatic retry both fail; the third ask (Thử lại) goes through.
     const left = await failLinks(page, 'bills', 2);
     await page.goto(`${screen}?bill=${bill.id}`);
@@ -98,7 +98,7 @@ test('a khoản link that fails to resolve says so, tries once more by itself, a
     expect(left(), screen).toBe(0);
     await expect(page.getByTestId('bill-gone')).toHaveCount(0);
     await failed.getByRole('button', { name: 'Thử lại' }).click();
-    if (screen === '/portal') {
+    if (screen === '/home') {
       // The old link lands on the matching payment row. Its details are one click away.
       await expect(page).toHaveURL(/\/bills\?[^#]*payment=1/);
       await page.getByRole('button', { name: `Xem chi tiết và lịch sử khoản #${bill.id}` }).click();

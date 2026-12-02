@@ -44,7 +44,7 @@ describe('retired words', () => {
   });
 
   it('would catch one in a string, but not in a comment or an address', () => {
-    const sample = "// nợ\nconst a = 'Còn nợ';\nconst b = 'Duyệt bill';\nconst c = '/portal?bill=1';\nconst d = 'bill-draft';\n";
+    const sample = "// nợ\nconst a = 'Còn nợ';\nconst b = 'Duyệt bill';\nconst c = '/home?bill=1';\nconst d = 'bill-draft';\n";
     expect(offenders('./sample.ts', sample)).toEqual(['frontend/src/sample.ts:2', 'frontend/src/sample.ts:3']);
   });
 });

@@ -79,7 +79,7 @@ export function billOpened(env: Env, billId: number): Promise<void> {
         kind: 'BILL_NEW' as const,
         title: `Khoản cần trả: ${bill.description}`,
         body: `Bạn cần trả ${vnd(p.amount)} cho ${bill.payer_name}. Mở để xem mã QR chuyển khoản.`,
-        link: `/portal?bill=${bill.public_id}`,
+        link: `/home?bill=${bill.public_id}`,
       })),
     );
   });
@@ -145,7 +145,7 @@ export function billChanged(env: Env, billId: number, actorId: string, wasLive: 
       kind: 'BILL_CHANGED',
       title: `Khoản đã được sửa: ${bill.description}`,
       body: `Khoản #${bill.id} vừa được cập nhật. Kiểm tra lại số tiền của bạn.`,
-      link: `/portal?bill=${bill.public_id}`,
+      link: `/home?bill=${bill.public_id}`,
     });
   });
 }
@@ -159,7 +159,7 @@ export function billCancelled(env: Env, billId: number, reason: string, actorId:
       kind: 'BILL_CANCELLED',
       title: `Khoản đã huỷ: ${bill.description}`,
       body: `Khoản #${bill.id} đã bị huỷ, bạn không cần thanh toán khoản này. Lý do: ${reason}`,
-      link: '/portal',
+      link: '/home',
     });
   });
 }
@@ -190,7 +190,7 @@ export function paymentReviewed(env: Env, billId: number, memberId: string, appr
           kind: 'PAYMENT_APPROVED',
           title: `Đã xác nhận thanh toán: ${bill.description}`,
           body: `${bill.payer_name} đã xác nhận nhận được tiền của bạn.`,
-          link: '/portal',
+          link: '/home',
         }
       : {
           kind: 'PAYMENT_REJECTED',
@@ -198,7 +198,7 @@ export function paymentReviewed(env: Env, billId: number, memberId: string, appr
           body: reason
             ? `${bill.payer_name} chưa thấy khoản chuyển của bạn. Lý do: ${reason}`
             : `${bill.payer_name} chưa thấy khoản chuyển của bạn. Kiểm tra lại giao dịch hoặc liên hệ họ.`,
-          link: `/portal?bill=${bill.public_id}`,
+          link: `/home?bill=${bill.public_id}`,
         });
   });
 }
@@ -212,7 +212,7 @@ export function paymentRevoked(env: Env, billId: number, memberId: string, reaso
       kind: 'PAYMENT_UNSETTLED',
       title: `Người ứng thu hồi xác nhận: ${bill.description}`,
       body: `${bill.payer_name} thu hồi xác nhận đã nhận tiền của bạn. Lý do: ${reason}`,
-      link: `/portal?bill=${bill.public_id}`,
+      link: `/home?bill=${bill.public_id}`,
     });
   });
 }
@@ -226,13 +226,13 @@ export function paymentSettled(env: Env, billId: number, memberId: string, settl
           kind: 'PAYMENT_SETTLED',
           title: `Đã ghi nhận bạn trả: ${bill.description}`,
           body: `${bill.payer_name} ghi nhận đã nhận tiền của bạn (tiền mặt hoặc chuyển trực tiếp).`,
-          link: '/portal',
+          link: '/home',
         }
       : {
           kind: 'PAYMENT_UNSETTLED',
           title: `Khoản đã trả bị huỷ ghi nhận: ${bill.description}`,
           body: `${bill.payer_name} bỏ ghi nhận khoản này; nó lại hiện là chưa trả.`,
-          link: `/portal?bill=${bill.public_id}`,
+          link: `/home?bill=${bill.public_id}`,
         });
   });
 }
@@ -264,7 +264,7 @@ export function settledOnBehalf(env: Env, billId: number, memberId: string, acto
       kind: 'SETTLED_ON_BEHALF',
       title: `Đã ghi nhận thay người ứng: ${bill.description}`,
       body: `${actorName} ghi nhận phần chia đã trả thay ${bill.payer_name} (tài khoản đang khoá). Lý do: ${reason}`,
-      link: `/portal?bill=${bill.public_id}`,
+      link: `/home?bill=${bill.public_id}`,
     });
   });
 }
@@ -337,7 +337,7 @@ export function debtReminded(
         kind: 'DEBT_REMINDER' as const,
         title: `Nhắc thanh toán: ${bill.description}`,
         body: d.daysOverdue > 0 ? `Bạn cần thanh toán ${vnd(d.amount)} cho ${bill.payer_name}, quá hạn ${d.daysOverdue} ngày.` : `Bạn cần thanh toán ${vnd(d.amount)} cho ${bill.payer_name}, nhờ bạn chuyển khoản sớm.`,
-        link: `/portal?bill=${bill.public_id}`,
+        link: `/home?bill=${bill.public_id}`,
       })),
     );
   });
@@ -362,7 +362,7 @@ export function eventCreated(env: Env, e: EventFacts, invited: number[], actorId
       kind: 'EVENT_NEW',
       title: `Sự kiện mới: ${e.title}`,
       body: `Bạn được mời tham dự lúc ${eventWhen(e.startsAt)}${where(e)}. Xem trong Cá nhân, mục Sắp tới.`,
-      link: '/portal',
+      link: '/home',
     });
   });
 }
@@ -374,7 +374,7 @@ export function eventChanged(env: Env, e: EventFacts, invited: number[], actorId
       kind: 'EVENT_CHANGED',
       title: `Sự kiện đổi lịch: ${e.title}`,
       body: `Sự kiện nay diễn ra lúc ${eventWhen(e.startsAt)}${where(e)}. Kiểm tra lại lịch của bạn trong Cá nhân, mục Sắp tới.`,
-      link: '/portal',
+      link: '/home',
     });
   });
 }
@@ -386,7 +386,7 @@ export function eventCancelled(env: Env, e: EventFacts, invited: number[], actor
       kind: 'EVENT_CANCELLED',
       title: `Sự kiện bị huỷ: ${e.title}`,
       body: `Sự kiện dự kiến lúc ${eventWhen(e.startsAt)} đã bị huỷ, bạn không cần tham dự.`,
-      link: '/portal',
+      link: '/home',
     });
   });
 }
@@ -400,7 +400,7 @@ export function attendanceSet(env: Env, e: EventFacts, memberId: number, present
       body: present
         ? `Người tổ chức đã ghi bạn có mặt ở sự kiện lúc ${eventWhen(e.startsAt)}.`
         : `Người tổ chức đã bỏ ghi có mặt của bạn ở sự kiện lúc ${eventWhen(e.startsAt)}. Nếu bạn có mặt, hãy báo lại cho người tổ chức.`,
-      link: '/portal',
+      link: '/home',
     });
   });
 }
@@ -424,7 +424,7 @@ export function teamMoved(env: Env, memberIds: number[], teamName: string | null
       kind: 'TEAM_MOVED',
       title: teamName ? `Bạn đã vào ${teamName}` : 'Bạn không còn thuộc ban nào',
       body: teamName ? `Bạn được chuyển vào ${teamName}. Ban chỉ để nhóm thành viên, quyền của bạn không đổi.` : 'Bạn đã được bỏ khỏi ban cũ. Quyền của bạn không đổi.',
-      link: '/portal',
+      link: '/home',
     });
   });
 }

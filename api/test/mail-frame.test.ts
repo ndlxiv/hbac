@@ -72,7 +72,7 @@ describe('the system mails\' frame (Plan CS)', () => {
   });
 
   it('a notification that asks for a transfer carries it; others do not', () => {
-    const owed = templates.notification({ fullName: 'An', title: 'Người ứng báo chưa nhận được tiền', body: 'x', link: '/portal?bill=b1', appUrl: APP, pay: payTo(bank, 50000, 'HBAC 18 AN'), payWhose: 'Bảo' }, 'HBAC');
+    const owed = templates.notification({ fullName: 'An', title: 'Người ứng báo chưa nhận được tiền', body: 'x', link: '/home?bill=b1', appUrl: APP, pay: payTo(bank, 50000, 'HBAC 18 AN'), payWhose: 'Bảo' }, 'HBAC');
     expect(owed.html).toContain('img.vietqr.io');
     expect(all()[2]![1].html).not.toContain('Quét mã để chuyển khoản');
   });

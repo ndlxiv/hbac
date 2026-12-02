@@ -7,7 +7,7 @@ import { person, signInAs } from '../support/harness';
 test('on a phone the header buttons are 40px and the bottom bar items 44px', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signInAs(page, await person('shell@e2e.test', 'Người Khung'));
-  await page.goto('/portal');
+  await page.goto('/home');
 
   const header = page.locator('header').first();
   expect((await header.boundingBox())?.height).toBeGreaterThanOrEqual(51);
@@ -31,7 +31,7 @@ for (const width of [360, 390, 768, 1280]) {
   test(`no sideways overflow at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await signInAs(page, await person(`shell${width}@e2e.test`, 'Người Khung'));
-    for (const path of ['/portal', '/notifications', '/tasks']) {
+    for (const path of ['/home', '/notifications', '/tasks']) {
       await page.goto(path);
       await expect(page.locator('main')).toBeVisible();
       const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

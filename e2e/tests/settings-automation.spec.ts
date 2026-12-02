@@ -19,7 +19,7 @@ test.afterAll(() => {
 test('a switch saves at once, an hour waits for Lưu thay đổi', async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('/portal?settings=automation');
+  await page.goto('/home?settings=automation');
   await expect(page.getByRole('heading', { name: 'Thông báo tự động' }).first()).toBeVisible();
 
   const digest = page.getByTestId('job-digest');
@@ -52,7 +52,7 @@ for (const [name, width, height] of [['computer', 1280, 800], ['phone', 390, 844
       await page.emulateMedia({ colorScheme: scheme });
       await signIn(page);
       await page.setViewportSize({ width, height });
-      await page.goto('/portal?settings=automation');
+      await page.goto('/home?settings=automation');
       await expect(page.getByTestId('job-reminder')).toBeVisible();
       await expect(page.getByTestId('mail-kinds')).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
@@ -65,7 +65,7 @@ test('a member without settings.manage has no such section', async ({ page }) =>
   const me = await person('khong-cau-hinh-dn@e2e.test', 'Người Không Cấu Hình');
   await signInAs(page, me);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/portal?settings=automation');
+  await page.goto('/home?settings=automation');
   await expect(page.getByRole('heading', { name: 'Hồ sơ' }).first()).toBeVisible();
   await expect(page.getByTestId('job-reminder')).toHaveCount(0);
   await expect(page.getByRole('link', { name: /Thông báo tự động/ })).toHaveCount(0);

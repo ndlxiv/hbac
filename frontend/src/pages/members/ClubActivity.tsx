@@ -171,7 +171,7 @@ export function ClubActivity({ scope = 'club', period, team, onClearTeam }: { sc
       ) : rows.length === 0 ? (
         <EmptyState title={filtered ? 'Không tìm thấy thành viên' : 'Chưa có thành viên để thống kê'}
           detail={filtered ? 'Không có thành viên khớp với tìm kiếm hoặc Ban đang chọn.' : undefined}
-          action={filtered ? <button type="button" className={ui.button.secondarySm} onClick={clearFilters}>Bỏ lọc</button> : <Link className={ui.button.secondarySm} to="/portal">Về Trang chủ</Link>} />
+          action={filtered ? <button type="button" className={ui.button.secondarySm} onClick={clearFilters}>Bỏ lọc</button> : <Link className={ui.button.secondarySm} to="/home">Về Trang chủ</Link>} />
       ) : (
         <>
         {/* A phone: one card per member, every figure labelled, sorted from a list (UX audit,

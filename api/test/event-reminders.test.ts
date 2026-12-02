@@ -89,7 +89,7 @@ describe('reminding the people invited', () => {
     expect(mail.html).toContain('19:00 28/11/2026');
     expect(mail.html).toContain('D9-201');
     expect(mail.html).toContain('Xem sự kiện');
-    expect(mail.text).toContain('Xem sự kiện: https://hbac.io.vn/portal');
+    expect(mail.text).toContain('Xem sự kiện: https://hbac.io.vn/home');
     expect(mail.html).not.toMatch(/[·—]/);
     expect((db.raw.prepare('SELECT COUNT(*) AS n FROM notifications WHERE kind = ?').get('EVENT_REMINDER') as { n: number }).n).toBe(3);
   });

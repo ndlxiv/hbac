@@ -17,6 +17,8 @@ const RENAMES: ReadonlyArray<readonly [from: string, to: string]> = [
   ['/noi-dung', '/site-content'],
   // The Tuyển thành viên page was removed (Plan DF, 29/11/2026); its link lives on in mail and shared posts.
   ['/join', '/'],
+  // The member home moved from /portal to /home (02/12/2026); links in mail, notifications and bookmarks (`/portal?bill=`) live on.
+  ['/portal', '/home'],
 ];
 
 /** The new path for an old one (sub-paths included), or null if it is not an old path. */

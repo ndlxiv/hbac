@@ -45,7 +45,7 @@ for (const [label, width, height] of [['pc', 1280, 800], ['ph', 390, 844]] as co
       await ticks(page, `${label} ${name}`);
     };
     const chon = async () => { await page.waitForTimeout(600); await page.getByRole('button', { name: /^Chọn/ }).first().click({ timeout: 5000 }); };
-    await go('/portal?settings=members', 'members', chon);
+    await go('/home?settings=members', 'members', chon);
     await go('/notifications', 'inbox', chon);
     await go('/posts', 'posts', chon);
     await go('/mail', 'mail', chon);

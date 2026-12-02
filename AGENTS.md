@@ -162,7 +162,7 @@ navigates itself.
 ### Paths
 
 Page paths are English: `/`, `/news`, `/news/pages/:n`, `/news/:slug`, `/hbaac`, `/login`, and in
-the member area `/portal`, `/bills` (Thu/Chi, the list), `/create-bill`, `/approvals`, `/notifications`, `/dashboard` (Thống kê),
+the member area `/home` (Trang chủ; `/portal` answers 301 to it, 02/12/2026), `/bills` (Thu/Chi, the list), `/create-bill`, `/approvals`, `/notifications`, `/dashboard` (Thống kê),
 `/posts`, `/settings` (only redirects: Cài đặt is the dialog `?settings=<section>` over any screen, Plan BY; `/settings?tab=` and `/site-content`, in mail and links already out, land in it over Cá nhân), `/dashboard`, `/logs`, `/events`, `/tasks`, `/docs`. Landing anchors
 are `#about #activities #news #contact` (the Tuyển thành viên page and `#join` were removed by Plan DF, 29/11/2026: `/join` answers 301 to `/`, `#join` stays home); the news filter is
 `/news?category=news|announcements|events`.
@@ -866,7 +866,7 @@ treats what was read since the page started as fresh, so the counts are asked on
 
 ### What a member owes (Plan CE, 20/11/2026)
 
-Thu/Chi shows what remains to transfer and what was reported and waits for the payer. Trang chủ (`/portal`) shows a finance summary alongside club work. What is owed is grouped
+Thu/Chi shows what remains to transfer and what was reported and waits for the payer. Trang chủ (`/home`) shows a finance summary alongside club work. What is owed is grouped
 by who fronted it (`pages/portal/pay-groups.ts`, `PayGroups.tsx`): one QR for the sum (its transfer content names
 every khoản, `groupTransferContent`) and one "Đã chuyển" reporting them all through the same action. Each share says
 its due date, the khoản's date plus `REMINDER_DAYS_THRESHOLD` (`dueOf` in the contract, `DebtItem.dueDate` and

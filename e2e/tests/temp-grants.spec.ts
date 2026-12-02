@@ -39,7 +39,7 @@ test('a lead lends one article within their Ban; it is written and published onc
   // The lead's screen lists their Ban, not the outsider.
   await signInAs(page, lead);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/portal?settings=grants');
+  await page.goto('/home?settings=grants');
   await expect(page.getByTestId('grants-panel')).toContainText('Người Viết TT DG');
   await expect(page.getByTestId('grants-panel')).not.toContainText('Người Ngoài Ban DG');
 });

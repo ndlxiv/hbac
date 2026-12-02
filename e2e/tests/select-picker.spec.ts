@@ -12,7 +12,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page);
-    await page.goto('/portal?settings=members');
+    await page.goto('/home?settings=members');
     // The filters sit behind the one Lọc button (PR #116).
     await page.getByTestId('member-filter-button').click();
     const select = roleFilter(page);
@@ -49,7 +49,7 @@ test.describe('a phone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
   test('keeps its own picker', async ({ page }) => {
     await signIn(page);
-    await page.goto('/portal?settings=members');
+    await page.goto('/home?settings=members');
     // Below sm the filters sit behind Lọc, in a sheet.
     await page.getByTestId('member-filter-button').click();
     const anySelect = page.locator('select.hb-select').first();

@@ -16,7 +16,7 @@ export const ROUTE_MODULES: ReadonlyArray<readonly [pattern: string, modules: re
   ['^/login$', ['pages/auth/LoginScreen.tsx']],
   ...(
     [
-      ['^/portal$', 'pages/portal/Portal.tsx'],
+      ['^/home$', 'pages/portal/Portal.tsx'],
       ['^/bills$', 'pages/bills/BillsPage.tsx'],
       ['^/create-bill$', 'pages/bills/CreateBill.tsx'],
       ['^/approvals$', 'pages/approvals/Approvals.tsx'],

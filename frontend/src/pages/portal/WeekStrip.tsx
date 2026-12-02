@@ -67,8 +67,8 @@ export function WeekStrip({ now }: { now: number }) {
         </div>
       </div>
       {failed && <p role="alert" className="px-4 pb-3 text-sm">Chưa đọc được lịch. <button type="button" className="underline" onClick={() => results.forEach((query) => void query.refetch())}>Thử lại</button></p>}
-      <div role="region" aria-label="Lịch tuần, cuộn ngang để xem các ngày" tabIndex={0} className="snap-x snap-proximity overflow-x-auto overscroll-x-contain focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-brand-600 dark:focus-visible:outline-brand-400">
-        <ol className="grid grid-flow-col auto-cols-[minmax(8.75rem,1fr)] border-t border-slate-100 dark:border-navy-700">
+      <div>
+        <ol className="grid grid-cols-7 border-t border-slate-100 dark:border-navy-700">
           {days.map((day, index) => {
             const agenda = eventsOn(day);
             const due = tasksOn(day);
@@ -78,7 +78,7 @@ export function WeekStrip({ now }: { now: number }) {
             const summary = [agenda.length ? `${agenda.length} sự kiện` : '', due.length ? `${due.length} việc` : ''].filter(Boolean).join(', ');
             const titles = [...agenda.map((event) => event.title), ...due.map((task) => task.title)];
             return (
-              <li key={day} className="min-w-0 snap-start border-r border-slate-100 last:border-r-0 dark:border-navy-700">
+              <li key={day} className="min-w-0 border-r border-slate-100 last:border-r-0 dark:border-navy-700">
                 <button
                   type="button"
                   aria-pressed={isPicked}
@@ -86,9 +86,15 @@ export function WeekStrip({ now }: { now: number }) {
                   data-day={day}
                   aria-label={`${weekdays[index]} ${dm(day)}${isToday ? ', hôm nay' : ''}, ${pending ? 'đang tải' : summary || 'không có lịch'}`}
                   onClick={() => pick(day)}
-                  className={`flex min-h-28 w-full flex-col gap-2 p-3 text-left hover:bg-slate-50 focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-brand-600 dark:hover:bg-navy-700/40 dark:focus-visible:outline-brand-400 ${isToday ? 'bg-slate-50 dark:bg-navy-700/40' : ''} ${isPicked ? 'shadow-[inset_0_-3px_0_0] shadow-brand-600 dark:shadow-brand-400' : ''}`}
+                  className={`flex min-h-[4.5rem] w-full flex-col items-center gap-1.5 p-1.5 text-center sm:min-h-28 sm:items-stretch sm:gap-2 sm:p-3 sm:text-left hover:bg-slate-50 focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-brand-600 dark:hover:bg-navy-700/40 dark:focus-visible:outline-brand-400 ${isToday ? 'bg-slate-50 dark:bg-navy-700/40' : ''} ${isPicked ? 'shadow-[inset_0_-3px_0_0] shadow-brand-600 dark:shadow-brand-400' : ''}`}
                 >
-                  <span className="flex items-center gap-1.5 text-xs">
+                  {/* A phone: seven narrow columns, the weekday over the date, a dot when the day has something. */}
+                  <span className="flex flex-col items-center gap-1 text-xs sm:hidden">
+                    <span className="font-medium text-slate-600 dark:text-slate-300">{shortDays[index]}</span>
+                    <span className={`grid size-7 place-items-center rounded-full text-sm font-semibold tabular-nums ${isToday ? 'bg-slate-900 text-white dark:bg-white dark:text-navy-900' : 'text-slate-800 dark:text-slate-100'}`}>{Number(day.slice(8))}</span>
+                    <span aria-hidden className={`size-1.5 rounded-full ${count > 0 ? 'bg-brand-600 dark:bg-brand-400' : 'bg-transparent'}`} />
+                  </span>
+                  <span className="hidden items-center gap-1.5 text-xs sm:flex">
                     {isToday ? (
                       <>
                         <span className="font-semibold text-slate-900 dark:text-white">Hôm nay</span>
@@ -101,8 +107,8 @@ export function WeekStrip({ now }: { now: number }) {
                       </>
                     )}
                   </span>
-                  {titles.slice(0, PREVIEWS).map((title, i) => <span key={i} className="truncate rounded-md bg-slate-100 px-2 py-1.5 text-xs text-slate-800 dark:bg-navy-700 dark:text-slate-100">{title}</span>)}
-                  {titles.length > PREVIEWS && <span className="px-1 text-[11px] font-medium text-slate-600 dark:text-slate-300">+{titles.length - PREVIEWS}</span>}
+                  {titles.slice(0, PREVIEWS).map((title, i) => <span key={i} className="hidden truncate rounded-md bg-slate-100 px-2 py-1.5 text-xs text-slate-800 sm:block dark:bg-navy-700 dark:text-slate-100">{title}</span>)}
+                  {titles.length > PREVIEWS && <span className="hidden px-1 text-[11px] font-medium text-slate-600 sm:inline dark:text-slate-300">+{titles.length - PREVIEWS}</span>}
                 </button>
               </li>
             );

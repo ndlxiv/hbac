@@ -12,7 +12,7 @@ test.describe('on a touch screen', () => {
   test('a tap on the folded sidebar never opens it over the page', async ({ page }) => {
     const who = await person('cham@e2e.test', 'Người Chạm');
     await signInAs(page, who);
-    await page.goto('/portal');
+    await page.goto('/home');
     await expect.poll(() => sidebarWidth(page)).toBe(64);
 
     // A tap fires mouseenter too. Going to another screen takes the focus out, which folded it anyway;
@@ -34,7 +34,7 @@ test.describe('with a mouse and a keyboard', () => {
   test('hover opens, a short slip past the edge keeps it, leaving folds; Tab opens, Esc folds', async ({ page }) => {
     const who = await person('chuot@e2e.test', 'Người Dùng Chuột');
     await signInAs(page, who);
-    await page.goto('/portal');
+    await page.goto('/home');
     // The real menu, not the loading skeleton's: a pointer resting while the shell swaps in sends no pointerenter.
     await expect(page.getByRole('navigation', { name: 'Menu chính' }).getByRole('link', { name: 'Trang chủ' })).toBeVisible();
     // And the screen under it: the page loads after the shell, on a slow runner while the pointer rests.
@@ -68,7 +68,7 @@ test.describe('with a mouse and a keyboard', () => {
   test('Esc closes the bell and gives the focus back to it', async ({ page }) => {
     const who = await person('chuong@e2e.test', 'Người Mở Chuông');
     await signInAs(page, who);
-    await page.goto('/portal');
+    await page.goto('/home');
     const bell = page.getByRole('banner').getByRole('button', { name: /^Thông báo/ });
     await bell.click();
     await expect(page.getByRole('dialog', { name: 'Thông báo mới' })).toBeVisible();

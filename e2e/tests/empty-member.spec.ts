@@ -6,7 +6,7 @@ test('a new member sees what to do next on their empty and restricted screens', 
   await signInAs(page, member);
   await page.setViewportSize({ width: 390, height: 844 });
 
-  await page.goto('/portal');
+  await page.goto('/home');
   await expect(page.getByRole('heading', { name: 'Việc của bạn' })).toBeVisible();
   await expect(page.getByText('Thêm tài khoản ngân hàng nhận tiền')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Tài chính của tôi' })).toHaveCount(0);

@@ -11,7 +11,7 @@ import type { CalendarLinks } from './calendar-links';
 /** Escapes text before it goes into an HTML body. Member names are user input. */
 /**
  * An in-app link for an email: a real path, not the old hash-router form;
- * PUBLIC_APP_URL may or may not end in a slash, so never produce `//portal`.
+ * PUBLIC_APP_URL may or may not end in a slash, so never produce `//home`.
  */
 export function appLink(appUrl: string, path: string): string {
   return `${String(appUrl ?? '').replace(/\/+$/, '')}${path}`;
@@ -277,7 +277,7 @@ export const templates = {
   },
 
   billNotice(v: BillNoticeVars, clubName: string) {
-    const open = appLink(v.appUrl, `/portal?bill=${v.publicId ?? v.billId}`);
+    const open = appLink(v.appUrl, `/home?bill=${v.publicId ?? v.billId}`);
     return {
       subject: `[${clubName}] Khoản cần thanh toán #${v.billId}`,
       html: layout(
@@ -300,7 +300,7 @@ export const templates = {
   },
 
   reminder(v: BillNoticeVars & { daysOverdue: number }, clubName: string) {
-    const open = appLink(v.appUrl, `/portal?bill=${v.publicId ?? v.billId}`);
+    const open = appLink(v.appUrl, `/home?bill=${v.publicId ?? v.billId}`);
     return {
       subject: `[${clubName}] Nhắc thanh toán khoản #${v.billId}`,
       html: layout(

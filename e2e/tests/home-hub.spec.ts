@@ -51,7 +51,7 @@ for (const [width, theme] of [[390, 'dark'], [1280, 'light']] as const) {
     await page.addInitScript((mode) => { if (window === window.top) localStorage.setItem('hbac-theme', mode); }, theme);
     await page.setViewportSize({ width, height: 840 });
     await signInAs(page, participant);
-    await page.goto('/portal');
+    await page.goto('/home');
     await expect(page.getByRole('heading', { name: 'Trang chủ', exact: true })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Tuần này' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Dự án của bạn' }).getByText(title)).toBeVisible();
@@ -67,11 +67,11 @@ for (const [width, theme] of [[390, 'dark'], [1280, 'light']] as const) {
 
 test('alumni can still reach payments through the old action link', async ({ page }) => {
   await signInAs(page, alumni);
-  await page.goto('/portal');
+  await page.goto('/home');
   await expect(page.getByTestId('alumni-banner')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Tuần này' })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Dự án của bạn' })).toHaveCount(0);
-  await page.goto('/portal?focus=payments');
+  await page.goto('/home?focus=payments');
   await expect(page).toHaveURL(/\/bills\?payment=1/);
   await expect(page.getByText('Tôi cần trả')).toBeVisible();
 });

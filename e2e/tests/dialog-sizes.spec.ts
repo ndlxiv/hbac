@@ -15,7 +15,7 @@ async function box(dialog: Locator) {
 }
 
 async function openTeamMenu(page: Page, item: string) {
-  await page.goto('/portal?settings=teams');
+  await page.goto('/home?settings=teams');
   await page.getByRole('button', { name: 'Thao tác với ban Ban cỡ dialog' }).click();
   await pick(page, item);
 }
@@ -33,7 +33,7 @@ for (const [label, width, height] of [['computer', 1440, 900], ['phone', 390, 84
     const measured: Record<string, { w: number; h: number }> = {};
 
     // short: a form of a few fields (Thêm ngân hàng).
-    await page.goto('/portal?settings=banks');
+    await page.goto('/home?settings=banks');
     await page.getByRole('button', { name: 'Thêm ngân hàng' }).first().click();
     let b = await box(page.getByRole('dialog', { name: 'Thêm ngân hàng' }));
     measured.short = { w: b.width, h: b.height };
@@ -52,7 +52,7 @@ for (const [label, width, height] of [['computer', 1440, 900], ['phone', 390, 84
     await page.getByRole('alertdialog').getByRole('button', { name: 'Huỷ' }).click();
 
     // form: Tạo vai trò, a long list of permissions.
-    await page.goto('/portal?settings=roles');
+    await page.goto('/home?settings=roles');
     await page.getByRole('button', { name: 'Tạo vai trò' }).first().click();
     b = await box(page.getByRole('dialog', { name: 'Tạo vai trò' }));
     measured.form = { w: b.width, h: b.height };

@@ -10,7 +10,7 @@ test.afterAll(() => {
 test('an administrator turns a kind off and on in Cài đặt, Thông báo tự động; each switch is saved as pressed', async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/portal?settings=automation');
+  await page.goto('/home?settings=automation');
   const panel = page.getByTestId('mail-kinds');
   await expect(panel.getByTestId('mail-kinds-default')).toBeDisabled();
   const due = panel.getByRole('switch', { name: 'Gửi kèm mail: Việc sắp đến hạn' });
@@ -31,7 +31,7 @@ test('a member turns the mail of a group off in Cài đặt, Thông báo qua mai
   const me = await person('mail-prefs@e2e.test', 'Người Tắt Mail');
   await signInAs(page, me);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/portal?settings=notifications');
+  await page.goto('/home?settings=notifications');
   const tasks = page.getByRole('switch', { name: 'Mail Công việc' });
   await expect(tasks).toHaveAttribute('aria-checked', 'true');
   await tasks.click();

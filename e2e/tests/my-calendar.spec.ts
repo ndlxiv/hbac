@@ -24,7 +24,7 @@ for (const [label, width, height] of [['phone', 390, 844], ['computer', 1280, 80
       await page.addInitScript((t) => { if (window === window.top) localStorage.setItem('hbac-theme', t); }, theme);
       await page.setViewportSize({ width, height });
       await signIn(page);
-      await page.goto(`/portal?day=${MONTH}-10`);
+      await page.goto(`/home?day=${MONTH}-10`);
       const strip = page.getByTestId('week-strip');
       await expect(strip).toBeVisible();
       const day = strip.locator(`button[data-day="${MONTH}-10"]`);
@@ -53,6 +53,6 @@ for (const [label, width, height] of [['phone', 390, 844], ['computer', 1280, 80
 
 test('a link from an old mail to a day and an event lands on that day', async ({ page }) => {
   await signIn(page);
-  await page.goto(`/portal?cal=${MONTH}&day=${MONTH}-10&event=1`);
+  await page.goto(`/home?cal=${MONTH}&day=${MONTH}-10&event=1`);
   await expect(page.getByTestId('calendar-day')).toContainText('Họp lịch E2E');
 });

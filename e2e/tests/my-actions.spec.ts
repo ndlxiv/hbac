@@ -13,7 +13,7 @@ test('a member who owes sees what to transfer and to whom; an approver sees the 
 
   // The administrator approves khoản: it waits on them first.
   await signIn(page);
-  await page.goto('/portal');
+  await page.goto('/home');
   const mine = page.getByTestId('my-actions');
   await expect(mine.getByTestId('my-action-approve')).toContainText('khoản chờ bạn duyệt');
   await mine.getByTestId('my-action-approve').getByRole('link', { name: 'Duyệt' }).click();
@@ -29,7 +29,7 @@ test('a member who owes sees what to transfer and to whom; an approver sees the 
   await admin.close();
   const other = await browser.newPage();
   await signInAs(other, owes);
-  await other.goto('/portal');
+  await other.goto('/home');
   await expect(other.getByTestId('my-action-pay')).toContainText('Chuyển 50.000');
   await expect(other.getByTestId('my-action-pay')).toContainText('Người Ứng Việc');
   await other.close();
@@ -39,6 +39,6 @@ test('a member with nothing waiting is told they are done', async ({ page }) => 
   const done = await person('actions-done@e2e.test', 'Người Xong Việc', { bank: true });
   await signInAs(page, done);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/portal');
+  await page.goto('/home');
   await expect(page.getByTestId('my-actions-done')).toContainText('Bạn đã xong hết việc');
 });

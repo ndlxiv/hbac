@@ -57,7 +57,7 @@ test('a task: Esc cancels an edit in place and keeps the dialog open', async ({ 
 test('Cài đặt with unsaved changes: Esc asks, and staying keeps the dialog', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
-  await page.goto('/portal?settings=system');
+  await page.goto('/home?settings=system');
   const settings = page.getByTestId('account-dialog');
   await expect(settings).toBeVisible();
   expect(await settings.evaluate((d) => d.tagName)).toBe('DIALOG');
