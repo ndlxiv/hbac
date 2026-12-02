@@ -59,7 +59,7 @@ const APP_DATA: AppData = {
       { key: 'MAX_REMINDERS', value: 3 },
       { key: 'PUBLIC_APP_URL', value: 'https://hbac.io.vn/' },
     ],
-    triggers: { autoReminder: true, adminReport: false },
+    triggers: { autoReminder: true },
   },
 };
 

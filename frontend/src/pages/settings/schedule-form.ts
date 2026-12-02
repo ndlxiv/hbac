@@ -7,8 +7,6 @@ export interface ScheduleForm {
   reminderAfter: string;
   reminderEvery: string;
   reminderMax: string;
-  digestOn: boolean;
-  digestHour: string;
   tasksOn: boolean;
   tasksHour: string;
   tasksBefore: string;
@@ -24,8 +22,6 @@ const KEYS: Record<keyof ScheduleForm, string> = {
   reminderAfter: 'REMINDER_DAYS_THRESHOLD',
   reminderEvery: 'REMINDER_REPEAT_DAYS',
   reminderMax: 'MAX_REMINDERS',
-  digestOn: 'ADMIN_REPORT_ENABLED',
-  digestHour: 'ADMIN_REPORT_TIME',
   tasksOn: 'TASK_REMINDER_ENABLED',
   tasksHour: 'TASK_REMINDER_TIME',
   tasksBefore: 'TASK_REMINDER_DAYS_BEFORE',
@@ -37,7 +33,6 @@ const KEYS: Record<keyof ScheduleForm, string> = {
 /** Defaults the server uses when a key was never saved. */
 const DEFAULTS: ScheduleForm = {
   reminderOn: false, reminderHour: '9', reminderAfter: '2', reminderEvery: '1', reminderMax: '3',
-  digestOn: false, digestHour: '20',
   tasksOn: true, tasksHour: '9', tasksBefore: '1',
   eventsOn: false, eventsHour: '20', eventsBefore: '1',
 };

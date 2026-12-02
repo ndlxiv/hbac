@@ -35,11 +35,10 @@ function NumberField({ id, label, value, min, max, onChange }: { id: string; lab
 const COLS = { 1: '', 2: 'sm:grid-cols-2', 4: 'sm:grid-cols-2 lg:grid-cols-4' } as const;
 
 /** The switches are saved as pressed; only the hours and days wait for the save bar. */
-const SWITCHES = ['reminderOn', 'digestOn', 'tasksOn', 'eventsOn'] as const;
+const SWITCHES = ['reminderOn', 'tasksOn', 'eventsOn'] as const;
 type SwitchField = (typeof SWITCHES)[number];
 const SWITCH_KEY: Record<SwitchField, string> = {
   reminderOn: 'AUTO_REMINDER_ENABLED',
-  digestOn: 'ADMIN_REPORT_ENABLED',
   tasksOn: 'TASK_REMINDER_ENABLED',
   eventsOn: 'EVENT_REMINDER_ENABLED',
 };
@@ -149,13 +148,6 @@ export function SchedulesPanel({ settings }: { settings: Settings }) {
         <NumberField id="reminder-max" label="Tối đa (lần, 0 = không giới hạn)" value={form.reminderMax} min={0} max={20} onChange={(v) => set({ reminderMax: v })} />
       </Job>
 
-      <Job job="digest" about="Mỗi người ứng nhận một mail tóm tắt các khoản đang chờ họ xác nhận." run={run('digest')} cols={1} {...job('digestOn', 'Báo thanh toán chờ duyệt')}>
-        <div>
-          <label htmlFor="digest-hour" className={ui.label}>Giờ gửi</label>
-          <HourSelect id="digest-hour" value={form.digestHour} onChange={(v) => set({ digestHour: v })} />
-        </div>
-      </Job>
-
       <Job job="tasks" about="Thông báo trong app cho người được giao trước khi đến hạn." run={run('tasks')} cols={2} {...job('tasksOn', 'Nhắc hạn công việc')}>
         <div>
           <label htmlFor="tasks-hour" className={ui.label}>Giờ nhắc</label>
@@ -176,7 +168,7 @@ export function SchedulesPanel({ settings }: { settings: Settings }) {
 }
 
 const pickSwitches = (f: ScheduleForm): Pick<ScheduleForm, SwitchField> =>
-  ({ reminderOn: f.reminderOn, digestOn: f.digestOn, tasksOn: f.tasksOn, eventsOn: f.eventsOn });
+  ({ reminderOn: f.reminderOn, tasksOn: f.tasksOn, eventsOn: f.eventsOn });
 
 /** What the save bar saves: the hours and days changed, never a switch (saved as pressed). */
 function fieldChanges(saved: ScheduleForm, form: ScheduleForm): Record<string, string | boolean> {

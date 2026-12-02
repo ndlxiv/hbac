@@ -22,7 +22,6 @@ interface JobKeys {
 
 export const JOBS: readonly JobKeys[] = [
   { job: 'reminder', enabled: 'AUTO_REMINDER_ENABLED', hour: 'AUTO_REMINDER_TIME' },
-  { job: 'digest', enabled: 'ADMIN_REPORT_ENABLED', hour: 'ADMIN_REPORT_TIME' },
   { job: 'tasks', enabled: 'TASK_REMINDER_ENABLED', hour: 'TASK_REMINDER_TIME' },
   { job: 'events', enabled: 'EVENT_REMINDER_ENABLED', hour: 'EVENT_REMINDER_TIME' },
 ];

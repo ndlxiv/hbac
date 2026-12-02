@@ -13,7 +13,7 @@ const owner: Me = {
   permissions: ['members.manage'], avatarUrl: null, teamId: null, genName: null, genIds: [],
 };
 const member: Me = { ...owner, memberId: '2', fullName: 'Thành viên thử', email: 'member@example.test', permissions: [], roles: [] };
-const appData = { members: [owner, member], banks: [], teams: [], settings: { configs: [], triggers: { autoReminder: false, adminReport: false } } };
+const appData = { members: [owner, member], banks: [], teams: [], settings: { configs: [], triggers: { autoReminder: false } } };
 const login = (s: AuthSession, token = 'fake-admin-token', profile = owner) => s.login(s.getSnapshot().client, token, profile, appData);
 
 function fakeStorage() {

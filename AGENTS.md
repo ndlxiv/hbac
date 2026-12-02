@@ -1385,7 +1385,6 @@ the old `/notifications?tab=auto` opens it), Vietnam time, when switched on; whi
 | Job | Keys in `system_config` |
 |---|---|
 | Debt reminders by email | `AUTO_REMINDER_ENABLED`, `AUTO_REMINDER_TIME`, `REMINDER_DAYS_THRESHOLD` (overdue after), `REMINDER_REPEAT_DAYS`, `MAX_REMINDERS` |
-| Approval digest to payers | `ADMIN_REPORT_ENABLED`, `ADMIN_REPORT_TIME` |
 | Tasks coming due (in-app) | `TASK_REMINDER_ENABLED`, `TASK_REMINDER_TIME`, `TASK_REMINDER_DAYS_BEFORE` |
 
 A cron run is not exactly-once: each job claims the day in KV (`job:<name>`)

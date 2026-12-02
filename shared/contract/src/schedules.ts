@@ -2,7 +2,7 @@
  * The automatic jobs (Plan X1): each has an on/off switch and an hour in
  * system_config, and the settings screen shows when each last ran.
  */
-export type ScheduleJob = 'reminder' | 'digest' | 'tasks' | 'events';
+export type ScheduleJob = 'reminder' | 'tasks' | 'events';
 
 /** The last run of one job, from the log (counts only, never names). */
 export interface ScheduleRun {

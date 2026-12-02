@@ -10,7 +10,6 @@ import { badRequest, fieldError } from '../lib/errors';
 export const EDITABLE_SETTINGS = [
   'CLUB_NAME', 'REMINDER_DAYS_THRESHOLD', 'MAX_REMINDERS', 'PUBLIC_APP_URL',
   'AUTO_REMINDER_ENABLED', 'AUTO_REMINDER_TIME', 'REMINDER_REPEAT_DAYS',
-  'ADMIN_REPORT_ENABLED', 'ADMIN_REPORT_TIME',
   'TASK_REMINDER_ENABLED', 'TASK_REMINDER_TIME', 'TASK_REMINDER_DAYS_BEFORE',
   'EVENT_REMINDER_ENABLED', 'EVENT_REMINDER_TIME', 'EVENT_REMINDER_DAYS_BEFORE',
   // Which notifications also go by mail (Plan CL 3): kinds joined by commas, 'none', or '' for the defaults.
@@ -55,13 +54,11 @@ export function sanitizeSettings(input: unknown): Array<[EditableSetting, string
         break;
       case 'MAIL_APPROVAL_REQUIRED':
       case 'AUTO_REMINDER_ENABLED':
-      case 'ADMIN_REPORT_ENABLED':
       case 'TASK_REMINDER_ENABLED':
       case 'EVENT_REMINDER_ENABLED':
         out.push([key, flag(value, 'Công tắc tác vụ')]);
         break;
       case 'AUTO_REMINDER_TIME':
-      case 'ADMIN_REPORT_TIME':
       case 'TASK_REMINDER_TIME':
       case 'EVENT_REMINDER_TIME':
         out.push([key, int(value, 'Giờ chạy', 0, 23)]);
