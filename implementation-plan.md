@@ -55,8 +55,12 @@ Không đổi: hợp đồng API, D1, quyền, hành động (`confirmPayment`, 
 - Máy chủ: `getMyDebts` sắp `ORDER BY s.paid_date IS NULL, s.paid_date DESC, s.bill_id DESC LIMIT 200` cho phần đã trả. Chỉ đổi thứ tự và tập 200 hàng: không đổi kiểu trả về. Rows read: cùng truy vấn, đã có chỉ mục theo `member_id`; đo rows_read trước và sau trên staging (200 hàng).
 - Nhóm tháng theo ngày trả; hàng không có ngày vào nhóm "Chưa ghi ngày trả" cuối danh sách.
 
-### 3.5 Nút vào "Đã xong" (L1)
-- Bỏ nút trong `BillsPage`. Thay bằng liên kết "Lịch sử thanh toán" **cuối `OwedCard`** (dòng chân thẻ, chữ nhỏ + mũi tên) và, khi không nợ ai (`OwedCard` ẩn), một dòng chữ-liên kết riêng ở đầu danh sách, không bao giờ nằm sát `Tabs` phạm vi. Cả hai trỏ `?payment=1&view=history`.
+### 3.5 Lối vào "Đã xong" (L1), theo ảnh bạn gửi
+Đặt **trong hàng chip của danh sách `/bills`** (cùng hàng "Tất cả", "Đang xử lý", "Đã xong", "Đã đóng", `ViewTabs`), tên ngắn: **"Tôi đã trả"**.
+- Là chip cuối hàng, tách khỏi các chip lọc bằng một đường kẻ dọc mảnh, **không có chấm trạng thái và không có số đếm** (nó không lọc danh sách mà mở màn khác), là `Link` tới `?payment=1&view=history` (không phải `button`), có mũi tên nhỏ `ArrowUpRight` để báo là sang màn khác; truy cập: tên đầy đủ "Tôi đã trả, mở lịch sử thanh toán".
+- Bỏ nút "Lịch sử thanh toán" riêng ở `BillsPage.tsx:218-221` (hết lỗi dính sát tab phạm vi). Chỉ hiện ở phạm vi "Của tôi" như nút cũ.
+- Điện thoại: hàng chip ẩn (`hidden sm:flex`, các chip thành "Lọc"); lối vào nằm trong `FilterPopover` ở đầu, mục "Tôi đã trả" bằng một `Link` đầu popover, thêm liên kết ở chân `OwedCard`.
+- Nhãn trong màn đích đồng bộ: nút vào "Tôi đã trả", tiêu đề trang "Thanh toán của tôi", tab "Chưa xong" / "Đã xong" (không còn "Lịch sử thanh toán" ở đâu nữa).
 
 ## 4. Việc cần làm, mỗi mục một commit (đều giữ test xanh)
 
@@ -64,7 +68,7 @@ Không đổi: hợp đồng API, D1, quyền, hành động (`confirmPayment`, 
 2. **Khung trang (L2, L7, L9 phần khung)**: `PageHeader`, quay lại, `ui.stack`, bỏ thẻ hai dòng; chuyển `portal-to-pay`/`portal-reported` sang `OwedCard`; test e2e `money` chỉnh chỗ.
 3. **Tab, danh sách "Đã xong" (L8, L9)**: `ViewTabs`, hàng chung, nhóm theo tháng, tìm kiếm, tổng; xoá `DataTable` và nhánh thẻ rời khỏi `MyPayments`; rút gọn deep link; test thuần cho nhóm tháng theo ngày trả và tìm kiếm.
 4. **"Chưa xong" trong khung mới (L6, L10)**: `PayGroups` trong thẻ cùng kiểu, "Chưa thanh toán cho bạn" dạng `OwedCard`, `?tab=todo`.
-5. **Nút vào "Đã xong" (L1)**: bỏ nút ở `BillsPage`, liên kết ở chân `OwedCard` và dòng riêng khi không nợ.
+5. **Lối vào "Đã xong" (L1)**: chip "Tôi đã trả" trong `ViewTabs` của `/bills`, mục trong `FilterPopover` trên điện thoại, bỏ nút cũ ở `BillsPage`; test hàng chip và axe.
 6. **e2e và chụp**: spec mới `payment-history.spec.ts` (đúng thứ tự theo ngày trả, ngày `dd/mm/yyyy`, tìm kiếm không dấu, nhóm tháng, mở khoản, `?bill=` cuộn đúng hàng, khoản không ngày), axe, tràn ngang, 390 và 1280 px, sáng và tối; chụp **trước và sau** cho từng chế độ để bạn so (lưu cạnh `e2e/test-results`).
 
 ## 5. Rủi ro và kiểm tra
@@ -80,4 +84,5 @@ Không đổi: hợp đồng API, D1, quyền, hành động (`confirmPayment`, 
 1. **Giữ hai chế độ ở một địa chỉ** (khuyến nghị) hay gộp "Đã xong" vào `/bills` thành tab?
 2. Tên trang **"Thanh toán của tôi"**: đồng ý, hay muốn tên khác (ví dụ "Tôi cần trả")?
 3. Nhóm theo tháng **của ngày trả** (khuyến nghị) hay của ngày khoản?
-4. Hàng không có ngày trả: nhóm "Chưa ghi ngày trả" cuối danh sách (khuyến nghị) hay xen theo ngày khoản?
+4. Tên chip lối vào: **"Tôi đã trả"** (khuyến nghị) hay "Đã chuyển" / "Thanh toán"? "Đã xong" đã là chip của khoản tôi tạo, nên tránh tên gần nghĩa.
+5. Hàng không có ngày trả: nhóm "Chưa ghi ngày trả" cuối danh sách (khuyến nghị) hay xen theo ngày khoản?
