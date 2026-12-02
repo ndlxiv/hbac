@@ -7524,7 +7524,7 @@ không có ngày: mail đi cùng thao tác, qua hàng đợi như bây giờ. G�
 Công tắc Gửi kèm mail của hai dòng cuối mờ, kèm chữ lý do, khi dòng đang tắt ("Cần bật nhắc"). Như vậy `TASK_DUE` và `EVENT_REMINDER`
 không còn nằm trong danh sách "ngay khi có thao tác", nơi người đọc tưởng chúng cũng gửi ngay.
 
-**Giới hạn của hai dòng đầu (nhắc quá hạn, tóm tắt), không đổi:** chạy theo giờ tròn, mỗi ngày một lần, không có phút, không chọn thứ trong tuần.
+**Giới hạn của dòng đầu (nhắc khoản quá hạn), không đổi:** chạy theo giờ tròn, mỗi ngày một lần, không có phút, không chọn thứ trong tuần.
 
 ### Mốc nhắc trước hạn (hai dòng cuối): bạn nói nhắc thường là 30 phút, 1 tiếng trước, không phải "N ngày, vào giờ X"
 
