@@ -1,3 +1,4 @@
+import { BILL_PAYMENTS_PATH, BILL_WORK_PATH } from './finance-paths.js';
 import { formatMoney } from './money.js';
 
 /**
@@ -70,17 +71,17 @@ export function buildMyActions(f: MyActionFacts): MyAction[] {
       id: `pay:${o.payerName}`, kind: 'pay',
       title: `Chuyển ${formatMoney(o.total)} cho ${o.payerName}`,
       detail: `${o.count} khoản. ${dueWords(o.due, f.today)}.`,
-      link: '/bills?payment=1', action: 'Chuyển khoản', due: o.due, urgency: dueUrgency(o.due, f.today),
+      link: BILL_PAYMENTS_PATH, action: 'Chuyển khoản', due: o.due, urgency: dueUrgency(o.due, f.today),
     });
   }
   if (f.toConfirm > 0) {
-    out.push({ id: 'confirm', kind: 'confirm', title: `${f.toConfirm} người báo đã chuyển tiền cho bạn`, detail: 'Kiểm tra tài khoản rồi xác nhận đã nhận.', link: '/approvals', action: 'Xác nhận', due: null, urgency: 2 });
+    out.push({ id: 'confirm', kind: 'confirm', title: `${f.toConfirm} người báo đã chuyển tiền cho bạn`, detail: 'Kiểm tra tài khoản rồi xác nhận đã nhận.', link: BILL_WORK_PATH, action: 'Xác nhận', due: null, urgency: 2 });
   }
   if (f.toApprove > 0) {
-    out.push({ id: 'approve', kind: 'approve', title: `${f.toApprove} khoản chờ bạn duyệt`, detail: 'Khoản chỉ được chia tiền sau khi duyệt.', link: '/approvals', action: 'Duyệt', due: null, urgency: 2 });
+    out.push({ id: 'approve', kind: 'approve', title: `${f.toApprove} khoản chờ bạn duyệt`, detail: 'Khoản chỉ được chia tiền sau khi duyệt.', link: BILL_WORK_PATH, action: 'Duyệt', due: null, urgency: 2 });
   }
   if (f.toReimburse > 0) {
-    out.push({ id: 'reimburse', kind: 'reimburse', title: `${f.toReimburse} khoản quỹ cần hoàn tiền`, detail: 'Chuyển tiền cho người đã ứng rồi gửi minh chứng.', link: '/approvals', action: 'Hoàn tiền', due: null, urgency: 2 });
+    out.push({ id: 'reimburse', kind: 'reimburse', title: `${f.toReimburse} khoản quỹ cần hoàn tiền`, detail: 'Chuyển tiền cho người đã ứng rồi gửi minh chứng.', link: BILL_WORK_PATH, action: 'Hoàn tiền', due: null, urgency: 2 });
   }
   for (const t of f.tasks) {
     out.push({

@@ -1,3 +1,4 @@
+import { segmentChoice, segmentItem, segmentSurface } from '../../components/ui/segmented-control';
 import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
 import { DataTable } from '../../components/ui/DataTable';
 import { canCreateTask, canManageProject, TASK_STATUSES, TASK_STATUS_LABEL, type TaskCard, type TaskStatus } from '@hbac/contract';
@@ -354,7 +355,7 @@ export function TasksPage() {
             <span className="sr-only">{live ? 'Đang cập nhật trực tiếp' : 'Đang kết nối lại'}</span>
           </p>
           {/* On a phone how it is shown sits here, not on a row of its own over the list (Plan BZ). */}
-          <div role="group" aria-label="Cách xem" className="flex shrink-0 gap-0.5 rounded-xl bg-slate-100 p-0.5 sm:hidden dark:bg-navy-800">
+          <div role="group" aria-label="Cách xem" className={`flex shrink-0 sm:hidden ${segmentSurface}`}>
             {([['board', 'Bảng', SquareKanban], ['list', 'Danh sách', List]] as const).map(([k, label, Icon]) => (
               <button
                 key={k}
@@ -362,7 +363,7 @@ export function TasksPage() {
                 aria-label={label}
                 aria-pressed={layout === k}
                 onClick={() => setParam('layout', k === 'list' ? 'list' : null, true)}
-                className={`grid h-9 w-9 place-items-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${layout === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-200' : 'text-slate-600 dark:text-slate-300'}`}
+                className={`grid h-9 w-9 place-items-center ${segmentItem} ${segmentChoice(layout === k)}`}
               >
                 <Icon size={16} aria-hidden />
               </button>
@@ -459,24 +460,9 @@ export function TasksPage() {
               {/* Phones and tablets: one column at a time, compact dot tabs without numbers so all 4 fit cleanly. */}
               {!wide && (
                 <div>
-                  <div role="tablist" aria-label="Cột" className="mb-2.5 grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-navy-800">
-                    {TASK_STATUSES.map((s) => (
-                      <button
-                        key={s}
-                        role="tab"
-                        aria-selected={tab === s}
-                        onClick={() => setTab(s)}
-                        className={`flex min-h-8 items-center justify-center gap-1 rounded-lg px-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
-                          tab === s
-                            ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-200'
-                            : 'text-slate-600 dark:text-slate-300'
-                        }`}
-                      >
-                        <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${TASK_DOT[s]}`} />
-                        <span className="truncate">{TASK_SHORT[s]}</span>
-                      </button>
-                    ))}
-                  </div>
+                  <Tabs label="Cột" value={tab} onChange={setTab} stretch className="mb-2.5" items={
+                    TASK_STATUSES.map((key) => ({ key, label: TASK_SHORT[key], dot: TASK_DOT[key] }))
+                  } />
                   <ul className="space-y-2" data-testid="task-list">
                     {groups[tab].length ? groups[tab].map(cardFor) : empty}
                   </ul>

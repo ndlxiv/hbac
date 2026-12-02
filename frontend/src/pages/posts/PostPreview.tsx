@@ -1,3 +1,4 @@
+import { Tabs } from '../../components/ui/Tabs';
 import type { PostCategory } from '@hbac/contract';
 import { Maximize2 } from 'lucide-react';
 import { DeviceFrame, DeviceSwitch, FullScreenPreview } from '../../components/ui/DeviceFrame';
@@ -69,10 +70,6 @@ function PortalFrame({ width, height, children }: { width: number; height: numbe
   );
 }
 
-const SEGMENT = 'min-h-9 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400';
-const segment = (on: boolean) =>
-  `${SEGMENT} ${on ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100'}`;
-
 /**
  * The editor's preview (Plan X5): the whole article exactly as the site shows
  * it (same component as the article page), its card in the news list, and the
@@ -94,17 +91,9 @@ export function PostPreview({ post, mode, onMode, fitPane = false }: { post: Pre
   return (
     <div className="space-y-3" data-testid="post-preview">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div role="tablist" aria-label="Kiểu xem trước" className="flex gap-1 rounded-xl bg-slate-200/70 p-1 dark:bg-navy-800">
-          {([
-            ['article', 'Bài viết'],
-            ['card', 'Thẻ tin'],
-            ['share', 'Chia sẻ liên kết'],
-          ] as const).map(([k, label]) => (
-            <button key={k} type="button" role="tab" aria-selected={mode === k} onClick={() => onMode(k)} className={segment(mode === k)}>
-              {label}
-            </button>
-          ))}
-        </div>
+        <Tabs label="Kiểu xem trước" value={mode} onChange={onMode} items={[
+          { key: 'article', label: 'Bài viết' }, { key: 'card', label: 'Thẻ tin' }, { key: 'share', label: 'Chia sẻ liên kết' },
+        ]} />
         {mode === 'article' && <DeviceSwitch value={device} onChange={setDevice} />}
         {mode === 'article' && (
           <button type="button" onClick={() => setZoomed(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-white px-3 text-sm font-bold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:bg-navy-900 dark:text-slate-200 dark:hover:bg-navy-700 dark:focus-visible:ring-brand-400" data-testid="preview-zoom">

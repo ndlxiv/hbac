@@ -49,7 +49,7 @@ describe('a khoản waiting for approval mails its approvers at once', () => {
     expect(sent.map((m) => m.to).sort()).toEqual(['duyet1@x.vn', 'duyet2@x.vn']);
     const publicId = (db.raw.prepare('SELECT public_id FROM bills WHERE id = 7').get() as { public_id: string }).public_id;
     expect(sent[0]!.subject).toBe('[HBAC] Khoản chờ duyệt: Nước họp ban');
-    expect(sent[0]!.html).toContain(`https://hbac.io.vn/approvals?bill=${publicId}`);
+    expect(sent[0]!.html).toContain(`https://hbac.io.vn/bills?section=work&amp;bill=${publicId}`);
     expect(sent[0]!.html).toContain('Xem và duyệt khoản');
     expect(rows().map((r) => r.status)).toEqual(['sent', 'sent']);
     // Nothing is left for the minute job, and a second run sends nothing again.

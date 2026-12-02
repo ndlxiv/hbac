@@ -1,3 +1,4 @@
+import { segmentChoice, segmentItem, segmentSurface } from '../../components/ui/segmented-control';
 import { bankComplete, errorCodeOf, fieldOf, foldText, friendlyError, type BillDraftData, type BillKind, type Member, vnNowString, formatMoney } from '@hbac/contract';
 import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, HandCoins, Landmark, Loader2, Pencil, Search, Users } from 'lucide-react';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -514,10 +515,6 @@ export function CreateBill() {
   if (!bankReady) return <NeedsBank />;
 
   const busy = createBillMut.isPending || uploading;
-  const seg = (on: boolean) =>
-    `rounded-lg px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
-      on ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100'
-    }`;
   const reviewProps = {
     kind,
     amount,
@@ -666,12 +663,12 @@ export function CreateBill() {
           <div className="flex min-w-0 flex-col gap-3">
             {/* How it is split and who, on one row of one height (Plan DA 4); the Ban below, wrapping, never cut. */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <div role="radiogroup" aria-label="Cách chia" className="flex h-11 shrink-0 items-center rounded-xl bg-slate-100 p-1 dark:bg-navy-900">
+              <div role="radiogroup" aria-label="Cách chia" className={`flex h-11 shrink-0 items-center ${segmentSurface}`}>
                 {([
                   [1, 'Chia đều'],
                   [2, 'Tuỳ chỉnh'],
                 ] as const).map(([k, text]) => (
-                  <button key={k} type="button" role="radio" aria-checked={mode === k} onClick={() => setMode(k)} className={`h-9 flex-1 whitespace-nowrap !px-4 ${seg(mode === k)}`}>
+                  <button key={k} type="button" role="radio" aria-checked={mode === k} onClick={() => setMode(k)} className={`h-9 flex-1 whitespace-nowrap px-4 text-sm font-bold ${segmentItem} ${segmentChoice(mode === k)}`}>
                     {text}
                   </button>
                 ))}

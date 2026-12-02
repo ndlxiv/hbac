@@ -24,6 +24,6 @@ describe('screens without pages (Plan BX)', () => {
   it('Duyệt says so when the server holds back rows', () => {
     const approvals = Object.entries(sources).find(([f]) => f.endsWith('Approvals.tsx'))![1];
     expect(approvals).toContain('approvals-more');
-    expect(approvals).toContain('pageSize: SHOWN');
+    expect(approvals).toContain('approvalsQueryFor(params)');
   });
 });

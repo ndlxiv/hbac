@@ -24,6 +24,11 @@ test('paying a reimbursement back asks for the transfer first, and can be taken 
   const id = made.data.billId;
   expect((await call('POST', `/bills/${id}/approve`, {})).ok).toBe(true);
 
+  await page.goto('/dashboard?tab=fund');
+  await page.getByRole('link', { name: 'Mở Quỹ cần hoàn' }).click();
+  await expect(page).toHaveURL(/\/bills\?section=work$/);
+  await expect(page.getByTestId('approvals-todo').getByText('Quà thầy AR')).toBeVisible();
+
   await page.goto(`/approvals?bill=${id}`);
   const dialog = page.getByRole('dialog').first();
   await expect(dialog.getByTestId('refund-needs-proof')).toBeVisible();

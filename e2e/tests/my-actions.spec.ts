@@ -17,7 +17,7 @@ test('a member who owes sees what to transfer and to whom; an approver sees the 
   const mine = page.getByTestId('my-actions');
   await expect(mine.getByTestId('my-action-approve')).toContainText('khoản chờ bạn duyệt');
   await mine.getByTestId('my-action-approve').getByRole('link', { name: 'Duyệt' }).click();
-  await expect(page).toHaveURL(/\/approvals/);
+  await expect(page).toHaveURL(/\/bills\?section=work/);
   const approved = await callAs(owes, 'GET', '/me/actions');
   expect(approved.ok).toBe(true);
 

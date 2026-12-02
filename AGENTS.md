@@ -890,7 +890,7 @@ A reimbursement has no splits, so every member-debt query, all of which join
 - It **never skips the queue**, and **nobody approves or pays back their own**
   (`ownReimbursementProblem`); the system role is the escape hatch for a club
   whose only approver spent the money.
-- **/approvals is two tabs, one row per khoản (Plan BV, 27/10/2026)**: **Cần xử lý** (what waits on the
+- **Thu/Chi → Xử lý (`/bills?section=work`, Plan DU) keeps the two tabs and one row per khoản of Plan BV**: **Cần xử lý** (what waits on the
   viewer: approve a new khoản, confirm the shares reported as paid, pay a club reimbursement back) and
   **Đã xử lý** (what the viewer did: Đã duyệt, Từ chối, Đã xác nhận, Đã hoàn tiền). `getMyApprovals`
   (`domain/my-approvals.ts`) decides the rows from the record and the viewer's permissions
@@ -899,7 +899,7 @@ A reimbursement has no splits, so every member-debt query, all of which join
   changes; `?bill=` still opens it. Tabs are in the address (`?tab=todo|done`, `&chip=`); the old six
   names arrive in mail already sent and go through `legacyTabTarget` (`approval-tabs.ts`): Chưa thu
   to Thu/Chi `?stage=unpaid`, Khoản người khác to Thu/Chi `?scope=club`, `mine` to `/bills`.
-  The menu's Duyệt shows only a red dot on its icon, never a number (the number is on the tab).
+  The Thu/Chi menu shows a red dot when work is waiting. The Xử lý tab shows the number of distinct khoản waiting. Old /approvals links retain these destinations.
 - **Paying a share is one flow (Plan BV)**: the member reports having paid, then the advancer (người
   ứng) confirms having received it. Confirming is offered only after the report (`canReview`); a
   share nobody reported (cash) is recorded from the person's ⋯ menu, "Ghi đã nhận tiền" (`canSettle`),

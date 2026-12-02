@@ -1,6 +1,6 @@
-import { useScrollFade } from '../../hooks/use-scroll-fade';
+import { segmentChoice, segmentItem, segmentRow, useSegmentRow } from './segmented-control';
 import type { LucideIcon } from 'lucide-react';
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useRef, type KeyboardEvent } from 'react';
 
 export interface TabItem<K extends string> {
   key: K;
@@ -11,6 +11,7 @@ export interface TabItem<K extends string> {
   count?: number;
   /** The count is work waiting on the viewer: a red dot, like the menu's. */
   alert?: boolean;
+  dot?: string;
 }
 
 /**
@@ -23,7 +24,7 @@ export interface TabItem<K extends string> {
  * first and last. A bar wider than the screen fades at the side that has more, so
  * nobody takes the visible tabs for all of them.
  */
-export function Tabs<K extends string>({ items, value, onChange, label, stretch = false, onReorder, canReorder, onWarm, className = '' }: {
+export function Tabs<K extends string>({ items, value, onChange, label, stretch = false, onReorder, canReorder, onWarm, idPrefix, className = '' }: {
   items: ReadonlyArray<TabItem<K>>;
   value: K;
   onChange: (key: K) => void;
@@ -34,22 +35,11 @@ export function Tabs<K extends string>({ items, value, onChange, label, stretch 
   canReorder?: (key: K) => boolean;
   /** Called when a tab is pointed at, touched or focused: the screen may read its data ahead (Plan DL 6). */
   onWarm?: (key: K) => void;
+  idPrefix?: string;
   className?: string;
 }) {
-  const bar = useRef<HTMLDivElement>(null);
+  const { row: bar, fade } = useSegmentRow(value, items.length);
   const dragged = useRef<K | null>(null);
-  // A bar that scrolls sideways (many tabs on a phone) brings the chosen tab into
-  // view, so a link straight to the last tab does not open on a hidden one.
-  useEffect(() => {
-    const el = bar.current;
-    const on = el?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (!el || !on || el.scrollWidth <= el.clientWidth) return;
-    const left = on.offsetLeft - el.offsetLeft;
-    if (left < el.scrollLeft || left + on.offsetWidth > el.scrollLeft + el.clientWidth) el.scrollLeft = left - (el.clientWidth - on.offsetWidth) / 2;
-  }, [value]);
-
-  // Which sides have tabs out of view: faded so the bar reads as one that scrolls.
-  const fade = useScrollFade(bar, [items.length]);
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const i = items.findIndex((t) => t.key === value);
@@ -63,8 +53,8 @@ export function Tabs<K extends string>({ items, value, onChange, label, stretch 
   };
 
   return (
-    <div ref={bar} role="tablist" aria-label={label} onKeyDown={onKey} className={`${fade} no-scrollbar flex w-full gap-0.5 overflow-x-auto rounded-xl bg-slate-100 p-0.5 dark:bg-navy-800 sm:gap-1 sm:p-1 ${stretch ? '' : 'sm:inline-flex sm:w-auto sm:max-w-full'} ${className}`}>
-      {items.map(({ key, label: text, short, count, alert }) => {
+    <div ref={bar} role="tablist" aria-label={label} onKeyDown={onKey} className={`${fade} flex w-full ${segmentRow} ${stretch ? '' : 'sm:inline-flex sm:w-auto sm:max-w-full'} ${className}`}>
+      {items.map(({ key, label: text, short, count, alert, dot }) => {
         const on = value === key;
         const sortable = !!onReorder && (canReorder?.(key) ?? true);
         return (
@@ -74,6 +64,7 @@ export function Tabs<K extends string>({ items, value, onChange, label, stretch 
             role="tab"
             aria-selected={on}
             tabIndex={on ? 0 : -1}
+            id={idPrefix ? `${idPrefix}${key}` : undefined}
             data-tab={key}
             onClick={() => onChange(key)}
             {...(onWarm ? { onPointerEnter: () => onWarm(key), onTouchStart: () => onWarm(key), onFocus: () => onWarm(key) } : {})}
@@ -95,10 +86,9 @@ export function Tabs<K extends string>({ items, value, onChange, label, stretch 
               dragged.current = null;
               if (source !== null && source !== key) onReorder?.(source, key);
             } : undefined}
-            className={`relative flex min-h-9 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 sm:min-h-9 sm:px-4 sm:text-sm ${stretch ? '' : 'sm:flex-none'} ${
-              on ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100'
-            }`}
+            className={`relative flex min-h-9 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 text-[13px] font-bold sm:px-4 sm:text-sm ${segmentItem} ${segmentChoice(on)} ${stretch ? '' : 'sm:flex-none'}`}
           >
+            {dot && <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} />}
             {/* Tabs carry words only, as drawn (Plan BF); `icon` is kept on the item for menus that list them. */}
             {short ? (
               <>

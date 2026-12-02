@@ -1,10 +1,9 @@
 import { homeProjectsQuery } from '../services/home-queries';
 import type { QueryClient } from '@tanstack/react-query';
-import type { MyApprovalsQuery } from '@hbac/contract';
-import { isApprovalTab } from '../pages/approvals/approval-tabs';
+import { approvalsQueryFor, billsSection, legacyApprovalsParams } from './bills-sections';
 import { tasksQuery } from '../services/queries';
 import {
-  allPostsQuery, APPROVALS_SHOWN, campaignsQuery, mailBudgetQuery, myApprovalsQuery, myCreatedBillsQuery, myDebtsQuery,
+  allPostsQuery, campaignsQuery, clubBillsQuery, mailBudgetQuery, myApprovalsQuery, myCreatedBillsQuery, myDebtsQuery,
   notificationFeedQuery, tempGrantsQuery,
 } from '../services/screen-queries';
 
@@ -45,18 +44,17 @@ export function screenPrefetch(pathname: string, search: string, who: PrefetchWh
       if (can('mail.campaigns') && tab && tab !== 'campaigns') return [];
       return [plain(campaignsQuery()), ...(can('mail.campaigns') ? [plain(mailBudgetQuery())] : [])];
     }
-    case '/bills':
-      return params.get('payment') === '1' ? [plain(myDebtsQuery())] : [plain(myCreatedBillsQuery()), plain(myDebtsQuery())];
-    case '/approvals': {
-      const tab = params.get('tab');
-      // An address from an old mail: the screen redirects it first.
-      if (tab !== null && !isApprovalTab(tab)) return [];
-      const view = tab === 'done' ? 'done' : 'todo';
-      const chip = params.get('chip');
-      const search = (params.get('q') ?? '').trim();
-      const main = { view, ...(view === 'done' && chip ? { chip } : {}), ...(search ? { search } : {}), pageSize: APPROVALS_SHOWN } as MyApprovalsQuery;
-      const todo: MyApprovalsQuery = { view: 'todo', pageSize: 1 };
-      return [plain(myApprovalsQuery(main)), plain(myApprovalsQuery(todo))];
+    case '/approvals':
+      return screenPrefetch('/bills', legacyApprovalsParams(params).toString(), who, qc);
+    case '/bills': {
+      const section = billsSection(params);
+      if (section === 'payments') return [plain(myDebtsQuery())];
+      if (section === 'work') {
+        return [plain(myApprovalsQuery(approvalsQueryFor(params)))];
+      }
+      return params.get('scope') === 'club' && can('bills.viewAll')
+        ? [plain(clubBillsQuery())]
+        : [plain(myCreatedBillsQuery()), plain(myDebtsQuery())];
     }
     case '/tasks':
       return who.me && !who.isAlumni ? [plain(tasksQuery(qc, who.me))] : [];

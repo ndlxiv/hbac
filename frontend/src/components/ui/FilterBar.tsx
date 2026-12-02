@@ -1,7 +1,7 @@
 import { SlidersHorizontal, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useMediaQuery } from '../../hooks/use-media-query';
-import { useScrollFade } from '../../hooks/use-scroll-fade';
+import { segmentChoice, segmentItem, segmentRow, useSegmentRow } from './segmented-control';
 import { BottomSheet } from './BottomSheet';
 import * as ui from './styles';
 
@@ -36,14 +36,13 @@ export function ViewTabs<K extends string>({ items, value, onChange, label, hide
   className?: string;
 }) {
   const visible = shownViewTabs(items, value, hideEmpty);
-  const row = useRef<HTMLDivElement>(null);
-  const fade = useScrollFade(row, [visible.length]);
+  const { row, fade } = useSegmentRow(value, visible.length);
   return (
     <div
       ref={row}
       role="group"
       aria-label={label}
-      className={`${fade} no-scrollbar flex items-center gap-1 overflow-x-auto ${className}`}
+      className={`${fade} inline-flex items-center ${segmentRow} ${className}`}
     >
       {visible.map((it) => {
         const on = it.key === value;
@@ -54,11 +53,7 @@ export function ViewTabs<K extends string>({ items, value, onChange, label, hide
             onClick={() => onChange(it.key)}
             aria-pressed={on}
             title={it.title}
-            className={`relative flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 sm:h-9 dark:focus-visible:ring-brand-400 ${
-              on
-                ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200'
-                : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-navy-700/60 dark:hover:text-white'
-            }`}
+            className={`relative flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 text-sm font-bold ${segmentItem} ${segmentChoice(on)}`}
           >
             {it.dot && <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${it.dot}`} />}
             {it.short ? (

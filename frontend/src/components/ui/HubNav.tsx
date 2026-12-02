@@ -1,3 +1,4 @@
+import { segmentChoice, segmentItem, segmentSurface } from './segmented-control';
 import type { LucideIcon } from 'lucide-react';
 
 export interface HubNavItem<K extends string> {
@@ -29,7 +30,7 @@ export function HubNav({ label, groups }: { label: string; groups: ReadonlyArray
       {groups.map((g) => (
         <div key={g.heading}>
           <p className="mb-2 px-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{g.heading}</p>
-          <nav aria-label={g.heading} className="space-y-0.5">
+          <nav aria-label={g.heading} className={`grid ${segmentSurface}`}>
             {g.items.map((item) => {
               const on = item.key === g.value;
               const Icon = item.icon;
@@ -40,14 +41,12 @@ export function HubNav({ label, groups }: { label: string; groups: ReadonlyArray
                   onClick={() => g.onChange(item.key)}
                   {...(g.onWarm ? { onPointerEnter: () => g.onWarm?.(item.key), onTouchStart: () => g.onWarm?.(item.key), onFocus: () => g.onWarm?.(item.key) } : {})}
                   aria-current={on ? 'page' : undefined}
-                  className={`flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
-                    on ? 'bg-brand-50 font-semibold text-brand-800 dark:bg-brand-500/15 dark:text-brand-200' : 'text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-navy-700/60'
-                  }`}
+                  className={`flex min-h-10 w-full items-center gap-2.5 px-2 text-left text-sm font-semibold ${segmentItem} ${segmentChoice(on)}`}
                 >
                   <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${item.tint}`}><Icon size={15} aria-hidden /></span>
                   <span className="flex-1">{item.label}</span>
                   {/* On the chosen one's light brand the count is brand too: slate-500 there failed contrast (axe, 28/11/2026). */}
-                  {item.count !== undefined && <span className={`text-xs font-semibold tabular-nums ${on ? 'text-brand-700 dark:text-brand-200' : 'text-slate-500 dark:text-slate-400'}`}>{item.count}</span>}
+                  {item.count !== undefined && <span className={`text-xs font-semibold tabular-nums ${on ? 'text-brand-700 dark:text-brand-200' : 'text-slate-600 dark:text-slate-300'}`}>{item.count}</span>}
                 </button>
               );
             })}

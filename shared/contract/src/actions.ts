@@ -17,7 +17,7 @@ import type { HomeProject, HomeActivityPage } from './home.js';
  */
 
 import type { TempGrant, TempGrantKind, TempGrantList } from './temp-grants.js';
-import type { ClubBill, MemberDeletion, AppData, Bank, BankAdminRow, BankInput, BankUpdate, BillAction, BillActionResult, BillDetail, BillMailRound, CreateBillInput, CreateBillResult, DashboardData, LogFilter, LogsResult, MailSettings, MailSettingsInput, MailTestResult, ImportMembersResult, Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok, PasswordResetRound, AdminPost, MyApprovals, MyApprovalsQuery, PasswordChanged, PendingCounts, PostCategory, BillDraftData, Me, PostDraftData, PostInput, PostListResult, PublicPostDetail, ServerBillDraft, ServerPostDraft, Session, Settings, UnpaidDebtSummaryRow, UnsettledShare, UpdateBillInput, AttachmentFile, BillAttachment, BillTag, UploadAttachmentInput } from './types.js';
+import type { ClubBill, MemberDeletion, AppData, Bank, BankAdminRow, BankInput, BankUpdate, BillAction, BillActionResult, BillDetail, BillMailRound, CreateBillInput, CreateBillResult, DashboardData, LogFilter, LogsResult, MailSettings, MailSettingsInput, MailTestResult, ImportMembersResult, Member, MemberDebts, OutstandingPayments, PaymentHistoryPage, PaymentHistoryQuery, MyCreatedBill, NewMemberInput, Ok, PasswordResetRound, AdminPost, MyApprovals, MyApprovalsQuery, PasswordChanged, PendingCounts, PostCategory, BillDraftData, Me, PostDraftData, PostInput, PostListResult, PublicPostDetail, ServerBillDraft, ServerPostDraft, Session, Settings, UnpaidDebtSummaryRow, UnsettledShare, UpdateBillInput, AttachmentFile, BillAttachment, BillTag, UploadAttachmentInput } from './types.js';
 import type { Permission, RoleInput, RoleSummary } from './permissions.js';
 import type { MyAction } from './my-actions.js';
 import type { Announcement, AnnouncementInput, AnnouncementReceipts, EmailRound, MailGroup, NotificationFilter, NotificationPage } from './notifications.js';
@@ -75,6 +75,8 @@ export const ACTIONS = {
   // --- Session: own account ---
   getData:              { method: 'GET',   path: '/app-data',            args: [],                                  auth: 'session' },
   getMyProfile:         { method: 'GET',   path: '/me',                  args: [],                                  auth: 'session' },
+  getMyOutstandingPayments: { method: 'GET', path: '/me/payments/outstanding', args: [], auth: 'session' },
+  getMyPaymentHistory: { method: 'GET', path: '/me/payments/history', args: ['query'], auth: 'session' },
   getMyDebts:           { method: 'GET',   path: '/me/debts',            args: [],                                  auth: 'session' },
   changePassword:       { method: 'POST',  path: '/me/password',         args: ['oldPassword', 'newPassword'],      auth: 'session' },
   updateMyBank:         { method: 'PATCH', path: '/me/bank',             args: ['bank'],                            auth: 'session' },
@@ -435,6 +437,8 @@ export interface ApiSignatures {
   getData: [[], AppData];
   getMyProfile: [[], Me];
   getMyDebts: [[], MemberDebts];
+  getMyOutstandingPayments: [[], OutstandingPayments];
+  getMyPaymentHistory: [[query: PaymentHistoryQuery], PaymentHistoryPage];
   changePassword: [[oldPassword: string, newPassword: string], PasswordChanged];
   updateMyBank: [[bank: BankUpdate], Me];
   getMyMailPrefs: [[], { off: MailGroup[] }];

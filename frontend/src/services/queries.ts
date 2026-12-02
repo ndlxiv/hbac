@@ -14,7 +14,7 @@ import { getApi } from '../api';
 import { useAuth } from '../contexts/auth';
 import { useToast } from '../contexts/toast';
 import { qk } from './keys';
-import { allPostsQuery, myApprovalsQuery, myCreatedBillsQuery, myDebtsQuery, notificationFeedQuery, tempGrantsQuery } from './screen-queries';
+import { allPostsQuery, clubBillsQuery, myApprovalsQuery, myCreatedBillsQuery, myDebtsQuery, notificationFeedQuery, tempGrantsQuery } from './screen-queries';
 import { every } from '../lib/jitter';
 import { applyToBoard, applyToDetail, countsMayMove, fromCard, refreshNeeded, type HeldDetail } from '../lib/task-changes';
 import { keepBoard, keepDetail, readKeptBoard, readKeptDetail } from '../lib/task-store';
@@ -100,11 +100,20 @@ export function useSetMyAvatar() {
   });
 }
 
-export function useMyDebts() {
+export function useMyDebts(wanted = true) {
   const { token } = useAuth();
   return useQuery({
     ...myDebtsQuery(),
-    enabled: Boolean(token),
+    enabled: Boolean(token) && wanted,
+  });
+}
+
+export function usePaymentHistory(page: number, size: number, q: string, enabled: boolean, focus?: number) {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: [...qk.myDebts, 'history', page, size, q, focus ?? null],
+    queryFn: () => getApi().getMyPaymentHistory({ page, pageSize: size, q, focusBillId: focus }),
+    enabled: Boolean(token) && enabled,
   });
 }
 
@@ -131,15 +140,15 @@ export function usePublicLink(table: 'projects' | 'tasks' | 'bills', ref: string
   return { ...query, gone, failed };
 }
 
-export function useMyCreatedBills() {
+export function useMyCreatedBills(wanted = true) {
   const { token } = useAuth();
-  return useQuery({ ...myCreatedBillsQuery(), enabled: Boolean(token) });
+  return useQuery({ ...myCreatedBillsQuery(), enabled: Boolean(token) && wanted });
 }
 
 /** Every khoản of the club (Plan DK), read only; asked for only while Toàn CLB is open and the member may view it. */
 export function useClubBills(enabled: boolean) {
   const { can } = useAuth();
-  return useQuery({ queryKey: qk.clubBills, queryFn: () => api().getClubBills(), enabled: enabled && can('bills.viewAll') });
+  return useQuery({ ...clubBillsQuery(), enabled: enabled && can('bills.viewAll') });
 }
 
 export function useDashboard() {
@@ -940,9 +949,9 @@ export function useDeletePostDraft() {
  * last screen goes (Plan DQ), not 0: Thu/Chi sends a member with nothing yet to the form, and each read it again. The
  * copy is kept right by `setQueryData` on every save and delete; 2 seconds is too short for another member to sign in.
  */
-export function useBillDraft() {
+export function useBillDraft(wanted = true) {
   const { token } = useAuth();
-  return useQuery({ queryKey: qk.billDraft, queryFn: () => api().getBillDraft(), enabled: Boolean(token), staleTime: Infinity, gcTime: 2_000, retry: false });
+  return useQuery({ queryKey: qk.billDraft, queryFn: () => api().getBillDraft(), enabled: Boolean(token) && wanted, staleTime: Infinity, gcTime: 2_000, retry: false });
 }
 
 export function useSaveBillDraft() {

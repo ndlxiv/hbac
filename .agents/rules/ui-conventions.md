@@ -144,8 +144,7 @@ nothing on the 39 member screens afterwards.
 The member area follows the canvas "HBAC: Thiết kế lại giao diện" and the HBAC design
 system (both artifacts, built from this code's own tokens).
 
-- **Filters by state or kind are `FilterPills`** (`components/ui/FilterPills`): pills with their
-  count, the chosen one light brand with a brand outline. Never a local row of chips.
+- **Filters by state or kind are `FilterPills`** (`components/ui/FilterPills`): single-choice buttons with counts on the shared segmented surface (Plan DT). The selected item has a raised background and a forced-colors outline. Use the shared surface for custom view controls.
 - **A row of figures is `StatCard`s** (`components/ui/StatCard`): label, the number large, one
   line under it; `tone` colours the number only.
 - **A screen's tabs sit at the left**, its main action at the right of the same row (put the

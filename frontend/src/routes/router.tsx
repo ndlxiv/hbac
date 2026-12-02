@@ -14,7 +14,7 @@ import { UnknownPath } from './UnknownPath';
 const NewsListPage = lazy(() => import('../public/NewsListPage').then((m) => ({ default: m.NewsListPage })));
 
 const {
-  AppLayout, Portal, CreateBill, BillsPage, MemberProfilePage, Approvals, SettingsRedirect,
+  AppLayout, Portal, CreateBill, BillsPage, MemberProfilePage, SettingsRedirect,
   NotificationsPage, Logs, StatsPage, PostsAdmin, PostEditorPage, MailPage, CampaignPage, GenerationsPage, HandoverWizard,
   EventsPage, EventDetailPage, PresentPage, CheckInPage, TasksPage, DocsPage, DocPage, DocEditor,
   LoginScreen, NewsDetailPage, CompetitionPage,
@@ -82,7 +82,7 @@ export const router = createBrowserRouter([
       // The directory is gone (Plan X2); its activity tab lives on as Thống kê.
       { path: paths.members.slice(1), element: <Navigate to={paths.dashboard} replace /> },
       { path: paths.memberProfile.slice(1), element: guard(<MemberProfilePage />) },
-      { path: paths.approvals.slice(1), element: guard(<Approvals />) },
+      { path: paths.approvals.slice(1), element: guard(<BillsPage />) },
       { path: paths.settings.slice(1), element: guard(<SettingsRedirect />) },
       { path: paths.notifications.slice(1), element: guard(<NotificationsPage />) },
       { path: paths.tasks.slice(1), element: guard(<RequireMember><TasksPage /></RequireMember>) },

@@ -10,6 +10,12 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 
 
+## 2026-12-03: One finance screen and grouped tabs (Plans DT and DU)
+
+- Finance opens at /bills, including when empty. Khoản, Thanh toán and Xử lý share one shell. Xử lý keeps the server's per-bill work and the two queues of Plan BV, without a new permission. Thanh toán keeps server pagination for paid history.
+- New payment and work links use `?section=payments` and `?section=work`. The old payment flag and /approvals remain compatibility entries. The Thu/Chi menu carries the work dot, and the Xử lý tab carries the distinct bill count.
+- Tab rows and single-choice view filters share one shallow rounded surface, with a raised selected item. Retain list/status filter semantics and the phone filter sheet. Public news and member events are included.
+
 ## 2026-12-02: The member home puts club work first
 
 Trang chủ is on `/home` (moved from `/portal`, asked by the user 02/12/2026; `/portal` and its query, `?bill=` included, answers 301 through `legacyPath`, so mail and notifications already out still open). It starts with this week's calendar and what the member needs to do. Project cards and task activity cover projects the member belongs to. The activity feed uses the member's inbox, calendar audience and document access. Payment groups, QR codes and payment history live under Thu/Chi. Old payment links still reach the payment view. Former members keep their payment actions and inbox.

@@ -1,4 +1,4 @@
-import { billActions, shareActions } from '@hbac/contract';
+import { billActions, foldText, shareActions } from '@hbac/contract';
 import {
   PERMISSION_NAMES, type ActionName, type AppData, type ArgsOf, type Me, type Member, type MemberDebts,
   type ResultOf, type RoleSummary,
@@ -70,7 +70,7 @@ const DEBTS: MemberDebts = {
     { billId: 14, description: 'Nước uống buổi tập', amount: 150000, qrUrl: '', transferContent: 'HBAC 14 AN', payerName: 'Trần Thị Bình', payerId: '2', date: '2026-06-20', daysOverdue: 0, dueDate: '2026-06-23', daysPastDue: 0, pending: true },
   ],
   paidHistory: [
-    { billId: 9, description: 'Phí thành viên Q2', amount: 500000, qrUrl: '', transferContent: 'HBAC 9 AN', payerName: 'Nguyễn Văn An', payerId: '1', date: '2026-04-01', daysOverdue: 0, dueDate: '2026-04-04', daysPastDue: 0, pending: false, paidDate: '03/04/2026' },
+    { billId: 9, description: 'Phí thành viên Q2', amount: 500000, qrUrl: '', transferContent: 'HBAC 9 AN', payerName: 'Nguyễn Văn An', payerId: '1', date: '2026-04-01', daysOverdue: 0, dueDate: '2026-04-04', daysPastDue: 0, pending: false, paidDate: '2026-04-03' },
   ],
 };
 
@@ -85,6 +85,7 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
   addMembers: { added: [], skipped: [] },
   listRoles: ROLES,
   getMyDebts: DEBTS,
+  getMyOutstandingPayments: { debts: DEBTS.debts, totalDebt: DEBTS.totalDebt, hasPaidHistory: true },
   getMyProjects: [],
   getHomeActivity: { items: [], next: null },
   getMyCalendar: { month: '2026-10', events: [{ eventId: 1, title: 'Họp CLB tháng 10', startsAt: '2026-10-20T18:30', kind: 'meeting' }], tasks: [{ taskId: 1, publicId: 'mock', title: 'Thiết kế poster HBAAC', dueDate: '2026-10-22' }] },
@@ -220,6 +221,16 @@ export class MockTransport implements Transport {
     await new Promise((r) => setTimeout(r, this.latencyMs));
     console.info(`[mock] ${action}`, args);
     // Actions with no fixture are writes; { success: true } matches their real shape. A fixture of null is kept (no draft).
+    if (action === 'getMyPaymentHistory') {
+      const [{ pageSize, q, focusBillId }] = args as ArgsOf<'getMyPaymentHistory'>;
+      const needle = foldText(q.trim());
+      const items = DEBTS.paidHistory.filter((row) =>
+        foldText(row.description).includes(needle) || foldText(row.payerName).includes(needle) || String(row.billId) === needle.replace(/^#/, ''),
+      ).map(({ billId, description, amount, date, paidDate, payerName }) =>
+        ({ billId, publicId: String(billId), description, amount, date, paidDate: paidDate ?? null, payerName }));
+      return { items, page: 1, pageSize, totalCount: items.length, totalAmount: items.reduce((n, row) => n + row.amount, 0),
+        focusFound: items.some((row) => row.billId === focusBillId) } as ResultOf<A>;
+    }
     const canned = Object.prototype.hasOwnProperty.call(RESPONSES, action) ? RESPONSES[action] : { success: true };
     return canned as ResultOf<A>;
   }
