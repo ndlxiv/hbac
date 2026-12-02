@@ -13,7 +13,7 @@ test('the ⋯ of a member moves them into a Ban and out of any', async ({ page, 
 
   await signIn(page);
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('/portal?settings=members&mq=chuyen-ban-dm');
+  await page.goto('/home?settings=members&mq=chuyen-ban-dm');
   const row = page.getByTestId('member-row').filter({ hasText: 'Người Chuyển Ban DM' });
   const open = async () => {
     await row.getByRole('button', { name: 'Thao tác với Người Chuyển Ban DM' }).click();
@@ -51,7 +51,7 @@ test('the ⋯ of a member moves them into a Ban and out of any', async ({ page, 
   const other = await ctx.newPage();
   await signInAs(other, manager);
   await other.setViewportSize({ width: 1280, height: 900 });
-  await other.goto('/portal?settings=members&mq=chuyen-ban-dm');
+  await other.goto('/home?settings=members&mq=chuyen-ban-dm');
   await other.getByRole('button', { name: 'Thao tác với Người Chuyển Ban DM' }).click();
   await expect(other.getByTestId('member-actions')).toContainText('Sửa tên và email');
   await expect(other.getByTestId('member-actions').getByRole('button', { name: /Chuyển ban/ })).toHaveCount(0);

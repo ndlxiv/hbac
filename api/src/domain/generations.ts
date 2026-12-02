@@ -288,7 +288,7 @@ async function notifyHandover(
       kind: 'MEMBER_LEFT',
       title: 'Bạn đã trở thành cựu thành viên',
       body: `Cảm ơn bạn đã đồng hành cùng CLB.${debt}`,
-      link: '/portal',
+      link: '/home',
     });
   }
 
@@ -363,7 +363,7 @@ export async function setMemberStatus(env: Env, me: Me, memberId: string, status
       kind: 'MEMBER_LEFT',
       title: 'Bạn đã trở thành cựu thành viên',
       body: `Cảm ơn bạn đã đồng hành cùng CLB.${s.owes > 0 ? ` Bạn còn ${formatMoney(s.owes)} chưa trả, vẫn đăng nhập được để thanh toán.` : ''}`,
-      link: '/portal',
+      link: '/home',
     });
     return { success: true };
   }
@@ -383,7 +383,7 @@ export async function setMemberStatus(env: Env, me: Me, memberId: string, status
       kind: 'MEMBER_RETURNED',
       title: 'Chào mừng bạn quay lại CLB',
       body: 'Tài khoản của bạn đã được kích hoạt lại thành thành viên.',
-      link: '/portal',
+      link: '/home',
     });
     return { success: true };
   }

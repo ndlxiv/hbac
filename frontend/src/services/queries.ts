@@ -332,6 +332,18 @@ export function useNotificationPreview(open: boolean) {
 }
 
 /** The full inbox, newest first, paged by id. */
+export function useLinkedNotification(id: number | null) {
+  return useQuery({
+    queryKey: [...qk.notifications, 'linked', id],
+    queryFn: async () => {
+      if (id === null) return null;
+      const page = await api().listMyNotifications({ before: id + 1, limit: 1 });
+      return page.items.find((item) => item.id === id) ?? null;
+    },
+    enabled: id !== null,
+  });
+}
+
 export function useNotificationFeed(unreadOnly: boolean) {
   const { token } = useAuth();
   return useInfiniteQuery({

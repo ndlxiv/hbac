@@ -30,7 +30,7 @@ function NoAccess({ permission }: { permission: Permission }) {
         <p className="max-w-md text-sm text-slate-600 dark:text-slate-300">
           Tài khoản của bạn chưa có quyền này. Nếu bạn cần dùng, nhờ quản trị viên thêm cho bạn một vai trò có quyền "{label}" trong Cài đặt, Vai trò và quyền.
         </p>
-        <Link to={paths.portal} className={ui.button.primary}>Về Cá nhân</Link>
+        <Link to={paths.portal} className={ui.button.primary}>Về Trang chủ</Link>
       </div>
     </div>
   );
@@ -43,8 +43,8 @@ export function RequireMember({ children }: { children: React.ReactNode }) {
     <div className={`${ui.page.read} py-10`}>
       <section className={`${ui.card} space-y-3 text-center`} data-testid="alumni-access">
         <h2 className="font-semibold">Màn này dành cho thành viên đang hoạt động</h2>
-        <p className="text-sm text-slate-600 dark:text-slate-300">Bạn vẫn có thể vào Cá nhân để xem và thanh toán các khoản còn lại.</p>
-        <Link to={paths.portal} className={ui.button.primary}>Về Cá nhân</Link>
+        <p className="text-sm text-slate-600 dark:text-slate-300">Bạn vẫn có thể vào Trang chủ để xem và thanh toán các khoản còn lại.</p>
+        <Link to={paths.portal} className={ui.button.primary}>Về Trang chủ</Link>
       </section>
     </div>
   );

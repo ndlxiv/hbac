@@ -60,7 +60,7 @@ export function staleAfter(kind: string): ReadonlyArray<readonly string[]> {
     return [['approvals', 'bills'], ['approvals', 'reimbursements'], ['me', 'debts'], ['me', 'bills']];
   }
   if (/^(ROLE_|MEMBER_|GEN_)/.test(kind)) return [['me', 'profile'], ['app-data']];
-  if (kind === 'ANNOUNCEMENT') return [['announcements']];
+  if (kind === 'ANNOUNCEMENT') return [['announcements'], ['me', 'home-activity']];
   return [];
 }
 
@@ -94,10 +94,10 @@ export const MONEY_KEYS: readonly StaleKey[] = [
  * are marked old and read when next opened.
  */
 export const TOPIC_KEYS: Record<LiveTopic, readonly StaleKey[]> = {
-  members: [{ key: ['app-data'] }, { key: ['roles'] }, { key: ['generations'] }, { key: ['members'] }],
-  events: [{ key: ['events'] }, { key: ['me', 'upcoming'] }, { key: ['me', 'attendance'] }, { key: ['activity'] }],
-  docs: [{ key: ['docs'] }],
-  announcements: [{ key: ['announcements'] }],
+  members: [{ key: ['me', 'home-projects'] }, { key: ['me', 'home-activity'] }, { key: ['me', 'calendar'] }, { key: ['app-data'] }, { key: ['roles'] }, { key: ['generations'] }, { key: ['members'] }],
+  events: [{ key: ['me', 'home-activity'] }, { key: ['me', 'calendar'] }, { key: ['events'] }, { key: ['me', 'upcoming'] }, { key: ['me', 'attendance'] }, { key: ['activity'] }],
+  docs: [{ key: ['me', 'home-activity'] }, { key: ['docs'] }],
+  announcements: [{ key: ['me', 'home-activity'] }, { key: ['notifications'] }, { key: ['announcements'] }],
   mail: [{ key: ['mail'] }],
   posts: [{ key: ['posts'] }, { key: ['media'] }],
   settings: [{ key: ['settings'] }, { key: ['banks'] }, { key: ['app-data'] }],

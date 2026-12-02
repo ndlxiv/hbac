@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { call, signIn } from '../support/harness';
 
-// Plan DI E: Cá nhân's month calendar. A dot for an event and one for a task due, counts in each day's label,
-// a pressed day lists what is in it, the month is in the address.
+// Trang chủ's week: seven days, moved by whole weeks, each day pressed to list what is in it; the week and the day
+// are in the address, and the links of old mails (`?cal=…&day=…`) still land on the day.
 
 const MONTH = '2031-03';
 let taskTitle = '';
@@ -20,28 +20,39 @@ test.beforeAll(async () => {
 
 for (const [label, width, height] of [['phone', 390, 844], ['computer', 1280, 800]] as const) {
   for (const theme of ['light', 'dark'] as const) {
-    test(`the month calendar, ${label}, ${theme}`, async ({ page }) => {
+    test(`the week, ${label}, ${theme}`, async ({ page }) => {
       await page.addInitScript((t) => { if (window === window.top) localStorage.setItem('hbac-theme', t); }, theme);
       await page.setViewportSize({ width, height });
       await signIn(page);
-      await page.goto(`/portal?cal=${MONTH}`);
-      const cal = page.getByTestId('mini-calendar');
-      await expect(cal).toBeVisible();
-      const day = cal.getByRole('button', { name: 'Ngày 10 tháng 3: 1 sự kiện, 1 hạn việc' });
-      await expect(day).toBeVisible();
-      await day.click();
+      await page.goto(`/home?day=${MONTH}-10`);
+      const strip = page.getByTestId('week-strip');
+      await expect(strip).toBeVisible();
+      const day = strip.locator(`button[data-day="${MONTH}-10"]`);
+      await expect(day).toHaveAttribute('aria-label', /1 sự kiện, 1 việc/);
+      await expect(day).not.toContainText('Không có lịch');
+      await expect(day).toHaveAttribute('aria-pressed', 'true');
       const list = page.getByTestId('calendar-day');
       await expect(list).toContainText('Họp lịch E2E');
       await expect(list.getByRole('link', { name: new RegExp(taskTitle) })).toBeVisible();
-      // The month is in the address, and the arrows move it.
-      await cal.getByRole('button', { name: 'Tháng sau' }).click();
-      await expect(page).toHaveURL(/cal=2031-04/);
-      await expect(cal.getByRole('button', { name: 'Ngày 10 tháng 4, không có gì' })).toBeVisible();
-      await cal.getByRole('button', { name: 'Tháng trước' }).click();
-      await expect(page).toHaveURL(/cal=2031-03/);
+      // The week moves by whole weeks, in the address, and Hôm nay comes back.
+      await strip.getByRole('button', { name: 'Tuần sau' }).click();
+      await expect(page).toHaveURL(/week=2031-03-17/);
+      await expect(list).toHaveCount(0);
+      await strip.getByRole('button', { name: 'Tuần trước' }).click();
+      await expect(page).toHaveURL(/week=2031-03-10/);
+      await strip.locator(`button[data-day="${MONTH}-10"]`).click();
+      await expect(list).toContainText('Họp lịch E2E');
+      await strip.getByRole('button', { name: 'Hôm nay' }).click();
+      await expect(page).not.toHaveURL(/week=|day=/);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-      const axe = await new AxeBuilder({ page }).include('[data-testid="mini-calendar"]').analyze();
+      const axe = await new AxeBuilder({ page }).include('[data-testid="week-strip"]').analyze();
       expect(axe.violations.map((v) => v.id)).toEqual([]);
     });
   }
 }
+
+test('a link from an old mail to a day and an event lands on that day', async ({ page }) => {
+  await signIn(page);
+  await page.goto(`/home?cal=${MONTH}&day=${MONTH}-10&event=1`);
+  await expect(page.getByTestId('calendar-day')).toContainText('Họp lịch E2E');
+});

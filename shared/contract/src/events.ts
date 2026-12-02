@@ -156,7 +156,7 @@ export interface MyUpcoming {
  */
 export interface MyCalendar {
   month: string;
-  events: Array<{ eventId: number; title: string; startsAt: string; kind: EventKind }>;
+  events: Array<{ eventId: number; title: string; startsAt: string; kind: EventKind; location?: string }>;
   tasks: Array<{ taskId: number; publicId: string; title: string; dueDate: string }>;
 }
 

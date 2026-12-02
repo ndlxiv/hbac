@@ -23,7 +23,7 @@ export function MyActions() {
     <section aria-labelledby="my-actions-title" className={`${ui.card} !p-0 overflow-clip`} data-testid="my-actions">
       <div className="flex items-baseline justify-between gap-3 border-b border-slate-100 px-5 py-3.5 dark:border-navy-700">
         <h2 id="my-actions-title" className="text-[15px] font-bold text-slate-900 dark:text-slate-100">Việc của bạn</h2>
-        {data && data.length > 0 && <span className="text-xs text-slate-500 dark:text-slate-400">{data.length} việc</span>}
+        {data && data.length > 0 && <span className="text-xs text-slate-600 dark:text-slate-300">{data.length} việc</span>}
       </div>
       {isPending ? (
         // The size of two lines, so nothing moves when they arrive.
@@ -50,7 +50,7 @@ export function MyActions() {
                 <span aria-hidden className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${TONE[a.urgency]}`}><Icon size={18} /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{a.title}</span>
-                  <span className={`block text-xs ${a.urgency === 2 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-500 dark:text-slate-400'}`}>{a.detail}</span>
+                  <span className={`block text-xs ${a.urgency === 2 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-600 dark:text-slate-300'}`}>{a.detail}</span>
                 </span>
                 <Link to={a.link} className={`${ui.button.secondarySm} shrink-0`}>{a.action}</Link>
               </li>

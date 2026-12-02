@@ -14,7 +14,7 @@ test('a role shows who holds it, and a press opens Thành viên filtered to it',
 
   await signIn(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/portal?settings=roles');
+  await page.goto('/home?settings=roles');
   const row = page.getByTestId('role-Ban biên tập MR');
   await row.getByRole('link', { name: /1 người giữ vai trò Ban biên tập MR/ }).click();
   await expect(page).toHaveURL(new RegExp(`settings=members.*mrole=${role.data.id}|mrole=${role.data.id}.*settings=members`));
@@ -22,7 +22,7 @@ test('a role shows who holds it, and a press opens Thành viên filtered to it',
   await expect(page.getByTestId('member-row')).toContainText('Người Giữ Vai Trò');
 
   // Both, so the Vai trò column is there (it shows only when someone in view holds a role).
-  await page.goto('/portal?settings=members&mq=-mr@e2e.test');
+  await page.goto('/home?settings=members&mq=-mr@e2e.test');
   await expect(page.getByTestId('member-row')).toHaveCount(2);
   await expect(page.getByTestId('member-row').filter({ hasText: 'Người Không Vai Trò' })).toContainText('Thành viên');
   // The ⋯ stays at the right edge of the table whatever columns are shown.
@@ -30,11 +30,11 @@ test('a role shows who holds it, and a press opens Thành viên filtered to it',
   const more = (await page.getByTestId('member-row').first().getByRole('button').last().boundingBox())!;
   expect(table.x + table.width - (more.x + more.width)).toBeLessThan(32);
   await page.screenshot({ path: `${process.env.SHOTS_DIR ?? 'test-results'}/members-after.png` });
-  await page.goto('/portal?settings=roles');
+  await page.goto('/home?settings=roles');
   await page.waitForTimeout(800);
   await page.screenshot({ path: `${process.env.SHOTS_DIR ?? 'test-results'}/roles-after.png` });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/portal?settings=members');
+  await page.goto('/home?settings=members');
   await page.waitForTimeout(800);
   await page.screenshot({ path: `${process.env.SHOTS_DIR ?? 'test-results'}/members-after-390.png` });
 });

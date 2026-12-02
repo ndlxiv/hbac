@@ -5,7 +5,7 @@ const transfer = { bankCode: 'MB', bankNumber: '0123456789', bankOwner: 'NGUYEN 
 
 describe('opening a bank app with a transfer', () => {
   it('writes VietQR’s link with every field', () => {
-    const u = new URL(bankAppLink('mb', transfer, 'https://hbac.io.vn/portal'));
+    const u = new URL(bankAppLink('mb', transfer, 'https://hbac.io.vn/home'));
     expect(`${u.origin}${u.pathname}`).toBe('https://dl.vietqr.io/pay');
     expect(Object.fromEntries(u.searchParams)).toEqual({
       app: 'mb',
@@ -13,7 +13,7 @@ describe('opening a bank app with a transfer', () => {
       am: '140000',
       tn: 'HBAC 93',
       bn: 'NGUYEN VAN A',
-      url: 'https://hbac.io.vn/portal',
+      url: 'https://hbac.io.vn/home',
     });
   });
 

@@ -7424,3 +7424,64 @@ frame-src https://www.youtube-nocookie.com https://www.facebook.com
 - Trang đọc ưu tiên chiều rộng bài viết. Màn rộng có danh sách tài liệu, bài viết và mục lục khi đủ chỗ. Màn vừa giữ danh sách cạnh bài và đưa mục lục về đầu bài. Điện thoại dùng một cột, mở danh sách từ nút Tài liệu và thu gọn mục lục. Bài viết cuộn theo trang. Chỉ vùng điều hướng dài cần cuộn riêng. Số trang của danh sách không giới hạn danh sách điều hướng trong bài.
 - Kiểm tra trên điện thoại, màn vừa và màn rộng, gồm tìm không dấu theo nội dung, Back về đúng kết quả và trang, liên kết mục lục, trang cuối sau khi xóa và tài liệu giới hạn quyền. Giữ URL bài và quyền hiện tại.
 - Mục phân trang thay đổi quyết định trước đây của Plan BX theo phạm vi đã duyệt.
+
+## Trang chủ thành viên: từ "Cá nhân" thành cổng làm việc của CLB (đã duyệt triển khai 02/12/2026)
+
+**Vì sao.** Hôm nay `/portal` ("Cá nhân") mở đầu bằng "Khoản cần trả", QR chuyển khoản và danh sách nợ. Tiền chỉ là một
+mảng của hệ thống. Hướng phát triển là hệ thống chuyển đổi số CLB HUST (thành viên, công việc, sự kiện, tài liệu, thông
+báo, tài chính), nên màn đầu tiên phải trả lời "hôm nay tôi cần làm gì và CLB đang có gì mới", không phải "tôi nợ ai".
+Mẫu tham chiếu: ảnh màn Home của một công cụ quản lý dự án (lời chào, nút tạo, dải tuần, việc sắp tới, dự án, hoạt động).
+
+**Giữ nguyên.** Đường dẫn `/portal` (thư, link cũ, `?bill=`, `?settings=`, `?cal=` vẫn mở đúng chỗ). Quy tắc quyền: trang chỉ
+đọc những gì người xem được phép đọc, Ban không cấp hay chặn gì. Cựu thành viên thấy bản rút gọn. Mọi chữ trên giao diện
+bằng tiếng Việt, không dùng dấu chấm giữa hay gạch dài.
+
+### Bố cục (từ lg; điện thoại một cột theo thứ tự dưới)
+
+1. **Đầu trang**: ngày (`Thứ Tư, 2 tháng 12`), lời chào theo giờ Việt Nam (`Chào buổi sáng/chiều/tối, <tên>`), nút **Tạo**
+   ở bên phải mở menu của `createEntries` (khoản, công việc, sự kiện, bài viết... chỉ những gì người đó được tạo).
+2. **Dải tuần**: 7 ngày, tuần bắt đầu từ Thứ 2, hôm nay tô nền. Mỗi ô liệt kê sự kiện và công việc đến hạn (số lượng ghi
+   bằng chữ, màu không phải dấu hiệu duy nhất). Bấm một mục mở sự kiện hoặc công việc. Dữ liệu có sẵn: `useMyCalendar`,
+   `getMyUpcoming`. `MiniCalendar` (tháng) giữ lại như một phần của trang, thu gọn xuống dưới.
+3. **Việc của bạn** (cột trái): `MyActions` có sẵn, đã gộp mọi loại việc chờ người xem (công việc, duyệt, xác nhận, điểm
+   danh, thông báo cần xác nhận, nộp tiền, bổ sung tài khoản ngân hàng), cái gấp nhất lên đầu. Tiền chỉ là một loại trong đó.
+4. **Dự án của bạn** (cột trái): thẻ từng dự án người đó tham gia, gồm tên, thanh tiến độ (đã xong / tổng), số việc còn
+   lại của riêng họ; "Tất cả dự án" dẫn tới `/tasks`. Dùng một truy vấn tổng hợp.
+5. **Hoạt động** (cột phải): dòng thời gian những gì mới ở nơi người xem có quyền đọc: công việc đổi trạng thái, bình luận,
+   thông báo của CLB, sự kiện mới, tài liệu vừa cập nhật. Mỗi dòng nói ai làm gì, ở đâu, bao lâu trước và mở đúng chỗ.
+6. **Tài chính của tôi** (thẻ nhỏ, không phải phần chính): chỉ tổng "Tôi cần trả" và "Chờ tôi xác nhận", dẫn tới Thu/Chi.
+   QR, nhóm theo người ứng, "Đã chuyển" và danh sách đầy đủ chuyển sang `/bills` (đã có `OwedCard` ở đó, Plan CE).
+7. **Cựu thành viên**: chỉ Việc của bạn (khoản cũ cần xử lý), thẻ Tài chính và thông báo. Không có Dự án, dải tuần công việc.
+
+Tên mục trong menu: "Cá nhân" đổi thành "Trang chủ" (biểu tượng Home giữ nguyên). Hồ sơ cá nhân, thống kê hoạt động của mình
+và Sắp tới đã có ở `/members/<id>` và trong Cài đặt, nên không mất chỗ nào.
+
+### Việc cần làm, mỗi mục một commit (làm theo thứ tự, mỗi mục có thể hoàn nguyên riêng)
+
+1. **Khung và đầu trang.** `Home` mới thay `Portal` trên `/portal`; lời chào và ngày là hàm thuần có test (`greetingFor`,
+   `weekOf`); menu đổi tên. Phần tiền tạm giữ nguyên ngay dưới để không mất chức năng giữa chừng.
+2. **Dải tuần** từ dữ liệu lịch có sẵn, kèm phiên bản điện thoại (cuộn ngang có nhãn, không tràn).
+3. **Việc của bạn lên đầu, tiền xuống thẻ nhỏ.** Chuyển QR, nhóm nợ, hộp thoại chuyển khoản sang `/bills`; `/portal?bill=`
+   và `useBillLink` vẫn mở khoản đúng (link trong thư đã gửi). Cập nhật e2e của Cá nhân và `pay-groups`.
+4. **Dự án của bạn**: một hành động đọc mới `getMyProjects` (id, tên, đã xong, tổng, việc còn lại của tôi), tính từ bảng
+   công việc theo cùng quy tắc `taskAccess`, không đọc từng dự án một. Thêm vào hợp đồng, `live/effects.ts` và test bất biến.
+5. **Hoạt động**: hành động đọc mới `getHomeActivity` (tối đa 30 dòng, phân trang tiếp), hợp từ `task_activity`, thông báo
+   gửi cho cả CLB, sự kiện và tài liệu, **lọc theo quyền đọc của người xem** trước khi trả (tài liệu có người đọc giới hạn,
+   dự án không tham gia thì chỉ tên, như bảng quyền trong AGENTS.md). Test: người ngoài dự án và cựu thành viên không thấy dòng nào của dự án.
+6. **Tài liệu.** `docs/decisions.md` (vì sao Trang chủ không còn mở đầu bằng tiền), cập nhật AGENTS.md ("Paying from a phone",
+   "What a member owes" nói QR nằm ở Thu/Chi), `screen-prefetch.ts` cho các lần đọc mới.
+
+### Kiểm thử và giới hạn
+
+- Hàm thuần có test Vitest; e2e Playwright cho thành viên, quản trị, cựu thành viên, ở 390 px và 1280 px, sáng và tối (axe,
+  tràn ngang, CSP). Chạy cả bộ `e2e/staging-qa`.
+- Ngân sách gói: Trang chủ là một chunk riêng (lazy), không đưa vào entry (entry đang 149,2 / 150 KB).
+- Mỗi lần đọc mới phải gần như miễn phí trên gói Cloudflare Free: một câu D1, có chỉ mục, không đọc từng hàng theo vòng lặp;
+  đo số hàng đọc trên staging như Plan AU/AV trước khi chuyển lên production.
+- Triển khai: PR vào `staging` trước, thử ở https://staging.hbac.io.vn, `main` chỉ sau khi bạn đồng ý.
+
+### Phạm vi triển khai 02/12/2026
+
+- Giữ `/portal`, tuần bắt đầu Thứ Hai. Dự án đang hoạt động của mình, tin chung đã gửi tới mình, sự kiện thuộc lịch của mình và tài liệu được đọc. Thẻ tài chính ẩn khi cả hai số bằng 0 với thành viên hiện tại.
+- Chuyển nhóm thanh toán, QR và lịch sử vào `/bills?payment=1`. Link cũ chuyển sang đúng luồng. Thành viên mở sự kiện từ lịch tháng, người quản lý mở được trang báo cáo riêng.
+- Dùng bố cục từ Kaneo làm tham chiếu cho lời chào, lịch tuần và hoạt động. Dùng các thành phần giao diện của HBAC và các quyền hiện có.

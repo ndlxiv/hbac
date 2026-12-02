@@ -103,7 +103,7 @@ describe('looksLikeFile (28/11/2026)', () => {
   });
 
   it('pages, old and new, still get the shell', () => {
-    for (const p of ['/', '/portal', '/news/tin-mo-dau', '/docs/quy-trinh-muon-phong', '/members/3f2a', '/bills', '/login']) {
+    for (const p of ['/', '/home', '/news/tin-mo-dau', '/docs/quy-trinh-muon-phong', '/members/3f2a', '/bills', '/login']) {
       expect(looksLikeFile(p), p).toBe(false);
     }
   });

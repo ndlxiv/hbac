@@ -1,3 +1,4 @@
+import { getMyProjects, getHomeActivity } from '../domain/home';
 import { bindGrant, grantTemp, listTempGrants, openGrant, revokeTemp, useGrant } from '../domain/temp-grants';
 import { buildExportNow, createExportKey, createPeriod, deletePeriod, getExportStatus, listExportKeys, listPeriods, revokeExportKey, updatePeriod } from '../domain/analytics';
 import type { ActionName, Me } from '@hbac/contract';
@@ -353,6 +354,8 @@ export const handlers: Record<ActionName, Handler> = {
   setAttendance: (env, m, [id, memberId, present]) => setAttendance(env, must(m), Number(id), memberId, present),
   getMyAttendance: (env, m) => getMyAttendance(env, must(m)),
   getMyUpcoming: (env, m) => getMyUpcoming(env, must(m)),
+  getMyProjects: (env, m) => getMyProjects(env, must(m)),
+  getHomeActivity: (env, m, [cursor]) => getHomeActivity(env, must(m), cursor),
   getMyCalendar: (env, m, [month]) => getMyCalendar(env, must(m), String(month)),
 
   listTasks: (env, m, [since]) => listTasks(env, must(m), since),

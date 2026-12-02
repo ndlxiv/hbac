@@ -16,7 +16,7 @@ test('a ban opens on a list of its people, searchable, each taken out from its o
   await signIn(page);
   for (const [w, h] of [[1280, 800], [390, 844]] as const) {
     await page.setViewportSize({ width: w, height: h });
-    await page.goto('/portal?settings=teams');
+    await page.goto('/home?settings=teams');
     const row = page.getByTestId('team-row').filter({ hasText: 'Ban TL' }).last();
     await row.getByRole('button', { expanded: false }).first().click();
     await expect(row.getByTestId('team-member')).toHaveCount(10);

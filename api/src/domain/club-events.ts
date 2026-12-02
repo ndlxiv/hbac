@@ -4,7 +4,7 @@ import type {
 import { isCalendarMonth, vnDate, vnIso, vnStamp, vnTime } from '@hbac/contract';
 import {
   addInvitees, deleteCheckin, deleteEventRow, eventsToSnapshot, getEventRow, insertCheckin, insertEvent, type ProjectWrite, listCheckins, listCheckinsOf,
-  listEventRows, listInvitedEventsOf, listInvitees, memberDirectory, setPresentation, updateEventRow, type EventRow, type EventWrite,
+  listCalendarEvents, listEventRows, listInvitedEventsOf, listInvitees, memberDirectory, setPresentation, updateEventRow, type EventRow, type EventWrite,
 } from '../db/events';
 import { logEvent } from '../db/log';
 import { listMyDueTasks, listMyTasksDueBetween } from '../db/tasks';
@@ -367,13 +367,13 @@ export async function getMyCalendar(env: Env, me: Me, month: string): Promise<My
   if (!isCalendarMonth(month)) throw badRequest('Tháng không hợp lệ.');
   const memberId = Number(me.memberId);
   const self = { id: memberId, status: me.status, active: me.active, roleIds: me.roles.map((r) => r.id), teamId: me.teamId };
-  const [events, tasks] = await Promise.all([listEventRows(env.DB), listMyTasksDueBetween(env.DB, memberId, `${month}-01`, `${month}-31`)]);
+  const [events, tasks] = await Promise.all([listCalendarEvents(env.DB, month), listMyTasksDueBetween(env.DB, memberId, `${month}-01`, `${month}-31`)]);
   return {
     month,
     events: events
       .filter((e) => e.starts_at.slice(0, 7) === month && inAudience(JSON.parse(e.audience) as Audience, self))
       .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
-      .map((e) => ({ eventId: e.id, title: e.title, startsAt: e.starts_at, kind: e.kind as EventKind })),
+      .map((e) => ({ eventId: e.id, title: e.title, startsAt: e.starts_at, kind: e.kind as EventKind, location: e.location })),
     tasks: tasks.map((t) => ({ taskId: t.id, publicId: t.public_id, title: t.title, dueDate: t.due_date })),
   };
 }

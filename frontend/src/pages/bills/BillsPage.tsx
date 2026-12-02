@@ -20,6 +20,7 @@ import { dayVN, formatCurrency } from '../../lib/format';
 import { paths } from '../../routes/paths';
 import { useBillDraft, useClubBills, useMyCreatedBills, useMyDebts } from '../../services/queries';
 import { useBillLink } from './use-bill-link';
+import { MyPayments } from './MyPayments';
 import { OwedCard } from './OwedCard';
 import { pickDraft, readDraft, readDraftAt, sessionStore } from './bill-draft';
 import {
@@ -62,6 +63,11 @@ const BILL_VIEW_DOT: Partial<Record<BillViewTab, string>> = {
 };
 
 export function BillsPage() {
+  const [params] = useSearchParams();
+  return params.get('payment') === '1' ? <MyPayments /> : <BillsList />;
+}
+
+function BillsList() {
   const { member, isAlumni, can } = useAuth();
   const me = member?.memberId ?? '';
   const created = useMyCreatedBills();
@@ -208,7 +214,12 @@ export function BillsPage() {
         />
       )}
 
-      {scope === 'mine' && <OwedCard />}
+      {scope === 'mine' && (
+        <>
+          <OwedCard />
+          <Link to={`${paths.bills}?payment=1&view=history`} className={ui.button.secondarySm}>Lịch sử thanh toán</Link>
+        </>
+      )}
 
       {scope === 'mine' && draft && (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200" data-testid="bills-draft">

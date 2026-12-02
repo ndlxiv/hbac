@@ -47,6 +47,16 @@ export async function listEventRows(db: D1Database, limit = 100): Promise<EventR
   return results;
 }
 
+/** Only calendar fields, bounded by stored wall-clock time so the starts_at index can be used. */
+export async function listCalendarEvents(db: D1Database, month: string) {
+  const { results } = await db.prepare(`
+    SELECT id, title, kind, location, starts_at, audience
+      FROM events WHERE starts_at >= ? AND starts_at < ?
+      ORDER BY starts_at, id
+  `).bind(`${month}-01`, `${month}-32`).all<Pick<EventRow, 'id' | 'title' | 'kind' | 'location' | 'starts_at' | 'audience'>>();
+  return results;
+}
+
 export async function getEventRow(db: D1Database, id: number): Promise<EventRow | null> {
   return db.prepare(`${SELECT_EVENT} WHERE e.id = ?`).bind(id).first<EventRow>();
 }

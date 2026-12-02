@@ -89,7 +89,7 @@ test('a khoản link that fails to resolve says so, tries once more by itself, a
   await signIn(page);
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  for (const screen of ['/bills', '/approvals', '/portal']) {
+  for (const screen of ['/bills', '/approvals', '/home']) {
     // The lookup and its one automatic retry both fail; the third ask (Thử lại) goes through.
     const left = await failLinks(page, 'bills', 2);
     await page.goto(`${screen}?bill=${bill.id}`);
@@ -98,12 +98,12 @@ test('a khoản link that fails to resolve says so, tries once more by itself, a
     expect(left(), screen).toBe(0);
     await expect(page.getByTestId('bill-gone')).toHaveCount(0);
     await failed.getByRole('button', { name: 'Thử lại' }).click();
-    if (screen === '/portal') {
-      // Cá nhân finds the khoản's row rather than opening it: the failure goes, the address takes its UUID.
-      await expect(failed).toBeHidden();
-    } else {
-      await expect(page.getByRole('dialog', { name: `Khoản #${bill.id}` }).getByText('Khoản link lỗi mạng CK')).toBeVisible();
+    if (screen === '/home') {
+      // The old link lands on the matching payment row. Its details are one click away.
+      await expect(page).toHaveURL(/\/bills\?[^#]*payment=1/);
+      await page.getByRole('button', { name: `Xem chi tiết và lịch sử khoản #${bill.id}` }).click();
     }
+    await expect(page.getByRole('dialog', { name: `Khoản #${bill.id}` }).getByText('Khoản link lỗi mạng CK')).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`bill=${bill.publicId}`));
     await page.unrouteAll();
   }

@@ -10,6 +10,10 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 
 
+## 2026-12-02: The member home puts club work first
+
+Trang chủ is on `/home` (moved from `/portal`, asked by the user 02/12/2026; `/portal` and its query, `?bill=` included, answers 301 through `legacyPath`, so mail and notifications already out still open). It starts with this week's calendar and what the member needs to do. Project cards and task activity cover projects the member belongs to. The activity feed uses the member's inbox, calendar audience and document access. Payment groups, QR codes and payment history live under Thu/Chi. Old payment links still reach the payment view. Former members keep their payment actions and inbox.
+
 ## 2026-11-29: An article has one way back, to Tin tức
 
 Asked by the user: "Về trang chủ" beside "Tin tức" was two back buttons. An article keeps only "Tin tức"; the header's

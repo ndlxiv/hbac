@@ -26,7 +26,7 @@ test('an event records its leading Ban and its end', async ({ page }) => {
 });
 
 test('Cài đặt, Dữ liệu phân tích: a period, a key shown once, the tables read with it', async ({ page, request }) => {
-  await page.goto('/portal?settings=analytics');
+  await page.goto('/home?settings=analytics');
   const panel = page.getByTestId('settings-analytics');
 
   await panel.getByRole('button', { name: 'Thêm kỳ' }).click();

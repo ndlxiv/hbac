@@ -11,7 +11,7 @@ test.afterAll(() => {
 test('a Cloudflare sending account is chosen, explained and saved without a password', async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/portal?settings=email');
+  await page.goto('/home?settings=email');
   await page.getByRole('tab', { name: '+ Thêm tài khoản' }).click();
   await page.getByRole('radio', { name: 'Cloudflare' }).click();
   await expect(page.getByTestId('cloudflare-mail-note')).toContainText('Cloudflare Email Service');

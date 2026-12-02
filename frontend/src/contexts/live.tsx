@@ -49,6 +49,9 @@ export function LiveChannel({ children }: { children: ReactNode }) {
     void qc.invalidateQueries({ queryKey: qk.tasks, predicate: before }, { cancelRefetch: false });
     void qc.invalidateQueries({ queryKey: qk.pendingCounts, predicate: before }, { cancelRefetch: false });
     void qc.invalidateQueries({ queryKey: qk.notifications, predicate: before });
+    for (const key of ['home-projects', 'home-activity', 'calendar']) {
+      void qc.invalidateQueries({ queryKey: ['me', key], predicate: before });
+    }
     // The money too (Plan BM): a phone that slept with Cá nhân open missed the bills made meanwhile.
     for (const k of MONEY_KEYS) void qc.invalidateQueries({ queryKey: k.key, predicate: before }, { cancelRefetch: false });
   }, [qc]);
@@ -83,7 +86,10 @@ export function LiveChannel({ children }: { children: ReactNode }) {
     message: (m) => {
       if (m.kind === 'bill') return stale(billStale(m));
       if (m.kind === 'stale') return stale(topicStale(m));
-      if (m.kind !== 'notification') return tasks.message(m);
+      if (m.kind !== 'notification') {
+        stale([{ key: ['me', 'home-projects'] }, { key: ['me', 'home-activity'] }, { key: ['me', 'calendar'] }]);
+        return tasks.message(m);
+      }
       if (popsUp(m.notificationKind)) setPopups((list) => [...list, { ...m, id: nextId.current++ }].slice(-MAX_SHOWN));
       void qc.invalidateQueries({ queryKey: qk.pendingCounts });
       void qc.invalidateQueries({ queryKey: qk.notifications });

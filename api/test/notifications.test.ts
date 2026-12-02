@@ -4,13 +4,13 @@ import { describe, expect, it } from 'vitest';
 import { audienceLabel, clampLimit, sanitizeAnnouncement, sanitizeAudience, sanitizeIds } from '../src/domain/inbox';
 
 describe('safeInternalLink', () => {
-  it.each(['/portal', '/portal?bill=12', '/approvals', '/thong-bao'])('keeps in-app path %j', (p) => {
+  it.each(['/home', '/home?bill=12', '/approvals', '/thong-bao'])('keeps in-app path %j', (p) => {
     expect(safeInternalLink(p)).toBe(p);
   });
 
   it.each([
     'https://evil.example', '//evil.example/x', '/\\\\evil.example', 'javascript:alert(1)', 'portal', '', null,
-    '/portal\nSet-Cookie: x', '/a b',
+    '/home\nSet-Cookie: x', '/a b',
   ])('refuses %j, which could send someone off-site', (p) => {
     expect(safeInternalLink(p)).toBeNull();
   });

@@ -16,7 +16,7 @@ test.afterAll(() => {
 });
 
 test('a backup account is saved on its own tab, with its own daily budget, and shows on the mail screen', async ({ page }) => {
-  await page.goto('/portal?settings=email');
+  await page.goto('/home?settings=email');
   // Plan CL 1: accounts are added from a tab of their own.
   await page.getByRole('tab', { name: '+ Thêm tài khoản' }).click();
   await expect(page.getByText('Thêm một tài khoản gửi')).toBeVisible();
@@ -88,7 +88,7 @@ test('a third account is added, made the main one, and taken away again', async 
     call('PATCH', '/settings/mail', { settings: { account: n, provider: 'smtp', fromAddress: address, fromName: `HBAC ${n}`, smtpHost: 'smtp.gmail.com', smtpPort: 465, smtpUser: address, dailyBudget: 200 } });
   expect((await save(2, 'hai@e2e.test')).ok).toBe(true);
   expect((await save(3, 'ba@e2e.test')).ok).toBe(true);
-  await page.goto('/portal?settings=email');
+  await page.goto('/home?settings=email');
   const tabs = page.getByRole('tablist', { name: 'Tài khoản gửi' });
   const names = async () => tabs.getByRole('tab').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? (e as HTMLElement).innerText.trim()));
   await expect.poll(names).toEqual(['Tài khoản chính', 'Tài khoản dự phòng 1', 'Tài khoản dự phòng 2', '+ Thêm tài khoản']);
@@ -109,7 +109,7 @@ test('a third account is added, made the main one, and taken away again', async 
 
 // Plan CL 2: the system's own mail has a sender of its own, chosen in Cài đặt → Email.
 test('Thư hệ thống: an account and a name are chosen and saved', async ({ page }) => {
-  await page.goto('/portal?settings=email');
+  await page.goto('/home?settings=email');
   await page.getByTestId('system-account').selectOption({ index: 1 });
   await page.getByLabel('Tên hiển thị', { exact: true }).first().fill('HBAC');
   await page.getByRole('button', { name: 'Lưu thay đổi' }).first().click();
@@ -156,7 +156,7 @@ test('an account can be switched off without removing its settings or spending i
   const read = async () => (await call<{ enabled: boolean; fromAddress: string; dailyBudget: number }>('GET', '/settings/mail', undefined, [2])).data;
   const budget = async () => (await call<{ budget: number }>('GET', '/mail/budget')).data.budget;
   const before = await budget();
-  await page.goto('/portal?settings=email');
+  await page.goto('/home?settings=email');
   await page.getByRole('tab', { name: 'Tài khoản dự phòng', exact: true }).click();
   const enabled = page.getByRole('checkbox', { name: 'Cho phép gửi' });
   await enabled.uncheck();
