@@ -100,6 +100,17 @@ async function hmacKey(secret: string): Promise<CryptoKey> {
   ]);
 }
 
+/** A KV read alone must not reveal a usable six-digit code. Domain separation keeps this independent of sessions. */
+export async function otpVerifier(secret: string, memberId: number, version: number, expiresAt: number, code: string): Promise<string> {
+  const message = JSON.stringify(['password-otp', memberId, version, expiresAt, code]);
+  return toHex(await crypto.subtle.sign('HMAC', await hmacKey(secret), enc.encode(message)));
+}
+
+export async function verifyOtp(secret: string, memberId: number, version: number, expiresAt: number, code: string, verifier: string): Promise<boolean> {
+  const expected = await otpVerifier(secret, memberId, version, expiresAt, code);
+  return timingSafeEqual(fromHex(expected), fromHex(verifier));
+}
+
 export async function signToken(
   secret: string,
   payload: Omit<TokenPayload, 'exp'>,

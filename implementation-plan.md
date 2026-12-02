@@ -1,5 +1,81 @@
 # Implementation Plans
 
+## Rà soát và nâng mức bảo vệ dữ liệu cá nhân của HBAC (02/12/2026, đã duyệt, đang thực hiện)
+
+Thứ tự thực hiện: **P0** cô lập ngay khi có bằng chứng lộ dữ liệu hoặc truy cập trái phép đang diễn ra. **P1** sửa lỗi có thể ảnh hưởng nhiều thành viên, ưu tiên thu hồi và đặt lại mật khẩu, cách ly dữ liệu giữa các phiên, luồng production sang staging và phụ thuộc chạy trên website. **P2** giảm dữ liệu gửi ra ngoài, củng cố vận hành và điều chỉnh giới hạn lưu lượng sau khi có số liệu. Phát hiện mới được nâng ưu tiên theo phạm vi ảnh hưởng thực tế.
+
+Ngày 02/12, API Cloudflare xác nhận zone dùng **Free Website**. Phiên Wrangler hiện tại nhận HTTP 403 khi đọc managed rules, rate limiting, TLS tối thiểu và Always Use HTTPS. Chỉ chủ zone hoặc tài khoản có quyền đọc tương ứng mới xác nhận được trạng thái các mục đó. GitHub báo cả hai nhánh `main` và `staging` có `protected=false` tại thời điểm kiểm tra.
+
+**Mục tiêu nghiệm thu.** Với mỗi loại dữ liệu cá nhân (PII), HBAC phải chỉ ra được mục đích sử dụng, ai được đọc hoặc sửa, dữ liệu đi đâu, bản sao tồn tại bao lâu và bằng chứng các giới hạn đó hoạt động. Phạm vi gồm khách, thành viên, cựu thành viên, người quản trị, tác vụ nền, dịch vụ bên ngoài và người vận hành hạ tầng. Đối chiếu quyết định nghiệp vụ trong `docs/decisions.md` và dùng lại kết quả Plan CO sau khi xác nhận chúng còn đúng ở phiên bản hiện tại.
+
+### 1. Lập bản đồ dữ liệu và xác định phạm vi tiếp cận
+
+Đi từ schema D1, binding KV/R2/Durable Objects, hợp đồng API và các route đăng ký tay tới nơi nhận cuối cùng. Ghi một dòng cho mỗi luồng dữ liệu, kể cả khi khách chỉ đọc trang HTML hoặc crawler lấy ảnh xem trước. Phân nhóm thông tin liên hệ, ảnh và lịch sử thành viên, điểm danh, tài khoản ngân hàng, khoản nợ, chứng từ, nội dung thư và tệp đính kèm. Kiểm kê riêng mật khẩu băm, mã khôi phục, token và khóa dịch vụ.
+
+Mỗi dòng ghi nguồn, trường thực sự cần, mục đích, người chịu trách nhiệm, quyền đọc/ghi, nơi lưu và bản sao, bên nhận, thời hạn giữ hoặc lý do lưu lâu, cách sửa hoặc xóa theo quyết định của CLB. Đánh dấu nơi chưa biết để người phụ trách xác minh. Đối chiếu vòng đời khi một người đổi vai trò, rời CLB hoặc bị khóa, kể cả nghĩa vụ tài chính còn mở và chứng từ phải giữ.
+
+**Ba điểm ưu tiên đã thấy trong mã nguồn.** Đây là các luồng cần đánh giá. Tình trạng dữ liệu và quyền truy cập thực tế trên Cloudflare vẫn cần xác minh.
+
+- `tools/staging-refresh.mjs` có thể xuất toàn bộ D1 production vào tệp tạm và nạp sang staging. Kiểm tra người có quyền chạy, quyền đọc staging, dữ liệu và thông tin xác thực được mang theo, xử lý tệp tạm khi job gián đoạn. Dùng bộ dữ liệu tổng hợp cho đợt rà soát. Nếu mục đích QA chỉ cần quan hệ giữa thành viên, khoản thu/chi và chứng từ, ưu tiên fixture giữ các quan hệ đó.
+- `frontend/src/lib/app-data-cache.ts` ghi AppData vào sessionStorage và `contexts/auth.tsx` lưu trạng thái đăng nhập trong localStorage. Kiểm kê đến từng trường, kiểm tra thu hồi quyền khi tab đang mở, đăng xuất và đổi tài khoản trên cùng thiết bị. Thu hẹp phần ghi xuống trình duyệt theo nhu cầu từng màn.
+- `api/src/lib/qr.ts` đưa số tài khoản vào địa chỉ ảnh VietQR. `frontend/src/lib/bank-apps.ts` tạo liên kết mở ứng dụng ngân hàng. Phân biệt dữ liệu gửi khi tải ảnh với dữ liệu gửi khi người dùng chủ động mở ứng dụng. Đánh giá tạo ảnh QR tại chỗ nếu giúp giảm chia sẻ, đồng thời xác nhận QR vẫn cho đúng người nhận và số tiền bằng dữ liệu thử.
+
+### 2. Đối chiếu quyền và các lớp bảo vệ
+
+| Phạm vi | Việc cần kiểm tra và bằng chứng cần giao |
+|---|---|
+| API, dữ liệu và phân quyền | Lập ma trận action × vai trò × quan hệ với bản ghi × trường trả về. Bao phủ cả danh sách, chi tiết, tìm kiếm, thao tác hàng loạt, export, quyền tạm và kênh live. Đánh dấu theo từng endpoint chỗ kiểm tra ở Worker và test tương ứng. Kiểm tra cả đọc lẫn ghi, đặc biệt là cập nhật tài khoản nhận tiền, duyệt và hoàn ứng. |
+| Xác thực và thu hồi | Theo dõi từ đăng nhập, OTP, liên kết đặt lại mật khẩu đến hết phiên, đổi mật khẩu, khóa người dùng và gỡ quyền. Kiểm tra hiệu lực trên phiên thứ hai, WebSocket đang mở, cache và tác vụ đang chờ. Đối chiếu quyền quản trị, MFA và quy trình bàn giao của tài khoản hạ tầng. |
+| Web công khai, nội dung và tệp | Rà HTML dựng ở Worker, dữ liệu nhúng, API public, CDN, CSP, Markdown, HTML email, luồng nhập CSV và upload. Đối chiếu kiểm tra đầu vào, kích thước, định dạng, truy vấn có tham số và cách xử lý lỗi. Kiểm tra ảnh công khai, chứng từ, mail đính kèm và export có đúng quyền cả khi truy cập trực tiếp. |
+| Dữ liệu lưu trữ và tích hợp | Đối chiếu quyền truy cập, bảo vệ khi truyền/lưu, khóa và quy trình xoay khóa cho D1, KV, R2, bản sao lưu, SMTP, Email Routing, Sheets, VietQR và các nhà cung cấp đang bật. Rà nội dung thông báo, danh sách người nhận, hàng đợi, tác vụ cron và liên kết tải tệp. Kiểm tra bản sao sau khi thu hồi quyền hoặc hết thời hạn sử dụng. |
+| Hạ tầng và chuỗi cung ứng | Kiểm tra cấu hình thực của hai môi trường ở chế độ chỉ đọc, gồm host, TLS, WAF, quyền Cloudflare/GitHub, phạm vi token CI, quyền triển khai, tách bí mật và bảo vệ nhánh. Rà phụ thuộc và GitHub Actions theo phiên bản đang dùng, xác định thành phần nào chạy khi build hoặc phục vụ người dùng. Tài khoản chưa đủ quyền xác minh phần nào thì ghi rõ phần đó. |
+| Nhật ký, giám sát và phục hồi | Kiểm tra quyền đọc và nội dung của Worker logs, audit log, analytics, URL, báo lỗi, mail, CI artifacts, export và backup. Dùng dấu nhận biết giả để kiểm tra rò trường. Xác định người nhận cảnh báo khi đổi quyền quản trị, xuất dữ liệu bất thường hoặc đăng nhập bị chặn hàng loạt. Thử phục hồi bản sao bằng dữ liệu tổng hợp trong môi trường cô lập. |
+
+### 3. Ưu tiên khắc phục và kiểm chứng
+
+1. Người phụ trách kỹ thuật ghi từng phát hiện trong danh sách hạn chế truy cập. Mỗi mục có luồng bị ảnh hưởng, nhóm người hoặc trường dữ liệu liên quan, bằng chứng đã che thông tin, phạm vi đã xác minh, mức độ, người xử lý và thời hạn. Dùng dữ liệu giả làm bằng chứng trong repo, PR, ảnh chụp và CI.
+2. Ưu tiên cô lập ngay nếu xác nhận khách hoặc tài khoản sai quyền đọc được PII, sửa được thông tin nhận tiền, hoặc có bí mật đang hoạt động bị lộ. Người vận hành khoanh vùng tính năng hoặc khóa bị ảnh hưởng, bảo toàn nhật ký cần thiết và báo người phụ trách CLB đánh giá phạm vi, người bị ảnh hưởng và việc thông báo. Đối với các phát hiện còn lại, xếp thứ tự theo độ nhạy, số người liên quan, khả năng xảy ra và khả năng khôi phục.
+3. Sửa theo nguyên nhân chung. Ví dụ, thu hẹp trường ở truy vấn hoặc DTO dùng chung, đặt kiểm tra theo bản ghi ở Worker, tách quyền đọc tệp, hoặc bỏ trường khỏi log/cache. Với mỗi lỗi, thêm kiểm thử hồi quy dùng hai thành viên giả và vai trò liên quan. Kiểm tra đồng thời người có quyền hoàn thành nghiệp vụ, người khác bị từ chối và trường riêng tư vắng mặt trong dữ liệu trả về.
+4. Đưa từng nhóm sửa qua PR vào staging. Chạy bộ kiểm tra hợp đồng, phân quyền, public surface, cache, export, mail và e2e tương ứng. Kiểm chứng đổi người dùng trên cùng trình duyệt, gỡ quyền khi phiên đang mở, QR/hoàn ứng và truy cập web công khai. Ghi cách quay lui trước khi đưa đúng bản đã thử lên production. Với thay đổi quyền, khóa hoặc dữ liệu, cách quay lui phải duy trì biện pháp cô lập đã áp dụng.
+5. Bàn giao bản đồ PII, ma trận quyền có liên kết test, danh sách phát hiện và trạng thái sửa, bằng chứng kiểm lại sau triển khai, người phụ trách sự cố và lịch kiểm tra lại. Chỉ đóng phát hiện khi bản sửa qua kiểm thử và được xác nhận ở môi trường đích. Tách rõ mục chưa xác minh, rủi ro còn lại và quyết định cần chủ hệ thống. Rà lại quyền quản trị, token dịch vụ và bản sao dữ liệu hàng quý, cập nhật bản đồ khi thêm tích hợp hoặc trường PII.
+
+### 4. Cấu hình tường lửa ứng dụng cho HBAC
+
+HBAC phục vụ cả trang công khai và nghiệp vụ thành viên qua một Cloudflare Worker. Đặt lớp lọc HTTP tại Cloudflare trước Worker. Worker tiếp tục xác thực phiên, kiểm tra quyền theo vai trò và quyền trên từng khoản thu/chi. Cấu hình Wrangler đã tắt cả địa chỉ workers.dev lẫn URL preview ở hai môi trường. Trạng thái WAF thực tế của zone cần được đọc từ Cloudflare.
+
+1. **Xác minh cấu hình đang chạy.** Đọc gói dịch vụ, bộ quy tắc đang áp dụng, ngoại lệ, hạn mức quy tắc còn trống và Security Events của zone. Trên gói Free, Cloudflare triển khai Free Managed Ruleset mặc định. Đối chiếu trạng thái thực tế trước khi đề xuất thay đổi. Ghi cấu hình ban đầu để có thể hoàn tác, chỉ lưu ID quy tắc và thông số vận hành cần thiết. [Cloudflare WAF](https://developers.cloudflare.com/waf/get-started/)
+2. **Giới hạn lưu lượng xác thực.** Dùng bốn đường dẫn chính xác từ hợp đồng dưới `/api/auth/` gồm `login`, `request-code`, `set-password` và `reset-password`. Chọn ngưỡng dựa trên lượt hợp lệ lúc nhiều thành viên đăng nhập bằng cùng Wi-Fi. Duy trì Turnstile và bộ đếm trên tài khoản hiện có. Khi bị giới hạn, ứng dụng cần nhận diện HTTP 429 kể cả khi Cloudflare trả HTML và báo bằng tiếng Việt khi nào có thể thử lại. [Cloudflare Rate Limiting](https://developers.cloudflare.com/waf/rate-limiting-rules/)
+3. **Thử riêng trên staging.** Hai hostname dùng chung zone Free. Quy tắc rate limiting duy nhất của zone có thể lọc theo đường dẫn, đếm theo IP và dùng cửa sổ 10 giây. Điều kiện hostname nằm ngoài khả năng của quy tắc này. Đo bằng dữ liệu thử trên Worker staging trước khi chọn ngưỡng cho zone. Kiểm tra quy tắc hiện hữu và phạm vi ảnh hưởng trước khi dùng hạn mức chung. Giữ Bot Fight Mode tắt theo quyết định của HBAC và giữ cấu hình Turnstile hiện tại của từng môi trường.
+4. **Nghiệm thu và đưa lên production.** Trên staging, dùng tài khoản thử và ngưỡng thử thấp để xác nhận đăng nhập, xin mã, đặt lại mật khẩu, phản hồi 429 và đăng nhập lại sau khi hết thời gian chặn. Kiểm tra nhiều thành viên chung IP ở ngưỡng dự kiến. Trong lúc một IP bị giới hạn xác thực, cùng IP đó vẫn phải mở được tin tức, ảnh, và dùng một phiên hợp lệ để xem khoản thu/chi và nhận thông báo trực tiếp. Đối chiếu sự kiện bằng thời điểm, đường dẫn và mã trạng thái, tránh ghi email, token hoặc nội dung yêu cầu. Chỉ mở sang production khi đạt các kiểm tra trên. Nếu chặn nhầm, tắt đúng quy tắc mới hoặc binding qua cờ cấu hình đã chuẩn bị, rồi xác nhận lại luồng đăng nhập.
+
+### Bằng chứng rà soát local ngày 02/12/2026
+
+| Luồng và mục đích | Người đọc, người sửa và bản sao | Vòng đời, bằng chứng và việc còn mở |
+|---|---|---|
+| Danh bạ, gen, Ban, lịch sử vai trò (D1) | Thành viên đăng nhập xem hồ sơ. Chính chủ, người quản lý thành viên hoặc gen thấy email. Đổi vai trò và sửa người khác qua kiểm tra quyền cấp dưới. | Hồ sơ giữ lịch sử khi rời CLB. Đã bỏ đọc lý do rời trong truy vấn hồ sơ. Quyền xem email và tài khoản trong danh sách có test ở `api/test/access-guards.test.ts`. |
+| Ảnh đại diện, bài và ảnh tin (D1/R2 → người đọc, crawler, cache) | Người có URL ảnh đại diện có thể mở ảnh. Tin công khai chỉ trả bài đã xuất bản. Đường ảnh chỉ đọc đúng prefix R2. | Cache trình duyệt ảnh đại diện 1 ngày, ảnh bài bất biến 1 năm. Gỡ ảnh tại nguồn không thu lại được bản người nhận đã lưu. Xem `api/src/media-serve.ts`, `api/test/avatars.test.ts` và `api/test/article-ssr.test.ts`. |
+| Khoản, tài khoản nhận và chứng từ (D1/R2 → người liên quan) | `updateMyBank` dùng ID người gọi. `getBillAttachment` kiểm tra quyền xem khoản và cặp ID khoản/tệp trước khi đọc R2. Hoàn ứng cần `fund.pay`. Cựu thành viên vẫn giải quyết nghĩa vụ cũ. | P1 đã sửa local. Lịch sử phần đã trả từng chứa URL ảnh QR mang tài khoản hiện tại của người ứng, kể cả khi màn hình chỉ cần hiện lịch sử. Kiểm thử SQLite xác nhận khoản chưa trả còn QR, khoản đã trả thiếu ngày vẫn bỏ cả QR lẫn tài khoản. Xem `api/test/bill-link-access.test.ts`, `api/test/reimburse.test.ts`. Chủ CLB chốt thời hạn giữ chứng từ. |
+| VietQR và ứng dụng ngân hàng | Tải ảnh từ màn thanh toán hoặc ứng dụng đọc thư có thể gửi ngân hàng, số tài khoản, tên chủ, số tiền và nội dung đến dịch vụ ảnh. Riêng ảnh xem trước khi sửa tài khoản chỉ có ngân hàng và số tài khoản. Đường mở app chỉ truyền khi người dùng bấm, có thêm đường quay về. | Thời gian giữ ở bên nhận chưa xác minh. Tạo QR tại chỗ có thể bỏ lượt tải ảnh ngoài; cần kiểm tra BIN, tài khoản bí danh, số tiền, nội dung, ảnh lưu và khả năng đọc QR trong email bằng dữ liệu giả trước khi thay thế. Xem `api/src/lib/qr.ts`, `frontend/src/lib/bank-apps.test.ts`. |
+| Điểm danh, thông báo và live (D1, Durable Objects → máy chiếu hoặc người nhận) | Sửa điểm danh cần `events.manage`, thành viên đọc lịch sử của mình. TaskHub gửi thông báo riêng theo ID người nhận; khóa, xóa hoặc rời CLB gọi đóng socket. Vé máy chiếu gắn với sự kiện; projector đã mở chưa có bằng chứng bị đóng khi người mở mất quyền. | Thông báo giữ theo quyết định của CLB. Chủ sự kiện và kỹ thuật cần nghiệm thu vòng đời máy chiếu đang mở và thời hạn lưu điểm danh. Xem `api/test/live.test.ts`, `api/test/task-live.test.ts`, `api/test/notifications.test.ts`. |
+| Thư, người nhận và tệp (D1/R2 → SMTP, Email Routing, hộp thư đích) | Đọc tệp trả lời cần `mail.campaigns`, đúng thread/message/index và prefix inbox. Mail đến có bản sao ở nhà cung cấp và người nhận. | Đã bỏ địa chỉ người gửi/nhận và lỗi nhà cung cấp thô khỏi log xử lý thư đến; ca thử SPF kiểm tra log chỉ giữ lý do. Hội thoại yên 90 ngày được dọn, tệp dùng chung còn giữ. Chủ mail xác minh lưu giữ tại nhà cung cấp. Xem `api/test/mail-replies.test.ts`. |
+| CSV phân tích (D1 → R2 → Sheets), nhật ký | Quản lý khóa cần `analytics.manage`; mỗi lần tải xét hạn, thu hồi, trạng thái và quyền hiện tại của chủ khóa. Đọc audit log cần admin. | Khóa xuất có hạn một năm; thu hồi chặn lần tải tiếp theo. Chủ Sheet và quản trị viên phải xác nhận chia sẻ, lịch xóa bản tải, người đọc Worker logs và thời hạn giữ bản sao. Xem `api/test/export.test.ts`, `api/src/domain/analytics.ts`. |
+| Phụ thuộc trình duyệt và CI | Lock đã chọn React Router/DOM 7.18.7. Hai lần chạy npm audit trên cùng lock, có và không tính devDependencies. | Kết quả local: 0 mục trong cây production, 14 mục khi tính công cụ phát triển/build (3 critical, 7 high, 4 moderate, gồm cả phụ thuộc bắc cầu). Người phụ trách CI cần thử nâng các nhóm Vite/Vitest/Wrangler tương thích trước PR. Kết quả audit phản ánh advisory tại thời điểm chạy. |
+
+**Quyền theo vai trò và bản ghi đã đối chiếu thêm.**
+
+| Action | Quyền và điều kiện tại Worker | Chứng cứ trong repo |
+|---|---|---|
+| `getMemberActivity` | Chính chủ; `members.manage` hoặc `reports.view` cho thành viên khác; `reports.team` chỉ đọc người cùng Ban. | `domain/activity.ts`, `api/test/teams.test.ts` |
+| `getBillDetail`, `canReadBill` | Người liên quan đến khoản, người duyệt hoặc người xem toàn bộ; `fund.pay` chỉ mở quyền trên hoàn ứng. | `api/test/bill-link-access.test.ts` so sánh cả hai đường đọc |
+| `getAnnouncementReceipts`, `deleteAnnouncement`, `emailAnnouncement` | Có quyền gửi và là người gửi hoặc quản trị viên. | `api/test/access-guards.test.ts` |
+| `getPostForEdit`, `sendCampaign`, `sendCampaignRound` | Người có quyền thường trực, hoặc lượt cấp tạm đúng người, loại và bản ghi theo từng thao tác. P1 sửa vòng đời: khi rời CLB, qua từng người hoặc bàn giao gen, thu lượt chưa dùng trong cùng batch. Khi trở lại, thu cả lượt cũ bị sót; Worker kiểm tra trạng thái hiện tại trước khi dùng lượt, cả khi gửi vòng tiếp theo. | `api/src/domain/temp-grants.ts`, `api/src/routes/handlers.ts`, `api/test/admin-guard.test.ts`, `e2e/tests/temp-grants.spec.ts` |
+| `getLogs`, `getMailThreadFile`, `getBillAttachment`, CSV | Admin đọc log. Quyền đọc hộp thư kết hợp thread/message/index; quyền theo khoản kết hợp ID tệp; CSV kiểm tra khóa độc lập. | `api/test/rbac.test.ts`, `api/test/mail-replies.test.ts`, `api/test/export.test.ts`, `api/src/domain/reimburse.ts` |
+
+Bộ kiểm tra chọn theo luồng hồ sơ, khoản, ảnh đại diện, mail và export đã qua 54/54. Đây là bằng chứng local. Ma trận theo từng action, quyền tạm, khôi phục backup, quyền người vận hành, cấu hình ngoài Worker và thời hạn lưu bản sao còn cần xác minh. Chủ hệ thống chỉ định người xử lý sự cố và người kiểm tra lại hàng quý; trước khi triển khai, xác minh bằng tài khoản giả trên staging và lưu kết quả đã che dữ liệu.
+
+Kiểm tra tích hợp local: 1.072 bài API, 646 bài frontend và ba kịch bản E2E phiên đăng nhập đã qua. Test fixture xác nhận nạp được dữ liệu giả và chạy lại giữ chỉnh sửa QA. Typecheck và kiểm tra diff đã qua. Các kết quả này cần được đối chiếu sau khi triển khai qua staging.
+
+
 ## Danh mục tính năng production — đã duyệt và hoàn thành 28/11/2026
 
 - Xác định phiên bản đang phục vụ `hbac.io.vn` và rà các trang, tính năng, quyền theo đúng phiên bản đó.
@@ -9,6 +85,7 @@
 
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
+- **Plan DM:** Gọn bộ lọc ở các màn hình nhiều tiêu chí lọc (Thành viên, Công việc, Thu/Chi, Bài viết, Gửi mail, Thống kê): một khung popover/sheet dùng chung, hàng chip hiển thị và gỡ nhanh từng bộ lọc đang bật, không xếp chồng nhiều hàng thanh dính (yêu cầu 30/11/2026, CHỜ DUYỆT; chi tiết ở mục "Plan DM" ngay dưới)
 - **Plan DG:** Sắp lại vai trò để mỗi quyền nằm ở một vai trò: cốt lõi, chức vụ, công việc; Biên tập trang công khai thành Đăng bài; vai trò Thành viên và quyền mail tách đôi; bài viết và mail đã gửi mọi thành viên xem; Trưởng ban cấp tạm đăng 1 bài, gửi 1 đợt mail (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026, làm theo 3 PR A, B, C; chi tiết ở mục "Plan DG" ngay dưới)
 - **Plan DF:** Bỏ trang Tuyển thành viên (yêu cầu 29/11/2026, CHỜ DUYỆT; vai trò Biên tập chuyển sang Plan DG; chi tiết ở mục "Plan DF" ngay dưới)
 - **Plan DE:** Ba phần gộp làm một: việc chưa giao cho ai và nhận việc (A), sửa trong 5 phút và xoá bình luận của mình (B), bớt nút lọc và không nút nào bị che (C) (yêu cầu 29/11/2026, ĐÃ DUYỆT 29/11/2026; chi tiết ở mục "Plan DE" ngay dưới)
@@ -118,6 +195,74 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan DM: Chuẩn hoá UI bộ lọc theo kiến trúc 3 tầng (yêu cầu 30/11/2026, ĐÃ DUYỆT 01/12/2026)
+
+Anh: lên plan chỉnh lại UI các màn hình nhiều filter, tham khảo `Tunhoclaptrinh/Code-n-Cash` và các sản phẩm thương mại (Stripe, Shopify Polaris, Linear); hiện tại đang chia nhiều quá và hiển thị chưa tối ưu (kèm ảnh Thu/Chi).
+
+## Chẩn đoán từ hiện trạng và đối chiếu với chuẩn thương mại
+
+1. **Chia trạng thái quá vụn và chồng chéo (thấy rõ ở ảnh Thu/Chi):**
+   - `bill-stage.ts` đang có tới **8 nút lọc** trộn lẫn 2 loại khái niệm khác nhau: 5 trạng thái vòng đời (`Chờ duyệt`, `Đang thu/chờ hoàn`, `Đã xong`, `Từ chối`, `Đã huỷ`) và 2 điều kiện con chồng chéo (`Còn người chưa thanh toán`, `Chờ xác nhận`). Vì chồng chéo nên số đếm không cộng ra tổng (`Tất cả 22`, nhưng `8 + 8 + 2 + 13 + 1 = 32`).
+   - 6–8 viên thuốc có viền xếp ngang chung hàng với ô tìm kiếm chiếm 70–100% bề rộng thanh đầu thẻ, rớt 2 dòng ở laptop 1280–1440 px và đang đặt `sticky`, chiếm > 18% chiều cao khung nhìn.
+2. **Dàn trải nhiều `<Select>` hoặc menu tự viết ở các màn nhiều chiều lọc:**
+   - **Cài đặt → Thành viên (`MemberFilters.tsx`):** 4 pill + ô tìm + 3 `<Select>` (`Ban`, `Vai trò`, `Gen`) + `Sắp xếp` nằm trong hộp thoại `52–60 rem`; trên điện thoại bung lưới inline đẩy danh sách xuống.
+   - **Công việc (`TasksPage.tsx`):** `FilterMenu` tự viết (`absolute` + listener thủ công), đóng menu chỉ thấy `Lọc (2)` mà không biết đang lọc gì.
+   - **Bài viết (`PostsAdmin.tsx`) và Gửi mail (`MailPage.tsx`) ở màn `< lg`:** xếp chồng 3 tầng (`HUB_BAR` + `Tabs` + `FilterPills`).
+   - **Thống kê (`StatsPage.tsx`, `ClubActivity.tsx`):** không có chip hiển thị/gỡ nhanh khi đang lọc Ban.
+3. **Cách `Code-n-Cash` và các sản phẩm thương mại (Stripe, Shopify Polaris, Linear) giải quyết:**
+   - **`Code-n-Cash` (`@codecash/ui` `DataTable` + `FilterBuilder`):** tách dứt khoát phần đầu danh sách thành **2 lớp sạch**: (1) **Tab gạch chân** cho các nhóm trạng thái chính (không chồng chéo, ẩn mục = 0) nằm sát viền dưới đầu thẻ; (2) **Thanh công cụ 1 dòng duy nhất** gồm nút thao tác ở trái, ô tìm kiếm + **1 nút `Bộ lọc` có badge số lượng `(N)`** ở phải; mọi tiêu chí phụ/nhiều chiều mở trong bảng lọc theo yêu cầu (on-demand).
+   - **Stripe Dashboard / Shopify Polaris (`IndexFilters`) / Linear:** tối đa **4–5 view/tab chính** loại trừ nhau 100% (tổng các tab = `Tất cả`); không bao giờ xếp 6–8 pill viền chung hàng với ô tìm kiếm; mọi lọc phụ (loại, ban, vai trò, gen, chờ xác nhận, quá hạn…) mở từ 1 nút `Lọc` và khi bật sẽ hiện **1 hàng chip gọn** (`Ban: Truyền thông ×`, `Chờ xác nhận ×`, `Xoá hết`) ngay dưới thanh tìm kiếm — **ẩn hoàn toàn** khi không lọc phụ.
+
+## Kiến trúc 3 tầng thống nhất cho HBAC (`components/ui/FilterBar.tsx`)
+
+Dựng một bộ widget gọn dùng chung (giữ đúng bảng màu `brand`/`navy`, `dark:`, WCAG 2.2 AA, `Select` và `BottomSheet` có sẵn):
+
+1. **Tầng 1 — `ViewTabs` (tab gạch chân cho trạng thái chính, tối đa 4–5 mục không chồng chéo):**
+   - Kiểu tab gạch chân mảnh (underline tab, có số đếm `tabular-nums`, ẩn mục = 0 nếu bật `hideEmpty`), tách riêng phía trên thanh tìm kiếm thay vì viên thuốc viền nặng đứng chen với ô tìm.
+   - Chỉ chứa các nhóm **loại trừ nhau 100%** (cộng lại đúng bằng `Tất cả`). Trên điện thoại cuộn ngang nhẹ có mờ mép (`useScrollFade`), hoặc gộp vào `BottomSheet` khi cần.
+2. **Tầng 2 — Thanh công cụ 1 dòng duy nhất (Search + nút `FilterPopover` + nút thao tác):**
+   - Ô tìm kiếm giãn vừa phải + **1 nút `Lọc`** (`Lọc (N)` tô nhẹ `brand-50` khi có lọc phụ) + nút hành động (`Chọn`, `Xuất CSV`, `Thêm việc`…).
+   - **Trên máy tính (`sm+`):** `FilterPopover` dùng Native Popover API (`popover="auto"`) neo vào nút bằng CSS Anchor Positioning (`position-area: block-end span-inline-start`, `position-try-fallbacks: flip-block, flip-inline`, có fallback định vị JS trong `@supports not (position-area: block-end)`). Tự đóng khi bấm ngoài hoặc `Esc`, trả focus về nút.
+   - **Trên điện thoại (`< sm`):** cùng nút `Lọc` mở `BottomSheet` có tiêu đề, nút Đóng và nút `Xoá bộ lọc`.
+3. **Tầng 3 — `ActiveFilters` (hàng chip bộ lọc phụ đang bật):**
+   - Chỉ render khi có ít nhất 1 tiêu chí lọc phụ đang bật (0 px chiều cao khi không lọc).
+   - Hiện trên **cả máy tính và điện thoại**: mỗi chip dạng `Tiêu chí: Giá trị ×` gỡ bằng 1 bấm, và nút `Xoá hết` khi có từ 2 chip trở lên.
+
+## Áp dụng cụ thể theo từng màn hình
+
+1. **Thu/Chi (`pages/bills/BillsPage.tsx`, `bill-stage.ts`) — ưu tiên cao nhất:**
+   - **Tầng 1 (`ViewTabs` — 4 nhóm không chồng chéo, tổng = `Tất cả`):**
+     - `Tất cả` · `Đang xử lý` *(gồm Chờ duyệt + Đang thu/chờ hoàn)* · `Đã xong` · `Đã đóng` *(gồm Từ chối + Đã huỷ; ẩn nếu = 0)* *(không dùng dấu `·` trong UI, chỉ ngăn bằng khoảng trống).*
+   - **Tầng 2 (1 dòng duy nhất, không `sticky` khối lọc nhiều tầng — chỉ `sticky` `SelectionHeader` khi đang chọn):**
+     - Ô tìm kiếm + nút `Lọc` (chứa các tiêu chí chi tiết: **Loại khoản** `Thu từ thành viên / Chi từ quỹ`, **Trạng thái chi tiết** `Chờ duyệt / Đang thu / Bị từ chối / Đã huỷ`, và **Cần chú ý** `Còn người chưa thanh toán`, `Chờ xác nhận` ở Toàn CLB) + nút `Chọn`.
+   - **Tầng 3 (`ActiveFilters`):** hiện chip cho mọi lọc phụ đang bật (ví dụ `Cần chú ý: Chờ xác nhận ×`, `Loại: Chi từ quỹ ×`).
+   - Giữ tương thích URL `?stage=` cũ (map link cũ như `?stage=reported` hay `?stage=unpaid` sang bộ lọc tương ứng để link đã gửi trong mail không hỏng).
+2. **Cài đặt → Thành viên (`pages/settings/MemberFilters.tsx`, `member-bits.tsx`):**
+   - **Tầng 1 (`ViewTabs`):** 4 trạng thái loại trừ nhau (`Tất cả`, `Hoạt động`, `Cựu`, `Khoá`).
+   - **Tầng 2 (1 dòng duy nhất):** ô tìm kiếm + nút `Lọc` gom **Ban**, **Vai trò**, **Gen** (và trên `< xl` gom **Sắp xếp** + chiều tăng/giảm). Bỏ 3 `<Select>` xếp chen chúc trên desktop, bỏ lưới bung inline trên điện thoại, bỏ hằng `FILTER` cục bộ.
+   - **Tầng 3 (`ActiveFilters`):** hiện chip cho Ban / Vai trò / Gen đang chọn.
+3. **Công việc (`pages/tasks/TasksPage.tsx`):**
+   - Thay `FilterMenu` tự viết bằng `FilterPopover` dùng chung (popover neo nút trên `sm+`, `BottomSheet` trên `< sm`).
+   - Thêm hàng `ActiveFilters` ngay dưới thanh công cụ để thấy rõ và gỡ nhanh từng tiêu chí đang bật (`Việc giao cho tôi`, `Chưa giao cho ai`, `Ưu tiên cao`, `Hạn trong 7 ngày`).
+4. **Bài viết (`pages/posts/PostsAdmin.tsx`) và Gửi mail (`pages/mail/MailPage.tsx`) dưới `lg` (`< 1024 px`):**
+   - Trên `lg+`: giữ nguyên cột `HubNav` bên trái (đã rõ, không chồng tầng).
+   - Dưới `lg`: bỏ việc xếp chồng 3 tầng (`HUB_BAR` + `Tabs` + `FilterPills`), gom **Loại bài + Trạng thái** (Bài viết) và **Trạng thái** (Gửi mail) vào 1 nút `FilterPopover` ngay trong `HUB_BAR` + hàng `ActiveFilters` khi đang lọc.
+5. **Thống kê (`pages/stats/StatsPage.tsx`, `pages/members/ClubActivity.tsx`):**
+   - Giữ `PeriodPicker` và `Ban` ở hàng đầu (vì đổi số liệu của 4 `StatCard`), thêm `ActiveFilters` khi đang chọn một Ban cụ thể để gỡ bằng 1 bấm, và đồng nhất chiều cao các ô.
+
+*(Các màn ít lọc như Duyệt, Sự kiện, Điểm danh, Nhật ký, Tài liệu ở `lg+` giữ nguyên để không làm phức tạp thêm.)*
+
+## Kiểm thử và tài liệu
+
+- Unit test cho `ViewTabs`, `FilterPopover`, `ActiveFilters` và logic gộp/tương thích ngược `stage` ở `bill-stage.test.ts`; cập nhật `phone-filter-screens.test.ts`.
+- Kiểm tra `no-separators.test.ts`, `one-select.test.ts`, `one-dialog.test.ts`, `npx tsc -b`, `npm run lint`, `npm run test`.
+- E2E + axe trên `390`, `768`, `1280`, `1440` cho Thu/Chi, Cài đặt → Thành viên, Công việc, Bài viết, Gửi mail: không tràn ngang, tổng số đếm các tab chính cộng ra đúng `Tất cả`, popover không bị cắt mép, `Esc` trả focus về nút `Lọc`, mọi lọc phụ hiển thị chip và gỡ được bằng 1 bấm, đầy đủ dark mode.
+- Cập nhật quy ước bộ lọc trong `.agents/rules/ui-conventions.md`.
+
+Một nhánh `feat/filter-ui-dm`, chia commit theo từng phần (bộ component chung → Thu/Chi → Thành viên → Công việc → Bài viết & Gửi mail & Thống kê → test & tài liệu), một PR vào `staging`.
 
 ---
 
@@ -7271,3 +7416,11 @@ frame-src https://www.youtube-nocookie.com https://www.facebook.com
    dọc.
 2. **Nhiều video** (tối đa 6, mỗi mùa một video; khuyến nghị) hay chỉ **một**
    video recap?
+
+## Wiki nội bộ — tìm kiếm, phân trang và bố cục đọc (đã duyệt)
+
+- Dùng một luồng tìm toàn nội dung tại `/docs`. Ô tìm từ trang đọc dẫn về kết quả. Lưu từ khóa, nhóm và số trang trong URL, về trang 1 khi đổi từ khóa hoặc nhóm. Hiện tóm tắt sẵn có trong kết quả.
+- Phân trang danh sách sau khi lọc quyền, từ khóa và nhóm. Đề xuất 20 dòng mỗi trang, dùng điều khiển phân trang sẵn có, ẩn khi chỉ có một trang. Tài liệu ghim hiện một lần trên trang đầu của danh sách mặc định. Giữ thứ tự ổn định khi tài liệu có cùng thời điểm cập nhật. Phân trang phía giao diện trên danh sách tóm tắt hiện có.
+- Trang đọc ưu tiên chiều rộng bài viết. Màn rộng có danh sách tài liệu, bài viết và mục lục khi đủ chỗ. Màn vừa giữ danh sách cạnh bài và đưa mục lục về đầu bài. Điện thoại dùng một cột, mở danh sách từ nút Tài liệu và thu gọn mục lục. Bài viết cuộn theo trang. Chỉ vùng điều hướng dài cần cuộn riêng. Số trang của danh sách không giới hạn danh sách điều hướng trong bài.
+- Kiểm tra trên điện thoại, màn vừa và màn rộng, gồm tìm không dấu theo nội dung, Back về đúng kết quả và trang, liên kết mục lục, trang cuối sau khi xóa và tài liệu giới hạn quyền. Giữ URL bài và quyền hiện tại.
+- Mục phân trang thay đổi quyết định trước đây của Plan BX theo phạm vi đã duyệt.

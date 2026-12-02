@@ -67,7 +67,7 @@ export function StatsPage() {
             <div className="flex flex-wrap items-center gap-2">
               <PeriodPicker value={period} onChange={setPeriod} />
               {club && teams.length > 0 && (
-                <Select value={ban} onChange={(e) => setBan(e.target.value)} aria-label="Lọc theo ban" className={`${ui.fieldBox} min-h-11 w-44 py-1.5 pr-8 text-sm`}>
+                <Select value={ban} onChange={(e) => setBan(e.target.value)} aria-label="Lọc theo ban" className={`${ui.fieldBox} h-11 w-44 py-1.5 pr-8 text-sm`}>
                   <option value="all">Mọi ban</option>
                   <option value="none">Chưa có ban</option>
                   {teams.map((t) => (

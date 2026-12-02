@@ -30,15 +30,30 @@ bookmark into the job summary, applies pending migrations, then deploys. A pendi
 migration that drops or rebuilds a table stops the job: apply it by hand (below), then
 re-run it. Deploying by hand (`npm run deploy`, `npm run deploy:staging`) still works.
 
-- **Secrets** (repository settings, Actions): `CLOUDFLARE_API_TOKEN` (a token from the
-  "Edit Cloudflare Workers" template plus D1 Edit, on this account only) and
-  `CLOUDFLARE_ACCOUNT_ID`. Nothing else: the Worker's own secrets stay in Cloudflare.
-- **Environments** `staging` and `production` exist so their runs are listed apart;
-  on a paid plan, required reviewers on `production` make a person approve each release.
-- **Branch protection** (no force-push or deletion on `main` and `staging`, changes through a pull request,
-  administrators may bypass) is written in `.github/rulesets/main-and-staging.json`. GitHub refuses rulesets on a
-  private repo of a Free account (checked 16/11/2026); after upgrading:
-  `gh api -X POST repos/ndlxiv/hbac/rulesets --input .github/rulesets/main-and-staging.json`.
+- **Deploy credentials.** The workflow reads `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
+  after the build. The current repository secrets continue to work during migration. In GitHub
+  Settings → Environments, restrict `staging` to the `staging` branch and `production` to `main`.
+  Add an environment secret named `CLOUDFLARE_API_TOKEN` to each environment to override the repository
+  secret. Set `CLOUDFLARE_ACCOUNT_ID` per environment if the accounts differ.
+  Use separate least-privilege tokens with expiry, restricted to the account and zone needed for the deployment.
+  Workers deploy and D1 migration require their corresponding write permissions. Check the
+  [Workers resource scopes](https://developers.cloudflare.com/workers/authorization/workers/) and
+  [Cloudflare permission catalogue](https://developers.cloudflare.com/fundamentals/api/reference/permissions/)
+  before granting more. Distinct tokens permit independent rotation and attribution. Account-wide D1 or
+  Workers permissions can still reach both environments in this shared account. Separate accounts provide
+  that boundary if the required permissions cannot be narrowed. After both deployments are verified,
+  remove the former repository-level deploy credential and revoke its Cloudflare token.
+- **GitHub policy.** The repository is public and `main` and `staging` had `protected=false` in this review.
+  Check active rulesets and bypasses in Settings, then enforce PRs, no force-push or deletion, and CI on
+  non-doc PRs into `staging`. The checked-in ruleset is a draft with admin bypass and no required CI.
+  Because docs-only PRs skip the workflow and promotion skips CI, configure required checks with those cases
+  in mind before enforcement. Use required reviewers on `production` and disallow self-review where available.
+  Public repositories can use branch and environment protections on GitHub Free.
+  Review write access, enforce MFA for operators, and audit GitHub environment and Cloudflare
+  account access quarterly. Workflows currently refer to GitHub Actions by major tags, so review
+  those dependencies and pin reviewed full commit SHAs when updating them.
+  [Protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) ·
+  [Environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
 - **Actions runs** (it failed to start until November 2026, an account problem since fixed; first green
   deploy through it: PR #49, 28/11/2026). If it ever stops again, deploy by hand (`npm run deploy:staging`,
   `npm run deploy`, after `npm run db:migrate:staging` / `db:migrate:remote`).
@@ -95,16 +110,18 @@ Objects. Every email goes to `MAIL_REDIRECT_TO`; without it staging sends none.
 ```bash
 npm run deploy:staging      # build + wrangler deploy --env staging
 npm run db:migrate:staging  # after a new migration, before deploying it to production
-npm run staging:refresh     # replace staging's data with production's (reads production only)
+npm run staging:refresh    # seed synthetic QA data in staging, using the staging migration schema
 ```
 
-Secrets are per environment, set once with `--env staging`: `AUTH_SECRET`,
-`CONFIG_ENCRYPTION_KEY` and `MAIL_REDIRECT_TO`. **Staging has no bot check, by
-decision (28/09/2026)**: never set `TURNSTILE_SECRET` there and never add
-`staging.hbac.io.vn` to the Turnstile widget or to `WIDGET_HOSTS` in
-`frontend/src/lib/turnstile.ts`. The refresh keeps staging's own mail
-settings (production's SMTP password is encrypted with production's key), so
-the password is entered once in Cài đặt → Email on staging.
+Generate independent random `AUTH_SECRET` and `CONFIG_ENCRYPTION_KEY` values for each Worker.
+For staging set them with `wrangler secret put <NAME> --config api/wrangler.toml --env staging`.
+Verify separation with synthetic accounts and tokens in both directions. Rotating `AUTH_SECRET` ends sessions
+for that Worker. When replacing the configuration encryption key, re-enter that environment’s encrypted
+configuration through Cài đặt, including its mail provider credentials. Use a staging-only mail account,
+a designated `MAIL_REDIRECT_TO` mailbox with restricted access, and separate Google test forms, credentials
+and grants if testing that integration. Restrict staging accounts to QA staff using dedicated passwords and
+synthetic profiles. **Staging has no bot check, by decision (28/09/2026)**: keep
+`TURNSTILE_SECRET` unset there and keep its hostname off the widget and out of `WIDGET_HOSTS`.
 
 **Every change goes to staging first** (decided 28/09/2026): code, deploy to
 staging, try it there, and only then does the user decide whether it goes to
@@ -112,9 +129,76 @@ production. Production and staging run exactly the same code: production only
 ever gets a commit that is already running on staging, never a build made
 after it.
 
-Staging's data was emptied on 28/09/2026 to one account (member #1,
-nguyenduclam); test data is made there. `staging:refresh` replaces it with a full
-copy of production, members' personal data included, so run it only when asked.
+Promote only after confirming the staging deploy succeeded and QA passed on the tree being promoted.
+The production workflow compares Git trees. Confirm the staging deploy and smoke-test result separately.
+
+### QA fixtures and old copies
+
+The former `staging:refresh` exported production D1 as plaintext SQL, removed staging tables, then
+loaded the dump and copied article media. The dump contained password hashes, contacts, bank data,
+financial records, free text, media metadata and integrations. Staging mail settings were restored
+after import, so encrypted production mail credentials also traveled through the dump and could
+remain in staging history. The script copied article media bodies. Receipt and avatar metadata could
+refer to objects absent from the staging bucket. A process interruption could leave the temporary
+export on disk or staging partially replaced.
+
+`npm run staging:refresh` adds two synthetic members, an open shared bill, an open reimbursement,
+and the one-pixel receipt used in E2E. It preserves staging configuration and application data.
+Reserve `payer@hbac-fixture.invalid` and `member@hbac-fixture.invalid` for this tool. Use the normal
+sign-in code flow through the restricted staging mailbox to set dedicated QA passwords. The seed
+creates neither passwords nor privileged roles. Use an existing staging admin to review reimbursements.
+Bank fields are synthetic. Exercise banking screens without initiating transfers.
+
+The receipt object is written first under a stable content-addressed key. If a write is interrupted, run
+the same command again. Stable fixture identities prevent duplicates across retries. Changes to existing
+fixture bill status or splits are preserved. Keep the fixture names, email addresses and bill descriptions
+intact when retrying. Reimbursements get the synthetic receipt if it is missing. The migrations must
+already be applied to hosted staging. Run with an authorized staging operator credential.
+
+When the owner explicitly requests refresh from production under the 28/09/2026 decision, use
+`npm run staging:refresh -- --from-production`. Production D1 returns only allowlisted bill kind/status
+combinations with at least five rows. That projection takes place in D1 before any data leaves production.
+The tool uses the combinations to choose additional synthetic scenarios with fixed amounts and invented
+profiles. The production credential needs D1 read. The destination credential needs staging D1 and R2 write.
+The current CLI uses the same Wrangler session for both, so this mode needs an authorized operator with
+both grants. The default command needs only staging grants and does not query production.
+
+Validate against an isolated local database and bucket:
+
+```bash
+npm run staging:refresh -- --local /path/to/disposable-qa-state
+node --test tools/staging-refresh.test.mjs
+npm run build
+npm run e2e -w @hbac/e2e -- tests/bills-ar.spec.ts
+```
+
+The local fixture command applies migrations to the supplied state. The CLI test checks idempotence,
+receipt bytes and the allowlist with synthetic inputs. E2E creates a fresh local Worker, generates separate
+keys and uses a local mail sink.
+
+The old command required an operator credential with production D1/R2 read and staging D1/R2 write.
+Review who has Cloudflare data access, who can sign into staging and who controls its mail sink.
+Have the infrastructure owner inventory any existing staging copy, including D1 Time Travel, R2
+`img/`, `avatar/`, `receipt/` and `export/` objects, KV auth/export state, mail and old
+`hbac-staging-*` temp directories. Contain access first if real data is found. Coordinate cleanup
+and any credential rotation with the system owner, including resets if copied password hashes were
+exposed. Restore staging from synthetic data only and verify the replacement with synthetic
+identifiers. On D1 Free, Time Travel retains up to seven days. Limit access to that history until
+the contaminated restore points age out. [D1 limits](https://developers.cloudflare.com/d1/platform/limits/)
+
+### Cloudflare Free and verification
+
+The zone is Free. The WAF and TLS configuration API returned HTTP 403 during the review, so an
+authorized owner needs to check the current settings in the dashboard. Free offers the
+Free Managed Ruleset, five incoming WAF custom rules and one IP rate limiting rule with path
+and verified-bot matching. Use the dashboard to review Security Rules and sampled Security Events.
+Review SSL/TLS → Edge Certificates for a zone-wide minimum TLS version, targeting TLS 1.2 or newer
+after checking both hosts and any integrations. Per-hostname minimum TLS requires Advanced
+Certificate Manager. Check application throttling and session separation with synthetic data.
+[WAF availability](https://developers.cloudflare.com/waf/) ·
+[Custom rules](https://developers.cloudflare.com/waf/custom-rules/) ·
+[Rate limiting limits](https://developers.cloudflare.com/waf/rate-limiting-rules/) ·
+[Minimum TLS](https://developers.cloudflare.com/ssl/edge-certificates/additional-options/minimum-tls/)
 
 ## Local development
 

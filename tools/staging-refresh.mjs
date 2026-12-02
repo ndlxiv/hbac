@@ -1,106 +1,113 @@
 #!/usr/bin/env node
-/**
- * Copies production into staging (Plan V): `npm run staging:refresh`.
- *
- * Reads production (an export, which changes nothing) and writes staging only:
- * the database it replaces is named in one place below and checked before
- * anything is dropped. Staging keeps its own mail settings, because the SMTP
- * password production stores is encrypted with production's key and cannot be
- * read there, and its own PUBLIC_APP_URL, so links in its mail stay on staging.
- * Article images are copied from bucket to bucket. The export holds members'
- * personal data: it lives in a temporary folder and is deleted at the end.
- */
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { orderDump, parentsFirst } from './dump-order.mjs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const API = fileURLToPath(new URL('../api/', import.meta.url));
-const SOURCE = { db: 'hbac', bucket: 'hbac-media' };
-const TARGET = { db: 'hbac-staging', bucket: 'hbac-media-staging', env: 'staging', url: 'https://staging.hbac.io.vn' };
-// Staging has its own sending accounts. Never carry production credentials or account order across.
-const ACCOUNT_KEYS = ['MAIL_PROVIDER', 'MAIL_FROM_ADDRESS', 'MAIL_FROM_NAME', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASSWORD_ENC', 'RESEND_API_KEY_ENC', 'MAIL_DAILY_BUDGET'];
-const KEEP_KEYS = ['MAIL_ACCOUNTS', 'MAIL_SYSTEM_ACCOUNT', 'MAIL_SYSTEM_FROM_NAME', 'MAIL_REPLY_INBOX', 'MAIL_REPLY_FORWARD_TO', ...ACCOUNT_KEYS];
-const ACCOUNT_COLUMNS = ['provider', 'from_address', 'from_name', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_password_enc', 'resend_api_key_enc', 'daily_budget'];
+const root = fileURLToPath(new URL('../', import.meta.url));
+const target = 'hbac-staging';
+const bucket = 'hbac-media-staging';
+const memberNames = ['QA Fixture Payer', 'QA Fixture Member'];
+export const fixtureEmails = ['payer@hbac-fixture.invalid', 'member@hbac-fixture.invalid'];
+// The one-pixel receipt from e2e/tests/bills-ar.spec.ts.
+export const receipt = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+export const receiptKey = `receipt/${createHash('sha256').update(receipt).digest('hex').slice(0, 32)}.png`;
 
-if (TARGET.db === SOURCE.db || !TARGET.db.endsWith('-staging')) throw new Error(`Từ chối: đích ${TARGET.db} không phải staging.`);
+const kinds = ['split', 'reimburse'];
+const statuses = ['OPEN', 'PENDING_APPROVAL'];
+// Production returns only the presence of common workflow shapes. No IDs, counts, text or amounts.
+const shapeQuery = `SELECT kind, status FROM bills
+  WHERE kind IN ('split', 'reimburse') AND status IN ('OPEN', 'PENDING_APPROVAL')
+  GROUP BY kind, status HAVING COUNT(*) >= 5`;
 
-const wrangler = (args) => execFileSync('npx', ['wrangler', ...args], { cwd: API, stdio: ['ignore', 'pipe', 'inherit'] }).toString();
-const staging = (sql) => JSON.parse(wrangler(['d1', 'execute', TARGET.db, '--remote', '--env', TARGET.env, '--json', '--command', sql]))[0].results;
-const q = (v) => (v === null || v === undefined ? 'NULL' : `'${String(v).replace(/'/g, "''")}'`);
-const MAIL_CONFIG_FILTER = [
-  `key IN (${KEEP_KEYS.map(q).join(', ')})`,
-  ...[...ACCOUNT_KEYS, 'MAIL_ACCOUNT_ENABLED'].map((key) => `key GLOB ${q(`${key}_[0-9]*`)}`),
-].join(' OR ');
+const literal = (value) => `'${value.replaceAll("'", "''")}'`;
+const identity = (index) => `email = ${literal(fixtureEmails[index])} AND full_name = ${literal(memberNames[index])}`;
+const id = (index) => `(SELECT id FROM members WHERE ${identity(index)})`;
+const now = "datetime('now', '+7 hours')";
 
-const dir = mkdtempSync(join(tmpdir(), 'hbac-staging-'));
-try {
-  console.log(`1/5 Xuất ${SOURCE.db} (chỉ đọc)`);
-  const dump = join(dir, 'prod.sql');
-  wrangler(['d1', 'export', SOURCE.db, '--remote', '--output', dump]);
-
-  console.log('2/5 Giữ cấu hình mail của staging');
-  const kept = staging(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'system_config'`).length
-    ? staging(`SELECT key, value FROM system_config WHERE ${MAIL_CONFIG_FILTER}`)
-    : [];
-
-  const accounts = staging("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'mail_accounts'").length
-    ? staging(`SELECT id, enabled, ${ACCOUNT_COLUMNS.join(', ')} FROM mail_accounts`)
-    : [];
-  const exported = readFileSync(dump, 'utf8');
-  const hasAccountTable = /CREATE TABLE(?: IF NOT EXISTS)? ["`]?mail_accounts["`]?\s*\(/i.test(exported);
-  const configRows = new Map(kept.map(({ key, value }) => [key, value]));
-  const legacyCapacity = !hasAccountTable || /id BETWEEN 1 AND 6/i.test(exported);
-  const tableRows = accounts.filter((row) => hasAccountTable && (!legacyCapacity || row.id <= 6));
-  for (const row of accounts) {
-    if (!tableRows.includes(row)) {
-      ACCOUNT_KEYS.forEach((key, index) => configRows.set(row.id === 1 ? key : `${key}_${row.id}`, row[ACCOUNT_COLUMNS[index]]));
-      configRows.set(`MAIL_ACCOUNT_ENABLED_${row.id}`, String(row.enabled));
+export function fixtureSql(shapes = []) {
+  const fixtures = [
+    { kind: 'split', status: 'OPEN', name: 'Khoản chung' },
+    { kind: 'reimburse', status: 'OPEN', name: 'Hoàn ứng' },
+  ];
+  for (const kind of kinds) {
+    for (const status of statuses) {
+      if (shapes.some((shape) => shape.kind === kind && shape.status === status)) {
+        fixtures.push({ kind, status, name: `${kind} / ${status}` });
+      }
     }
   }
+  const statements = memberNames.flatMap((name, index) => [
+    `INSERT INTO members (full_name, email, bank_code, bank_number, bank_owner, gen_id)
+     VALUES (${literal(name)}, ${literal(fixtureEmails[index])}, 'VCB', '0000000000', ${literal(name.toUpperCase())},
+             (SELECT id FROM generations WHERE status = 'current'))
+     ON CONFLICT(email) DO NOTHING;`,
+    `INSERT INTO member_gens (member_id, gen_id)
+     SELECT id, gen_id FROM members WHERE ${identity(index)} AND gen_id IS NOT NULL
+     ON CONFLICT DO NOTHING;`,
+  ]);
 
-  console.log(`3/5 Xoá dữ liệu cũ của ${TARGET.db}`);
-  const schema = staging(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'`).map((t) => t.sql);
-  // Children first: dropping a table others still point at breaks their foreign keys.
-  const tables = parentsFirst(schema).reverse();
-  if (tables.length) {
-    const drop = join(dir, 'drop.sql');
-    writeFileSync(drop, ['PRAGMA defer_foreign_keys = true;', ...tables.map((t) => `DROP TABLE IF EXISTS "${t}";`)].join('\n'));
-    wrangler(['d1', 'execute', TARGET.db, '--remote', '--env', TARGET.env, '--yes', '--file', drop]);
+  for (const { kind, status, name } of fixtures) {
+    const description = literal(`[HBAC QA] ${name}`);
+    const bill = `SELECT id FROM bills WHERE description = ${description} AND created_by = ${id(0)} AND kind = '${kind}'`;
+    statements.push(`INSERT INTO bills (description, total_amount, paid_by_member_id, split_type, bill_date, status, created_by, kind, opened_at)
+      SELECT ${description}, 100000, ${id(0)}, 1, date(${now}), '${status}', ${id(0)}, '${kind}', ${status === 'OPEN' ? now : 'NULL'}
+      WHERE ${id(0)} IS NOT NULL AND ${id(1)} IS NOT NULL AND NOT EXISTS (${bill});`);
+    if (kind === 'split') {
+      statements.push(`INSERT INTO splits (bill_id, member_id, amount, transfer_content)
+        SELECT b.id, m.id, 50000, 'HBAC QA' FROM (${bill}) b CROSS JOIN members m
+        WHERE ((${identity(0)}) OR (${identity(1)}))
+          AND NOT EXISTS (SELECT 1 FROM splits WHERE bill_id = b.id);`);
+    } else {
+      statements.push(`INSERT INTO bill_attachments (bill_id, key, content_type, size, name, uploaded_by)
+        SELECT b.id, '${receiptKey}', 'image/png', ${receipt.length}, 'fixture-qa.png', ${id(0)}
+        FROM (${bill}) b WHERE NOT EXISTS (SELECT 1 FROM bill_attachments WHERE bill_id = b.id AND key = '${receiptKey}');`);
+    }
   }
+  return statements.join('\n');
+}
 
-  console.log(`4/5 Nạp bản của production vào ${TARGET.db}`);
-  const load = join(dir, 'load.sql');
-  const restore = [
-    `DELETE FROM system_config WHERE ${MAIL_CONFIG_FILTER};`,
-    ...[...configRows].map(([key, value]) => `INSERT INTO system_config (key, value) VALUES (${q(key)}, ${q(value)});`),
-    ...(hasAccountTable ? [
-      'DELETE FROM mail_accounts;',
-      ...tableRows.map((row) => `INSERT INTO mail_accounts (id, enabled, ${ACCOUNT_COLUMNS.join(', ')})
-        VALUES (${[row.id, row.enabled, ...ACCOUNT_COLUMNS.map((column) => row[column])].map(q).join(', ')});`),
-    ] : []),
-    `INSERT INTO system_config (key, value) VALUES ('PUBLIC_APP_URL', ${q(TARGET.url)}) ON CONFLICT(key) DO UPDATE SET value = excluded.value;`,
-  ];
-  // The export fills tables alphabetically, children before parents: D1 refuses it as is.
-  writeFileSync(load, [orderDump(exported), ...restore].join('\n'));
-  wrangler(['d1', 'execute', TARGET.db, '--remote', '--env', TARGET.env, '--yes', '--file', load]);
-
-  console.log('5/5 Chép ảnh bài viết');
-  const keys = staging('SELECT key FROM media').map((r) => r.key);
-  for (const key of keys) {
-    const file = join(dir, 'obj');
-    wrangler(['r2', 'object', 'get', `${SOURCE.bucket}/${key}`, '--remote', '--file', file]);
-    wrangler(['r2', 'object', 'put', `${TARGET.bucket}/${key}`, '--remote', '--file', file]);
+function run(args) {
+  const local = args.length === 2 && args[0] === '--local' && args[1] && !args[1].startsWith('-');
+  const fromProduction = args.length === 1 && args[0] === '--from-production';
+  if (args.length && !local && !fromProduction) {
+    throw new Error('Dùng staging:refresh [--local <thư-mục-trạng-thái> | --from-production].');
   }
+  const wrangler = (argv, output = "ignore") => execFileSync(process.execPath, [
+    join(root, 'node_modules/wrangler/bin/wrangler.js'), ...argv, '--config', join(root, 'api/wrangler.toml'),
+  ], { stdio: ['ignore', output, 'inherit'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } })?.toString();
+  const mode = local ? ['--local', '--persist-to', args[1]] : ['--remote'];
+  const dest = ['--env', 'staging', ...mode];
+  const query = (db, flags, sql) => JSON.parse(wrangler(['d1', 'execute', db, ...flags, '--json', '--command', sql], 'pipe'))[0].results;
+  const shapes = fromProduction ? query('hbac', ['--env=', '--remote'], shapeQuery) : [];
+  if (local) wrangler(['d1', 'migrations', 'apply', target, ...dest]);
+  const members = query(target, dest, `SELECT COUNT(*) AS conflicts FROM members
+    WHERE email IN (${fixtureEmails.map(literal).join(', ')}) AND NOT ((${identity(0)}) OR (${identity(1)}))`);
+  if (members[0].conflicts) throw new Error('Email fixture trùng với thành viên khác trong staging.');
 
-  const [n] = staging('SELECT (SELECT COUNT(*) FROM members) AS members, (SELECT COUNT(*) FROM bills) AS bills');
-  console.log(`Xong: staging có ${n.members} thành viên, ${n.bills} bill, ${keys.length} ảnh; giữ ${kept.length} dòng cấu hình mail.`);
-  if (!kept.some((r) => /^(SMTP_PASSWORD_ENC|RESEND_API_KEY_ENC)(_|$)/.test(r.key) && r.value)
-      && !accounts.some((r) => r.smtp_password_enc || r.resend_api_key_enc)) {
-    console.log('Staging chưa có mật khẩu gửi mail: nhập lại ở Cài đặt → Email trên staging.hbac.io.vn.');
+  const dir = mkdtempSync(join(tmpdir(), 'hbac-qa-fixture-'));
+  try {
+    const png = join(dir, 'receipt.png');
+    const seed = join(dir, 'fixture.sql');
+    writeFileSync(png, receipt);
+    writeFileSync(seed, fixtureSql(shapes));
+    // Write the content-addressed object before its database reference. A retry reuses the same key.
+    wrangler(['r2', 'object', 'put', `${bucket}/${receiptKey}`, ...dest, '--file', png,
+      '--content-type', 'image/png', '--cache-control', 'private, no-store']);
+    wrangler(['d1', 'execute', target, ...dest, '--yes', '--file', seed]);
+    console.log(`Đã nạp fixture QA vào ${target} (${local ? 'local' : 'remote'}).`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
-} finally {
-  rmSync(dir, { recursive: true, force: true });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    run(process.argv.slice(2));
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
 }

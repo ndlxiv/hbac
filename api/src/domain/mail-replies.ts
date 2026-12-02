@@ -97,7 +97,7 @@ export async function receiveReply(env: Env, message: Incoming): Promise<'filed'
   const forwardTo = (await getConfigValue(env.DB, REPLY_KEYS.forward, '')).trim();
   const forward = async () => {
     if (!forwardTo) return;
-    await message.forward(forwardTo).catch((e) => console.warn('reply forward failed:', e instanceof Error ? e.message : e));
+    await message.forward(forwardTo).catch(() => console.warn('reply forward failed'));
   };
   try {
     const inbox = await replyInbox(env);
@@ -111,7 +111,7 @@ export async function receiveReply(env: Env, message: Incoming): Promise<'filed'
       return 'forwarded';
     }
     if (failsAuthentication(message.headers)) {
-      await logEvent(env.DB, 'WARN', 'MAIL_REPLY_DROPPED', `${message.from}: SPF không đạt, DKIM không đạt`);
+      await logEvent(env.DB, 'WARN', 'MAIL_REPLY_DROPPED', 'SPF không đạt, DKIM không đạt');
       return 'dropped';
     }
     const rec = recipientId
@@ -166,9 +166,9 @@ export async function receiveReply(env: Env, message: Incoming): Promise<'filed'
     if (!rec) await mailArrived(env, { threadId: thread!.id, from: parsed.from?.name || fromAddr, subject });
     await forward();
     return 'filed';
-  } catch (e) {
-    console.warn('reply receive failed:', e instanceof Error ? e.message : e);
-    await logEvent(env.DB, 'ERROR', 'MAIL_REPLY_FAILED', `${message.from}: ${String(e).slice(0, 200)}`).catch(() => undefined);
+  } catch {
+    console.warn('reply receive failed');
+    await logEvent(env.DB, 'ERROR', 'MAIL_REPLY_FAILED', 'Không lưu được thư đến').catch(() => undefined);
     await forward();
     return 'forwarded';
   }
@@ -287,7 +287,7 @@ export async function replyMailThread(env: Env, actor: Me, threadId: number, raw
       .bind(threadId, 'out', actor.email ?? '', subject, html, text, messageId, Number(actor.memberId)),
     env.DB.prepare("UPDATE mail_threads SET unread = 0, last_at = datetime('now', '+7 hours') WHERE id = ?").bind(threadId),
   ]);
-  await logEvent(env.DB, 'INFO', 'MAIL_REPLY_SENT', `Hội thoại #${threadId} → ${t.email}`, actor.fullName);
+  await logEvent(env.DB, 'INFO', 'MAIL_REPLY_SENT', `Hội thoại #${threadId}`, actor.fullName);
   return getMailThread(env, threadId);
 }
 

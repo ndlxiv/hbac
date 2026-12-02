@@ -1,6 +1,7 @@
 import type { Me } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
 import { canReadBill, getBillDetail } from '../src/domain/bill-edit';
+import { getMyDebts } from '../src/domain/queries';
 import type { Env } from '../src/env';
 import { memoryKv, sqliteD1 } from './support/sqlite-d1';
 
@@ -45,4 +46,16 @@ describe('canReadBill decides as the khoản dialog does', () => {
       expect(await dialogOpens(env, actor, billId)).toBe(expected);
     });
   }
+});
+
+it('only returns transfer details while the share needs settlement, even without a paid date', async () => {
+  const env = setup();
+  await env.DB.prepare("UPDATE members SET bank_code = 'TEST', bank_number = '000123', bank_owner = 'Fixture' WHERE id = 1").run();
+  const open = await getMyDebts(env, me('2'));
+  expect(open.debts[0].payerBank?.bankNumber).toBe('000123');
+  expect(open.debts[0].qrUrl).toContain('000123');
+  await env.DB.prepare("UPDATE splits SET paid_status = 'PAID' WHERE member_id = 2").run();
+  const settled = await getMyDebts(env, me('2'));
+  expect(settled.paidHistory[0].qrUrl).toBe('');
+  expect(settled.paidHistory[0].payerBank).toBeUndefined();
 });

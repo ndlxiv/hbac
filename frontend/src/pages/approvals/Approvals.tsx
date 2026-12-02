@@ -76,8 +76,11 @@ export function Approvals() {
   // that the list says so under its rows, and the search still reaches every khoản.
   const query: MyApprovalsQuery = { view: tab, ...(chip ? { chip } : {}), ...(q.trim() ? { search: q.trim() } : {}), pageSize: SHOWN };
   const list = useMyApprovals(query);
-  // The first tab's number, kept whichever tab is open, to name the work waiting.
-  const todo = useMyApprovals({ view: 'todo', pageSize: 1 });
+  // The first tab's number, kept whichever tab is open, to name the work waiting. On that tab the list already holds it
+  // (`all` counts the whole tab, before any search or chip), so it is not asked for twice (Plan DQ).
+  const todoIsOpen = tab === 'todo';
+  const todo = useMyApprovals({ view: 'todo', pageSize: 1 }, !todoIsOpen);
+  const todoCount = todoIsOpen ? list.data?.all : todo.data?.all;
   // A khoản that left the list (acted on) is no longer chosen.
   const choosableKey = (list.data?.rows ?? []).filter((r) => bulkKind(r) !== null).map((r) => r.billId).join(',');
   useEffect(() => {
@@ -94,7 +97,7 @@ export function Approvals() {
   }
 
   const tabs: Array<TabItem<ApprovalTab>> = [
-    { key: 'todo', label: 'Cần xử lý', count: todo.data?.all, alert: true },
+    { key: 'todo', label: 'Cần xử lý', count: todoCount, alert: true },
     { key: 'done', label: 'Đã xử lý' },
   ];
   const rows = list.data?.rows ?? [];

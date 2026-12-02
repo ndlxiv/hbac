@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   check:
-    if: github.head_ref != 'staging'
+    if: github.base_ref != 'main' || github.head_ref != 'staging' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -58,8 +58,8 @@ jobs:
   # The whole app on the runner: the real Worker, D1 and KV under wrangler dev, no mail account.
   # Two halves side by side (each on its own runner and its own empty database): about half the wait.
   e2e:
-    if: github.head_ref != 'staging'
-    runs-on: ubuntu-latest
+    if: github.base_ref != 'main' || github.head_ref != 'staging' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -77,12 +77,10 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Install the browser
-        run: npx playwright install --with-deps chromium
-        working-directory: e2e
-
       # Playwright itself, not `npm run e2e --`: through two npm scripts the flag was eaten, and each half ran all.
       - name: End to end
+        env:
+          E2E_CHANNEL: chrome
         run: npx playwright test --shard=${{ matrix.shard }}/2
         working-directory: e2e
 

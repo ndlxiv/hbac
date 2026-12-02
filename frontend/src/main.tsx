@@ -1,15 +1,12 @@
-import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router-dom';
 import { HttpTransport, installApi, type Transport } from './api';
-import { AuthProvider, readStoredToken } from './contexts/auth';
-import { ConfirmProvider } from './contexts/confirm';
+import { AuthProvider } from './contexts/auth';
 import { ThemeProvider } from './contexts/theme';
-import { ToastProvider } from './contexts/toast';
 // Plan AE 2.3: the font ships with the site (one variable file per script) instead of from Google.
 import './fonts.css';
 import './index.css';
-import { reportSessionLost } from './lib/session-lost';
+import { AuthSession } from './lib/auth-session';
 import { handOver, hiddenHost, SSR_SELECTOR } from './lib/ssr-handoff';
 import { router } from './routes/router';
 import { seedPublicBoot } from './services/public-queries';
@@ -40,27 +37,9 @@ window.addEventListener('load', () => {
   }
 });
 
-const queryClient = new QueryClient({
-  // Any read or write that finds the session gone signs the member out once (Plan CE 1), instead of leaving
-  // the screen on old data until F5. Only screens using useAuthGuard used to.
-  queryCache: new QueryCache({ onError: (e) => void reportSessionLost(e) }),
-  mutationCache: new MutationCache({ onError: (e) => void reportSessionLost(e) }),
-  defaultOptions: {
-    queries: {
-      // The app is a dashboard people leave open; refetching on every window
-      // focus turns that into constant background traffic.
-      refetchOnWindowFocus: false,
-      retry: 1,
-      staleTime: 30_000,
-    },
-  },
-});
-// A public page's HTML may carry its first data (Plan AE 4.1): into the cache before the first render.
-seedPublicBoot(queryClient);
-
-
 function start(transport: Transport): void {
-  installApi(transport);
+  installApi(session.protect(transport));
+  seedPublicBoot(session.getSnapshot().client);
   const container = document.getElementById('root');
   if (!container) throw new Error('#root missing from index.html');
   // An article's page arrives with its text already in `#root` (Plan DL 1): build the app beside it and swap when ready.
@@ -68,15 +47,9 @@ function start(transport: Transport): void {
   const target = ssr ? hiddenHost(container) : container;
   createRoot(target).render(
     <ThemeProvider>
-      <ToastProvider>
-        <ConfirmProvider>
-          <AuthProvider>
-            <QueryClientProvider client={queryClient}>
-              <RouterProvider router={router} />
-            </QueryClientProvider>
-          </AuthProvider>
-        </ConfirmProvider>
-      </ToastProvider>
+      <AuthProvider session={session}>
+        <RouterProvider router={router} />
+      </AuthProvider>
     </ThemeProvider>,
   );
   if (ssr) handOver(target, ssr);
@@ -88,9 +61,11 @@ function start(transport: Transport): void {
  * error, not a data bug. It is loaded only when asked for (Plan CB: its fixtures were 15 KB of the
  * first download); a real build renders at once, as before.
  */
+const session = new AuthSession();
+
 if (import.meta.env.VITE_USE_MOCK === '1') {
   void import('./api/mock-transport').then((m) => start(new m.MockTransport()));
 } else {
   // The API lives on the same origin: one Worker serves the SPA and /api.
-  start(new HttpTransport('/api', readStoredToken));
+  start(new HttpTransport('/api', session.getToken));
 }

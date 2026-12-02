@@ -12,15 +12,14 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAllPosts, useDeletePost, useSetPostStatus, useUpdatePost, useTempGrants } from '../../services/queries';
 import { MediaLibrary } from './MediaLibrary';
 import * as ui from '../../components/ui/styles';
-import { FilterPills } from '../../components/ui/FilterPills';
+import { FilterPopover } from '../../components/ui/FilterBar';
 import { dropVariants, srcSetFor } from '../../lib/image-variants';
 import { MoreMenu } from '../../components/ui/MoreMenu';
+import { Select } from '../../components/ui/Select';
 import { SelectBox } from '../../components/ui/SelectBox';
 import { SelectionHeader } from '../../components/ui/SelectionHeader';
 import { SelectToggle } from '../../components/ui/SelectToggle';
-import { AppliedFilter, FilterButton } from '../../components/ui/PhoneFilter';
 import { HUB_BAR, HUB_BODY, HUB_CARD, HUB_FRAME, HUB_HEAD, HUB_LIST, HUB_ROW_HOVER, HubNav, NEUTRAL_TINT } from '../../components/ui/HubNav';
-import { Tabs } from '../../components/ui/Tabs';
 import { POST_CATEGORIES, POST_STATES, categoryParam, filterPosts, postCounts, postState, readPostFilters, shortDate, splitPending, type PostCategoryFilter, type PostState } from './posts-list';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { useSelection } from '../../hooks/use-selection';
@@ -185,7 +184,45 @@ export function PostsAdmin() {
             <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
             <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder="Tìm bài viết" aria-label="Tìm bài viết" enterKeyHint="search" className={`${ui.field} pl-9`} />
           </div>
-          <FilterButton allKey={'all' as const} {...stateFilter} />
+          <FilterPopover
+            label="Lọc bài viết"
+            count={(category !== 'all' ? 1 : 0) + (state !== 'all' ? 1 : 0)}
+            onClear={() => setParams((current) => {
+              const next = new URLSearchParams(current);
+              next.delete('category');
+              next.delete('status');
+              return next;
+            }, { replace: true })}
+            className="lg:hidden"
+            testId="posts-filter-button"
+          >
+            <div>
+              <label htmlFor="posts-filter-category" className={ui.label}>Loại bài</label>
+              <Select
+                id="posts-filter-category"
+                value={category}
+                onChange={(e) => setFilter('category', categoryParam(e.target.value as PostCategoryFilter))}
+                className={`${ui.field} pr-9`}
+              >
+                {categoryItems.map((it) => (
+                  <option key={it.key} value={it.key}>{it.label}</option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <label htmlFor="posts-filter-state" className={ui.label}>Trạng thái</label>
+              <Select
+                id="posts-filter-state"
+                value={state}
+                onChange={(e) => setFilter('status', e.target.value)}
+                className={`${ui.field} pr-9`}
+              >
+                {stateFilter.items.map((it) => (
+                  <option key={it.key} value={it.key}>{it.label}</option>
+                ))}
+              </Select>
+            </div>
+          </FilterPopover>
           {!writer && lent && (
             <button type="button" onClick={writeNew} className={`${ui.button.primary} ml-auto`} data-testid="post-lent-new">
               <Pencil size={16} aria-hidden /> Viết bài mới
@@ -212,13 +249,6 @@ export function PostsAdmin() {
             </div>
           </div>}
         </div>
-
-        {/* Below lg, where the column is not: the kinds as tabs, the states as pills from sm (a phone has Lọc). */}
-        <div className="space-y-3 lg:hidden">
-          <Tabs label="Loại bài" value={category} onChange={(k) => setFilter('category', categoryParam(k))} items={categoryItems} />
-          <FilterPills className="hidden sm:flex" {...stateFilter} />
-        </div>
-        <AppliedFilter allKey={'all' as const} items={stateFilter.items} value={stateFilter.value} onChange={stateFilter.onChange} />
 
         {isPending ? (
           <div className="space-y-2" aria-busy="true">

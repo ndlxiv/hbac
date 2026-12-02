@@ -1,5 +1,10 @@
 import { Navigate, useLocation } from 'react-router-dom';
+import { friendlyError } from '@hbac/contract';
+import { useLayoutEffect } from 'react';
+import { AppSkeleton } from '../components/AppSkeleton';
+import { ErrorState } from '../components/ui/StatePanel';
 import { useAuth } from '../contexts/auth';
+import { useMyProfile } from '../services/profile-query';
 import { publicPaths } from './paths';
 
 /**
@@ -13,11 +18,22 @@ import { publicPaths } from './paths';
  * to where they were going rather than dumping them on the portal.
  */
 export function RequireAuth({ children }: { children: React.ReactNode }) {
-  const { token } = useAuth();
+  const { token, member, setMember } = useAuth();
   const location = useLocation();
+  const profile = useMyProfile();
+  const fresh = profile.data;
+
+  useLayoutEffect(() => {
+    if (fresh) setMember(fresh);
+  }, [fresh, setMember]);
 
   if (!token) {
     return <Navigate to={publicPaths.login} replace state={{ from: location.pathname + location.search }} />;
+  }
+  if (!member) {
+    return profile.isError
+      ? <ErrorState detail={friendlyError(profile.error)} retry={() => void profile.refetch()} />
+      : <AppSkeleton />;
   }
   return <>{children}</>;
 }

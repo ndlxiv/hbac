@@ -57,11 +57,11 @@ export function Logs() {
           <label className="relative block min-w-0 flex-1 sm:max-w-[16rem]">
             <span className="sr-only">Tìm trong nhật ký</span>
             <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm trong nhật ký" className={`${ui.field} pl-9`} />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm nhật ký" className={`${ui.field} pl-9`} />
           </label>
           <label className="block">
             <span className="sr-only">Lọc theo mức</span>
-            <Select value={level} onChange={(e) => setLevel(e.target.value as LevelFilter)} className={`${ui.fieldBox} w-36 pr-8`}>
+            <Select value={level} onChange={(e) => setLevel(e.target.value as LevelFilter)} className={`${ui.fieldBox} w-32 pr-8 sm:w-36`}>
               <option value="ALL">Mọi mức</option>
               <option value="INFO">Thông tin</option>
               <option value="ERROR">Lỗi</option>

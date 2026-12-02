@@ -76,7 +76,15 @@ nothing on the 39 member screens afterwards.
   (a title row, filter bars) stands from the first frame, a placeholder keeps the size of
   what replaces it, and parts read later go below what is already there.
 - **A short choice on a phone is a `BottomSheet`** (Plan BY, after NN/g): a title, a visible Đóng, Back closes it, never one over another, and what a choice does goes through `afterSheetClosed`. Nothing long: that is a screen.
-- **A list's filter on a phone is `FilterButton` and `AppliedFilter`** (`PhoneFilter.tsx`, Plan BY, after Baymard: what is on stays in view and comes off with one press); `FilterPills` from `sm`. Only Cài đặt Thành viên and Điểm danh keep pills on a phone, where they carry the figures. A table longer than a screen keeps its head (`sticky`, on a scroller with no top padding: a sticky head stops at it).
+- **Multi-filter screens use `ViewTabs` + `FilterPopover`** (`components/ui/FilterBar.tsx`, Plan DM, 01/12/2026):
+  mutually-exclusive primary view tabs with status dots (no numeric count badges) sit on the same row as search and a
+  single `Lọc` button. Secondary criteria open on demand in a native `popover="auto"` anchored via CSS Anchor
+  Positioning (`hb-filter-popover` in `index.css`, viewport-clamped fallback) on `sm+` and a `BottomSheet` on phones
+  (`< sm`, where `ViewTabs` fold into the sheet). Active filter conditions are not printed as chips outside the toolbar:
+  only a subtle dot on `Lọc` indicates active filters, and clicking `Lọc` reveals the details and `Xoá bộ lọc`. Initial
+  loads apply no filters by default, and live filtered counts/totals stay in sync with the visible rows. Older single-row
+  filter screens still use `PhoneFilter.tsx` / `FilterPills`. A table longer than a screen keeps its head (`sticky`, on a
+  scroller with no top padding: a sticky head stops at it).
 - **A screen's Tạo button starts at `md`** (Plan BY): below it the bar's "+" offers it (`routes/create-menu.ts`, add a new kind of thing there). A line under a title is hidden on a phone, so it may never be the only place something is said.
 - **A dialog that fills the screen may sit inside a `space-y-*` list**: `index.css` takes the margin off `.fixed.inset-0` (its dim started 16 px down before Plan BZ).
 - **Cài đặt's sections are built from `settings-ui.tsx`** (Plan BJ): `SettingsCard`, `SettingsRow` (name and a

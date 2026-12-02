@@ -1,18 +1,10 @@
-import { ERROR_MESSAGES, type Me, type Permission } from '@hbac/contract';
-import {
-  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
-} from 'react';
-import { clearCachedAppData } from '../lib/app-data-cache';
-import { onSessionLost } from '../lib/session-lost';
-import { forgetTasks } from '../lib/task-store';
-import { useToast } from './toast';
-
-const STORAGE_KEY = 'hbac-auth';
-
-interface StoredAuth {
-  token: string;
-  member: Me;
-}
+import { ERROR_MESSAGES, type AppData, type Me, type Permission } from '@hbac/contract';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { AUTH_STORAGE_KEY, type AuthSession } from '../lib/auth-session';
+import { onSessionLost, type SessionLostCode } from '../lib/session-lost';
+import { ConfirmProvider } from './confirm';
+import { ToastProvider, useToast } from './toast';
 
 export interface AuthValue {
   token: string | null;
@@ -27,7 +19,7 @@ export interface AuthValue {
   isAdministrator: boolean;
   /** Left the club: can settle old bills, cannot start new ones. The server enforces it too. */
   isAlumni: boolean;
-  login: (token: string, member: Me) => void;
+  login: (token: string, member: Me, appData?: AppData | null) => void;
   logout: () => void;
   setMember: (member: Me) => void;
   /**
@@ -46,103 +38,57 @@ export function useAuth(): AuthValue {
   return ctx;
 }
 
-/**
- * Reads the token outside React.
- *
- * The HTTP transport needs it on every request but is constructed before any
- * component mounts, so it cannot use the hook. Reading from storage each time
- * also means a token rotated by another tab is picked up immediately.
- */
-export function readStoredToken(): string | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? ((JSON.parse(raw) as StoredAuth).token ?? null) : null;
-  } catch {
-    return null;
-  }
-}
-
-function persist(next: StoredAuth | null): void {
-  try {
-    if (next) localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    else localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Blocked storage: the session stays in memory for this tab only.
-  }
-}
-
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [auth, setAuth] = useState<StoredAuth | null>(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? (JSON.parse(raw) as StoredAuth) : null;
-    } catch {
-      return null;
-    }
-  });
-
-  const login = useCallback((token: string, member: Me) => {
-    forgetTasks(member.memberId); // another member's remembered board never shows to this one
-    const next = { token, member };
-    setAuth(next);
-    persist(next);
-  }, []);
-
-  const logout = useCallback(() => {
-    setAuth(null);
-    clearCachedAppData(); // never leave member emails / bank numbers on a shared device
-    forgetTasks();
-    persist(null);
-  }, []);
-
-  // A request found the session gone (expired, password changed elsewhere, locked): say why once and sign out;
-  // RequireAuth then sends the member to /login carrying the page they were on (Plan CE 1).
+function SessionNotice({ code }: { code: SessionLostCode | undefined }) {
   const toast = useToast();
-  const signedIn = useRef(Boolean(auth));
-  signedIn.current = Boolean(auth);
-  useEffect(
-    () =>
-      onSessionLost((code) => {
-        if (!signedIn.current) return;
-        toast.error(ERROR_MESSAGES[code]);
-        logout();
-      }),
-    [logout, toast],
-  );
+  useEffect(() => {
+    if (code) toast.error(ERROR_MESSAGES[code]);
+  }, [code, toast]);
+  return null;
+}
 
-  const setMember = useCallback((member: Me) => {
-    setAuth((prev) => {
-      if (!prev) return prev;
-      const next = { ...prev, member };
-      persist(next);
-      return next;
+export function AuthProvider({ session, children }: { session: AuthSession; children: ReactNode }) {
+  const { token, member, client, revision, notice } = useSyncExternalStore(session.subscribe, session.getSnapshot);
+
+  useEffect(() => {
+    const storageChanged = (event: StorageEvent) => {
+      if (event.key === AUTH_STORAGE_KEY || event.key === null) session.synchronize();
+    };
+    window.addEventListener('storage', storageChanged);
+    window.addEventListener('pageshow', session.synchronize);
+    document.addEventListener('visibilitychange', session.synchronize);
+    session.synchronize();
+    const unsubscribe = onSessionLost((code) => {
+      const current = session.getSnapshot();
+      if (current.token) session.logout(current.client, code);
     });
-  }, []);
+    return () => {
+      unsubscribe();
+      window.removeEventListener('storage', storageChanged);
+      window.removeEventListener('pageshow', session.synchronize);
+      document.removeEventListener('visibilitychange', session.synchronize);
+    };
+  }, [session]);
 
-  const setToken = useCallback((token: string) => {
-    if (!token) return;
-    setAuth((prev) => {
-      if (!prev) return prev;
-      const next = { ...prev, token };
-      persist(next);
-      return next;
-    });
-  }, []);
+  const value = useMemo<AuthValue>(() => ({
+    token,
+    member,
+    can: (permission) => Boolean(member?.permissions.includes(permission)),
+    isAdministrator: Boolean(member?.roles.some((role) => role.isSystem)),
+    isAlumni: member?.status === 'alumni',
+    login: (next, profile, appData) => session.login(client, next, profile, appData),
+    logout: () => session.logout(client),
+    setMember: (profile) => session.setMember(client, profile),
+    setToken: (next) => session.setToken(client, next),
+  }), [session, client, token, member]);
 
-  const value = useMemo<AuthValue>(
-    () => ({
-      token: auth?.token ?? null,
-      member: auth?.member ?? null,
-      can: (permission: Permission) => Boolean(auth?.member?.permissions?.includes(permission)),
-      isAdministrator: Boolean(auth?.member?.roles?.some((r) => r.isSystem)),
-      isAlumni: auth?.member?.status === 'alumni',
-      login,
-      logout,
-      setMember,
-      setToken,
-    }),
-    [auth, login, logout, setMember, setToken],
+  return (
+    <AuthContext.Provider value={value}>
+      <QueryClientProvider key={revision} client={client}>
+        <ToastProvider>
+          <SessionNotice code={notice} />
+          <ConfirmProvider>{children}</ConfirmProvider>
+        </ToastProvider>
+      </QueryClientProvider>
+    </AuthContext.Provider>
   );
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

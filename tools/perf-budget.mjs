@@ -26,7 +26,9 @@ export const BUDGETS = {
   // 146 since 20/11/2026: signing out on a session ended elsewhere (Plan CE), formatMoney and the status words (Plan BE).
   // 147 since 29/11/2026: every dialog is the native Modal, which now owns Esc and the close before it leaves the page,
   // and the bottom sheet became one (Plan CY 2); 146.1 KB.
-  entryGzipKB: 147,
+  // 150 since 02/12/2026: the session is held by `AuthSession` (token only in the browser, one cache per access context,
+  // late answers dropped), which must be in the entry; 149.6 KB.
+  entryGzipKB: 150,
   /** gzip KB of any single lazy chunk, except the ones listed below. */
   chunkGzipKB: 40,
   /** Lazy chunks allowed to be big, with their own ceiling (gzip KB). */

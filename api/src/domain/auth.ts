@@ -5,8 +5,9 @@ import { accessFromRows, accessOf, accessStatement, type AccessRow } from '../db
 import type { MemberRow } from '../db/types';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
-import { hashPassword, needsRehash, secureOtpCode, signToken, verifyPassword, verifyToken } from '../lib/crypto';
+import { hashPassword, needsRehash, otpVerifier, secureOtpCode, signToken, verifyOtp, verifyPassword, verifyToken } from '../lib/crypto';
 import { AppError, badRequest, tooManyRequests, unauthorized } from '../lib/errors';
+import { kickFromTasks } from '../live/task-push';
 
 /**
  * Tunables kept in code, not in system_config, so they never appear in the
@@ -22,13 +23,16 @@ const AUTH = {
 } as const;
 
 // --- KV keys. Prefixed so the namespace stays readable. ---
-export const kLoginAttempts = (email: string) => `login:${email.toLowerCase()}`;
-const kOtp = (email: string) => `otp:${email.toLowerCase()}`;
-const kOtpCooldown = (email: string) => `otpcd:${email.toLowerCase()}`;
+export const kLoginAttempts = (email: string) => `login:${email.trim().toLowerCase()}`;
+const kOtp = (email: string) => `otp:${email.trim().toLowerCase()}`;
+const kOtpCooldown = (email: string) => `otpcd:${email.trim().toLowerCase()}`;
+const kOtpAttempts = (verifier: string) => `otp-attempts:${verifier}`;
 
 interface OtpRecord {
-  code: string;
-  attempts: number;
+  verifier: string;
+  memberId: number;
+  version: number;
+  expiresAt: number;
 }
 
 /**
@@ -65,11 +69,10 @@ export async function requireSession(env: Env, token: string | null): Promise<Me
  * The token carries identity and a revocation version, nothing about access.
  * Tokens issued before RBAC also carry a `role`; it is ignored.
  */
-export async function issueSession(env: Env, memberId: number): Promise<string> {
-  const row = await getAuthRowById(env.DB, memberId);
+export async function issueSession(env: Env, memberId: number, verifiedVersion: number): Promise<string> {
   // Every way in (password, code, reset link) passes here: one sign-in for the analysis (Plan U).
   await noteActivity(env, memberId, 'login');
-  return signToken(env.AUTH_SECRET, { memberId, v: row?.token_version ?? 1 });
+  return signToken(env.AUTH_SECRET, { memberId, v: verifiedVersion });
 }
 
 export async function login(env: Env, email: string, password: string): Promise<Omit<Session, 'appData'>> {
@@ -104,11 +107,11 @@ export async function login(env: Env, email: string, password: string): Promise<
   // this is the only moment an old hash can be replaced.
   if (needsRehash(row.password_hash)) {
     const upgraded = await hashPassword(password);
-    await env.DB.prepare('UPDATE members SET password_hash = ? WHERE id = ?').bind(upgraded, row.id).run();
+    await env.DB.prepare('UPDATE members SET password_hash = ? WHERE id = ? AND token_version = ? AND active = 1').bind(upgraded, row.id, row.token_version).run();
   }
 
   await logEvent(env.DB, 'INFO', 'LOGIN', row.email, row.full_name);
-  return { token: await issueSession(env, row.id), profile: await loadMe(env.DB, row) };
+  return { token: await issueSession(env, row.id, row.token_version), profile: await loadMe(env.DB, row) };
 }
 
 export async function requestPasswordCode(env: Env, email: string): Promise<{ success: true }> {
@@ -125,12 +128,14 @@ export async function requestPasswordCode(env: Env, email: string): Promise<{ su
 
   // Always answer as though it worked. Saying "no such email" would turn this
   // endpoint into a membership oracle.
+  await env.CACHE.put(kOtpCooldown(email), '1', { expirationTtl: AUTH.OTP_COOLDOWN_SECONDS });
   if (!row || row.active !== 1) return { success: true };
 
   const code = secureOtpCode();
-  const record: OtpRecord = { code, attempts: 0 };
+  const expiresAt = Date.now() + AUTH.OTP_TTL_SECONDS * 1000;
+  const verifier = await otpVerifier(env.AUTH_SECRET, row.id, row.token_version, expiresAt, code);
+  const record: OtpRecord = { verifier, memberId: row.id, version: row.token_version, expiresAt };
   await env.CACHE.put(kOtp(email), JSON.stringify(record), { expirationTtl: AUTH.OTP_TTL_SECONDS });
-  await env.CACHE.put(kOtpCooldown(email), '1', { expirationTtl: AUTH.OTP_COOLDOWN_SECONDS });
 
   // Import late to keep the auth module free of mail dependencies.
   const { sendOtpEmail } = await import('../mail/send');
@@ -152,31 +157,33 @@ export async function setPasswordWithCode(
   if (!raw) throw badRequest('OTP_EXPIRED');
 
   const record = JSON.parse(raw) as OtpRecord;
-  if (record.attempts >= AUTH.OTP_MAX_ATTEMPTS) {
-    await env.CACHE.delete(kOtp(email));
-    throw tooManyRequests('OTP_LOCKED');
-  }
+  if (!record.verifier || !(record.expiresAt > Date.now())) throw badRequest('OTP_EXPIRED');
+  const attemptsKey = kOtpAttempts(record.verifier);
+  const attempts = Number((await env.CACHE.get(attemptsKey)) ?? 0);
+  if (attempts >= AUTH.OTP_MAX_ATTEMPTS) throw tooManyRequests('OTP_LOCKED');
 
-  if (record.code !== String(code).trim()) {
-    record.attempts += 1;
-    await env.CACHE.put(kOtp(email), JSON.stringify(record), { expirationTtl: AUTH.OTP_TTL_SECONDS });
+  if (!(await verifyOtp(env.AUTH_SECRET, record.memberId, record.version, record.expiresAt, String(code).trim(), record.verifier))) {
+    // Attempts belong to this issuance so a late guess cannot overwrite a newer code.
+    await env.CACHE.put(attemptsKey, String(attempts + 1), { expirationTtl: AUTH.OTP_TTL_SECONDS });
     throw badRequest('OTP_INVALID');
   }
 
   const row = await getAuthRowByEmail(env.DB, email);
-  if (!row || row.active !== 1) throw unauthorized('LOGIN_FAILED');
-
-  await env.CACHE.delete(kOtp(email));
-  await env.CACHE.delete(kLoginAttempts(email));
+  if (!row || row.active !== 1 || row.id !== record.memberId || row.token_version !== record.version) throw badRequest('OTP_EXPIRED');
 
   // Bump the version in the same statement that sets the password: any token
   // issued before this moment stops working, which is the point.
-  await env.DB.prepare('UPDATE members SET password_hash = ?, token_version = token_version + 1 WHERE id = ?')
-    .bind(await hashPassword(newPassword), row.id)
+  const passwordHash = await hashPassword(newPassword);
+  if ((await env.CACHE.get(kOtp(email))) !== raw || record.expiresAt <= Date.now()) throw badRequest('OTP_EXPIRED');
+  const done = await env.DB.prepare('UPDATE members SET password_hash = ?, token_version = token_version + 1 WHERE id = ? AND token_version = ? AND active = 1')
+    .bind(passwordHash, row.id, record.version)
     .run();
+  if (!done.meta.changes) throw badRequest('OTP_EXPIRED');
+  // D1 consumed the credential. Let its KV entry expire so we cannot delete a newer issuance.
+  await Promise.allSettled([kickFromTasks(env, [row.id]), env.CACHE.delete(kLoginAttempts(email))]);
 
   await logEvent(env.DB, 'INFO', 'PASSWORD_SET', row.email, row.full_name);
-  return { token: await issueSession(env, row.id), profile: await loadMe(env.DB, row) };
+  return { token: await issueSession(env, row.id, record.version + 1), profile: await loadMe(env.DB, row) };
 }
 
 export async function changePassword(
@@ -191,13 +198,15 @@ export async function changePassword(
   if (!row) throw unauthorized('AUTH_INVALID');
   if (!(await verifyPassword(oldPassword, row.password_hash))) throw badRequest('WRONG_PASSWORD');
 
-  await env.DB.prepare('UPDATE members SET password_hash = ?, token_version = token_version + 1 WHERE id = ?')
-    .bind(await hashPassword(newPassword), row.id)
+  const done = await env.DB.prepare('UPDATE members SET password_hash = ?, token_version = token_version + 1 WHERE id = ? AND token_version = ? AND active = 1')
+    .bind(await hashPassword(newPassword), row.id, row.token_version)
     .run();
+  if (!done.meta.changes) throw unauthorized('AUTH_EXPIRED');
 
+  await kickFromTasks(env, [row.id]);
   await logEvent(env.DB, 'INFO', 'PASSWORD_CHANGE', row.email, row.full_name);
 
   // The caller's own token was just revoked, so hand back a fresh one or they
   // would be logged out by their own password change.
-  return { success: true, token: await issueSession(env, row.id) };
+  return { success: true, token: await issueSession(env, row.id, row.token_version + 1) };
 }

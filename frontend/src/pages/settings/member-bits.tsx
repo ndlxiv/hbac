@@ -26,10 +26,6 @@ export const STATES: MemberState[] = ['active', 'alumni', 'locked'];
 /** The state's name on a phone's pill, so the four fit in one row. */
 export const STATE_SHORT: Record<MemberState, string> = { active: 'Hoạt động', alumni: 'Cựu', locked: 'Khoá' };
 
-/** The head's filters (as drawn): 36px, 13px text. */
-export const FILTER =
-  'h-9 min-w-0 truncate rounded-[10px] border border-slate-200 bg-white pl-2.5 pr-8 text-[13px] text-slate-700 outline-none focus:border-brand-600 focus:ring-1 focus:ring-brand-600 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100 dark:focus:border-brand-400 dark:focus:ring-brand-400';
-
 export function StateText({ m, quiet = false }: { m: Member; quiet?: boolean }) {
   const s = stateOf(m);
   // In the table an active member is the rule, so only the exceptions (cựu, bị khoá) are drawn.

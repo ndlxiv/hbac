@@ -76,11 +76,17 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
     return [...byId].sort((a, b) => a[1].localeCompare(b[1], 'vi'));
   }, [members]);
 
-  // Under the title: "48 người, đang ở Gen 7". A gen still called by its default name ("Gen hiện tại") is not
-  // repeated: it read "Gen hiện tại là gen hiện tại" (Plan CD).
+  // Under the title: live filtered count ("1 / 4 người") when filtered, else "48 người, đang ở Gen 7".
   const currentGen = gens.find((g) => g.current)?.name;
   const current = members.filter((m) => m.status === 'active').length;
-  useSettingsAbout(loading ? null : `${current} người${currentGen && currentGen.toLowerCase() !== 'gen hiện tại' ? `, đang ở ${currentGen}` : ''}`);
+  const isFiltered = query.q !== '' || query.state !== 'all' || query.team !== 'all' || query.role !== 'all' || query.gen !== 'all';
+  useSettingsAbout(
+    loading
+      ? null
+      : isFiltered
+        ? `${rows.length} / ${members.length} người`
+        : `${current} người${currentGen && currentGen.toLowerCase() !== 'gen hiện tại' ? `, đang ở ${currentGen}` : ''}`,
+  );
 
   // Chọn (Plan BN): the tick boxes and the bar of actions appear once the person presses Chọn.
   const selection = useSelection<string>();
@@ -174,7 +180,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
   };
 
   const actionButton = (m: Member) => (
-    <button onClick={() => setActionMember(m)} title="Thao tác" aria-label={`Thao tác với ${m.fullName}`} className={ui.iconButton}>
+    <button onClick={() => setActionMember(m)} title="Thao tác" aria-label={`Thao tác với ${m.fullName}`} className={`${ui.iconButton} max-xl:-my-1 max-xl:h-11 max-xl:w-11 max-xl:shrink-0`}>
       {busyId === m.memberId ? <Loader2 size={16} className="animate-spin" /> : <MoreHorizontal size={18} />}
     </button>
   );
@@ -189,7 +195,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
 
   // Pages as every long list has them (Plan BK): Tự động fits the screen, the page in the address.
   const wideTable = useMediaQuery('(min-width: 1280px)');
-  const paged = usePaged(rows, { id: 'members', prefix: 'mem', push: false, rowEstimate: wideTable ? 53 : 92, resetKey: `${query.q}|${query.state}|${query.role}|${query.gen}|${query.team}|${query.sort}|${query.desc}` });
+  const paged = usePaged(rows, { id: 'members', prefix: 'mem', push: false, rowEstimate: wideTable ? 53 : 64, resetKey: `${query.q}|${query.state}|${query.role}|${query.gen}|${query.team}|${query.sort}|${query.desc}` });
   const shown = paged.rows;
   const empty = loading ? 'Đang tải danh sách thành viên…' : members.length === 0 ? 'Chưa có thành viên' : 'Không ai khớp bộ lọc';
 
@@ -248,22 +254,20 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
           render: (m) => (
             <div
               onClick={selection.active ? () => toggle(m.memberId) : undefined}
-              className={`flex items-start gap-2 py-3 pl-3 pr-2 sm:pl-4 ${selection.active ? 'cursor-pointer' : ''} ${selected.has(m.memberId) ? 'bg-brand-50/60 dark:bg-brand-500/10' : ''}`}
+              className={`flex items-center gap-2 py-1 pl-3 pr-1 sm:pl-4 ${selection.active ? 'cursor-pointer' : ''} ${selected.has(m.memberId) ? 'bg-brand-50/60 dark:bg-brand-500/10' : ''}`}
             >
               <SelectAvatar selecting={selection.active} canSelect checked={selected.has(m.memberId)} onChange={() => toggle(m.memberId)} label={`Chọn ${m.fullName}`}>
                 <Avatar name={m.fullName} url={m.avatarUrl} className="h-9 w-9 text-sm" />
               </SelectAvatar>
-              {/* Three short lines at most: name and gen, email, then state, Ban and roles together. */}
+              {/* Two lines: the name with its gen, then state, Ban and roles together (they wrap, never overflow). */}
               <div className="min-w-0 flex-1">
                 <p className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-slate-100">
                   <span className="truncate">{m.fullName}</span>
                   {showGen && <GenChips chips={genLabels.ofIds(m.genIds ?? [])} />}
                 </p>
-                {m.email && <p className="truncate text-[13px] text-slate-500 dark:text-slate-400">{m.email}</p>}
-                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
                   <StateText m={m} quiet />
                   {m.teamId && <span className="text-[13px] text-slate-600 dark:text-slate-300">{teamName(m.teamId)}</span>}
-                  {/* A phone's row says roles only when there are some: three short lines, not a word on every row. */}
                   {m.status === 'active' && m.roles.length > 0 && <RolePills m={m} quiet />}
                 </div>
               </div>

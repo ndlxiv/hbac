@@ -87,9 +87,10 @@ export async function grantTemp(env: Env, me: Me, memberIdRaw: unknown, kindRaw:
   let id: number;
   try {
     const r = await env.DB.prepare(
-      "INSERT INTO temp_grants (member_id, kind, granted_by, expires_at) VALUES (?, ?, ?, datetime('now', '+7 hours', '+3 days')) RETURNING id",
-    ).bind(memberId, kind, Number(me.memberId)).first<{ id: number }>();
-    id = r!.id;
+      "INSERT INTO temp_grants (member_id, kind, granted_by, expires_at) SELECT id, ?, ?, datetime('now', '+7 hours', '+3 days') FROM members WHERE id = ? AND active = 1 AND status = 'active' RETURNING id",
+    ).bind(kind, Number(me.memberId), memberId).first<{ id: number }>();
+    if (!r) throw badRequest('Chỉ cấp cho thành viên hiện tại.');
+    id = r.id;
   } catch (e) {
     if (String(e).includes('UNIQUE')) throw badRequest(`${target.full_name} đang có một lượt "${TEMP_GRANT_LABEL[kind]}" chưa dùng.`);
     throw e;
@@ -118,7 +119,7 @@ export async function revokeTemp(env: Env, me: Me, grantId: number): Promise<Tem
 
 /** The caller's open grant of a kind, or null. */
 export async function openGrant(env: Env, memberId: number, kind: TempGrantKind): Promise<{ id: number; objectId: number | null } | null> {
-  const r = await env.DB.prepare(`SELECT g.id, g.object_id FROM temp_grants g WHERE g.member_id = ? AND g.kind = ? AND ${OPEN}`).bind(memberId, kind).first<{ id: number; object_id: number | null }>();
+  const r = await env.DB.prepare(`SELECT g.id, g.object_id FROM temp_grants g JOIN members m ON m.id = g.member_id WHERE m.active = 1 AND m.status = 'active' AND g.member_id = ? AND g.kind = ? AND ${OPEN}`).bind(memberId, kind).first<{ id: number; object_id: number | null }>();
   return r ? { id: r.id, objectId: r.object_id } : null;
 }
 

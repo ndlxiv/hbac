@@ -177,7 +177,7 @@ holders of `roles.manage` when only one is left. A hand-made SQL change is not s
 
 - The user's report from a phone: a list of one row still showed the rows-per-page choice, and the bar took
   too much room. Pages had been put on every list (Plan BK), short ones included.
-- **No pages:** Duyệt (the user's word: few khoản wait on anyone), Tài liệu, Điểm danh of one event, Thông báo
+- **No pages:** Duyệt (the user's word: few khoản wait on anyone), Điểm danh of one event, Thông báo
   đã gửi. **Pages stay** on Thu/Chi, Cá nhân, Sự kiện, Thống kê, Bài viết, Cài đặt Thành viên, Thư viện ảnh,
   Nhật ký, a campaign's recipients and Gửi mail's campaign list (kept on the user's word, 05/11/2026). Those
   were sorted by what each list is, not by counts: reading production's numbers was not available then.
@@ -510,7 +510,10 @@ production on its own database, KV, bucket and Durable Objects, so members can
 try a change before it ships. **Every change is deployed to staging first**; the
 user then decides whether it goes to production, which only ever runs code
 already running on staging. Staging's data was emptied to one account (member
-#1) the same day; `npm run staging:refresh` can copy production in when asked. The only difference, by the user's choice: **every
+#1) the same day. `npm run staging:refresh` adds synthetic QA fixtures. On request,
+`npm run staging:refresh -- --from-production` also uses common bill workflow shapes
+filtered in production D1 to select additional synthetic scenarios. See the
+[deployment runbook](../.agents/rules/deploy.md). By the user’s choice, **every
 email goes to one address** (`MAIL_REDIRECT_TO`, a secret), its subject naming
 the real recipient, and a staging Worker without that address sends nothing.
 Sign-in codes land there too, so whoever holds that inbox passes them on.
@@ -536,6 +539,8 @@ affected.
 
 ## 2026-09-28: Documents page and activity statistics
 
+- Tài liệu lists up to 20 accessible documents per page, with the query, category
+  and page in the URL. Pinned documents on the default first page count toward 20.
 - **Tài liệu** (`/docs`): the club's processes, forms, guides and rules, for
   current members only, never public (not in the sitemap, not read by any
   public handler). Separate from the news posts on purpose.

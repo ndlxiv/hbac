@@ -5,6 +5,7 @@ import { getAuthRowById } from '../db/members';
 import type { Env } from '../env';
 import { hashPassword } from '../lib/crypto';
 import { badRequest, unauthorized } from '../lib/errors';
+import { kickFromTasks } from '../live/task-push';
 import { issueSession, kLoginAttempts, loadMe } from './auth';
 import { assertMayManageMember } from './roles';
 
@@ -35,6 +36,8 @@ interface LinkRecord {
   memberId: number;
   /** token_version when the link was made: a password change since makes it void. */
   v: number;
+  /** Older links without a timestamp still expire via their KV TTL. */
+  expiresAt?: number;
 }
 
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
@@ -91,7 +94,7 @@ export async function sendPasswordResetLinks(env: Env, actor: Me, memberIds: unk
         const hash = await hashToken(token);
         const previous = await env.CACHE.get(kLatest(id));
         if (previous) await env.CACHE.delete(kLink(previous));
-        const record: LinkRecord = { memberId: id, v: row.token_version };
+        const record: LinkRecord = { memberId: id, v: row.token_version, expiresAt: Date.now() + RESET.TTL_SECONDS * 1000 };
         await env.CACHE.put(kLink(hash), JSON.stringify(record), { expirationTtl: RESET.TTL_SECONDS });
         await env.CACHE.put(kLatest(id), hash, { expirationTtl: RESET.TTL_SECONDS });
         await env.CACHE.put(kCooldown(id), '1', { expirationTtl: RESET.COOLDOWN_SECONDS });
@@ -136,19 +139,25 @@ export async function resetPasswordWithLink(env: Env, token: string, newPassword
 
   const [row, latest] = await Promise.all([getAuthRowById(env.DB, record.memberId), env.CACHE.get(kLatest(record.memberId))]);
   // Replaced by a newer link, or the password changed since (D1 is the consistent check: KV deletes can lag).
-  if (!row || latest !== hash || row.token_version !== record.v) throw badRequest('RESET_LINK_INVALID');
+  if (!row || latest !== hash || row.token_version !== record.v || (record.expiresAt !== undefined && record.expiresAt <= Date.now())) {
+    throw badRequest('RESET_LINK_INVALID');
+  }
   if (row.active !== 1) throw unauthorized('ACCOUNT_INACTIVE');
 
-  await Promise.all([env.CACHE.delete(kLink(hash)), env.CACHE.delete(kLatest(row.id)), env.CACHE.delete(kLoginAttempts(row.email))]);
+  const passwordHash = await hashPassword(newPassword);
+  if ((await env.CACHE.get(kLatest(row.id))) !== hash || (record.expiresAt !== undefined && record.expiresAt <= Date.now())) {
+    throw badRequest('RESET_LINK_INVALID');
+  }
   // The version bump in the same statement is what makes the link single-use even where a KV delete has not arrived yet.
   const done = await env.DB.prepare(
-    'UPDATE members SET password_hash = ?, token_version = token_version + 1 WHERE id = ? AND token_version = ?',
+    'UPDATE members SET password_hash = ?, token_version = token_version + 1 WHERE id = ? AND token_version = ? AND active = 1',
   )
-    .bind(await hashPassword(newPassword), row.id, record.v)
+    .bind(passwordHash, row.id, record.v)
     .run();
   if (!done.meta.changes) throw badRequest('RESET_LINK_INVALID');
 
+  // Only remove this link's key. The latest pointer may already belong to another issuance.
+  await Promise.allSettled([kickFromTasks(env, [row.id]), env.CACHE.delete(kLink(hash)), env.CACHE.delete(kLoginAttempts(row.email))]);
   await logEvent(env.DB, 'INFO', 'PASSWORD_RESET_LINK', row.email, row.full_name);
-  const fresh = (await getAuthRowById(env.DB, row.id)) ?? row;
-  return { token: await issueSession(env, row.id), profile: await loadMe(env.DB, fresh) };
+  return { token: await issueSession(env, row.id, record.v + 1), profile: await loadMe(env.DB, row) };
 }

@@ -2,7 +2,7 @@ import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
 import { DataTable } from '../../components/ui/DataTable';
 import { canCreateTask, canManageProject, TASK_STATUSES, TASK_STATUS_LABEL, type TaskCard, type TaskStatus } from '@hbac/contract';
 import { friendlyError } from '@hbac/contract';
-import { Archive, ArchiveRestore, Eye, Filter, History, Loader2, MessageSquare, Paperclip, Plus, Search, Users, SquareKanban, List } from 'lucide-react';
+import { Archive, ArchiveRestore, Eye, History, Loader2, MessageSquare, Paperclip, Plus, Search, Users, SquareKanban, List } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/auth';
@@ -12,12 +12,13 @@ import { findByRef } from '../../lib/public-link';
 import { readKeptTaskRefs } from '../../lib/task-store';
 import { ProjectEditor, useProjectArchiver } from './ProjectEditor';
 import { ProjectPicker } from './ProjectPicker';
-import { archiveHint, dueState, filterCards, filterCount, groupByStatus, NO_FILTER, projectMeta, refineCards, vnToday, withHistory, type CardFilter, type View } from './task-board';
+import { archiveHint, dueState, filterCards, groupByStatus, NO_FILTER, projectMeta, refineCards, vnToday, withHistory, type CardFilter, type View } from './task-board';
 import { Avatars, DueBadge, PriorityTag, STATUS_PILL, Assignees } from './TaskBits';
 import { TaskDialog } from './TaskDialog';
 import { TaskEditor } from './TaskEditor';
 import { useTaskMover } from './use-task-mover';
 import * as ui from '../../components/ui/styles';
+import { FilterPopover } from '../../components/ui/FilterBar';
 import { Spinner } from '../../components/ui/Spinner';
 import { Tabs } from '../../components/ui/Tabs';
 import { useToast } from '../../contexts/toast';
@@ -86,10 +87,19 @@ const Card = memo(function Card({ card, projectName, today, dragging, locked, on
   );
 });
 
-const chip = (on: boolean) =>
-  `flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
-    on ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-300 dark:hover:bg-navy-600'
-  }`;
+const TASK_DOT: Record<TaskStatus, string> = {
+  todo: 'bg-slate-400 dark:bg-slate-500',
+  doing: 'bg-brand-500 dark:bg-brand-400',
+  review: 'bg-amber-500 dark:bg-amber-400',
+  done: 'bg-emerald-500 dark:bg-emerald-400',
+};
+
+const TASK_SHORT: Record<TaskStatus, string> = {
+  todo: 'Cần làm',
+  doing: 'Đang làm',
+  review: 'Chờ duyệt',
+  done: 'Xong',
+};
 
 /**
  * Projects and their boards (Plans L, M). Opens on "Việc của tôi" (what is
@@ -305,11 +315,11 @@ export function TasksPage() {
   return (
     // The whole width the app gives (up to 1536 px, Plan AQ): four columns of a
     // 1024 px page were 247 px wide on every screen.
-    <div className="space-y-4">
+    <div className="space-y-3 sm:space-y-4">
       {/* As drawn (Plan BF): which board, whether it is live, then the search, Lọc and Thêm việc,
           on one row from sm. Everything stands from the first frame (CLS). */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex min-w-0 basis-full items-center gap-3 sm:flex-1 sm:basis-auto">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div className="flex min-w-0 basis-full items-center gap-2 sm:flex-1 sm:basis-auto sm:gap-3">
           <div className="min-w-0 flex-1 sm:w-[300px] sm:flex-none">
             <ProjectPicker
               view={view}
@@ -326,7 +336,7 @@ export function TasksPage() {
               refreshes by itself meanwhile. The words are for screen readers and the tooltip only
               (the user dropped the visible text, 27/10/2026), so it is not by colour alone (WCAG 1.4.1). */}
           <p
-            className={`flex shrink-0 items-center gap-2 text-xs font-semibold ${live ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'} ${isPending ? 'invisible' : ''}`}
+            className={`hidden shrink-0 items-center gap-2 text-xs font-semibold sm:flex ${live ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'} ${isPending ? 'invisible' : ''}`}
             aria-live="polite"
             title={live ? 'Thay đổi của người khác hiện ngay' : 'Đang kết nối lại; trong lúc đó bảng vẫn tự cập nhật'}
           >
@@ -342,22 +352,22 @@ export function TasksPage() {
                 aria-label={label}
                 aria-pressed={layout === k}
                 onClick={() => setParam('layout', k === 'list' ? 'list' : null, true)}
-                className={`grid h-10 w-10 place-items-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${layout === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-200' : 'text-slate-600 dark:text-slate-300'}`}
+                className={`grid h-9 w-9 place-items-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${layout === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-200' : 'text-slate-600 dark:text-slate-300'}`}
               >
-                <Icon size={18} aria-hidden />
+                <Icon size={16} aria-hidden />
               </button>
             ))}
           </div>
         </div>
-        <div className="flex w-full items-center gap-2 sm:w-auto">
+        <div className="hidden w-full items-center gap-2 sm:flex sm:w-auto">
           <label className="relative block min-w-0 flex-1 sm:w-60 sm:flex-none">
             <span className="sr-only">Tìm việc</span>
             <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setQ('')} placeholder="Tìm việc…" className={`${ui.field} pl-9`} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setQ('')} placeholder="Tìm việc…" className={`${ui.field} h-11 py-0 pl-9 sm:h-9`} />
           </label>
           <FilterMenu value={filter} onChange={setFilter} mineOption={view !== 'mine'} />
           <button type="button" onClick={() => addTask()} aria-label="Thêm việc" className={`${ui.button.primarySm} shrink-0 whitespace-nowrap`} data-testid="task-add">
-            <Plus size={15} aria-hidden /> <span className="hidden sm:inline">Thêm việc</span>
+            <Plus size={15} aria-hidden /> Thêm việc
           </button>
         </div>
       </div>
@@ -436,13 +446,24 @@ export function TasksPage() {
             <TaskTable groups={groups} names={view === 'mine' ? names : null} today={today} onOpen={open} onWarm={prefetch.task} />
           ) : (
             <>
-              {/* Phones and tablets: one column at a time. */}
+              {/* Phones and tablets: one column at a time, compact dot tabs without numbers so all 4 fit cleanly. */}
               {!wide && (
                 <div>
-                  <div role="tablist" aria-label="Cột" className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-3">
+                  <div role="tablist" aria-label="Cột" className="mb-2.5 grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-navy-800">
                     {TASK_STATUSES.map((s) => (
-                      <button key={s} role="tab" aria-selected={tab === s} onClick={() => setTab(s)} className={chip(tab === s)}>
-                        {TASK_STATUS_LABEL[s]} <span className="tabular-nums">{groups[s].length}</span>
+                      <button
+                        key={s}
+                        role="tab"
+                        aria-selected={tab === s}
+                        onClick={() => setTab(s)}
+                        className={`flex min-h-8 items-center justify-center gap-1 rounded-lg px-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
+                          tab === s
+                            ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-200'
+                            : 'text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${TASK_DOT[s]}`} />
+                        <span className="truncate">{TASK_SHORT[s]}</span>
                       </button>
                     ))}
                   </div>
@@ -526,46 +547,34 @@ export function TasksPage() {
   );
 }
 
-/** Lọc (Plan BF, as drawn): narrows the board to mine, high priority, or due within a week. */
+const TASK_FILTER_LABELS: Array<{ key: keyof CardFilter; label: string; projectOnly?: true }> = [
+  { key: 'mine', label: 'Việc giao cho tôi', projectOnly: true },
+  { key: 'unassigned', label: 'Chưa giao cho ai', projectOnly: true },
+  { key: 'high', label: 'Ưu tiên cao' },
+  { key: 'dueSoon', label: 'Hạn trong 7 ngày hoặc quá hạn' },
+];
+
+/** Lọc (Plan DM): shared FilterPopover (native popover on sm+, BottomSheet on phones). */
 function FilterMenu({ value, onChange, mineOption }: { value: CardFilter; onChange: (f: CardFilter) => void; mineOption: boolean }) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const n = filterCount(value);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('pointerdown', away);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('pointerdown', away);
-      document.removeEventListener('keydown', esc);
-    };
-  }, [open]);
-  const box = (key: keyof CardFilter, label: string) => (
-    <label className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-navy-700">
-      <input type="checkbox" checked={value[key]} onChange={(e) => onChange({ ...value, [key]: e.target.checked })} /> {label}
-    </label>
-  );
+  const items = TASK_FILTER_LABELS.filter((it) => !it.projectOnly || mineOption);
+  const n = items.filter((it) => value[it.key]).length;
   return (
-    <div ref={root} className="relative shrink-0">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={`${ui.button.secondarySm} whitespace-nowrap`}>
-        <Filter size={15} aria-hidden /> Lọc{n > 0 && <span className="tabular-nums text-brand-700 dark:text-brand-300"> ({n})</span>}
-      </button>
-      {open && (
-        <div role="group" aria-label="Lọc việc" className={`absolute right-0 top-full z-40 mt-2 w-64 ${ui.popover}`}>
-          {mineOption && box('mine', 'Việc giao cho tôi')}
-          {mineOption && box('unassigned', 'Chưa giao cho ai')}
-          {box('high', 'Ưu tiên cao')}
-          {box('dueSoon', 'Hạn trong 7 ngày hoặc quá hạn')}
-          {n > 0 && (
-            <button type="button" onClick={() => onChange(NO_FILTER)} className="mt-1 w-full rounded-lg border-t border-slate-100 px-2.5 py-2 text-left text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-navy-700 dark:text-slate-300 dark:hover:bg-navy-700">
-              Bỏ lọc
-            </button>
-          )}
-        </div>
-      )}
-    </div>
+    <FilterPopover
+      label="Lọc công việc"
+      count={n}
+      onClear={() => onChange(NO_FILTER)}
+      widthClass="w-64"
+      testId="tasks-filter-button"
+    >
+      <div className="space-y-1">
+        {items.map((it) => (
+          <label key={it.key} className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg px-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-navy-700">
+            <input type="checkbox" checked={value[it.key]} onChange={(e) => onChange({ ...value, [it.key]: e.target.checked })} />
+            <span>{it.label}</span>
+          </label>
+        ))}
+      </div>
+    </FilterPopover>
   );
 }
 
