@@ -1,4 +1,4 @@
-import { friendlyError, type ScheduleJob, type ScheduleRun, type Settings } from '@hbac/contract';
+import { friendlyError, type NotificationKind, type ScheduleJob, type ScheduleRun, type Settings } from '@hbac/contract';
 import { Clock } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import * as ui from '../../components/ui/styles';
@@ -9,6 +9,7 @@ import { formatRun, scheduleForm, scheduleChanges, type ScheduleForm } from './s
 import { Select } from '../../components/ui/Select';
 import { SaveBar, SettingsCard } from './settings-ui';
 import { Switch } from '../../components/ui/Switch';
+import { useMailedKinds } from './use-mailed-kinds';
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
@@ -47,7 +48,7 @@ const SWITCH_KEY: Record<SwitchField, string> = {
  * One job as a row of Cài đặt (Plan DN, after Claude's Thông báo): its name, what it does and its switch at the right;
  * when on, its hour and days under it and when it last ran.
  */
-function Job({ job, title, about, on, busy, onToggle, run, cols, children }: {
+function Job({ job, title, about, on, busy, onToggle, run, cols, mail, children }: {
   job: ScheduleJob;
   title: string;
   about: string;
@@ -56,6 +57,8 @@ function Job({ job, title, about, on, busy, onToggle, run, cols, children }: {
   onToggle: (v: boolean) => void;
   run: ScheduleRun | undefined;
   cols: keyof typeof COLS;
+  /** The mail switch of the notification this reminder raises; off with the reminder. */
+  mail?: { on: boolean; busy: boolean; onToggle: (v: boolean) => void };
   children: React.ReactNode;
 }) {
   return (
@@ -68,6 +71,15 @@ function Job({ job, title, about, on, busy, onToggle, run, cols, children }: {
         <Switch on={on} label={title} disabled={busy} onChange={onToggle} />
       </div>
       {on && <div className={`mt-4 grid gap-3 ${COLS[cols]}`}>{children}</div>}
+      {mail && (
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
+          <div>
+            <p className="text-sm font-medium text-slate-900 dark:text-slate-100">Gửi kèm mail</p>
+            <p className="mt-0.5 text-[13px] leading-5 text-slate-600 dark:text-slate-400">{on ? 'Mail đi cùng thông báo trong app.' : 'Bật nhắc để gửi mail.'}</p>
+          </div>
+          <Switch on={mail.on && on} label={`Gửi kèm mail: ${title}`} disabled={!on || mail.busy} onChange={mail.onToggle} />
+        </div>
+      )}
       <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
         <Clock size={14} className="shrink-0" aria-hidden /> {on ? formatRun(run) : 'Đang tắt'}
       </p>
@@ -85,6 +97,8 @@ export function SchedulesPanel({ settings }: { settings: Settings }) {
   const handleAuthError = useAuthGuard();
   const { data: runs } = useScheduleRuns();
   const save = useUpdateSettings();
+  const mailed = useMailedKinds(settings);
+  const mailOf = (kind: NotificationKind, title: string) => ({ on: mailed.chosen.includes(kind), busy: mailed.saving, onToggle: (v: boolean) => mailed.toggle(kind, title, v) });
   const [saved, setSaved] = useState<ScheduleForm>(() => scheduleForm(settings.configs));
   const [form, setForm] = useState<ScheduleForm>(saved);
   const [toggling, setToggling] = useState<SwitchField | null>(null);
@@ -130,8 +144,8 @@ export function SchedulesPanel({ settings }: { settings: Settings }) {
 
   return (
     <SettingsCard
-      label="Tác vụ tự động"
-      title="Tác vụ tự động"
+      label="Nhắc theo lịch"
+      title="Nhắc theo lịch"
       footer={<SaveBar dirty={dirty} saving={save.isPending && toggling === null} onSave={() => void submit()} onReset={() => setForm((f) => ({ ...saved, ...pickSwitches(f) }))} testId="jobs-save" />}
     >
       <p className="border-b border-slate-100 px-4 py-3 text-[13px] text-slate-500 sm:px-6 dark:border-navy-700 dark:text-slate-400">
@@ -148,7 +162,7 @@ export function SchedulesPanel({ settings }: { settings: Settings }) {
         <NumberField id="reminder-max" label="Tối đa (lần, 0 = không giới hạn)" value={form.reminderMax} min={0} max={20} onChange={(v) => set({ reminderMax: v })} />
       </Job>
 
-      <Job job="tasks" about="Thông báo trong app cho người được giao trước khi đến hạn." run={run('tasks')} cols={2} {...job('tasksOn', 'Nhắc hạn công việc')}>
+      <Job job="tasks" about="Thông báo trong app cho người được giao trước khi đến hạn." run={run('tasks')} cols={2} mail={mailOf('TASK_DUE', 'Nhắc hạn công việc')} {...job('tasksOn', 'Nhắc hạn công việc')}>
         <div>
           <label htmlFor="tasks-hour" className={ui.label}>Giờ nhắc</label>
           <HourSelect id="tasks-hour" value={form.tasksHour} onChange={(v) => set({ tasksHour: v })} />
@@ -156,7 +170,7 @@ export function SchedulesPanel({ settings }: { settings: Settings }) {
         <NumberField id="tasks-before" label="Nhắc trước hạn (ngày)" value={form.tasksBefore} min={0} max={14} onChange={(v) => set({ tasksBefore: v })} />
       </Job>
 
-      <Job job="events" about="Mail và thông báo cho người được mời, trừ người đã điểm danh, trước sự kiện có bật ô Gửi mail nhắc trước." run={run('events')} cols={2} {...job('eventsOn', 'Mail nhắc sự kiện')}>
+      <Job job="events" about="Mail và thông báo cho người được mời, trừ người đã điểm danh, trước sự kiện có bật ô Gửi mail nhắc trước." run={run('events')} cols={2} mail={mailOf('EVENT_REMINDER', 'Nhắc trước sự kiện')} {...job('eventsOn', 'Nhắc trước sự kiện')}>
         <div>
           <label htmlFor="events-hour" className={ui.label}>Giờ gửi</label>
           <HourSelect id="events-hour" value={form.eventsHour} onChange={(v) => set({ eventsHour: v })} />

@@ -23,7 +23,7 @@ test('a switch saves at once, an hour waits for Lưu thay đổi', async ({ page
   await expect(page.getByRole('heading', { name: 'Thông báo tự động' }).first()).toBeVisible();
 
   const job = page.getByTestId('job-tasks');
-  const on = job.getByRole('switch', { name: 'Nhắc hạn công việc' });
+  const on = job.getByRole('switch', { name: 'Nhắc hạn công việc', exact: true });
   const was = (await on.getAttribute('aria-checked')) === 'true';
   await on.click();
   await expect(page.getByText(was ? 'Đã tắt nhắc hạn công việc' : 'Đã bật nhắc hạn công việc')).toBeVisible();
