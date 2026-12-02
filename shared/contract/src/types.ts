@@ -184,7 +184,7 @@ export interface ConfigEntry {
 
 export interface Settings {
   configs: ConfigEntry[];
-  triggers: { autoReminder: boolean; adminReport: boolean };
+  triggers: { autoReminder: boolean };
 }
 
 export interface AppData {

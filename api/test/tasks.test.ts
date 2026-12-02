@@ -61,7 +61,7 @@ describe('sanitizeTask', () => {
 
   it('trims, de-duplicates assignees and keeps a valid task', () => {
     expect(sanitizeTask(base)).toEqual({
-      title: 'Báo cáo quý', description: '', assigneeIds: ['3', '5'], dueDate: '2026-10-05', priority: 'high', links: [],
+      title: 'Báo cáo quý', description: '', assigneeIds: ['3', '5'], dueDate: '2026-10-05', dueTime: null, priority: 'high', links: [],
     });
   });
 

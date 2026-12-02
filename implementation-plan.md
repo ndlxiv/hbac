@@ -7424,3 +7424,150 @@ frame-src https://www.youtube-nocookie.com https://www.facebook.com
 - Trang đọc ưu tiên chiều rộng bài viết. Màn rộng có danh sách tài liệu, bài viết và mục lục khi đủ chỗ. Màn vừa giữ danh sách cạnh bài và đưa mục lục về đầu bài. Điện thoại dùng một cột, mở danh sách từ nút Tài liệu và thu gọn mục lục. Bài viết cuộn theo trang. Chỉ vùng điều hướng dài cần cuộn riêng. Số trang của danh sách không giới hạn danh sách điều hướng trong bài.
 - Kiểm tra trên điện thoại, màn vừa và màn rộng, gồm tìm không dấu theo nội dung, Back về đúng kết quả và trang, liên kết mục lục, trang cuối sau khi xóa và tài liệu giới hạn quyền. Giữ URL bài và quyền hiện tại.
 - Mục phân trang thay đổi quyết định trước đây của Plan BX theo phạm vi đã duyệt.
+
+## Trang chủ thành viên: từ "Cá nhân" thành cổng làm việc của CLB (đã duyệt triển khai 02/12/2026)
+
+**Vì sao.** Hôm nay `/portal` ("Cá nhân") mở đầu bằng "Khoản cần trả", QR chuyển khoản và danh sách nợ. Tiền chỉ là một
+mảng của hệ thống. Hướng phát triển là hệ thống chuyển đổi số CLB HUST (thành viên, công việc, sự kiện, tài liệu, thông
+báo, tài chính), nên màn đầu tiên phải trả lời "hôm nay tôi cần làm gì và CLB đang có gì mới", không phải "tôi nợ ai".
+Mẫu tham chiếu: ảnh màn Home của một công cụ quản lý dự án (lời chào, nút tạo, dải tuần, việc sắp tới, dự án, hoạt động).
+
+**Giữ nguyên.** Đường dẫn `/portal` (thư, link cũ, `?bill=`, `?settings=`, `?cal=` vẫn mở đúng chỗ). Quy tắc quyền: trang chỉ
+đọc những gì người xem được phép đọc, Ban không cấp hay chặn gì. Cựu thành viên thấy bản rút gọn. Mọi chữ trên giao diện
+bằng tiếng Việt, không dùng dấu chấm giữa hay gạch dài.
+
+### Bố cục (từ lg; điện thoại một cột theo thứ tự dưới)
+
+1. **Đầu trang**: ngày (`Thứ Tư, 2 tháng 12`), lời chào theo giờ Việt Nam (`Chào buổi sáng/chiều/tối, <tên>`), nút **Tạo**
+   ở bên phải mở menu của `createEntries` (khoản, công việc, sự kiện, bài viết... chỉ những gì người đó được tạo).
+2. **Dải tuần**: 7 ngày, tuần bắt đầu từ Thứ 2, hôm nay tô nền. Mỗi ô liệt kê sự kiện và công việc đến hạn (số lượng ghi
+   bằng chữ, màu không phải dấu hiệu duy nhất). Bấm một mục mở sự kiện hoặc công việc. Dữ liệu có sẵn: `useMyCalendar`,
+   `getMyUpcoming`. `MiniCalendar` (tháng) giữ lại như một phần của trang, thu gọn xuống dưới.
+3. **Việc của bạn** (cột trái): `MyActions` có sẵn, đã gộp mọi loại việc chờ người xem (công việc, duyệt, xác nhận, điểm
+   danh, thông báo cần xác nhận, nộp tiền, bổ sung tài khoản ngân hàng), cái gấp nhất lên đầu. Tiền chỉ là một loại trong đó.
+4. **Dự án của bạn** (cột trái): thẻ từng dự án người đó tham gia, gồm tên, thanh tiến độ (đã xong / tổng), số việc còn
+   lại của riêng họ; "Tất cả dự án" dẫn tới `/tasks`. Dùng một truy vấn tổng hợp.
+5. **Hoạt động** (cột phải): dòng thời gian những gì mới ở nơi người xem có quyền đọc: công việc đổi trạng thái, bình luận,
+   thông báo của CLB, sự kiện mới, tài liệu vừa cập nhật. Mỗi dòng nói ai làm gì, ở đâu, bao lâu trước và mở đúng chỗ.
+6. **Tài chính của tôi** (thẻ nhỏ, không phải phần chính): chỉ tổng "Tôi cần trả" và "Chờ tôi xác nhận", dẫn tới Thu/Chi.
+   QR, nhóm theo người ứng, "Đã chuyển" và danh sách đầy đủ chuyển sang `/bills` (đã có `OwedCard` ở đó, Plan CE).
+7. **Cựu thành viên**: chỉ Việc của bạn (khoản cũ cần xử lý), thẻ Tài chính và thông báo. Không có Dự án, dải tuần công việc.
+
+Tên mục trong menu: "Cá nhân" đổi thành "Trang chủ" (biểu tượng Home giữ nguyên). Hồ sơ cá nhân, thống kê hoạt động của mình
+và Sắp tới đã có ở `/members/<id>` và trong Cài đặt, nên không mất chỗ nào.
+
+### Việc cần làm, mỗi mục một commit (làm theo thứ tự, mỗi mục có thể hoàn nguyên riêng)
+
+1. **Khung và đầu trang.** `Home` mới thay `Portal` trên `/portal`; lời chào và ngày là hàm thuần có test (`greetingFor`,
+   `weekOf`); menu đổi tên. Phần tiền tạm giữ nguyên ngay dưới để không mất chức năng giữa chừng.
+2. **Dải tuần** từ dữ liệu lịch có sẵn, kèm phiên bản điện thoại (cuộn ngang có nhãn, không tràn).
+3. **Việc của bạn lên đầu, tiền xuống thẻ nhỏ.** Chuyển QR, nhóm nợ, hộp thoại chuyển khoản sang `/bills`; `/portal?bill=`
+   và `useBillLink` vẫn mở khoản đúng (link trong thư đã gửi). Cập nhật e2e của Cá nhân và `pay-groups`.
+4. **Dự án của bạn**: một hành động đọc mới `getMyProjects` (id, tên, đã xong, tổng, việc còn lại của tôi), tính từ bảng
+   công việc theo cùng quy tắc `taskAccess`, không đọc từng dự án một. Thêm vào hợp đồng, `live/effects.ts` và test bất biến.
+5. **Hoạt động**: hành động đọc mới `getHomeActivity` (tối đa 30 dòng, phân trang tiếp), hợp từ `task_activity`, thông báo
+   gửi cho cả CLB, sự kiện và tài liệu, **lọc theo quyền đọc của người xem** trước khi trả (tài liệu có người đọc giới hạn,
+   dự án không tham gia thì chỉ tên, như bảng quyền trong AGENTS.md). Test: người ngoài dự án và cựu thành viên không thấy dòng nào của dự án.
+6. **Tài liệu.** `docs/decisions.md` (vì sao Trang chủ không còn mở đầu bằng tiền), cập nhật AGENTS.md ("Paying from a phone",
+   "What a member owes" nói QR nằm ở Thu/Chi), `screen-prefetch.ts` cho các lần đọc mới.
+
+### Kiểm thử và giới hạn
+
+- Hàm thuần có test Vitest; e2e Playwright cho thành viên, quản trị, cựu thành viên, ở 390 px và 1280 px, sáng và tối (axe,
+  tràn ngang, CSP). Chạy cả bộ `e2e/staging-qa`.
+- Ngân sách gói: Trang chủ là một chunk riêng (lazy), không đưa vào entry (entry đang 149,2 / 150 KB).
+- Mỗi lần đọc mới phải gần như miễn phí trên gói Cloudflare Free: một câu D1, có chỉ mục, không đọc từng hàng theo vòng lặp;
+  đo số hàng đọc trên staging như Plan AU/AV trước khi chuyển lên production.
+- Triển khai: PR vào `staging` trước, thử ở https://staging.hbac.io.vn, `main` chỉ sau khi bạn đồng ý.
+
+### Phạm vi triển khai 02/12/2026
+
+- Giữ `/portal`, tuần bắt đầu Thứ Hai. Dự án đang hoạt động của mình, tin chung đã gửi tới mình, sự kiện thuộc lịch của mình và tài liệu được đọc. Thẻ tài chính ẩn khi cả hai số bằng 0 với thành viên hiện tại.
+- Chuyển nhóm thanh toán, QR và lịch sử vào `/bills?payment=1`. Link cũ chuyển sang đúng luồng. Thành viên mở sự kiện từ lịch tháng, người quản lý mở được trang báo cáo riêng.
+- Dùng bố cục từ Kaneo làm tham chiếu cho lời chào, lịch tuần và hoạt động. Dùng các thành phần giao diện của HBAC và các quyền hiện có.
+
+## Thông báo tự động: gửi ngay ở một phần, nhắc theo lịch ở một phần (đã chốt cách làm 02/12/2026, chờ duyệt để làm)
+
+**Vấn đề.** Cài đặt → Thông báo tự động có hai thẻ cùng nói về một việc, mỗi thẻ một chỗ lưu:
+
+- **Tác vụ tự động** (`SchedulesPanel`): công tắc và giờ chạy của 4 việc (một trong số đó, tóm tắt hằng ngày, bị bỏ theo lời bạn 02/12/2026) (`AUTO_REMINDER_*`, `ADMIN_REPORT_*`, `TASK_REMINDER_*`,
+  `EVENT_REMINDER_*` trong `system_config`).
+- **Gửi kèm mail** (`MailKindsPanel`): một công tắc mỗi loại thông báo, lưu chung trong `MAIL_NOTIFY_KINDS`.
+
+| Tác vụ tự động | Công tắc "Gửi kèm mail" | Cái trùng |
+|---|---|---|
+| Mail nhắc sự kiện (`EVENT_REMINDER_ENABLED`) | Nhắc trước sự kiện (`EVENT_REMINDER`) | Hai công tắc cho một việc. Mặc định việc tắt (`false`) nhưng loại thư bật (`DEFAULT_MAILED_KINDS`), nên màn hình nói "có gửi mail" mà không có gì chạy. Thêm ô "Gửi mail nhắc trước" ở từng sự kiện là lớp thứ ba. |
+| Nhắc hạn công việc (`TASK_REMINDER_*`, chỉ trong app) | Việc sắp đến hạn (`TASK_DUE`) | Cùng thông báo; giờ ở một thẻ, có gửi mail hay không ở thẻ kia. |
+| Báo thanh toán chờ duyệt (`ADMIN_REPORT_*`, mail tóm tắt mỗi ngày) | Có người báo đã chuyển tiền (`PAYMENT_CLAIMED`) | Cùng người nhận, cùng chủ đề: mail ngay từng lần báo cộng mail tóm tắt hằng ngày. Hai việc khác nhau nhưng đặt xa nhau, không có chữ nào nói chúng bổ sung cho nhau. |
+
+Nhắc thanh toán quá hạn (`AUTO_REMINDER_*`) không có cặp, nhưng là việc chỉ gửi mail và chung hạn mức 500 mail mỗi ngày.
+
+**Hướng làm: chỉ đổi giao diện, không đổi dữ liệu.** Không có migration, không đổi khoá `system_config`, không đổi
+`scheduled.ts`, `event-reminders.ts` hay `inbox.ts`: hành vi của hệ thống giữ nguyên, chỉ gộp chỗ cấu hình và nói rõ hơn.
+
+### Giao diện mới: hai phần, theo lúc mail được gửi
+
+Chốt theo lời bạn (02/12/2026): phần lớn mail báo là **ngay khi có thao tác** (khoản, thanh toán, giao việc, vai trò, sự kiện mới...), chỉ
+mail **nhắc** mới theo giờ và ngày. Nên không xếp theo nhóm Tiền, Công việc nữa mà theo hai phần:
+
+**1. Gửi kèm mail** (tiêu đề ngắn, một dòng mô tả: "Mail đi cùng lúc có thông báo").
+ Mỗi loại một dòng: tên, ai nhận (`kindRow`), một công tắc **Gửi kèm mail** (`MAIL_NOTIFY_KINDS`). Không có giờ,
+không có ngày: mail đi cùng thao tác, qua hàng đợi như bây giờ. Gồm mọi loại trừ `TASK_DUE` và `EVENT_REMINDER`.
+
+**2. Nhắc theo lịch.** Chỉ 3 dòng, mỗi dòng có công tắc bật, **Giờ** (0 đến 23, giờ Việt Nam) và số **ngày** của nó; lần chạy gần nhất ngay dưới:
+
+| Dòng | Giờ | Ngày | Có gửi mail không |
+|---|---|---|---|
+| Nhắc khoản quá hạn (`AUTO_REMINDER_*`) | có | quá hạn sau N ngày, nhắc lại mỗi N ngày, tối đa N lần | luôn mail |
+| Nhắc hạn công việc (`TASK_DUE`) | không | **mốc nhắc trước hạn** (xem dưới) | công tắc Gửi kèm mail |
+| Nhắc trước sự kiện (`EVENT_REMINDER`) | không | **mốc nhắc trước giờ bắt đầu** (xem dưới) | công tắc Gửi kèm mail |
+
+Công tắc Gửi kèm mail của hai dòng cuối mờ, kèm chữ lý do, khi dòng đang tắt ("Cần bật nhắc"). Như vậy `TASK_DUE` và `EVENT_REMINDER`
+không còn nằm trong danh sách "ngay khi có thao tác", nơi người đọc tưởng chúng cũng gửi ngay.
+
+**Giới hạn của dòng đầu (nhắc khoản quá hạn), không đổi:** chạy theo giờ tròn, mỗi ngày một lần, không có phút, không chọn thứ trong tuần.
+
+### Mốc nhắc trước hạn (hai dòng cuối), đã chốt
+
+Nhắc thường là một mốc cố định trước hạn (30 phút, 1 tiếng), không phải "N ngày, vào giờ X". Mốc chọn nhiều được: 1 ngày, 3 giờ, 1 giờ,
+30 phút, 15 phút. **Mặc định: nhắc trước 1 giờ.**
+
+- **Mail nhắc là cài đặt của quản trị viên** (đã chốt): nhắc bật và gửi mail mặc định cho cả CLB (`EVENT_REMINDER_ENABLED` và `TASK_REMINDER_ENABLED`
+  đều `true`, loại thư đã nằm trong `DEFAULT_MAILED_KINDS`). Ai không muốn nhận mail thì tắt "Thông báo qua mail" của chính mình trong Cài đặt (có sẵn).
+  Hết cảnh "mail bật mà việc nhắc tắt".
+- **Bỏ ô "Gửi mail nhắc trước" ở từng sự kiện** (đã chốt): form sự kiện không còn ô đó, `remindEventsDue` không còn lọc theo `events.remind_by_mail`.
+  Cột giữ nguyên trong D1 (không dựng lại bảng), không ai đọc. Các sự kiện sắp tới từng bỏ tích cũng sẽ được nhắc: nói rõ trong PR.
+- **Sự kiện.** Nhắc chạy trong lần kiểm tra **mỗi phút** đã có (`MAIL_CRON`, `mailTick`), không thêm lịch. Khoá mới `EVENT_REMINDER_OFFSETS`
+  (phút, cách nhau bằng dấu phẩy, mặc định `60`). Truy vấn có chỉ mục trên `starts_at`, chỉ sự kiện bắt đầu trong khoảng mốc lớn nhất; đo số hàng đọc mỗi phút trên staging
+  trước production (gói Cloudflare Free). Chống nhắc hai lần: bảng mới `event_reminder_marks (event_id, member_id, offset_minutes)`, claim trước như `remindEventsDue` đang làm
+  (không sửa `event_reminders`: deploy từ chối migration dựng lại bảng). Nhắc "1 ngày trước" sẽ đến đúng giờ bắt đầu trừ 24 giờ, không còn "20:00 hôm trước".
+- **Công việc, hướng B (đã chốt): thêm ô giờ vào từng việc.**
+  - `tasks.due_time` (`HH:MM`, giờ Việt Nam, tuỳ chọn, cột thêm bằng `ALTER TABLE ... ADD COLUMN`, không dựng lại bảng; chỉ có khi đã có `due_date`).
+  - Hợp đồng (`TaskInput`, thẻ và chi tiết việc), `sanitize` kiểm giờ thật, form tạo và sửa việc (ô giờ cạnh ô hạn, sửa tại chỗ như các ô khác, `TaskInline`), thẻ việc, lịch tuần và danh sách
+    Trang chủ hiện giờ, so sánh "quá hạn" theo giờ khi có.
+  - Việc **có giờ** nhắc theo mốc phút (khoá `TASK_REMINDER_OFFSETS`, mặc định `60`), trong `mailTick`, bảng `task_reminder_marks (task_id, member_id, offset_minutes)`.
+  - Việc **chỉ có ngày** giữ cách hôm nay (`TASK_REMINDER_TIME`, `TASK_REMINDER_DAYS_BEFORE`, một dòng "Việc chỉ có ngày" trong dòng Nhắc hạn công việc), nên việc cũ không mất nhắc.
+  - Người nhận như hôm nay: người được giao, người tạo khi chưa có ai nhận (Plan DE A), không nhắc việc đã xong.
+- **Cũng đã chốt nhờ lời bạn:** gộp hẳn hai thẻ thành một (phần "Gửi kèm mail" và phần "nhắc theo lịch"), bỏ mail tóm tắt hằng ngày.
+
+### Việc cần làm, mỗi mục một commit (làm theo thứ tự, mỗi mục hoàn nguyên được riêng)
+
+1. **Bảng dòng** thuần trong hợp đồng (`NOTICE_RULES`): mỗi dòng là một loại thông báo (phần ngay) hoặc một tác vụ theo lịch, có loại thư (nếu có), tác vụ (nếu có), các ô giờ, ngày, mốc.
+   Test giữ: mỗi `ScheduleJob` còn lại có đúng một dòng, mỗi loại trong `MAILABLE_KINDS` xuất hiện nhiều nhất một lần.
+2. **`NoticeRulesPanel`** thay `SchedulesPanel` và `MailKindsPanel` trong `ClubSection` (giữ `schedule-form.ts`, `mail-kinds.ts` và test của chúng): phần "Gửi kèm mail" (một công tắc mail mỗi loại)
+   và phần "Nhắc theo lịch" (Nhắc khoản quá hạn: giờ và ngày; Nhắc hạn công việc và Nhắc trước sự kiện: các ô mốc, công tắc Gửi kèm mail mờ kèm lý do khi dòng tắt).
+3. **e2e** `mail-notify.spec.ts` và `settings-automation.spec.ts` theo giao diện mới (giữ test id `mail-kinds`, `jobs-save`; axe, 390 và 1280 px, sáng và tối).
+4. **Bỏ tóm tắt hằng ngày** (`digest`): khỏi `JOBS`, `ScheduleJob`, `scheduled.ts` (`sendApprovalDigest`), panel, mẫu mail, test; khoá `ADMIN_REPORT_*` không xoá khỏi D1.
+   Trước khi bỏ, đọc `ADMIN_REPORT_ENABLED` trên staging và production: nếu production đang bật, báo bạn trước.
+5. **Sự kiện theo mốc**: migration `event_reminder_marks`, `EVENT_REMINDER_OFFSETS`, nhắc trong `mailTick`, bỏ ô "Gửi mail nhắc trước" ở form và hợp đồng; test thuần "mốc nào đến hạn lúc này" (không đồng hồ, không D1).
+6. **Giờ hạn công việc**: migration `due_time`, hợp đồng, form, thẻ, lịch tuần, Trang chủ, e2e.
+7. **Công việc theo mốc**: migration `task_reminder_marks`, `TASK_REMINDER_OFFSETS`, nhắc trong `mailTick` cho việc có giờ; việc chỉ có ngày giữ cách cũ.
+8. **Chữ và tài liệu**: nhãn thẻ, `hint` trong `settings-sections.ts`, `AGENTS.md` (Scheduled jobs, Projects and tasks), `docs/decisions.md`.
+
+### Giới hạn và rủi ro
+
+- Ba migration cộng thêm (bảng hoặc cột), không có cái nào dựng lại bảng, nên workflow deploy chạy được tự động.
+- Nhắc theo phút chạy mỗi phút: hai truy vấn có chỉ mục mỗi phút. Phải đo số hàng D1 đọc trên staging trước khi lên production.
+- Bản ghi việc có thêm `due_time`: kiểm `taskAccess`, bản sao lưu việc bị xoá (`archived_records`), lịch (`getMyCalendar`) và xuất dữ liệu (`export`, không có cột nào là thông tin cá nhân) vẫn đúng.
+- Trang là một chunk riêng (đã lazy); ngân sách entry 149,5 / 150 KB không được chạm.
+- Triển khai: PR vào `staging`, thử ở https://staging.hbac.io.vn, `main` chỉ sau khi bạn đồng ý.

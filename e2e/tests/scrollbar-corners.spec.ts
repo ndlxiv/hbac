@@ -40,12 +40,12 @@ for (const [label, width, height] of [['computer', 1280, 720], ['phone', 390, 70
     await page.setViewportSize({ width, height });
     const problems: string[] = [];
     const bill = await call<Array<{ billId: number }>>('GET', '/me/bills');
-    for (const path of ['/portal?settings=profile', '/portal?settings=roles', '/portal?settings=members', '/portal?settings=teams', '/mail?new=1', '/docs', '/notifications', ...(bill.ok && bill.data[0] ? [`/bills?bill=${bill.data[0].billId}`] : [])]) {
+    for (const path of ['/home?settings=profile', '/home?settings=roles', '/home?settings=members', '/home?settings=teams', '/mail?new=1', '/docs', '/notifications', ...(bill.ok && bill.data[0] ? [`/bills?bill=${bill.data[0].billId}`] : [])]) {
       await page.goto(path);
       await page.waitForTimeout(1000);
       for (const p of await offenders(page)) problems.push(`${path}: ${p}`);
     }
-    await page.goto('/portal?settings=roles');
+    await page.goto('/home?settings=roles');
     await page.getByRole('button', { name: 'Tạo vai trò' }).first().click();
     await page.waitForTimeout(600);
     for (const p of await offenders(page)) problems.push(`Tạo vai trò: ${p}`);

@@ -11,6 +11,7 @@ const card = (over: Partial<TaskCard>): TaskCard => ({
   status: 'todo',
   priority: 'normal',
   dueDate: null,
+  dueTime: null,
   assignees: [person('2', 'Lê Minh Cường')],
   createdBy: person('1', 'Nguyễn Văn An'),
   updatedAt: '2026-09-20T00:00:00Z',
@@ -110,7 +111,7 @@ describe('dates', () => {
 
 describe('older work read on request (Plan AV)', () => {
   const card = (id: number, status: TaskCard['status'], doneAt: string | null = null) =>
-    ({ id, publicId: `00000000-0000-4000-8000-${String(id).padStart(12, '0')}`, projectId: 1, title: `t${id}`, status, priority: 'normal', dueDate: null, assignees: [], createdBy: { memberId: '1', fullName: 'A' }, updatedAt: '2026-10-01T10:00:00+07:00', doneAt, commentCount: 0, linkCount: 0 }) as TaskCard;
+    ({ id, publicId: `00000000-0000-4000-8000-${String(id).padStart(12, '0')}`, projectId: 1, title: `t${id}`, status, priority: 'normal', dueDate: null, dueTime: null, assignees: [], createdBy: { memberId: '1', fullName: 'A' }, updatedAt: '2026-10-01T10:00:00+07:00', doneAt, commentCount: 0, linkCount: 0 }) as TaskCard;
   const now = Date.parse('2026-10-01T12:00:00+07:00');
   const old = card(3, 'done', '2026-07-01T10:00:00+07:00');
 

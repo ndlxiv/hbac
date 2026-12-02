@@ -1,5 +1,5 @@
 import type { Permission } from '@hbac/contract';
-import { BookMarked, CalendarPlus, CircleDollarSign, FileText, Mail, Megaphone, type LucideIcon } from 'lucide-react';
+import { BookMarked, CalendarPlus, CircleDollarSign, FileText, FolderKanban, Mail, Megaphone, type LucideIcon } from 'lucide-react';
 import { paths } from './paths';
 
 export interface CreateEntry {
@@ -15,18 +15,23 @@ export interface CreateEntry {
   anyPermission?: Permission[];
 }
 
+// In the order of the sidebar's tabs (Thông báo, Công việc, Sự kiện, Thu/Chi, Tài liệu, Bài viết, Gửi mail), so the
+// list reads like the menu beside it.
 const ENTRIES: CreateEntry[] = [
-  { key: 'bill', label: 'Khoản thu chi', to: paths.create, icon: CircleDollarSign, home: paths.bills },
+  { key: 'announcement', label: 'Thông báo', to: `${paths.notifications}?tab=sent&compose=1`, icon: Megaphone, home: paths.notifications, permission: 'notifications.send' },
+  // Anyone in a project adds tasks (Plan AS); the board says why when this member is in none yet.
+  { key: 'task', label: 'Công việc', to: `${paths.tasks}?new=1`, icon: FolderKanban, home: paths.tasks },
   { key: 'event', label: 'Sự kiện', to: `${paths.events}?new=1`, icon: CalendarPlus, home: paths.events, permission: 'events.manage' },
+  { key: 'bill', label: 'Khoản thu chi', to: paths.create, icon: CircleDollarSign, home: paths.bills },
+  { key: 'doc', label: 'Tài liệu', to: paths.docNew, icon: BookMarked, home: paths.docs, permission: 'docs.manage' },
   { key: 'post', label: 'Bài viết', to: paths.postNew, icon: FileText, home: paths.posts, permission: 'posts.manage' },
   { key: 'campaign', label: 'Đợt gửi mail', to: `${paths.mail}?new=1`, icon: Mail, home: paths.mail, anyPermission: ['mail.campaigns', 'mail.draft'] },
-  { key: 'doc', label: 'Tài liệu', to: paths.docNew, icon: BookMarked, home: paths.docs, permission: 'docs.manage' },
-  { key: 'announcement', label: 'Thông báo', to: `${paths.notifications}?tab=sent&compose=1`, icon: Megaphone, home: paths.notifications, permission: 'notifications.send' },
 ];
 
 /**
  * What the phone bar's "+" offers (Plan BY): only what this member may create, with what belongs to
- * the screen they stand on first. One entry means no choice: the button goes straight there.
+ * the screen they stand on first. One entry means no choice: the button goes straight there (a member always has
+ * the khoản and a task, so in practice it is a list).
  */
 export function createEntries(can: (p: Permission) => boolean, pathname: string): CreateEntry[] {
   const mine = ENTRIES.filter((e) => (!e.permission || can(e.permission)) && (!e.anyPermission || e.anyPermission.some(can)));

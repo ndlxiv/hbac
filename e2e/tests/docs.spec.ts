@@ -170,7 +170,7 @@ test('a phone writes without the bottom bar in the way', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/docs/new');
   await expect(page.locator('#doc-body')).toBeVisible();
-  await expect(page.getByRole('navigation').filter({ hasText: 'Cá nhân' }).last()).toBeHidden();
+  await expect(page.getByRole('navigation').filter({ hasText: 'Trang chủ' }).last()).toBeHidden();
 });
 
 test('a phone can open the document tree and read a linked section with code and a callout', async ({ page }) => {

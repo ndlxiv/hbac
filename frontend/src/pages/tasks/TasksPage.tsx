@@ -210,6 +210,16 @@ export function TasksPage() {
     setCreating(status);
   };
 
+  useEffect(() => {
+    if (params.get('new') !== '1' || isPending) return;
+    if (canAddHere) setCreating('todo');
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete('new');
+      return next;
+    }, { replace: true });
+  }, [params, isPending, canAddHere, setParams]);
+
   // The board holds the work in progress (Plan AV). A project's older finished
   // tasks are read when asked for, 100 at a time; an archived project's when it is opened.
   const [askedHistory, setAskedHistory] = useState<ReadonlySet<number>>(() => new Set());

@@ -4,7 +4,7 @@ import { signIn } from '../support/harness';
 test('invalid website settings point to the field and stay there until edited', async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/portal?settings=system');
+  await page.goto('/home?settings=system');
   const settings = page.getByTestId('settings-system');
   const website = settings.getByLabel('Địa chỉ website');
   await website.fill('http://example.test');

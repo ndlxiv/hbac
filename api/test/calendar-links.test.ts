@@ -31,7 +31,7 @@ describe('calendar links', () => {
 
   it('puts both links under the button, escaped, and in the text part', () => {
     const links = calendarLinks(e)!;
-    const mail = templates.notification({ fullName: 'A', title: 'Sự kiện ngày mai: Họp', body: 'x', link: '/portal?event=1', action: 'Xem sự kiện', appUrl: 'https://hbac.io.vn', calendar: links }, 'HBAC');
+    const mail = templates.notification({ fullName: 'A', title: 'Sự kiện ngày mai: Họp', body: 'x', link: '/home?event=1', action: 'Xem sự kiện', appUrl: 'https://hbac.io.vn', calendar: links }, 'HBAC');
     expect(mail.html).toContain('Thêm vào lịch');
     expect(mail.html).toContain('Google Calendar');
     expect(mail.html).toContain(links.google.replace(/&/g, '&amp;'));

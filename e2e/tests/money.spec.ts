@@ -27,10 +27,10 @@ test.beforeAll(async () => {
   sql(`UPDATE bills SET bill_date = date('now', '+7 hours', '-12 days'), opened_at = datetime('now', '+7 hours', '-12 days') WHERE id = ${ids.ao}`);
 });
 
-test('Cá nhân says what is still to pay, by person, apart from what was reported', async ({ page }) => {
+test('Thu/Chi says what is still to pay, by person, apart from what was reported', async ({ page }) => {
   await signInAs(page, bao);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/portal');
+  await page.goto('/bills?payment=1');
   await expect(page.getByTestId('portal-to-pay')).toContainText('200.000');
   await expect(page.getByTestId('portal-reported')).toHaveCount(0);
 
@@ -72,7 +72,7 @@ test('Thu/Chi shows what a member owes instead of the form', async ({ page }) =>
   await expect(owed).toContainText('Tôi cần trả');
   await expect(owed).toContainText('Trả cho Nguyễn Minh Anh');
   await owed.getByTestId('bills-owed-pay').click();
-  await expect(page).toHaveURL(/\/portal/);
+  await expect(page).toHaveURL(/\/bills\?payment=1/);
 });
 
 test('the one who fronted it sees who waits on them in the list', async ({ page }) => {
@@ -90,7 +90,7 @@ test('the one who fronted it sees who waits on them in the list', async ({ page 
 test('a phone shows the same groups, a card each, nothing wider than the screen', async ({ page }) => {
   await signInAs(page, bao);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/portal');
+  await page.goto('/bills?payment=1');
   const groups = page.locator('section[aria-labelledby="portal-debts-m"]').getByTestId('pay-group');
   await expect(groups.first()).toContainText('Trả cho Nguyễn Minh Anh');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);

@@ -54,7 +54,7 @@ export function CheckInPage() {
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {result.late ? `Muộn sau ${lateFrom(result.startsAt, result.lateMinutes)}. ` : ''}Đã ghi vào điểm danh của bạn.
             </p>
-            <Link to="/portal" className={`${ui.button.secondary} w-full`}>
+            <Link to="/home" className={`${ui.button.secondary} w-full`}>
               Về trang cá nhân
             </Link>
           </>

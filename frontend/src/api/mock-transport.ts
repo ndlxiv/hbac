@@ -59,7 +59,7 @@ const APP_DATA: AppData = {
       { key: 'MAX_REMINDERS', value: 3 },
       { key: 'PUBLIC_APP_URL', value: 'https://hbac.io.vn/' },
     ],
-    triggers: { autoReminder: true, adminReport: false },
+    triggers: { autoReminder: true },
   },
 };
 
@@ -85,6 +85,8 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
   addMembers: { added: [], skipped: [] },
   listRoles: ROLES,
   getMyDebts: DEBTS,
+  getMyProjects: [],
+  getHomeActivity: { items: [], next: null },
   getMyCalendar: { month: '2026-10', events: [{ eventId: 1, title: 'Họp CLB tháng 10', startsAt: '2026-10-20T18:30', kind: 'meeting' }], tasks: [{ taskId: 1, publicId: 'mock', title: 'Thiết kế poster HBAAC', dueDate: '2026-10-22' }] },
   getMyUpcoming: {
     events: [{ eventId: 1, title: 'Họp CLB tháng 10', startsAt: '2026-10-20T18:30', location: 'D3-301', kind: 'meeting' }],
@@ -140,7 +142,7 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
   listMyNotifications: {
     items: [
       { id: 3, kind: 'ANNOUNCEMENT', title: 'Nộp minh chứng chi workshop SQL', body: 'Các bạn đã ứng tiền in ấn gửi ảnh hoá đơn trước thứ 6.', link: '/notifications', createdAt: '2026-09-25T03:00:00Z', read: false, readAt: null, requiresAck: true },
-      { id: 2, kind: 'BILL_NEW', title: 'Khoản cần trả: Tiền sân cầu lông tháng 6', body: 'Bạn cần trả 200.000đ cho Nguyễn Văn An.', link: '/portal?bill=12', createdAt: '2026-09-25T02:00:00Z', read: false, readAt: null, requiresAck: false },
+      { id: 2, kind: 'BILL_NEW', title: 'Khoản cần trả: Tiền sân cầu lông tháng 6', body: 'Bạn cần trả 200.000đ cho Nguyễn Văn An.', link: '/home?bill=12', createdAt: '2026-09-25T02:00:00Z', read: false, readAt: null, requiresAck: false },
       { id: 1, kind: 'ANNOUNCEMENT', title: 'Họp CLB tối thứ 6', body: '19h tại D9.', link: '/notifications', createdAt: '2026-09-24T12:00:00Z', read: true, readAt: '2026-09-24T13:00:00Z', requiresAck: false },
     ],
     unread: 2,

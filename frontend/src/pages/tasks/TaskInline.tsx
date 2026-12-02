@@ -28,6 +28,7 @@ export function inputOf(t: Task): TaskInput {
     description: t.description,
     assigneeIds: t.assignees.map((a) => a.memberId),
     dueDate: t.dueDate,
+    dueTime: t.dueTime,
     priority: t.priority,
     links: t.links,
   };
@@ -276,40 +277,54 @@ export function AssigneesField({ task, project, editable, patch, saving, childre
   );
 }
 
-/** The deadline: a date field that saves when left or on Enter; Bỏ hạn clears it. */
+/** The deadline: a date and an optional time that save together when focus leaves them or on Enter; Bỏ hạn clears both. */
 export function DueField({ task, editable, patch, saving, children }: { task: Task; editable: boolean; patch: Patch; saving: Field | null; children: React.ReactNode }) {
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraft] = useState<{ date: string; time: string } | null>(null);
   if (!editable) return <>{children}</>;
-  const commit = async (value: string | null) => {
-    const dueDate = value || null;
-    if (dueDate === task.dueDate) return setDraft(null);
-    if (await patch('dueDate', { dueDate })) setDraft(null);
+  const commit = async (value: { date: string; time: string } | null) => {
+    const dueDate = value?.date || null;
+    const dueTime = dueDate && value?.time ? value.time : null;
+    if (dueDate === task.dueDate && dueTime === task.dueTime) return setDraft(null);
+    if (await patch('dueDate', { dueDate, dueTime })) setDraft(null);
   };
   if (draft !== null) {
+    const key = (e: React.KeyboardEvent) => {
+      if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) void commit(draft);
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        // Also keeps the dialog around it open (a native dialog closes on an Esc nobody prevented).
+        e.preventDefault();
+        setDraft(null);
+      }
+    };
     return (
-      <div className="flex min-w-0 flex-1 items-center gap-1.5">
+      <div
+        className="flex min-w-0 flex-1 items-center gap-1.5"
+        onBlur={(e) => {
+          // Moving between the date, the time and Bỏ hạn stays inside; leaving them saves, but never for Bỏ hạn.
+          const next = e.relatedTarget as HTMLElement | null;
+          if (next && e.currentTarget.contains(next)) return;
+          void commit(draft);
+        }}
+      >
         <input
           autoFocus
           type="date"
-          value={draft}
+          value={draft.date}
           aria-label="Hạn chót"
           disabled={saving !== null}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={(e) => {
-            // Leaving for the Bỏ hạn button must not save the date first.
-            if ((e.relatedTarget as HTMLElement | null)?.dataset.clearDue) return;
-            void commit(draft);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) void commit(draft);
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              // Also keeps the dialog around it open (a native dialog closes on an Esc nobody prevented).
-              e.preventDefault();
-              setDraft(null);
-            }
-          }}
+          onChange={(e) => setDraft({ date: e.target.value, time: e.target.value ? draft.time : '' })}
+          onKeyDown={key}
           className={`${ui.fieldBox} min-h-9 w-full min-w-0 px-2 text-sm`}
+        />
+        <input
+          type="time"
+          value={draft.time}
+          aria-label="Giờ hạn"
+          disabled={saving !== null || !draft.date}
+          onChange={(e) => setDraft({ ...draft, time: e.target.value })}
+          onKeyDown={key}
+          className={`${ui.fieldBox} min-h-9 w-28 shrink-0 px-2 text-sm`}
         />
         {task.dueDate && (
           <button
@@ -327,7 +342,7 @@ export function DueField({ task, editable, patch, saving, children }: { task: Ta
     );
   }
   return (
-    <Editable label="Sửa hạn chót" disabled={saving !== null} onOpen={() => setDraft(task.dueDate ?? '')}>
+    <Editable label="Sửa hạn chót" disabled={saving !== null} onOpen={() => setDraft({ date: task.dueDate ?? '', time: task.dueTime ?? '' })}>
       {children}
       {saving === 'dueDate' && <Saving />}
     </Editable>

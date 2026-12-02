@@ -1,3 +1,4 @@
+import type { HomeProject, HomeActivityPage } from './home.js';
 /**
  * THE API CONTRACT — single source of truth for every call between frontend and API.
  *
@@ -179,6 +180,8 @@ export const ACTIONS = {
   setAttendance:        { method: 'POST',   path: '/events/:eventId/attendance/:memberId', args: ['eventId', 'memberId', 'present'], auth: 'events.manage' },
   getMyAttendance:      { method: 'GET',    path: '/me/attendance',                     args: [],                           auth: 'session' },
   getMyUpcoming:        { method: 'GET',    path: '/me/upcoming',                       args: [],                           auth: 'session' },
+  getMyProjects:       { method: 'GET',    path: '/me/home/projects', args: [], auth: 'session' },
+  getHomeActivity:     { method: 'GET',    path: '/me/home/activity', args: ['cursor'], auth: 'session' },
   getMyCalendar:        { method: 'GET',    path: '/me/calendar',                       args: ['month'],                    auth: 'session' },
 
   // --- Ban (teams, Plan AL): grouping members, never a permission. Read through getData. ---
@@ -478,6 +481,8 @@ export interface ApiSignatures {
   setAttendance: [[eventId: number, memberId: string, present: boolean], Ok];
   getMyAttendance: [[], MyAttendanceRow[]];
   getMyUpcoming: [[], MyUpcoming];
+  getMyProjects: [[], HomeProject[]];
+  getHomeActivity: [[cursor?: string], HomeActivityPage];
   getMyCalendar: [[month: string], MyCalendar];
   createTeam: [[data: TeamInput], Team];
   updateTeam: [[teamId: number, data: TeamInput], Team];

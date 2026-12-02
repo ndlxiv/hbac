@@ -38,6 +38,7 @@ export function TaskEditor({ project: given, choices, task, onClose, onSaved }: 
   const [description, setDescription] = useState(task?.description ?? '');
   const [assigneeIds, setAssigneeIds] = useState<string[]>(task?.assignees.map((a) => a.memberId) ?? []);
   const [dueDate, setDueDate] = useState(task?.dueDate ?? '');
+  const [dueTime, setDueTime] = useState(task?.dueTime ?? '');
   const [priority, setPriority] = useState<TaskPriority>(task?.priority ?? 'normal');
   const [links, setLinks] = useState<TaskLink[]>(task?.links ?? []);
   const [q, setQ] = useState('');
@@ -66,7 +67,7 @@ export function TaskEditor({ project: given, choices, task, onClose, onSaved }: 
     if (!title.trim()) return fe.fail(new ApiError('Nhập tiêu đề việc.', 'title'));
     const cleanLinks = links.map((l) => ({ url: l.url.trim(), title: l.title.trim() })).filter((l) => l.url);
     if (cleanLinks.some((l) => !l.url.startsWith('https://'))) return fe.fail(new ApiError('Liên kết phải bắt đầu bằng https://'));
-    const data: TaskInput = { title, description, assigneeIds, dueDate: dueDate || null, priority, links: cleanLinks };
+    const data: TaskInput = { title, description, assigneeIds, dueDate: dueDate || null, dueTime: dueDate && dueTime ? dueTime : null, priority, links: cleanLinks };
     try {
       const saved = await save.mutateAsync({ id: task?.id ?? null, projectId: project.id, data });
       toast.success(task ? 'Đã lưu việc' : 'Đã tạo việc');
@@ -125,8 +126,12 @@ export function TaskEditor({ project: given, choices, task, onClose, onSaved }: 
           <div className="grid gap-3 sm:grid-cols-2 lg:col-start-2 lg:row-start-1">
             <div>
               <label htmlFor="task-due" className={LABEL}>Hạn chót</label>
-              <input {...fe.props('dueDate')} type="date" value={dueDate} onChange={(e) => { setDueDate(e.target.value); fe.touch('dueDate'); }} className={FIELD} />
+              <div className="flex gap-2">
+                <input {...fe.props('dueDate')} type="date" value={dueDate} onChange={(e) => { setDueDate(e.target.value); if (!e.target.value) setDueTime(''); fe.touch('dueDate'); }} className={FIELD} />
+                <input {...fe.props('dueTime')} type="time" aria-label="Giờ hạn (không bắt buộc)" value={dueTime} disabled={!dueDate} onChange={(e) => { setDueTime(e.target.value); fe.touch('dueTime'); }} className={`${FIELD} w-32 shrink-0`} />
+              </div>
               <FieldError {...fe.slot('dueDate')} />
+              <FieldError {...fe.slot('dueTime')} />
             </div>
             <div>
               <p className={LABEL}>Ưu tiên</p>

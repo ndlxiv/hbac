@@ -11,6 +11,6 @@ test('a member opening Sự kiện is told which permission it needs and given a
   const box = page.getByTestId('no-access');
   await expect(box).toContainText('Màn này cần quyền');
   await expect(box).toContainText('nhờ quản trị viên');
-  await box.getByRole('link', { name: 'Về Cá nhân' }).click();
-  await expect(page).toHaveURL(/\/portal/);
+  await box.getByRole('link', { name: 'Về Trang chủ' }).click();
+  await expect(page).toHaveURL(/\/home/);
 });

@@ -14,7 +14,7 @@ for (const [label, width, height] of [['computer', 1440, 900], ['phone', 390, 84
     expect(team.ok, team.error).toBe(true);
     await page.setViewportSize({ width, height });
     await signIn(page);
-    await page.goto('/portal?settings=teams');
+    await page.goto('/home?settings=teams');
     const row = page.getByTestId('team-row').filter({ hasText: `Ban thân dialog ${label}` }).last();
     await row.getByRole('button', { name: /Thao tác/ }).first().click();
     await page.getByRole('menuitem', { name: 'Thêm người vào ban' }).or(page.getByRole('button', { name: 'Thêm người vào ban' })).first().click();

@@ -18,11 +18,14 @@ describe('legacyPath — old Vietnamese URLs keep working', () => {
     ['/join', '/'],
     ['/join/', '/'],
     ['/join//evil.example', '/'],
+    // The member home moved to /home (02/12/2026); the mail and notification links already out still say /portal.
+    ['/portal', '/home'],
+    ['/portal/', '/home'],
   ])('%s → %s', (from, to) => {
     expect(legacyPath(from)).toBe(to);
   });
 
-  it.each(['/', '/news', '/news/x', '/hbaac', '/portal', '/create-bill', '/login', '/tin-tucx', '/api/posts'])(
+  it.each(['/', '/news', '/news/x', '/hbaac', '/home', '/create-bill', '/login', '/tin-tucx', '/api/posts'])(
     'leaves %s alone, so nothing redirects to itself or loops',
     (p) => {
       expect(legacyPath(p)).toBeNull();
@@ -30,7 +33,7 @@ describe('legacyPath — old Vietnamese URLs keep working', () => {
   );
 
   it('never maps a path onto another old path', () => {
-    for (const p of ['/tin-tuc', '/dang-nhap', '/create', '/thong-bao', '/bai-viet', '/noi-dung', '/join']) {
+    for (const p of ['/tin-tuc', '/dang-nhap', '/create', '/thong-bao', '/bai-viet', '/noi-dung', '/join', '/portal']) {
       expect(legacyPath(legacyPath(p)!)).toBeNull();
     }
   });
@@ -51,7 +54,7 @@ describe('landing anchors and news filter', () => {
 });
 
 describe('server-rendered meta follows the new paths', () => {
-  it.each([['/', true], ['/news', true], ['/news/abc', true], ['/hbaac', true], ['/tin-tuc/abc', false], ['/portal', false], ['/api/x', false], ['/assets/a.js', false]])(
+  it.each([['/', true], ['/news', true], ['/news/abc', true], ['/hbaac', true], ['/tin-tuc/abc', false], ['/home', false], ['/api/x', false], ['/assets/a.js', false]])(
     '%s → %s',
     (p, want) => {
       expect(needsMeta(p)).toBe(want);
@@ -61,7 +64,7 @@ describe('server-rendered meta follows the new paths', () => {
 
 describe('email links', () => {
   it('uses real paths, with or without a trailing slash on the app URL', () => {
-    expect(appLink('https://hbac.ndlxiv.workers.dev/', '/portal?bill=12')).toBe('https://hbac.ndlxiv.workers.dev/portal?bill=12');
+    expect(appLink('https://hbac.ndlxiv.workers.dev/', '/home?bill=12')).toBe('https://hbac.ndlxiv.workers.dev/home?bill=12');
     expect(appLink('https://hbac.ndlxiv.workers.dev', '/approvals')).toBe('https://hbac.ndlxiv.workers.dev/approvals');
   });
 

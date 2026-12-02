@@ -20,7 +20,7 @@ for (const [label, width, height] of [['computer', 1280, 800], ['phone', 390, 84
     await signIn(page);
     await page.setViewportSize({ width, height });
 
-    await page.goto('/portal?settings=roles');
+    await page.goto('/home?settings=roles');
     await page.getByRole('button', { name: 'Tạo vai trò' }).first().click();
     const editor = page.getByRole('dialog', { name: 'Tạo vai trò' });
     await expect(editor.locator('input[type="checkbox"]').first()).toBeVisible();

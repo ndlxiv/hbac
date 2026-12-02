@@ -57,7 +57,7 @@ describe('events tell the people invited', () => {
     expect(n.title).toBe('Sự kiện mới: Họp ban');
     expect(n.body).toContain('19:00 01/12/2026');
     expect(n.body).toContain('P.301');
-    expect(n.link).toBe('/portal');
+    expect(n.link).toBe('/home');
   });
 
   it('a change of time or place tells them; a change of nothing but the name does not', async () => {

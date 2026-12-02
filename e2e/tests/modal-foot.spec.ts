@@ -24,7 +24,7 @@ for (const [label, width, height] of [['computer', 1280, 800], ['phone', 390, 84
     await page.setViewportSize({ width, height });
 
     const open = async (section: string, button: string, name: string | RegExp) => {
-      await page.goto(`/portal?settings=${section}`);
+      await page.goto(`/home?settings=${section}`);
       await page.getByRole('button', { name: button }).first().click();
       const dialog = page.getByRole('dialog', { name });
       await expect(dialog).toBeVisible();
@@ -54,7 +54,7 @@ for (const [label, width, height] of [['computer', 1280, 800], ['phone', 390, 84
     }
 
     // Cài đặt → Email: "Cho phép gửi" keeps its tick at the right of its row, beside its name.
-    await page.goto('/portal?settings=email');
+    await page.goto('/home?settings=email');
     const tick = page.locator('#mail-enabled');
     await expect(tick).toBeVisible();
     const row = tick.locator('xpath=ancestor::div[contains(@class,"grid")][1]');

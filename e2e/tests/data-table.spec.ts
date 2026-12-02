@@ -29,7 +29,7 @@ for (const [label, width, height] of [['computer', 1440, 900], ['phone', 390, 84
   test(`Cài đặt → Thành viên: a table from xl, cards below it, ${label}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await signIn(page);
-    await page.goto('/portal?settings=members');
+    await page.goto('/home?settings=members');
     const settings = page.getByTestId('account-dialog');
     if (width >= 1280) {
       await expect(settings.getByRole('table', { name: 'Thành viên' })).toBeVisible();

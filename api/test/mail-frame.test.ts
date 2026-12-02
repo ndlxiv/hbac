@@ -25,7 +25,6 @@ const all = (): Array<[string, { subject: string; html: string }]> => [
   ['billNotice', templates.billNotice(bill(payTo(bank, 160000, 'HBAC 18 ANH')), 'HBAC')],
   ['reminder', templates.reminder({ ...bill(payTo(bank, 160000, 'HBAC 18 ANH')), daysOverdue: 3 }, 'HBAC')],
   ['rejection', templates.rejection({ creatorName: 'An', billId: 18, description: 'x', total: 1000, reason: 'Thiếu hoá đơn' }, 'HBAC')],
-  ['approvalDigest', templates.approvalDigest({ ownerName: 'An', items: [{ memberName: 'Bình', description: 'x', amount: 1000 }], appUrl: APP }, 'HBAC')],
 ];
 
 describe('the system mails\' frame (Plan CS)', () => {
@@ -72,7 +71,7 @@ describe('the system mails\' frame (Plan CS)', () => {
   });
 
   it('a notification that asks for a transfer carries it; others do not', () => {
-    const owed = templates.notification({ fullName: 'An', title: 'Người ứng báo chưa nhận được tiền', body: 'x', link: '/portal?bill=b1', appUrl: APP, pay: payTo(bank, 50000, 'HBAC 18 AN'), payWhose: 'Bảo' }, 'HBAC');
+    const owed = templates.notification({ fullName: 'An', title: 'Người ứng báo chưa nhận được tiền', body: 'x', link: '/home?bill=b1', appUrl: APP, pay: payTo(bank, 50000, 'HBAC 18 AN'), payWhose: 'Bảo' }, 'HBAC');
     expect(owed.html).toContain('img.vietqr.io');
     expect(all()[2]![1].html).not.toContain('Quét mã để chuyển khoản');
   });

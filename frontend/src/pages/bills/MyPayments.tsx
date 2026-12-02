@@ -1,0 +1,407 @@
+import { friendlyError, vnDate } from '@hbac/contract';
+import { DataTable } from '../../components/ui/DataTable';
+import { Modal } from '../../components/ui/Modal';
+import type { DebtItem } from '@hbac/contract';
+import { PayGroups } from '../portal/PayGroups';
+import { debtSummary, groupQrUrl, groupTransferContent, payGroups, type PayGroup } from '../portal/pay-groups';
+import { X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams, Link } from 'react-router-dom';
+import type { MutableRefObject } from 'react';
+import { paths } from '../../routes/paths';
+import { useConfirm } from '../../contexts/confirm';
+import { useToast } from '../../contexts/toast';
+import { useAuthGuard } from '../../hooks/use-auth-guard';
+import { dayVN, formatCurrency } from '../../lib/format';
+import { useMediaQuery } from '../../hooks/use-media-query';
+import { usePaged } from '../../hooks/use-paged';
+import { useTallest } from '../../hooks/use-tallest';
+import { pagingKeys, parseSize, writePaging } from '../../lib/paging';
+import { PageBar } from '../../components/ui/PageBar';
+import { Avatar } from '../../components/ui/Avatar';
+import { BillDetailModal } from './BillDetailModal';
+import { useAvatarOf, useConfirmPayment, useMyDebts, useUnsettledShares } from '../../services/queries';
+import { useBillLink } from './use-bill-link';
+import { BankAppActions } from '../../components/BankAppActions';
+import { CopyValue } from '../../components/CopyValue';
+import * as ui from '../../components/ui/styles';
+import { Tabs } from '../../components/ui/Tabs';
+
+type View = 'unpaid' | 'history';
+
+export function MyPayments() {
+  const handleAuthError = useAuthGuard();
+  const toast = useToast();
+  const confirm = useConfirm();
+
+  const debtQuery = useMyDebts();
+  const { data: debts, isPending: loading } = debtQuery;
+  const confirmPayment = useConfirmPayment();
+  // Money others owe the member, on bills they fronted (the Approvals "Chưa thu" list).
+  const unsettled = useUnsettledShares();
+  const avatarOf = useAvatarOf();
+  const [qrFor, setQrFor] = useState<Transfer | null>(null);
+  // The khoản's page, with its whole history: every member on a khoản may open it (Plan BV).
+  const [openBill, setOpenBill] = useState<number | null>(null);
+  const [params, setSearchParams] = useSearchParams();
+  const [view, setView] = useState<View>(() => params.get('view') === 'history' ? 'history' : 'unpaid');
+  // The payer whose shares are being reported as transferred (one "Đã chuyển" may cover several khoản).
+  const [busyPayer, setBusyPayer] = useState<string | null>(null);
+
+
+  /**
+   * Deep link (?bill=<id>) from an email or a notification: once debts load,
+   * switch to the view that actually contains the bill, then scroll to it and
+   * flash a ring. One-shot per bill id — dlDoneRef stops it re-firing when the
+   * user changes view, and resets when a new id arrives (a notification
+   * clicked while already on this screen).
+   */
+  // Links that cannot be looked up say why and allow retry for transient failures (Plan CK).
+  const { ref: billRef, linked: dlBill, gone: billGone, failure: billFailure, close: closeBillLink } = useBillLink();
+
+  // "Khoản cần trả" in pages (Plan BK), one set for the phone's cards and the table, each with its
+  // own row estimate. A new view (Chưa xong, Đã xong) starts at its first page.
+  // What is still owed is shown by payer, all of it (a handful of people); only the history pages.
+  const listItems = (view === 'history' ? debts?.paidHistory : undefined) ?? [];
+  const unpaidItems = debts?.debts ?? [];
+  const groups = payGroups(unpaidItems);
+  const summary = debtSummary(unpaidItems);
+  const today = vnDate();
+  const wide = useMediaQuery('(min-width: 1024px)');
+  const paged = usePaged(listItems, { id: 'portal-debts', prefix: 'debt', rowEstimate: wide ? 61 : 112, resetKey: view });
+  const tallest = useTallest(paged.pages > 1 && !wide, `${paged.per}|${view}`);
+  const cardsRef = (el: HTMLDivElement | null) => {
+    tallest.ref.current = el;
+    if (!wide) (paged.listRef as MutableRefObject<HTMLElement | null>).current = el;
+  };
+  const cardsMin = Math.max(paged.minHeight ?? 0, tallest.minHeight ?? 0) || undefined;
+  const [dlHighlight, setDlHighlight] = useState<string | null>(null);
+  const dlDoneRef = useRef(false);
+  useEffect(() => {
+    dlDoneRef.current = false;
+  }, [billRef]);
+
+  useEffect(() => {
+    if (!dlBill || loading || dlDoneRef.current) return;
+    const inUnpaid = debts?.debts.some((d) => String(d.billId) === String(dlBill));
+    const inPaid = debts?.paidHistory.some((d) => String(d.billId) === String(dlBill));
+    const targetView: View | null = inUnpaid ? 'unpaid' : inPaid ? 'history' : null;
+    if (!targetView) {
+      setOpenBill(dlBill);
+      dlDoneRef.current = true;
+      return;
+    }
+    if (view !== targetView) {
+      setView(targetView); // switch first; the effect re-runs against the new view
+      return;
+    }
+    // Then the page holding it (Plan BK), in place of the page shown, without a step in the history.
+    const at = listItems.findIndex((d) => String(d.billId) === String(dlBill));
+    const onPage = at < 0 ? paged.page : Math.floor(at / paged.per) + 1;
+    if (onPage !== paged.page) {
+      const keys = pagingKeys('debt');
+      setSearchParams((prev) => new URLSearchParams(writePaging(`?${prev.toString()}`, 'debt', onPage, parseSize(prev.get(keys.size)))), { replace: true });
+      return;
+    }
+    // The table from sm, a card on a phone: the one on screen.
+    const el = [document.getElementById('portal-bill-' + dlBill), document.getElementById('portal-bill-m-' + dlBill)].find((x) => x?.offsetParent) ?? null;
+    if (!el) {
+      setOpenBill(dlBill);
+      dlDoneRef.current = true;
+      return;
+    }
+    dlDoneRef.current = true;
+    el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'center' });
+    setDlHighlight(String(dlBill));
+    setTimeout(() => setDlHighlight(null), 2800);
+  }, [dlBill, loading, debts, view, paged.page, paged.per]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /**
+   * One "Đã chuyển" for everything still owed to one person (Plan CE A2): each share is reported through the same
+   * action as before, one at a time, and the payer still confirms each. What failed is said by name.
+   */
+  const handleReport = async (g: PayGroup) => {
+    const one = g.open.length === 1 ? g.open[0]! : null;
+    const ok = await confirm(
+      one
+        ? `Xác nhận đã chuyển ${formatCurrency(one.amount)} cho ${g.payerName} (Khoản #${one.billId})? ${g.payerName} sẽ xác nhận để hoàn tất.`
+        : `Xác nhận đã chuyển ${formatCurrency(g.toPay)} cho ${g.payerName}, gồm ${g.open.length} khoản? ${g.payerName} sẽ xác nhận từng khoản.`,
+      { title: 'Xác nhận chuyển khoản', confirmText: 'Đã chuyển khoản' },
+    );
+    if (!ok) return;
+    setBusyPayer(g.payerId);
+    const failed: string[] = [];
+    try {
+      for (const d of g.open) {
+        try {
+          await confirmPayment.mutateAsync(d.billId);
+        } catch (e) {
+          if (handleAuthError(e)) return;
+          failed.push(`${d.description}: ${friendlyError(e)}`);
+        }
+      }
+      const done = g.open.length - failed.length;
+      if (failed.length === 0) toast.success(done === 1 ? `Đã báo, chờ ${g.payerName} xác nhận` : `Đã báo ${done} khoản, chờ ${g.payerName} xác nhận`);
+      else toast.error(`${done > 0 ? `Đã báo ${done} khoản. ` : ''}Chưa báo được: ${failed.join('; ')}`);
+    } finally {
+      setBusyPayer(null);
+    }
+  };
+
+  /** The QR for everything still owed to one person: the server's own for one share, one built for several. */
+  const transferFor = (g: PayGroup): Transfer => {
+    const one = g.open.length === 1 ? g.open[0]! : null;
+    const content = groupTransferContent(g.open);
+    return {
+      amount: g.toPay,
+      payerName: g.payerName,
+      what: one ? one.description : `${g.open.length} khoản: ${g.open.map((d) => d.description).join(', ')}`,
+      bank: g.payerBank,
+      qrUrl: one ? one.qrUrl : groupQrUrl(g.payerBank, g.toPay, content),
+      content,
+    };
+  };
+
+  const owed = unsettled.data ?? [];
+  const owedPeople = new Set(owed.map((x) => x.memberId)).size;
+  if (loading) {
+    return (
+      <div className={`${ui.page.manage} animate-pulse space-y-5`}>
+        <div className="h-32 w-full rounded-2xl bg-slate-200 dark:bg-navy-800" />
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <div className="h-72 rounded-2xl bg-slate-200 dark:bg-navy-800" />
+          <div className="h-56 rounded-2xl bg-slate-200 dark:bg-navy-800" />
+        </div>
+      </div>
+    );
+  }
+
+  /** A settled share's chip (the history; what is still owed reads by payer, `PayGroups`). */
+  const stateChip = (item: (typeof listItems)[number]) => <span className={chip.ok}>Đã trả{item.paidDate ? ` ${item.paidDate}` : ''}</span>;
+  const who = (item: (typeof listItems)[number], short = false) => `Người ứng ${item.payerName}, ${short ? dayVN(item.date).slice(0, 5) : dayVN(item.date)}`;
+
+  // One short line: the band above already says 0 đ, and "Tạo khoản" is there too.
+  const empty = (
+    <p className="px-5 py-4 text-sm text-slate-500 dark:text-slate-400" data-testid="portal-empty">
+      {view === 'unpaid' ? 'Không có khoản nào.' : 'Chưa trả khoản nào.'}
+    </p>
+  );
+
+  const ring = (id: number) => (dlHighlight === String(id) ? 'ring-2 ring-inset ring-brand-500' : '');
+  const groupList = (flat: boolean) => (
+    <PayGroups
+      groups={groups}
+      today={today}
+      flat={flat}
+      idPrefix={flat ? 'portal-bill-' : 'portal-bill-m-'}
+      ring={ring}
+      busyPayer={busyPayer}
+      avatarOf={avatarOf}
+      onOpenBill={setOpenBill}
+      onPay={(g) => setQrFor(transferFor(g))}
+      onReport={(g) => void handleReport(g)}
+    />
+  );
+  const shown = view === 'unpaid' ? unpaidItems : listItems;
+  const viewTabs = (phone = false) => (
+    <Tabs
+      className={phone ? '!inline-flex !w-auto' : ''}
+      label="Khoản của tôi"
+      items={[
+        { key: 'unpaid', label: 'Chưa xong' },
+        { key: 'history', label: 'Đã xong' },
+      ]}
+      value={view}
+      onChange={setView}
+    />
+  );
+
+  return (
+    <div className={`${ui.page.manage} space-y-4`}>
+      <div className={`${ui.card} space-y-2`}>
+        <Link to={paths.bills} className={ui.button.secondarySm}>Danh sách thu chi</Link>
+        <p className="font-semibold" hidden={!debts}>Tôi cần trả <span data-testid="portal-to-pay">{formatCurrency(summary.toPay)}</span></p>
+        {summary.reported > 0 && <p className="text-sm" data-testid="portal-reported">Đã báo chuyển {formatCurrency(summary.reported)}, chờ xác nhận</p>}
+      </div>
+      {debtQuery.isError && !debts ? (
+        <p role="alert" className={ui.card}>Chưa tải được khoản thanh toán. <button type="button" className="underline" onClick={() => void debtQuery.refetch()}>Thử lại</button></p>
+      ) : <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        {/* A phone: the title and the tabs on one line, then a card per share (as drawn). */}
+        <section aria-labelledby="portal-debts-m" className="min-w-0 space-y-3 lg:hidden">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <h2 id="portal-debts-m" className="whitespace-nowrap text-sm font-bold text-slate-800 dark:text-slate-100">Khoản cần trả</h2>
+            {viewTabs(true)}
+          </div>
+          {shown.length === 0 ? <div className={`${ui.card} !p-0`}>{empty}</div> : view === 'unpaid' ? groupList(false) : (
+          <>
+          {/* Each card carries its gap below it, so the row estimate is a whole step. */}
+          <div ref={cardsRef} style={cardsMin ? { minHeight: cardsMin } : undefined}>
+          {paged.rows.map((item) => (
+            <div key={item.billId} className="pb-3">
+            <article id={'portal-bill-m-' + item.billId} className={`${ui.card} space-y-2.5 !px-4 !py-3.5 ${ring(item.billId)}`}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <button type="button" onClick={() => setOpenBill(item.billId)} aria-label={`Xem chi tiết và lịch sử khoản #${item.billId}`} className="break-words text-left font-semibold text-slate-800 hover:text-brand-700 hover:underline dark:text-slate-100 dark:hover:text-brand-300">{item.description}</button>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{who(item, true)}</p>
+                </div>
+                <p className="shrink-0 font-bold tabular-nums text-slate-800 dark:text-slate-100">{formatCurrency(item.amount)}</p>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {stateChip(item)}
+              </div>
+            </article>
+            </div>
+          ))}
+          </div>
+          <PageBar paged={paged} noun="khoản" className="!mt-0 !border-t-0 !px-0 !pt-0" />
+          </>
+          )}
+        </section>
+
+        <section aria-labelledby="portal-debts" className={`${ui.card} hidden !p-0 overflow-hidden lg:block`}>
+          <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
+            <div>
+              <h2 id="portal-debts" className="text-sm font-bold text-slate-800 dark:text-slate-100">Khoản cần trả</h2>
+              {view === 'unpaid' && groups.length > 0 && (
+                <p className="text-xs text-slate-500 dark:text-slate-400">Mỗi người ứng một lần chuyển: chuyển xong thì bấm Đã chuyển, họ sẽ xác nhận</p>
+              )}
+            </div>
+            {viewTabs()}
+          </div>
+          {shown.length === 0 ? empty : view === 'unpaid' ? (
+            <>
+              {groupList(true)}
+              <div className="flex min-h-11 items-center justify-end border-t border-slate-100 px-5 text-xs dark:border-navy-700">
+                <Link to={paths.bills} className="font-semibold text-brand-700 hover:underline dark:text-brand-300">Xem tất cả khoản của tôi</Link>
+              </div>
+            </>
+          ) : (
+            <>
+              <DataTable
+                label="Khoản cần thanh toán"
+                rows={paged.rows}
+                rowKey={(item) => item.billId}
+                bodyRef={wide ? paged.listRef : undefined}
+                minHeight={paged.minHeight ? paged.minHeight + 37 : undefined}
+                sticky={false}
+                rowProps={(item) => ({ id: `portal-bill-${item.billId}`, className: ring(item.billId) })}
+                columns={[
+                  {
+                    key: 'bill',
+                    header: 'Khoản',
+                    className: 'py-3',
+                    cell: (item) => (
+                      <>
+                        <button type="button" onClick={() => setOpenBill(item.billId)} aria-label={`Xem chi tiết và lịch sử khoản #${item.billId}`} className="text-left font-semibold text-slate-800 hover:text-brand-700 hover:underline dark:text-slate-100 dark:hover:text-brand-300">{item.description}</button>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">{who(item)}</p>
+                      </>
+                    ),
+                  },
+                  { key: 'state', header: 'Trạng thái', className: 'py-3', cell: (item) => stateChip(item) },
+                  { key: 'amount', header: 'Số tiền', align: 'right', className: 'whitespace-nowrap py-3 font-bold tabular-nums text-slate-800 dark:text-slate-100', cell: (item) => formatCurrency(item.amount) },
+                ]}
+              />
+              {/* The pages (Plan BK), then the way to every bill of mine, which stands alone when one page has no bar (Plan BX). */}
+              <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 border-t border-slate-100 pr-5 text-xs text-slate-500 dark:border-navy-700 dark:text-slate-400">
+                <PageBar paged={paged} noun="khoản" className="min-w-0 flex-1 !border-t-0 !pl-5" />
+                <Link to={paths.bills} className="ml-auto font-semibold text-brand-700 hover:underline dark:text-brand-300">Xem tất cả khoản của tôi</Link>
+              </div>
+            </>
+          )}
+        </section>
+
+        <div className="flex flex-col gap-5">
+          {/* Nobody owing is already the band's 0 đ: the card only comes when someone does. */}
+          {(unsettled.isPending || owed.length > 0) && (
+          <section aria-labelledby="portal-owed" className={`${ui.card} !p-0 overflow-hidden`}>
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
+              <h2 id="portal-owed" className="text-sm font-bold text-slate-800 dark:text-slate-100">Chưa thanh toán cho bạn</h2>
+              {owedPeople > 0 && <span className={chip.warn}>{owedPeople} người</span>}
+            </div>
+            {unsettled.isPending ? (
+              <p className="px-5 py-6 text-sm text-slate-500 dark:text-slate-400">Đang tải…</p>
+            ) : (
+              <ul className="divide-y divide-slate-100 dark:divide-navy-700">
+                {owed.slice(0, 5).map((x) => (
+                  <li key={`${x.billId}-${x.memberId}`}>
+                    <Link to={`${paths.approvals}?tab=unsettled`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50 dark:hover:bg-navy-700/40">
+                      <span className="flex min-w-0 items-center gap-3">
+                        <Avatar name={x.memberName} url={avatarOf(x.memberId)} className="h-7 w-7 text-xs" />
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{x.memberName}</span>
+                          <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{x.description}</span>
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-sm font-bold tabular-nums text-slate-800 dark:text-slate-100">{formatCurrency(x.amount)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          )}
+        </div>
+      </div>}
+      {qrFor && <QrDialog item={qrFor} onClose={() => setQrFor(null)} />}
+      {openBill !== null && <BillDetailModal billId={openBill} onClose={() => { setOpenBill(null); closeBillLink(); }} />}
+      {openBill === null && (billGone || billFailure) && <BillDetailModal billId={null} failure={billFailure} onClose={closeBillLink} />}
+    </div>
+  );
+}
+
+const CHIP = 'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold';
+const chip = {
+  ok: `${CHIP} bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300`,
+  warn: `${CHIP} bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300`,
+};
+
+/**
+ * How to pay one share: the QR to scan from another screen; on a phone also the bank's app and the QR as
+ * a picture (`BankAppActions`, Plan BZ), since it cannot scan its own screen; and every detail to copy.
+ * Someone who fronted a khoản may have taken their account away since: it says so, never a broken picture.
+ */
+interface Transfer {
+  amount: number;
+  payerName: string;
+  /** The khoản's name, or "2 khoản: A, B" for one transfer covering several (Plan CE A2). */
+  what: string;
+  bank: DebtItem['payerBank'];
+  qrUrl: string;
+  content: string;
+}
+
+function QrDialog({ item, onClose }: { item: Transfer; onClose: () => void }) {
+  const bank = item.bank;
+  return (
+    <Modal open onClose={onClose} size="short" labelledBy="qr-title" testId="qr-dialog">
+      <div className="min-h-0 flex-1 overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 id="qr-title" className="text-lg font-bold text-slate-800 dark:text-slate-100">Chuyển {formatCurrency(item.amount)}</h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400">cho {item.payerName}, {item.what}</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Đóng" className={ui.iconButton}>
+            <X size={18} aria-hidden />
+          </button>
+        </div>
+        {bank && item.qrUrl ? (
+          <>
+            <img src={item.qrUrl} alt={`Mã VietQR chuyển cho ${item.payerName}`} className="mx-auto mt-3 aspect-[27/32] w-full max-w-[11rem] rounded-xl bg-white object-contain p-1 md:max-w-[16rem]" />
+            <p className="mt-1 hidden text-center text-xs text-slate-500 md:block dark:text-slate-400">Quét bằng app ngân hàng để chuyển</p>
+            <BankAppActions transfer={{ ...bank, amount: item.amount, content: item.content }} qrUrl={item.qrUrl} backTo={`${paths.bills}?payment=1`} />
+            <div className="mt-3 space-y-0.5 rounded-xl bg-slate-50 px-3 py-1 dark:bg-navy-900" data-testid="transfer-details">
+              <CopyValue label="Ngân hàng" value={bank.bankCode} />
+              <CopyValue label="Số tài khoản" value={bank.bankNumber} />
+              <CopyValue label="Số tiền" value={String(item.amount)} />
+              <CopyValue label="Nội dung chuyển khoản" value={item.content} />
+            </div>
+          </>
+        ) : (
+          <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200" data-testid="transfer-no-bank">
+            {item.payerName} chưa có tài khoản ngân hàng trên hệ thống. Nhờ họ thêm ở Cài đặt, Ngân hàng nhận tiền, rồi quay lại đây.
+          </p>
+        )}
+      </div>
+    </Modal>
+  );
+}

@@ -43,6 +43,7 @@ export interface TaskRow {
   status: TaskStatus;
   priority: TaskPriority;
   due_date: string | null;
+  due_time: string | null;
   links: string;
   created_by: number;
   created_by_name: string;
@@ -73,7 +74,7 @@ export interface ActivityRow {
 }
 
 const SELECT_TASK = `
-  SELECT t.id, t.public_id, t.project_id, t.title, t.description, t.status, t.priority, t.due_date, t.links, t.created_by,
+  SELECT t.id, t.public_id, t.project_id, t.title, t.description, t.status, t.priority, t.due_date, t.due_time, t.links, t.created_by,
          m.full_name AS created_by_name, t.created_at, t.updated_at, t.done_at,
          t.comment_count
   FROM tasks t JOIN members m ON m.id = t.created_by`;
@@ -83,7 +84,7 @@ const SELECT_TASK = `
  * never shows; up to a thousand of them are read whenever the board changes.
  */
 const SELECT_CARD = `
-  SELECT t.id, t.public_id, t.project_id, t.title, '' AS description, t.status, t.priority, t.due_date, '[]' AS links,
+  SELECT t.id, t.public_id, t.project_id, t.title, '' AS description, t.status, t.priority, t.due_date, t.due_time, '[]' AS links,
          json_array_length(t.links) AS link_count, t.created_by,
          m.full_name AS created_by_name, t.created_at, t.updated_at, t.done_at,
          t.comment_count
@@ -191,7 +192,7 @@ export async function listTaskRows(
     db.prepare('SELECT id, full_name FROM members'),
     db.prepare('SELECT project_id, member_id, role FROM project_members'),
     db.prepare(
-      `SELECT t.id, t.public_id, t.project_id, t.title, '' AS description, t.status, t.priority, t.due_date, '[]' AS links,
+      `SELECT t.id, t.public_id, t.project_id, t.title, '' AS description, t.status, t.priority, t.due_date, t.due_time, '[]' AS links,
               json_array_length(t.links) AS link_count, t.created_by, t.created_at, t.updated_at, t.done_at, t.comment_count
        FROM tasks t WHERE ${ON_BOARD} ORDER BY t.updated_at DESC, t.id DESC LIMIT ?`,
     ).bind(limit),
@@ -473,8 +474,8 @@ export async function insertTask(db: D1Database, projectId: number, t: TaskInput
   const ids = t.assigneeIds.map(Number);
   const res = await db.batch([
     db
-      .prepare('INSERT INTO tasks (project_id, title, description, priority, due_date, links, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .bind(projectId, t.title, t.description, t.priority, t.dueDate, JSON.stringify(t.links), createdBy),
+      .prepare('INSERT INTO tasks (project_id, title, description, priority, due_date, due_time, links, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(projectId, t.title, t.description, t.priority, t.dueDate, t.dueTime ?? null, JSON.stringify(t.links), createdBy),
     // Nobody yet is allowed (Plan DE A): an INSERT with no row is no SQL at all.
     ...(ids.length ? [db.prepare(`INSERT INTO task_assignees (task_id, member_id, assigned_at) VALUES ${ids.map(() => `(${NEW_ID}, ?, datetime('now', '+7 hours'))`).join(', ')}`).bind(...ids)] : []),
     db.prepare(`INSERT INTO task_activity (task_id, member_id, kind) VALUES (${NEW_ID}, ?, 'created')`).bind(createdBy),
@@ -490,10 +491,10 @@ export async function updateTaskRow(db: D1Database, id: number, t: TaskInput, by
   const stmts: D1PreparedStatement[] = [
     db
       .prepare(
-        `UPDATE tasks SET title = ?, description = ?, priority = ?, due_date = ?, links = ?, updated_at = datetime('now', '+7 hours')
+        `UPDATE tasks SET title = ?, description = ?, priority = ?, due_date = ?, due_time = ?, links = ?, updated_at = datetime('now', '+7 hours')
          WHERE id = ?`,
       )
-      .bind(t.title, t.description, t.priority, t.dueDate, JSON.stringify(t.links), id),
+      .bind(t.title, t.description, t.priority, t.dueDate, t.dueTime ?? null, JSON.stringify(t.links), id),
     // Nobody left is allowed (Plan DE A): then every row goes, and there is nothing to insert.
     ids.length
       ? db.prepare(`DELETE FROM task_assignees WHERE task_id = ? AND member_id NOT IN (${ids.map(() => '?').join(', ')})`).bind(id, ...ids)
@@ -617,7 +618,7 @@ export async function tasksDueOn(db: D1Database, date: string): Promise<Array<{ 
        SELECT t.id, t.public_id, t.title, w.member_id
        FROM tasks t JOIN projects p ON p.id = t.project_id AND p.archived_at IS NULL
             JOIN who w ON w.task_id = t.id JOIN members m ON m.id = w.member_id
-       WHERE t.due_date = ? AND t.status IN ('todo', 'doing') AND m.active = 1 AND m.status = 'active'
+       WHERE t.due_date = ? AND t.due_time IS NULL AND t.status IN ('todo', 'doing') AND m.active = 1 AND m.status = 'active'
          -- A cron run is not exactly-once (retries, a manual run): whoever was
          -- reminded of this task in the last 20 hours is not reminded again.
          AND NOT EXISTS (

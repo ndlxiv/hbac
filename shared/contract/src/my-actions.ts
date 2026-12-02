@@ -70,7 +70,7 @@ export function buildMyActions(f: MyActionFacts): MyAction[] {
       id: `pay:${o.payerName}`, kind: 'pay',
       title: `Chuyển ${formatMoney(o.total)} cho ${o.payerName}`,
       detail: `${o.count} khoản. ${dueWords(o.due, f.today)}.`,
-      link: '/portal?focus=payments', action: 'Chuyển khoản', due: o.due, urgency: dueUrgency(o.due, f.today),
+      link: '/bills?payment=1', action: 'Chuyển khoản', due: o.due, urgency: dueUrgency(o.due, f.today),
     });
   }
   if (f.toConfirm > 0) {
@@ -104,11 +104,11 @@ export function buildMyActions(f: MyActionFacts): MyAction[] {
     out.push({
       id: `event:${e.startsAt}:${e.title}`, kind: 'event', title: e.title,
       detail: `${day === f.today ? 'Hôm nay' : dm(day)} lúc ${e.startsAt.slice(11, 16)}${e.location ? `, ${e.location}` : ''}. Nhớ quét mã QR điểm danh.`,
-      link: '/portal?focus=upcoming', action: 'Xem lịch', due: day, urgency: day === f.today ? 1 : 0,
+      link: '/home?focus=upcoming', action: 'Xem lịch', due: day, urgency: day === f.today ? 1 : 0,
     });
   }
   if (f.bankMissing) {
-    out.push({ id: 'bank', kind: 'bank', title: 'Thêm tài khoản ngân hàng nhận tiền', detail: 'Cần có trước khi bạn tạo hay ứng tiền cho một khoản.', link: '/portal?settings=bank', action: 'Thêm', due: null, urgency: 0 });
+    out.push({ id: 'bank', kind: 'bank', title: 'Thêm tài khoản ngân hàng nhận tiền', detail: 'Cần có trước khi bạn tạo hay ứng tiền cho một khoản.', link: '/home?settings=bank', action: 'Thêm', due: null, urgency: 0 });
   }
   return out.sort((a, b) => b.urgency - a.urgency || (a.due ?? '9999').localeCompare(b.due ?? '9999'));
 }

@@ -31,7 +31,7 @@ export function ClubSection({ section }: { section: SettingsKey }) {
     <div className={ui.stack} data-testid={`settings-${section}`}>
       {section === 'system' && <SystemTab />}
       {section === 'email' && <MailSettingsPanel />}
-      {section === 'automation' && (appData?.settings ? <><SchedulesPanel settings={appData.settings} /><MailKindsPanel settings={appData.settings} /></> : <Spinner />)}
+      {section === 'automation' && (appData?.settings ? <><MailKindsPanel settings={appData.settings} /><SchedulesPanel settings={appData.settings} /></> : <Spinner />)}
       {section === 'google' && (
         <Suspense fallback={<Spinner />}>
           <GooglePanel />

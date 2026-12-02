@@ -22,6 +22,7 @@ export function cardOf(t: Task | TaskCard): TaskCard {
     status: t.status,
     priority: t.priority,
     dueDate: t.dueDate,
+    dueTime: t.dueTime,
     assignees: t.assignees,
     createdBy: t.createdBy,
     updatedAt: t.updatedAt,
