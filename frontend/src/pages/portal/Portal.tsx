@@ -29,7 +29,7 @@ export function Portal() {
 }
 
 function Home() {
-  const { member, isAlumni, can } = useAuth();
+  const { isAlumni, can } = useAuth();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const [now, setNow] = useState(Date.now);
@@ -52,7 +52,7 @@ function Home() {
       <header className="flex items-end justify-between gap-4 pt-2">
         <div className="min-w-0">
           <p className={metadata}>{homeDate(now)}</p>
-          <p className="mt-1 break-words text-2xl font-bold tracking-tight sm:text-3xl">{greetingFor(now)}{member?.fullName ? `, ${member.fullName}` : ''}</p>
+          <p className="mt-1 break-words text-2xl font-bold tracking-tight sm:text-3xl">{greetingFor(now)}</p>
         </div>
         {!isAlumni && <div className="hidden shrink-0 md:block"><MoreMenu prominent label="Tạo mới" triggerLabel="Tạo" items={create.map((entry) => ({ label: entry.label, icon: entry.icon, onClick: () => navigate(entry.to) }))} /></div>}
       </header>
@@ -127,7 +127,7 @@ function ActivityFeed({ now }: { now: number }) {
             <li key={item.id}>
               <Link className="block py-3 hover:underline" to={item.link}>
                 <p className="break-words text-sm"><strong>{item.actor}</strong> {activityLabel[item.kind]} <strong>{item.title}</strong></p>
-                <time dateTime={item.at} title={vnClock(item.at)} className="text-xs text-slate-500 dark:text-slate-400">{when}</time>
+                <time dateTime={item.at} title={vnClock(item.at)} className="text-xs text-slate-600 dark:text-slate-300">{when}</time>
               </Link>
             </li>
           );
