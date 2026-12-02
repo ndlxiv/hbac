@@ -10,7 +10,7 @@ import { debtSummary, payGroups } from '../portal/pay-groups';
 /**
  * "Tôi cần trả" at the head of Thu/Chi (Plan CE A3). A member who pressed Thu/Chi to see what they owe used to
  * meet the form to create a khoản ("Cần tài khoản ngân hàng"), since the list held only the khoản they created.
- * Now what they owe stands first, by person, with the way to pay it (Cá nhân, where one transfer covers a person).
+ * Now what they owe stands first, by person, with the way to pay it (the payment view, where one transfer covers a person).
  * Nothing owed and nothing waiting: nothing shown.
  */
 export function OwedCard() {
@@ -34,7 +34,7 @@ export function OwedCard() {
           </div>
         </div>
         {summary.toPay > 0 && (
-          <Link to={paths.portal} className={ui.button.primarySm} data-testid="bills-owed-pay">
+          <Link to={`${paths.bills}?payment=1`} className={ui.button.primarySm} data-testid="bills-owed-pay">
             Chuyển tiền
           </Link>
         )}
@@ -42,7 +42,7 @@ export function OwedCard() {
       <ul className="divide-y divide-slate-100 dark:divide-navy-700">
         {groups.map((g) => (
           <li key={g.payerId}>
-            <Link to={paths.portal} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50 sm:px-5 dark:hover:bg-navy-700/40">
+            <Link to={`${paths.bills}?payment=1`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50 sm:px-5 dark:hover:bg-navy-700/40">
               <span className="flex min-w-0 items-center gap-3">
                 <Avatar name={g.payerName} url={avatarOf(g.payerId)} className="h-8 w-8 shrink-0 text-xs" />
                 <span className="min-w-0">

@@ -98,12 +98,7 @@ test('a khoản link that fails to resolve says so, tries once more by itself, a
     expect(left(), screen).toBe(0);
     await expect(page.getByTestId('bill-gone')).toHaveCount(0);
     await failed.getByRole('button', { name: 'Thử lại' }).click();
-    if (screen === '/portal') {
-      // Cá nhân finds the khoản's row rather than opening it: the failure goes, the address takes its UUID.
-      await expect(failed).toBeHidden();
-    } else {
-      await expect(page.getByRole('dialog', { name: `Khoản #${bill.id}` }).getByText('Khoản link lỗi mạng CK')).toBeVisible();
-    }
+    await expect(page.getByRole('dialog', { name: `Khoản #${bill.id}` }).getByText('Khoản link lỗi mạng CK')).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`bill=${bill.publicId}`));
     await page.unrouteAll();
   }

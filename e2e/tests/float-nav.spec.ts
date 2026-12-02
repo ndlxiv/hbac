@@ -18,7 +18,7 @@ test.describe('on a touch screen', () => {
     // A tap fires mouseenter too. Going to another screen takes the focus out, which folded it anyway;
     // a tap that stays (the screen one is on) left it open over the page until the next tap elsewhere.
     const menu = page.getByRole('navigation', { name: 'Menu chính' });
-    await menu.getByRole('link', { name: 'Cá nhân' }).tap();
+    await menu.getByRole('link', { name: 'Trang chủ' }).tap();
     await page.waitForTimeout(600);
     expect(await sidebarWidth(page)).toBe(64);
     await menu.getByRole('link', { name: 'Thông báo' }).tap();
@@ -36,9 +36,9 @@ test.describe('with a mouse and a keyboard', () => {
     await signInAs(page, who);
     await page.goto('/portal');
     // The real menu, not the loading skeleton's: a pointer resting while the shell swaps in sends no pointerenter.
-    await expect(page.getByRole('navigation', { name: 'Menu chính' }).getByRole('link', { name: 'Cá nhân' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Menu chính' }).getByRole('link', { name: 'Trang chủ' })).toBeVisible();
     // And the screen under it: the page loads after the shell, on a slow runner while the pointer rests.
-    await expect(page.getByText('Bạn cần trả')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Việc của bạn' })).toBeVisible();
     await expect.poll(() => sidebarWidth(page)).toBe(64);
 
     // From the page into the sidebar, so the pointer is seen entering it.

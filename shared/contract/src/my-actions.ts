@@ -70,7 +70,7 @@ export function buildMyActions(f: MyActionFacts): MyAction[] {
       id: `pay:${o.payerName}`, kind: 'pay',
       title: `Chuyển ${formatMoney(o.total)} cho ${o.payerName}`,
       detail: `${o.count} khoản. ${dueWords(o.due, f.today)}.`,
-      link: '/portal?focus=payments', action: 'Chuyển khoản', due: o.due, urgency: dueUrgency(o.due, f.today),
+      link: '/bills?payment=1', action: 'Chuyển khoản', due: o.due, urgency: dueUrgency(o.due, f.today),
     });
   }
   if (f.toConfirm > 0) {

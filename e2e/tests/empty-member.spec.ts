@@ -9,8 +9,7 @@ test('a new member sees what to do next on their empty and restricted screens', 
   await page.goto('/portal');
   await expect(page.getByRole('heading', { name: 'Việc của bạn' })).toBeVisible();
   await expect(page.getByText('Thêm tài khoản ngân hàng nhận tiền')).toBeVisible();
-  // The first screen of someone with nothing yet says little: 0 đ once, no card for nobody owing them.
-  await expect(page.getByTestId('portal-empty').first()).toHaveText('Không có khoản nào.');
+  await expect(page.getByRole('heading', { name: 'Tài chính của tôi' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Chưa thanh toán cho bạn' })).toHaveCount(0);
   await expect(page.getByText('Không còn khoản nào cần chuyển')).toHaveCount(0);
 
@@ -33,5 +32,5 @@ test('a new member sees what to do next on their empty and restricted screens', 
   await page.goto('/events');
   await expect(page).toHaveURL(/\/events$/);
   await expect(page.getByTestId('no-access')).toContainText('nhờ quản trị viên');
-  await expect(page.getByTestId('no-access').getByRole('link', { name: 'Về Cá nhân' })).toBeVisible();
+  await expect(page.getByTestId('no-access').getByRole('link', { name: 'Về Trang chủ' })).toBeVisible();
 });

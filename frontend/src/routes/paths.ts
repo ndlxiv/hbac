@@ -81,7 +81,7 @@ export interface NavItem {
  * content and administration screens. The "Thêm" sheet on phones follows it.
  */
 export const NAV_ITEMS: NavItem[] = [
-  { key: 'portal', path: paths.portal, icon: Home, label: 'Cá nhân' },
+  { key: 'portal', path: paths.portal, icon: Home, label: 'Trang chủ' },
   { key: 'notifications', path: paths.notifications, icon: Bell, label: 'Thông báo' },
   { key: 'tasks', path: paths.tasks, icon: SquareKanban, label: 'Công việc', membersOnly: true },
   { key: 'events', path: paths.events, icon: CalendarCheck, label: 'Sự kiện', permission: 'events.manage' },

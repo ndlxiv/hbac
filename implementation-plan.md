@@ -7425,7 +7425,7 @@ frame-src https://www.youtube-nocookie.com https://www.facebook.com
 - Kiểm tra trên điện thoại, màn vừa và màn rộng, gồm tìm không dấu theo nội dung, Back về đúng kết quả và trang, liên kết mục lục, trang cuối sau khi xóa và tài liệu giới hạn quyền. Giữ URL bài và quyền hiện tại.
 - Mục phân trang thay đổi quyết định trước đây của Plan BX theo phạm vi đã duyệt.
 
-## Trang chủ thành viên: từ "Cá nhân" thành cổng làm việc của CLB (chờ duyệt)
+## Trang chủ thành viên: từ "Cá nhân" thành cổng làm việc của CLB (đã duyệt triển khai 02/12/2026)
 
 **Vì sao.** Hôm nay `/portal` ("Cá nhân") mở đầu bằng "Khoản cần trả", QR chuyển khoản và danh sách nợ. Tiền chỉ là một
 mảng của hệ thống. Hướng phát triển là hệ thống chuyển đổi số CLB HUST (thành viên, công việc, sự kiện, tài liệu, thông
@@ -7446,7 +7446,7 @@ bằng tiếng Việt, không dùng dấu chấm giữa hay gạch dài.
 3. **Việc của bạn** (cột trái): `MyActions` có sẵn, đã gộp mọi loại việc chờ người xem (công việc, duyệt, xác nhận, điểm
    danh, thông báo cần xác nhận, nộp tiền, bổ sung tài khoản ngân hàng), cái gấp nhất lên đầu. Tiền chỉ là một loại trong đó.
 4. **Dự án của bạn** (cột trái): thẻ từng dự án người đó tham gia, gồm tên, thanh tiến độ (đã xong / tổng), số việc còn
-   lại của riêng họ; "Tất cả dự án" dẫn tới `/tasks`. Cần một lần đọc gọn, xem câu hỏi 3.
+   lại của riêng họ; "Tất cả dự án" dẫn tới `/tasks`. Dùng một truy vấn tổng hợp.
 5. **Hoạt động** (cột phải): dòng thời gian những gì mới ở nơi người xem có quyền đọc: công việc đổi trạng thái, bình luận,
    thông báo của CLB, sự kiện mới, tài liệu vừa cập nhật. Mỗi dòng nói ai làm gì, ở đâu, bao lâu trước và mở đúng chỗ.
 6. **Tài chính của tôi** (thẻ nhỏ, không phải phần chính): chỉ tổng "Tôi cần trả" và "Chờ tôi xác nhận", dẫn tới Thu/Chi.
@@ -7480,14 +7480,8 @@ và Sắp tới đã có ở `/members/<id>` và trong Cài đặt, nên không 
   đo số hàng đọc trên staging như Plan AU/AV trước khi chuyển lên production.
 - Triển khai: PR vào `staging` trước, thử ở https://staging.hbac.io.vn, `main` chỉ sau khi bạn đồng ý.
 
-### Câu hỏi cần bạn quyết
+### Phạm vi triển khai 02/12/2026
 
-1. Tên và đường dẫn: giữ `/portal`, menu ghi **Trang chủ**. Đồng ý không, hay muốn đổi cả đường dẫn thành `/home`
-   (cần thêm một dòng vào `legacy-paths.ts` cho `/portal`)?
-2. Dải tuần bắt đầu **Thứ 2** (như lịch ở Việt Nam) hay Chủ nhật như ảnh mẫu?
-3. **Dự án của bạn**: chỉ dự án mình là thành viên (khuyến nghị), hay thêm cả dự án đang chạy của Ban mình?
-4. **Hoạt động**: chỉ những gì thuộc dự án và Ban của mình, hay cả sự kiện, bài đăng và tài liệu mới của toàn CLB
-   (người xem vẫn chỉ thấy cái được đọc)? Khuyến nghị: dự án mình tham gia và tin chung của CLB.
-5. Thẻ **Tài chính của tôi** có hiện cho người không nợ gì không (khuyến nghị: ẩn khi cả hai số bằng 0, trừ cựu thành viên).
-6. Có muốn Trang chủ dành chỗ cho các mảng sắp tới (điểm danh, cơ cấu Ban, hồ sơ thành viên) dưới dạng khối ẩn khi trống
-   không, hay chỉ làm những gì đã có?
+- Giữ `/portal`, tuần bắt đầu Thứ Hai. Dự án đang hoạt động của mình, tin chung đã gửi tới mình, sự kiện thuộc lịch của mình và tài liệu được đọc. Thẻ tài chính ẩn khi cả hai số bằng 0 với thành viên hiện tại.
+- Chuyển nhóm thanh toán, QR và lịch sử vào `/bills?payment=1`. Link cũ chuyển sang đúng luồng. Thành viên mở sự kiện từ lịch tháng, người quản lý mở được trang báo cáo riêng.
+- Dùng bố cục từ Kaneo làm tham chiếu cho lời chào, lịch tuần và hoạt động. Dùng các thành phần giao diện của HBAC và các quyền hiện có.

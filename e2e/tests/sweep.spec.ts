@@ -46,7 +46,7 @@ test.beforeAll(async () => {
 });
 
 const SCREENS = (): Array<[string, string]> => [
-  ['Cá nhân', '/portal'], ['Thông báo', '/notifications'], ['Công việc', '/tasks'], ['Sự kiện', '/events'], ['Thu/Chi', '/bills'], ['Tạo khoản', '/create-bill'],
+  ['Trang chủ', '/portal'], ['Thông báo', '/notifications'], ['Công việc', '/tasks'], ['Sự kiện', '/events'], ['Thu/Chi', '/bills'], ['Tạo khoản', '/create-bill'],
   ['Duyệt', '/approvals'], ['Thống kê', '/dashboard'], ['Quỹ', '/dashboard?tab=fund'], ['Tài liệu', '/docs'], ['Đọc tài liệu', `/docs/${docSlug}#buoc-1`], ['Bài viết', '/posts'], ['Viết bài', '/posts/new'],
   ['Gửi mail', '/mail'], ['Mẫu mail', '/mail?tab=templates'], ['Form tự động', '/mail?tab=forms'], ['Đợt nháp, mẫu', `/mail/${draft}?step=1`], ['Đợt nháp, người nhận', `/mail/${draft}?step=2`], ['Đợt nháp, nội dung', `/mail/${draft}?step=3`], ['Đợt nháp, xem lại', `/mail/${draft}?step=4`], ['Đợt nháp, gửi', `/mail/${draft}?step=5`], ['Đợt đã gửi', `/mail/${sent}`],
   ['Gen', '/generations'], ['Thành viên', '/settings?tab=members'], ['Email', '/settings?tab=email'], ['Nhật ký', '/logs'],

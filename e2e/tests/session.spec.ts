@@ -9,7 +9,7 @@ test('a session ended elsewhere sends the member to sign in, and back to where t
   await signInAs(page, who);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/portal');
-  await expect(page.getByText('Bạn cần trả')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Việc của bạn' })).toBeVisible();
 
   // What a password change on another device does to every token they hold.
   sql(`UPDATE members SET token_version = token_version + 1 WHERE email = '${who.email}'`);
@@ -29,7 +29,7 @@ test('a member locked while signed in is signed out by the next request', async 
   const who = await person('khoa-phien@e2e.test', 'Người Bị Khoá');
   await signInAs(page, who);
   await page.goto('/portal');
-  await expect(page.getByText('Bạn cần trả')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Việc của bạn' })).toBeVisible();
   sql(`UPDATE members SET active = 0 WHERE email = '${who.email}'`);
   await page.getByRole('link', { name: 'Thu/Chi', exact: true }).first().click();
   await expect(page).toHaveURL(/\/login/);

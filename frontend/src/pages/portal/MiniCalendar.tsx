@@ -24,13 +24,17 @@ export function MiniCalendar() {
 
   const marks = useMemo(() => marksByDay(cal.data?.events ?? [], cal.data?.tasks ?? []), [cal.data]);
   const grid = useMemo(() => monthGrid(month), [month]);
-  const day = picked && picked.startsWith(month) ? picked : null;
+  const askedDay = params.get('day');
+  const selectedDay = picked ?? askedDay;
+  const day = selectedDay && /^\d{4}-\d{2}-\d{2}$/.test(selectedDay) && selectedDay.startsWith(month) ? selectedDay : null;
   const dayEvents = day ? (cal.data?.events ?? []).filter((e) => e.startsAt.startsWith(day)) : [];
   const dayTasks = day ? (cal.data?.tasks ?? []).filter((t) => t.dueDate === day) : [];
 
   const go = (by: number) => {
     const next = new URLSearchParams(params);
     next.set('cal', shiftMonth(month, by));
+    next.delete('day');
+    next.delete('event');
     setParams(next, { replace: true });
     setPicked(null);
   };
@@ -96,11 +100,11 @@ export function MiniCalendar() {
                 const body = (
                   <>
                     <span className="block font-semibold text-slate-800 dark:text-slate-100">{e.title}</span>
-                    <span className="block text-xs text-slate-500 dark:text-slate-400">Sự kiện, {e.startsAt.slice(11, 16)}</span>
+                    <span className="block text-xs text-slate-500 dark:text-slate-400">Sự kiện, {e.startsAt.slice(11, 16)}{e.location ? `, ${e.location}` : ''}</span>
                   </>
                 );
                 return (
-                  <li key={`e${e.eventId}`}>
+                  <li key={`e${e.eventId}`} className={params.get('event') === String(e.eventId) ? 'bg-brand-50 dark:bg-brand-500/10' : undefined}>
                     {can('events.manage') ? (
                       <Link to={paths.eventDetail.replace(':eventId', String(e.eventId))} className="block px-5 py-3 hover:bg-slate-50 dark:hover:bg-navy-700/40">{body}</Link>
                     ) : (

@@ -9,7 +9,7 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useSelection } from '../../hooks/use-selection';
 import { allIn, someIn } from '../../lib/selection';
 import {
-  useMarkNotificationsRead, useNotificationFeed, usePendingCounts,
+  useMarkNotificationsRead, useLinkedNotification, useNotificationFeed, usePendingCounts,
 } from '../../services/queries';
 import { withAccountDialog } from '../settings/account-dialog';
 import { AnnouncementsPanel } from './AnnouncementsPanel';
@@ -108,6 +108,10 @@ const INBOX_FILTERS: Array<{ key: InboxFilter; label: string; icon: LucideIcon; 
 function InboxList({ filter, onFilter }: { filter: InboxFilter; onFilter: (f: InboxFilter) => void }) {
   // Chưa đọc and Cần xác nhận both read the unread feed; Cần xác nhận keeps those asking to be confirmed.
   const feed = useNotificationFeed(filter !== 'all');
+  const [params] = useSearchParams();
+  const notice = params.get('notice');
+  const id = notice && /^[1-9]\d*$/.test(notice) && Number.isSafeInteger(Number(notice) + 1) ? Number(notice) : null;
+  const linked = useLinkedNotification(id);
   const [q, setQ] = useState('');
   const { data: counts } = usePendingCounts();
   const markRead = useMarkNotificationsRead();
@@ -119,6 +123,12 @@ function InboxList({ filter, onFilter }: { filter: InboxFilter; onFilter: (f: In
   const selection = useSelection<number>();
 
   const loaded = feed.data?.pages.flatMap((p) => p.items) ?? [];
+  if (linked.data) {
+    const item = loaded.find((n) => n.id === linked.data?.id) ?? linked.data;
+    const previous = loaded.findIndex((n) => n.id === item.id);
+    if (previous >= 0) loaded.splice(previous, 1);
+    loaded.unshift(item);
+  }
   // The search folds accents and reads the title and the text of what is loaded (28/11/2026).
   const needle = fold(q.trim());
   const items = loaded.filter((n) => (filter !== 'ack' || (n.requiresAck && !n.read)) && (!needle || fold(`${n.title} ${n.body}`).includes(needle)));
@@ -209,7 +219,9 @@ function InboxList({ filter, onFilter }: { filter: InboxFilter; onFilter: (f: In
         </div>
       )}
 
-      {feed.isPending && <Spinner />}
+      {id !== null && linked.isError && <ErrorState detail="Chưa tải được thông báo từ liên kết." retry={() => void linked.refetch()} />}
+      {id !== null && linked.isSuccess && !linked.data && <p className="p-4 text-sm">Thông báo không còn trong hộp thư của bạn.</p>}
+      {(feed.isPending || (id !== null && linked.isPending)) && <Spinner />}
       {feed.isError && items.length === 0 && <ErrorState detail="Chưa tải được hộp thư thông báo." retry={() => void feed.refetch()} />}
       {!feed.isPending && !feed.isError && items.length === 0 && (
         <EmptyState title={needle ? 'Không có thông báo nào khớp' : filter === 'unread' ? 'Không có thông báo chưa đọc' : filter === 'ack' ? 'Không có thông báo cần xác nhận' : 'Chưa có thông báo nào'}

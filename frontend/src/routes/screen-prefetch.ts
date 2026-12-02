@@ -1,3 +1,4 @@
+import { homeProjectsQuery } from '../services/home-queries';
 import type { QueryClient } from '@tanstack/react-query';
 import type { MyApprovalsQuery } from '@hbac/contract';
 import { isApprovalTab } from '../pages/approvals/approval-tabs';
@@ -34,6 +35,8 @@ export function screenPrefetch(pathname: string, search: string, who: PrefetchWh
   const params = new URLSearchParams(search);
   const { can } = who;
   switch (pathname.replace(/\/+$/, '') || '/') {
+    case '/portal':
+      return who.isAlumni || params.has('bill') || params.get('focus') === 'payments' ? [] : [plain(homeProjectsQuery())];
     case '/posts':
       return [...(can('posts.manage') ? [plain(allPostsQuery())] : []), plain(tempGrantsQuery())];
     case '/mail': {
@@ -43,7 +46,7 @@ export function screenPrefetch(pathname: string, search: string, who: PrefetchWh
       return [plain(campaignsQuery()), ...(can('mail.campaigns') ? [plain(mailBudgetQuery())] : [])];
     }
     case '/bills':
-      return [plain(myCreatedBillsQuery()), plain(myDebtsQuery())];
+      return params.get('payment') === '1' ? [plain(myDebtsQuery())] : [plain(myCreatedBillsQuery()), plain(myDebtsQuery())];
     case '/approvals': {
       const tab = params.get('tab');
       // An address from an old mail: the screen redirects it first.

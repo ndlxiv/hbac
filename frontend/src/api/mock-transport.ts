@@ -85,6 +85,8 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
   addMembers: { added: [], skipped: [] },
   listRoles: ROLES,
   getMyDebts: DEBTS,
+  getMyProjects: [],
+  getHomeActivity: { items: [], next: null },
   getMyCalendar: { month: '2026-10', events: [{ eventId: 1, title: 'Họp CLB tháng 10', startsAt: '2026-10-20T18:30', kind: 'meeting' }], tasks: [{ taskId: 1, publicId: 'mock', title: 'Thiết kế poster HBAAC', dueDate: '2026-10-22' }] },
   getMyUpcoming: {
     events: [{ eventId: 1, title: 'Họp CLB tháng 10', startsAt: '2026-10-20T18:30', location: 'D3-301', kind: 'meeting' }],

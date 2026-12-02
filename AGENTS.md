@@ -821,7 +821,7 @@ and `page`; they go with the section. `SaveBar` tells the dialog about unsaved c
 
 ### Paying from a phone (Plan BZ, 05/11/2026)
 
-A phone cannot scan its own screen. The transfer dialog on Cá nhân, and a reimbursement on the khoản's dialog, offer
+A phone cannot scan its own screen. The transfer dialog in Thu/Chi (`/bills?payment=1`), and a reimbursement on the khoản's dialog, offer
 below `md` the bank's app through VietQR's deeplink (`dl.vietqr.io/pay`, `lib/bank-apps.ts`, the list in the code; the
 app used last, else the member's own bank's, comes first; five fill in by themselves and are marked, the others only
 open) and the QR saved as a PNG (`BankAppActions`, a canvas fed the service's `.svg`, the one form it allows to be read).
@@ -866,13 +866,13 @@ treats what was read since the page started as fresh, so the counts are asked on
 
 ### What a member owes (Plan CE, 20/11/2026)
 
-Cá nhân says what is still to transfer, and apart what was reported and waits for the payer. What is owed is grouped
+Thu/Chi shows what remains to transfer and what was reported and waits for the payer. Trang chủ (`/portal`) shows a finance summary alongside club work. What is owed is grouped
 by who fronted it (`pages/portal/pay-groups.ts`, `PayGroups.tsx`): one QR for the sum (its transfer content names
 every khoản, `groupTransferContent`) and one "Đã chuyển" reporting them all through the same action. Each share says
 its due date, the khoản's date plus `REMINDER_DAYS_THRESHOLD` (`dueOf` in the contract, `DebtItem.dueDate` and
 `daysPastDue`), and the reminders and Thống kê count "quá hạn" from it. Thu/Chi heads with "Tôi cần trả"
 (`OwedCard`), and a member who owes is not sent to the form; the one who fronted a khoản sees "N người chờ bạn xác
-nhận" on its row (`MyCreatedBill.toConfirm`).
+nhận" in its dialog (`MyCreatedBill.toConfirm`).
 
 ### Reimbursements and receipts (Plan R)
 
