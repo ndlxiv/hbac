@@ -2,7 +2,7 @@ import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
 import { DOC_CATEGORIES, DOC_CATEGORY_LABEL, type DocCategory } from '@hbac/contract';
 import { BookOpen, ChevronRight, ClipboardList, FileText, Info, Library, Loader2, Lock, Pin, Plus, Scale, Search, X, type LucideIcon } from 'lucide-react';
 import { updatedAgo } from './doc-time';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AppliedFilter, FilterButton } from '../../components/ui/PhoneFilter';
 import * as ui from '../../components/ui/styles';
@@ -31,10 +31,16 @@ export function DocsPage() {
   const [params, setParams] = useSearchParams();
   const category = isCategory(params.get('category')) ? (params.get('category') as DocCategory) : 'all';
   const text = params.get('q') ?? '';
-  const [q, setQ] = useState(() => text.trim());
+  // The box keeps its own text while typing: a value that comes back from the address on every key can drop a
+  // Vietnamese letter being composed (Telex, VNI). The address follows 250 ms after the last key.
+  const [input, setInput] = useState(text);
+  const written = useRef(text);
+  const q = text.trim();
   useEffect(() => {
-    const timer = setTimeout(() => setQ(text.trim()), 250);
-    return () => clearTimeout(timer);
+    if (text !== written.current) {
+      written.current = text;
+      setInput(text); // Back, Forward or a link changed the address: the box follows.
+    }
   }, [text]);
   const updateFilters = (nextText: string, nextCategory: DocCategory | 'all') => {
     const next = new URLSearchParams();
@@ -42,6 +48,23 @@ export function DocsPage() {
     if (nextCategory !== 'all') next.set('category', nextCategory);
     setParams(next, { replace: true });
   };
+  const writeText = (value: string) => {
+    written.current = value;
+    setParams((prev) => {
+      const category = prev.get('category');
+      const next = new URLSearchParams();
+      if (value) next.set('q', value);
+      if (category) next.set('category', category);
+      return next;
+    }, { replace: true });
+  };
+  useEffect(() => {
+    if (input === written.current) return;
+    const timer = setTimeout(() => writeText(input), 250);
+    return () => clearTimeout(timer);
+    // writeText only reads refs and the setter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [input]);
   const readerState = { docsSearch: params.toString() };
 
   const { data, isPending, isFetching, isError, refetch } = useDocs(q);
@@ -60,7 +83,7 @@ export function DocsPage() {
   const paged = usePaged(shown, { id: 'docs', fixedSize: 20, rowEstimate: 60 });
   const pinned = !searching && paged.page === 1 ? paged.rows.filter((d) => d.pinned) : [];
   const listed = searching || paged.page > 1 ? paged.rows : paged.rows.filter((d) => !d.pinned);
-  const clear = () => updateFilters('', 'all');
+  const clear = () => { setInput(''); written.current = ''; updateFilters('', 'all'); };
 
   // A docs hub (28/11/2026, after developers.cloudflare.com and Notion's wiki): the same one surface as a document,
   // the groups down its left with their counts, what is pinned first as cards, then every document one per line with
@@ -86,8 +109,8 @@ export function DocsPage() {
               <input
                 type="text"
                 enterKeyHint="search"
-                value={text}
-                onChange={(e) => updateFilters(e.target.value, category)}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
                 placeholder="Tìm theo tên hoặc nội dung"
                 aria-label="Tìm tài liệu"
                 className={`${ui.field} pl-9 pr-9`}
@@ -95,8 +118,8 @@ export function DocsPage() {
               {isFetching && q ? (
                 <Loader2 size={16} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-slate-500 dark:text-slate-400" />
               ) : (
-                text && (
-                  <button type="button" onClick={() => updateFilters('', category)} aria-label="Xoá tìm kiếm" className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-600">
+                input && (
+                  <button type="button" onClick={() => { setInput(''); writeText(''); }} aria-label="Xoá tìm kiếm" className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-600">
                     <X size={15} />
                   </button>
                 )

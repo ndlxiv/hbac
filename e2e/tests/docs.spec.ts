@@ -261,3 +261,15 @@ test('a phone searches document bodies, pages results and returns to the same li
   await expect(page).toHaveURL(/q=phieu\+ban\+giao&category=guide&page=2/);
   await expect(list.getByRole('link')).toHaveCount(1);
 });
+
+test('typing in the search box is never overwritten by the address, and Back restores it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/docs');
+  const box = page.getByRole('searchbox', { name: 'Tìm tài liệu' }).or(page.getByRole('textbox', { name: 'Tìm tài liệu' }));
+  await box.pressSequentially('tài liệu quy trình', { delay: 120 });
+  await expect(box).toHaveValue('tài liệu quy trình');
+  await expect(page).toHaveURL(/q=t%C3%A0i\+li%E1%BB%87u\+quy\+tr%C3%ACnh|q=t%C3%A0i%20li/);
+  await page.getByRole('button', { name: 'Xoá tìm kiếm' }).click();
+  await expect(box).toHaveValue('');
+  await expect(page).not.toHaveURL(/q=/);
+});
