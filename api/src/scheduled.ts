@@ -141,14 +141,16 @@ async function remindEvents(env: Env): Promise<void> {
   }
 }
 
+const TIMED_JOB: ScheduleJob = 'tasks';
+
 /** The same for a task with a time (`due_time`), under the tasks switch; a task with only a day keeps the daily job. */
 async function remindTimedTasks(env: Env): Promise<void> {
   try {
     if ((await getConfigValue(env.DB, 'TASK_REMINDER_ENABLED', 'true')) !== 'true') return;
     const r = await remindTimedTasksDue(env);
-    if (r.people > 0) await logEvent(env.DB, r.ok ? 'INFO' : 'WARN', 'CRON_RUN', `tasks: ${r.summary}`);
+    if (r.people > 0) await logEvent(env.DB, r.ok ? 'INFO' : 'WARN', 'CRON_RUN', `${TIMED_JOB}: ${r.summary}`);
   } catch (e) {
-    await logEvent(env.DB, 'WARN', 'CRON_RUN', `tasks: lỗi: ${String(e).slice(0, 200)}`).catch(() => undefined);
+    await logEvent(env.DB, 'WARN', 'CRON_RUN', `${TIMED_JOB}: lỗi: ${String(e).slice(0, 200)}`).catch(() => undefined);
   }
 }
 
