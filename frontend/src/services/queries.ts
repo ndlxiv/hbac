@@ -973,10 +973,14 @@ export function useDeletePostDraft() {
   return useMutation({ mutationFn: (postKey: string) => api().deletePostDraft(postKey) });
 }
 
-/** The bill being written, kept on the account (Plan BM): read once when the create screen opens. */
+/**
+ * The bill being written, kept on the account (Plan BM): read when the create screen opens. Kept 2 seconds after its
+ * last screen goes (Plan DQ), not 0: Thu/Chi sends a member with nothing yet to the form, and each read it again. The
+ * copy is kept right by `setQueryData` on every save and delete; 2 seconds is too short for another member to sign in.
+ */
 export function useBillDraft() {
   const { token } = useAuth();
-  return useQuery({ queryKey: qk.billDraft, queryFn: () => api().getBillDraft(), enabled: Boolean(token), staleTime: Infinity, gcTime: 0, retry: false });
+  return useQuery({ queryKey: qk.billDraft, queryFn: () => api().getBillDraft(), enabled: Boolean(token), staleTime: Infinity, gcTime: 2_000, retry: false });
 }
 
 export function useSaveBillDraft() {
