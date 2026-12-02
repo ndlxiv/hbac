@@ -25,7 +25,7 @@ export const publicPaths = {
 } as const;
 
 export const paths = {
-  portal: '/portal',
+  portal: '/home',
   dashboard: '/dashboard',
   /** The list of the khoản the member created (Plan BT); the menu's Thu/Chi opens it. */
   bills: '/bills',

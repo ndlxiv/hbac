@@ -13,14 +13,14 @@ describe('screenPrefetch (Plan DL 4)', () => {
   });
   it('uses the keys the screens use', () => {
     expect(keys('/posts', '', ['posts.manage'])).toEqual([JSON.stringify(qk.allPosts), JSON.stringify(qk.tempGrants)]);
-    expect(keys('/portal', '', [])).toEqual([JSON.stringify(['me', 'home-projects'])]);
+    expect(keys('/home', '', [])).toEqual([JSON.stringify(['me', 'home-projects'])]);
     expect(keys('/bills', '', [])).toEqual([JSON.stringify(qk.myCreatedBills), JSON.stringify(qk.myDebts)]);
     expect(keys('/tasks', '', [])).toEqual([JSON.stringify(qk.tasks)]);
     expect(keys('/notifications', '?filter=unread', [])).toEqual([JSON.stringify(qk.notificationFeed(true))]);
   });
   it('does not ask for what the member may not read', () => {
-    expect(keys('/portal', '', [], { isAlumni: true })).toEqual([]);
-    expect(keys('/portal', '?bill=3', [])).toEqual([]);
+    expect(keys('/home', '', [], { isAlumni: true })).toEqual([]);
+    expect(keys('/home', '?bill=3', [])).toEqual([]);
     expect(keys('/posts', '', [])).toEqual([JSON.stringify(qk.tempGrants)]);
     expect(keys('/tasks', '', [], { isAlumni: true })).toEqual([]);
     expect(keys('/mail', '', ['mail.draft'])).toEqual([JSON.stringify(qk.campaigns)]);

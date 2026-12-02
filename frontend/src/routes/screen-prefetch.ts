@@ -35,7 +35,7 @@ export function screenPrefetch(pathname: string, search: string, who: PrefetchWh
   const params = new URLSearchParams(search);
   const { can } = who;
   switch (pathname.replace(/\/+$/, '') || '/') {
-    case '/portal':
+    case '/home':
       return who.isAlumni || params.has('bill') || params.get('focus') === 'payments' ? [] : [plain(homeProjectsQuery())];
     case '/posts':
       return [...(can('posts.manage') ? [plain(allPostsQuery())] : []), plain(tempGrantsQuery())];
