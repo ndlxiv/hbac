@@ -7519,14 +7519,28 @@ không có ngày: mail đi cùng thao tác, qua hàng đợi như bây giờ. G�
 |---|---|---|---|
 | Nhắc khoản quá hạn (`AUTO_REMINDER_*`) | có | quá hạn sau N ngày, nhắc lại mỗi N ngày, tối đa N lần | luôn mail |
 | Tóm tắt khoản chờ xác nhận (`ADMIN_REPORT_*`) | có | không | luôn mail |
-| Nhắc hạn công việc (`TASK_REMINDER_*`) | có | nhắc trước N ngày | công tắc Gửi kèm mail (`TASK_DUE`) |
-| Nhắc trước sự kiện (`EVENT_REMINDER_*`) | có | nhắc trước N ngày | công tắc Gửi kèm mail (`EVENT_REMINDER`) |
+| Nhắc hạn công việc (`TASK_DUE`) | không | **mốc nhắc trước hạn** (xem dưới) | công tắc Gửi kèm mail |
+| Nhắc trước sự kiện (`EVENT_REMINDER`) | không | **mốc nhắc trước giờ bắt đầu** (xem dưới) | công tắc Gửi kèm mail |
 
 Công tắc Gửi kèm mail của hai dòng cuối mờ, kèm chữ lý do, khi dòng đang tắt ("Cần bật nhắc"). Như vậy `TASK_DUE` và `EVENT_REMINDER`
 không còn nằm trong danh sách "ngay khi có thao tác", nơi người đọc tưởng chúng cũng gửi ngay.
 
-**Giới hạn hiện có, không đổi trong plan này:** hệ thống kiểm tra mỗi giờ (`0 * * * *`) nên giờ chỉ chọn theo giờ tròn, không có phút; mỗi tác vụ chạy
-một lần mỗi ngày; không chọn thứ trong tuần. Muốn có phút hoặc thứ thì phải đổi lịch chạy và `jobsDue`, là một việc riêng.
+**Giới hạn của hai dòng đầu (nhắc quá hạn, tóm tắt), không đổi:** chạy theo giờ tròn, mỗi ngày một lần, không có phút, không chọn thứ trong tuần.
+
+### Mốc nhắc trước hạn (hai dòng cuối): bạn nói nhắc thường là 30 phút, 1 tiếng trước, không phải "N ngày, vào giờ X"
+
+Hôm nay cả hai chạy theo ngày (vào giờ X, N ngày trước), nên không nhắc được "trước 30 phút". Đổi thành **mốc cố định trước hạn**, chọn nhiều mốc
+(ví dụ 1 ngày, 1 giờ, 30 phút) bằng các ô chọn: 1 ngày, 3 giờ, 1 giờ, 30 phút, 15 phút.
+
+- **Sự kiện: làm được ngay.** Sự kiện có giờ bắt đầu (`events.starts_at`, giờ Việt Nam). Nhắc chạy trong lần kiểm tra **mỗi phút** đã có (`MAIL_CRON`,
+  `mailTick`), không thêm lịch chạy. Một truy vấn có chỉ mục trên `starts_at`, chỉ các sự kiện bắt đầu trong khoảng mốc lớn nhất; trước khi lên production đo số hàng đọc
+  mỗi phút trên staging (gói Cloudflare Free).
+- **Công việc: chưa làm được, vì hạn công việc chỉ có ngày** (`tasks.due_date`, `YYYY-MM-DD`), không có giờ. Có hai đường:
+  - **A (nhẹ).** Giữ hạn theo ngày; mốc của việc là "vào giờ X, N ngày trước hạn" như hôm nay (nhắc sáng hôm hạn, hoặc hôm trước). Không có "30 phút trước".
+  - **B (đủ).** Thêm giờ hạn tuỳ chọn cho công việc (`tasks.due_time`, cột thêm, không dựng lại bảng): ô giờ trong form việc, hiện ở thẻ, lịch và Trang chủ; việc **có giờ** nhắc theo mốc phút, việc **chỉ có ngày** nhắc theo đường A. Lớn hơn: hợp đồng, form, board, lịch tuần, e2e.
+- **Chống nhắc hai lần** cho mỗi mốc: bảng mới `event_reminder_marks (event_id, member_id, offset_minutes)` (không sửa `event_reminders`: deploy từ chối migration dựng lại bảng), cùng cách "claim trước" như `remindEventsDue` đang dùng; bảng cho việc làm tương tự nếu chọn B.
+- **Khoá cấu hình mới:** `EVENT_REMINDER_OFFSETS`, `TASK_REMINDER_OFFSETS` (phút, cách nhau bằng dấu phẩy). Các khoá `*_TIME` và `*_DAYS_BEFORE` của hai việc này không còn dùng; dữ liệu cũ giữ nguyên, không xoá.
+- **Thay đổi hành vi cần bạn biết:** nhắc "1 ngày trước" sẽ đến vào đúng giờ bắt đầu trừ 24 giờ, không còn "20:00 hôm trước".
 
 Thẻ "Mặc định của CLB" giữ nguyên. Cài đặt → Thông báo của từng thành viên (tắt theo nhóm) không đổi.
 
@@ -7535,7 +7549,8 @@ Thẻ "Mặc định của CLB" giữ nguyên. Cài đặt → Thông báo của
 1. **Bảng dòng** thuần trong hợp đồng (`shared/contract`, `NOTICE_RULES`): mỗi dòng là một loại thông báo (phần ngay) hoặc một tác vụ theo lịch, có loại thư (nếu có), tác vụ (nếu có) và các ô giờ, ngày của nó. Test giữ: mỗi `ScheduleJob` có đúng một dòng, mỗi loại trong `MAILABLE_KINDS` xuất hiện nhiều nhất một lần, nên không ai thêm lại chỗ trùng.
 2. **`NoticeRulesPanel`** thay `SchedulesPanel` và `MailKindsPanel` trong `ClubSection` (giữ `schedule-form.ts`, `mail-kinds.ts` và test của chúng). Công tắc lưu ngay như bây giờ; giờ và ngày qua thanh lưu.
 3. **e2e**: `mail-notify.spec.ts` và `settings-automation.spec.ts` theo dòng mới (hai test id `mail-kinds`, `jobs-save` được giữ, cộng axe, 390 px và 1280 px, sáng và tối).
-4. **Chữ và tài liệu**: nhãn thẻ và `hint` trong `settings-sections.ts`; nhãn ô "Gửi mail nhắc trước" ở form sự kiện nói đó là "chọn sự kiện nào được nhắc"; `AGENTS.md` (Scheduled jobs), `docs/decisions.md`.
+4. **Mốc nhắc cho sự kiện**: `EVENT_REMINDER_OFFSETS`, bảng `event_reminder_marks`, nhắc trong `mailTick`; test thuần cho "mốc nào đến hạn lúc này" (không đồng hồ, không D1). Nếu chọn B: thêm `tasks.due_time` và làm tương tự cho việc làm, ở các commit riêng.
+5. **Chữ và tài liệu**: nhãn thẻ và `hint` trong `settings-sections.ts`; nhãn ô "Gửi mail nhắc trước" ở form sự kiện nói đó là "chọn sự kiện nào được nhắc"; `AGENTS.md` (Scheduled jobs), `docs/decisions.md`.
 
 ### Giới hạn
 
@@ -7549,3 +7564,5 @@ Thẻ "Mặc định của CLB" giữ nguyên. Cài đặt → Thông báo của
 2. Mặc định hiện tại: nhắc sự kiện **tắt** nhưng mail nhắc sự kiện **bật**. Muốn bật nhắc sự kiện mặc định cho khớp, hay tắt mail nhắc sự kiện cho khớp?
 3. Mail tóm tắt hằng ngày cho người ứng (đang tắt mặc định) giữ là một dòng riêng như trên, hay bỏ luôn vì đã có mail ngay mỗi lần có người báo?
 4. Ô "Gửi mail nhắc trước" ở từng sự kiện giữ nguyên (chỉ đổi nhãn), hay bỏ để mọi sự kiện có người mời đều được nhắc khi tác vụ bật?
+5. Công việc: đường **A** (vẫn theo ngày) hay **B** (thêm giờ hạn để nhắc 30 phút, 1 tiếng trước)?
+6. Mốc chọn được cho sự kiện: 1 ngày, 3 giờ, 1 giờ, 30 phút, 15 phút. Đủ chưa, mặc định chọn mốc nào (khuyến nghị: 1 ngày và 1 giờ)?
