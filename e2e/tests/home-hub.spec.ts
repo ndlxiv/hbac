@@ -73,5 +73,6 @@ test('alumni can still reach payments through the old action link', async ({ pag
   await expect(page.getByRole('region', { name: 'Dự án của bạn' })).toHaveCount(0);
   await page.goto('/home?focus=payments');
   await expect(page).toHaveURL(/\/bills\?payment=1/);
-  await expect(page.getByText('Tôi cần trả')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Thanh toán của tôi' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Chưa xong' })).toHaveAttribute('aria-pressed', 'true');
 });

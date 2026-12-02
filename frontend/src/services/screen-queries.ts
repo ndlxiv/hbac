@@ -18,7 +18,7 @@ export const tempGrantsQuery = () => ({ queryKey: qk.tempGrants, queryFn: () => 
 
 export const myCreatedBillsQuery = () => ({ queryKey: qk.myCreatedBills, queryFn: () => api().getMyCreatedBills() });
 
-export const myDebtsQuery = () => ({ queryKey: qk.myDebts, queryFn: () => api().getMyDebts() });
+export const myDebtsQuery = () => ({ queryKey: qk.myDebts, queryFn: () => api().getMyOutstandingPayments() });
 
 export const myApprovalsQuery = (query: MyApprovalsQuery) => ({ queryKey: qk.myApprovals(query), queryFn: () => api().getMyApprovals(query) });
 

@@ -1,6 +1,6 @@
 import { ErrorState } from '../../components/ui/StatePanel';
 import type { BillKind } from '@hbac/contract';
-import { Bell, HandCoins, MailWarning, MessageSquareWarning, PencilLine, Plus, Search } from 'lucide-react';
+import { ArrowUpRight, Bell, HandCoins, MailWarning, MessageSquareWarning, PencilLine, Plus, Search } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { FilterCheck, FilterPopover, ViewTabs } from '../../components/ui/FilterBar';
@@ -174,7 +174,7 @@ function BillsList() {
     created: created.data?.length ?? 0, hasDraft: draft !== null, opensBill: Boolean(params.get('bill')) || scope === 'club',
     debtsPending: debts.isPending, owes: (debts.data?.debts.length ?? 0) > 0,
   });
-  if (where === 'form' && !created.isError) return <Navigate to={paths.create} replace />;
+  if (where === 'form' && !created.isError && !debts.isError && !debts.data?.hasPaidHistory) return <Navigate to={paths.create} replace />;
 
   if (where === 'wait') {
     return (
@@ -189,6 +189,12 @@ function BillsList() {
   const rows = withMonthHeaders(paged.rows);
   const shownTotal = shown.reduce((sum, b) => sum + b.total, 0);
   const filtered = view !== 'all' || refinedCount > 0 || q.trim() !== '';
+
+  const historyLink = (
+    <Link to={`${paths.bills}?payment=1&view=history`} className={ui.button.secondarySm}>
+      Tôi đã trả <ArrowUpRight size={14} aria-hidden />
+    </Link>
+  );
 
   return (
     <div className={`${ui.page.manage} ${ui.stack}`} data-testid="bills-page">
@@ -214,11 +220,9 @@ function BillsList() {
         />
       )}
 
-      {scope === 'mine' && (
-        <>
-          <OwedCard />
-          <Link to={`${paths.bills}?payment=1&view=history`} className={ui.button.secondarySm}>Lịch sử thanh toán</Link>
-        </>
+      {scope === 'mine' && <OwedCard />}
+      {scope === 'mine' && debts.isError && !debts.data && (
+        <ErrorState detail="Chưa tải được thông tin thanh toán." retry={() => void debts.refetch()} />
       )}
 
       {scope === 'mine' && draft && (
@@ -241,9 +245,10 @@ function BillsList() {
           {[...Array(3)].map((_, i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-slate-200 dark:bg-navy-700" />)}
         </div>
       ) : list.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500 dark:border-navy-700 dark:text-slate-400" data-testid="bills-empty">
-          {club ? 'CLB chưa có khoản nào.' : 'Bạn chưa tạo hay ứng tiền cho khoản nào.'}
-        </p>
+        <div className="space-y-3 rounded-xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500 dark:border-navy-700 dark:text-slate-400" data-testid="bills-empty">
+          <p>{club ? 'CLB chưa có khoản nào.' : 'Bạn chưa tạo hay ứng tiền cho khoản nào.'}</p>
+          {!club && historyLink}
+        </div>
       ) : (
         <div className={`${ui.card} !p-0 overflow-clip`} data-testid={club ? 'club-bills' : undefined}>
           {/* Single-row desktop header, simplified 1-row mobile header (Plan DM). */}
@@ -264,19 +269,22 @@ function BillsList() {
           ) : (
             <div className="border-b border-slate-100 bg-white dark:border-navy-700 dark:bg-navy-800">
               <div className="flex flex-col gap-2 px-3 py-2 sm:px-5 sm:py-2.5 md:flex-row md:items-center md:justify-between">
-                <ViewTabs
-                  label="Nhóm trạng thái"
-                  hideEmpty
-                  className="-ml-2.5 hidden sm:flex"
-                  value={view}
-                  onChange={(k) => patchParams({ view: k, status: 'all' })}
-                  items={BILL_VIEW_TABS.map((t) => ({
-                    key: t.key,
-                    label: t.label,
-                    dot: BILL_VIEW_DOT[t.key],
-                    count: viewCounts[t.key],
-                  }))}
-                />
+                <div className="hidden min-w-0 items-center gap-2 sm:flex">
+                  <ViewTabs
+                    label="Nhóm trạng thái"
+                    hideEmpty
+                    className="-ml-2.5 hidden sm:flex"
+                    value={view}
+                    onChange={(k) => patchParams({ view: k, status: 'all' })}
+                    items={BILL_VIEW_TABS.map((t) => ({
+                      key: t.key,
+                      label: t.label,
+                      dot: BILL_VIEW_DOT[t.key],
+                      count: viewCounts[t.key],
+                    }))}
+                  />
+                  {!club && <div className="shrink-0 border-l border-slate-200 pl-2 dark:border-navy-600">{historyLink}</div>}
+                </div>
                 <div className="flex items-center gap-2 md:shrink-0">
                   <div className="relative min-w-0 flex-1 md:w-60 md:flex-none lg:w-72">
                     <Search size={14} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 sm:left-3 dark:text-slate-400" />
@@ -295,7 +303,8 @@ function BillsList() {
                     onClear={() => patchParams({ view: 'all', ...NO_BILL_REFINEMENT })}
                     testId="bills-filter-button"
                   >
-                    <div className="sm:hidden">
+                    <div className="space-y-2 sm:hidden">
+                      {!club && historyLink}
                       <label htmlFor="bills-filter-view" className={ui.label}>Nhóm trạng thái</label>
                       <Select
                         id="bills-filter-view"

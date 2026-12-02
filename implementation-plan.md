@@ -1,5 +1,41 @@
 # Implementation Plans
 
+# Thanh toán của tôi — phân trang toàn bộ lịch sử (chờ duyệt)
+
+## Mục tiêu và phạm vi
+
+Giữ hai chế độ “Chưa xong” và “Đã xong” trong “Thanh toán của tôi”, cùng khung với Thu/Chi. Giữ đường dẫn /bills?payment=1 và /bills?payment=1&view=history, cùng các liên kết ?bill= đã gửi. “Đã xong” xem và tìm được toàn bộ phần đã trả của chính mình, kể cả sau 200 dòng. “Chưa xong” vẫn hiển thị đầy đủ theo người ứng để một lượt chuyển bao trọn các khoản đang cần trả cho người đó. Giữ QR, thao tác “Đã chuyển”, xác nhận của người ứng và quyền mở chi tiết khoản hiện hành.
+
+Hiện getMyDebts trả toàn bộ phần chưa xong và tối đa 200 phần đã trả theo mã khoản. MyPayments cắt trang trên tập này. BillsPage chỉ có thanh lọc khi danh sách khoản đã tạo/ứng tiền có dữ liệu và có thể đưa thành viên sang Tạo khoản khi hết nợ. OwedCard ẩn khi hết nợ và các nút của thẻ đều trỏ tới màn thanh toán.
+
+## 1. API và dữ liệu
+
+- Thêm action session getMyPaymentHistory với đầu vào page, pageSize, q, focusBillId tùy chọn. Trả items, page thực tế, pageSize, totalCount, totalAmount, focusFound. Mỗi hàng chỉ gồm mã và UUID khoản, mô tả, ngày khoản, ngày trả, tên người ứng và số tiền phần của mình. Truy vấn luôn lấy member_id từ phiên, chỉ lấy split PAID của khoản OPEN/DONE. Riêng tra vị trí focus cũng giữ cùng điều kiện; kết quả giống nhau với khoản không tồn tại hoặc không thuộc tập của thành viên.
+- Thêm action session getMyOutstandingPayments dùng chung truy vấn phần chưa xong và ngưỡng nhắc từ getMyDebts, trả debts, totalDebt và hasPaidHistory qua EXISTS cùng điều kiện lịch sử. Chuyển tất cả nơi đọc phần chưa xong sang hook này, gồm OwedCard và điều kiện tự chuyển sang Tạo khoản. Giữ nguyên getMyDebts cũ cho client đang mở khi deploy. Đồng bộ kiểu, action, handler, mock và fixture. Các query mới tham gia cùng cơ chế invalidation của Thu/Chi sau thao tác và tín hiệu live.
+- Phân trang phía D1 theo trang đánh số, LIMIT/OFFSET sau khi áp dụng cùng điều kiện cho hàng, COUNT, SUM và tra vị trí. Dùng batch đọc để các kết quả của một phản hồi cùng ảnh chụp dữ liệu. Thứ tự ngày trả có giá trị trước, ngày trả giảm dần, mã khoản giảm dần; NULL và chuỗi rỗng cùng ở cuối. Giới hạn cỡ trang 10/20/50/100, mặc định 20; số trang dương an toàn được kẹp về trang cuối trước khi tính offset. Tập rỗng trả trang 1, tổng 0. Kiểm thử sắp thứ tự khi trùng ngày và xử lý cả dữ liệu cũ thiếu ngày.
+- Tìm không dấu theo mô tả và tên hiện tại của người ứng, cùng số khoản (hỗ trợ #123). Chuẩn hóa tiếng Việt giống foldText, kể cả Đ/đ và Unicode tổ hợp. Spike trước PR API để chọn cách tìm SQL có kiểm thử tương đương foldText trên D1; nếu cần cột chuẩn hóa thì ghi rõ migration, backfill, đường cập nhật khi sửa mô tả hoặc đổi tên và cách kiểm tính nhất quán trước khi triển khai. Bind tham số, coi % và _ nhập vào là ký tự nguyên văn, giới hạn độ dài q. Tìm trước phân trang và tổng hợp; không tải toàn bộ lịch sử xuống trình duyệt.
+- Đo EXPLAIN QUERY PLAN, rows_read và độ trễ trên staging cho trang đầu/cuối, tìm kiếm và liên kết sâu. Dùng dữ liệu thử từ 1.000 phần đã trả trở lên, có nhiều thành viên. Đánh giá chỉ mục theo member_id, paid_status và thứ tự ngày/mã; bổ sung migration nếu kế hoạch truy vấn hoặc số đo cho thấy cần. COUNT/SUM và tìm theo chuỗi con có thể đọc qua lịch sử của chính thành viên; ghi số đo thực tế trong PR.
+
+## 2. Điều hướng và trình bày
+
+- Thu/Chi, phạm vi “Của tôi”: chip “Tôi đã trả” là Link cuối hàng desktop, nằm cạnh nhóm lọc, có mũi tên, không chấm trạng thái hay số đếm. Trên điện thoại có mục trong bộ lọc khi thanh lọc hiện. Khi danh sách khoản đã tạo/ứng tiền rỗng, đặt link trực tiếp trong trạng thái rỗng ở cả hai cỡ màn. Khi hasPaidHistory là true, giữ người dùng ở Thu/Chi dù không còn nợ, không có khoản đã tạo và không có bản nháp. Khi đang tải hoặc chưa đọc được trạng thái có lịch sử, tránh chuyển trang sớm; cho thử lại khi lỗi. Giữ hành vi Tạo khoản hiện tại cho người đủ điều kiện đã xác định chưa có lịch sử.
+- “Thanh toán của tôi” dùng PageHeader, lối quay về Thu/Chi và khung một cột. Hai chế độ đồng bộ với URL; Back/Forward, tải lại và mở link trực tiếp khôi phục đúng chế độ. Giữ điều kiện hiện nút Tạo khoản của Thu/Chi.
+- Tái sử dụng phần trình bày OwedCard. Trong “Chưa xong”, nút Chuyển tiền dẫn tới PayGroups và mỗi hàng dẫn tới nhóm người ứng tương ứng; vẫn hiện số đã báo chuyển nếu đã báo hết. “Chưa thanh toán cho bạn” giữ nguồn và điều kiện truy cập hiện tại, đổi link sang /approvals?tab=todo. Giữ thao tác theo nhóm và các trạng thái chờ xác nhận.
+- “Đã xong” dùng một danh sách responsive. Mỗi hàng hiện mã, mô tả, người ứng, ngày khoản, tiền và ngày trả dd/mm/yyyy; mở chi tiết từ hàng bằng điều khiển có bàn phím. Nhóm theo tháng trả trong từng trang, lặp tiêu đề nếu một tháng kéo qua ranh giới trang. Thiếu ngày vào “Chưa ghi ngày trả”. Chân danh sách ghi khoảng đang xem và tổng số khoản, tổng tiền trên toàn bộ kết quả của bộ lọc hiện tại.
+- Dùng PageBar và quy ước phân trang của repo: trước/sau, trang hiện tại, chọn trang và cỡ trang trên desktop, điều khiển gọn trên điện thoại. URL giữ debtPage, tham số cỡ trang hiện hành do pagingKeys('debt') xác định và q; dùng mặc định khi tham số sai. Tìm kiếm có ô nhập phản hồi ngay và cập nhật URL sau khoảng chờ ngắn; đổi q hoặc cỡ trang về trang 1, lật trang ghi lịch sử trình duyệt. Chuẩn hóa URL bằng replace khi vượt trang cuối sau cập nhật dữ liệu. Giữ chiều cao hợp lý khi chuyển trang, báo đang tải, lỗi có Thử lại và phân biệt lịch sử rỗng với không tìm thấy.
+- Liên kết ?bill=: tiếp tục resolve bằng useBillLink. Nếu khoản còn cần trả hoặc chờ xác nhận, chuyển đúng chế độ và cuộn tới hàng. Nếu đã trả, tra vị trí theo toàn bộ lịch sử của mình với cùng cỡ trang và cùng thứ tự SQL. Khi bộ lọc che khoản, xóa q để đưa người dùng tới hàng; chỉ cuộn và nháy sau khi trang đích đã render. Nếu khoản được phép mở nhưng không thuộc một trong hai danh sách, mở chi tiết như hiện tại. Giữ xử lý link hỏng, lỗi tạm và giảm chuyển động. Mỗi lần nhận liên kết mới xử lý một lần, sau đó người dùng có thể lọc và lật trang bình thường.
+
+## 3. Triển khai và nghiệm thu
+
+1. API, hợp đồng, mock, truy vấn và kiểm thử D1. Kiểm quyền giữa hai thành viên, tập trên 200 dòng, ngày trùng/thiếu, tìm tiếng Việt, tổng tiền theo bộ lọc, cỡ trang sai, trang cuối và vị trí khoản sau dòng 200. Chốt spike tìm kiếm và số đo trước khi nối UI.
+2. Nối hook, invalidation và điều hướng Thu/Chi. Kiểm người chỉ từng trả tiền, alumni, người mới, danh sách rỗng và lỗi tải. Kiểm mọi lối vào trên điện thoại và desktop.
+3. Dựng lại danh sách hai chế độ, PageBar, URL và liên kết sâu. E2E qua các trang 1/2/cuối, đổi cỡ 10/20/50/100, tải lại, Back/Forward, tổng có/không lọc, hết kết quả và tự kẹp trang sau thay đổi trạng thái. Kiểm liên kết từ thông báo tới khoản sau dòng 200 khi đang tìm một từ khác, cùng ca khoản đang nợ, khoản không nằm trong hai tập và link cũ/hỏng.
+4. Chạy typecheck, lint, unit, build và e2e qua Worker/D1; giữ xanh money, link-gone, home-hub và Thu/Chi. Rà bộ quy ước UI và dùng modern-web-guidance trước khi triển khai HTML/CSS/client-side JS. Chụp trước/sau ở 360, 390, 768 và 1280 px, sáng/tối; kiểm axe, bàn phím, focus và tràn ngang. Thử trên staging, ghi kết quả và số đo trong PR. Production cần duyệt riêng.
+
+Plan này đề xuất giữ nguyên hai chế độ, dùng nhãn “Tôi đã trả”, nhóm theo ngày trả và phân trang toàn bộ ở máy chủ. PR plan vào staging để duyệt trước khi triển khai code.
+
+---
+
 ## Rà soát và nâng mức bảo vệ dữ liệu cá nhân của HBAC (02/12/2026, đã duyệt, đang thực hiện)
 
 Thứ tự thực hiện: **P0** cô lập ngay khi có bằng chứng lộ dữ liệu hoặc truy cập trái phép đang diễn ra. **P1** sửa lỗi có thể ảnh hưởng nhiều thành viên, ưu tiên thu hồi và đặt lại mật khẩu, cách ly dữ liệu giữa các phiên, luồng production sang staging và phụ thuộc chạy trên website. **P2** giảm dữ liệu gửi ra ngoài, củng cố vận hành và điều chỉnh giới hạn lưu lượng sau khi có số liệu. Phát hiện mới được nâng ưu tiên theo phạm vi ảnh hưởng thực tế.
