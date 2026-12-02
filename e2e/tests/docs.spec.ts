@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('a document is written with its preview beside it, and read with its outline', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto('/docs/new');
   await page.locator('#doc-title').fill('Quy trình thử e2e');
   await page.locator('#doc-body').fill('## Bước một\n\nGửi đơn.\n\n## Bước hai\n\n| Việc | Ai |\n| --- | --- |\n| Lấy chìa | Trưởng ban |');
@@ -200,10 +200,13 @@ test('the trail stays at the top while a long document scrolls, and the list rea
   const body = Array.from({ length: 12 }, (_, i) => `## Mục ${i + 1}\n\n${'Nội dung dài. '.repeat(60)}`).join('\n\n');
   const created = await call<{ slug: string }>('POST', '/docs', { data: { title: 'Tài liệu dài CQ', category: 'guide', summary: 'Đọc thử', body, links: [], pinned: true, readerRoleIds: [], editorRoleIds: [] } });
   expect(created.ok).toBe(true);
-  for (const [w, h] of [[1440, 900], [390, 844]] as const) {
+  for (const [w, h] of [[1600, 900], [1100, 800], [390, 844]] as const) {
     await page.setViewportSize({ width: w, height: h });
     await page.goto(`/docs/${created.data.slug}`);
     await expect(page.locator('#muc-1')).toBeVisible();
+    await expect(page.getByRole('complementary', { name: 'Cây tài liệu' })).toHaveCount(w >= 1024 ? 1 : 0);
+    await expect(page.getByRole('button', { name: 'Danh sách tài liệu', exact: true })).toHaveCount(w < 1024 ? 1 : 0);
+    expect(await page.locator('#main').evaluate((main) => main.scrollWidth - main.clientWidth)).toBe(0);
     await page.locator('#main').evaluate((m) => m.scrollTo(0, 3000));
     await page.waitForTimeout(300);
     const trail = (await page.getByTestId('doc-trail').boundingBox())!;
@@ -211,7 +214,7 @@ test('the trail stays at the top while a long document scrolls, and the list rea
     expect(Math.abs(trail.y - main.y)).toBeLessThan(2);
     await expect(page.getByRole('navigation', { name: 'Đường dẫn tài liệu' })).toBeInViewport();
     // The outline follows a jump too: the heading just above the line is the one marked.
-    if (w > 1280) {
+    if (w >= 1536) {
       const expected = await page.evaluate(() => {
         const line = document.querySelector('main')!.getBoundingClientRect().top + 96;
         return Array.from(document.querySelectorAll('article h2[id]')).filter((h) => h.getBoundingClientRect().top < line).pop()?.textContent?.replace('#', '').trim();
@@ -232,4 +235,29 @@ test('the trail stays at the top while a long document scrolls, and the list rea
   await page.getByRole('complementary', { name: 'Nhóm tài liệu' }).getByRole('button', { name: /Hướng dẫn/ }).click();
   await expect(page).toHaveURL(/category=guide/);
   await expect(page.getByTestId('docs-list')).toContainText('Tài liệu dài CQ');
+});
+
+test('a phone searches document bodies, pages results and returns to the same list', async ({ page }) => {
+  for (let index = 1; index <= 21; index++) {
+    const response = await call('POST', '/docs', {
+      data: {
+        title: `Tài liệu phân trang ${index}`, category: 'guide', summary: 'Dùng trong buổi bàn giao',
+        body: '## Điểm cần nhớ\n\nTra cứu phiếu bàn giao.', links: [],
+        readerRoleIds: [], editorRoleIds: [],
+      },
+    });
+    expect(response.ok).toBe(true);
+  }
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/docs?q=phieu+ban+giao&category=guide');
+  const list = page.getByTestId('docs-list');
+  await expect(list.getByRole('link')).toHaveCount(20);
+  await page.getByRole('button', { name: 'Trang sau' }).click();
+  await expect(page).toHaveURL(/page=2/);
+  await expect(list.getByRole('link')).toHaveCount(1);
+  await list.getByRole('link').click();
+  await expect(page.getByTestId('doc-page')).toBeVisible();
+  await page.getByRole('link', { name: 'Tài liệu', exact: true }).click();
+  await expect(page).toHaveURL(/q=phieu\+ban\+giao&category=guide&page=2/);
+  await expect(list.getByRole('link')).toHaveCount(1);
 });

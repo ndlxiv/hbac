@@ -124,7 +124,7 @@ export async function listDocs(env: Env, me: Me, q: unknown): Promise<DocSummary
   const words = foldText(String(q ?? '')).split(/\s+/).filter(Boolean).slice(0, 8);
   const where = words.map(() => "d.search_text LIKE ? ESCAPE '\\'").join(' AND ');
   const binds = words.map((w) => `%${w.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
-  const { results } = await env.DB.prepare(`${SELECT(false)} ${where ? `WHERE ${where}` : ''} ORDER BY d.pinned DESC, d.updated_at DESC`)
+  const { results } = await env.DB.prepare(`${SELECT(false)} ${where ? `WHERE ${where}` : ''} ORDER BY d.pinned DESC, d.updated_at DESC, d.id DESC`)
     .bind(...binds)
     .all<DocRow>();
   return results.filter((r) => readable(r, viewer)).map(toSummary);
