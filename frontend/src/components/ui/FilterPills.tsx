@@ -51,7 +51,7 @@ export function FilterPills<K extends string>({ items, value, onChange, label, c
               it.label
             )}
             {it.count !== undefined && (
-              <span className={`tabular-nums ${on ? 'text-brand-700 dark:text-brand-200' : 'text-slate-500 dark:text-slate-400'}`}>{it.count}</span>
+              <span className={`tabular-nums ${on ? 'text-brand-700 dark:text-brand-200' : 'text-slate-600 dark:text-slate-300'}`}>{it.count}</span>
             )}
           </button>
         );

@@ -46,7 +46,7 @@ export function HubNav({ label, groups }: { label: string; groups: ReadonlyArray
                   <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${item.tint}`}><Icon size={15} aria-hidden /></span>
                   <span className="flex-1">{item.label}</span>
                   {/* On the chosen one's light brand the count is brand too: slate-500 there failed contrast (axe, 28/11/2026). */}
-                  {item.count !== undefined && <span className={`text-xs font-semibold tabular-nums ${on ? 'text-brand-700 dark:text-brand-200' : 'text-slate-500 dark:text-slate-400'}`}>{item.count}</span>}
+                  {item.count !== undefined && <span className={`text-xs font-semibold tabular-nums ${on ? 'text-brand-700 dark:text-brand-200' : 'text-slate-600 dark:text-slate-300'}`}>{item.count}</span>}
                 </button>
               );
             })}
