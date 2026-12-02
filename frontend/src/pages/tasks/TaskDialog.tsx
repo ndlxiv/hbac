@@ -478,7 +478,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
                 data-testid="task-due"
                 className={`tabular-nums ${due === 'overdue' ? 'text-rose-600 dark:text-rose-400' : due === 'today' ? 'text-amber-700 dark:text-amber-400' : ''}`}
               >
-                {t.dueDate ? `${t.dueDate.split('-').reverse().join('/')}${due === 'overdue' ? ' (quá hạn)' : due === 'today' ? ' (hôm nay)' : ''}` : 'Không có'}
+                {t.dueDate ? `${t.dueDate.split('-').reverse().join('/')}${t.dueTime ? ` ${t.dueTime}` : ''}${due === 'overdue' ? ' (quá hạn)' : due === 'today' ? ' (hôm nay)' : ''}` : 'Không có'}
               </span>
             </DueField>
           </Field>

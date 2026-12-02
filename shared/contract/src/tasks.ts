@@ -181,6 +181,8 @@ export interface TaskInput {
   assigneeIds: string[];
   /** Vietnam calendar date 'YYYY-MM-DD', or null for no deadline. */
   dueDate: string | null;
+  /** 'HH:MM' Vietnam time on that day, or null: due on the day (Plan notification rules, 03/12/2026). */
+  dueTime?: string | null;
   priority: TaskPriority;
   links: TaskLink[];
 }
@@ -249,6 +251,7 @@ export interface TaskCard {
   status: TaskStatus;
   priority: TaskPriority;
   dueDate: string | null;
+  dueTime: string | null;
   assignees: TaskPerson[];
   createdBy: TaskPerson;
   /** ISO instants. */

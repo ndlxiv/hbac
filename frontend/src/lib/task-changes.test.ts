@@ -11,6 +11,7 @@ const task = (over: Partial<Task> = {}): Task => ({
   status: 'todo',
   priority: 'normal',
   dueDate: null,
+  dueTime: null,
   assignees: [person('2', 'Lê Minh Cường')],
   createdBy: person('1', 'Nguyễn Văn An'),
   updatedAt: '2026-09-29T10:00:00+07:00',
