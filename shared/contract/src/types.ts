@@ -122,6 +122,36 @@ export interface MemberDebts {
   paidHistory: DebtItem[];
 }
 
+export interface OutstandingPayments extends Pick<MemberDebts, 'debts' | 'totalDebt'> {
+  hasPaidHistory: boolean;
+}
+
+export interface PaymentHistoryItem {
+  billId: number;
+  publicId: string;
+  description: string;
+  amount: number;
+  date: string;
+  paidDate: string | null;
+  payerName: string;
+}
+
+export interface PaymentHistoryQuery {
+  page: number;
+  pageSize: number;
+  q: string;
+  focusBillId?: number;
+}
+
+export interface PaymentHistoryPage {
+  items: PaymentHistoryItem[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalAmount: number;
+  focusFound: boolean;
+}
+
 /** One month of billing activity, for the trend chart. */
 export interface MonthlyPoint {
   /** 'YYYY-MM'. */

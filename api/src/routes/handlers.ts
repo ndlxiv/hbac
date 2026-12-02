@@ -1,7 +1,7 @@
 import { getMyProjects, getHomeActivity } from '../domain/home';
 import { bindGrant, grantTemp, listTempGrants, openGrant, revokeTemp, useGrant } from '../domain/temp-grants';
 import { buildExportNow, createExportKey, createPeriod, deletePeriod, getExportStatus, listExportKeys, listPeriods, revokeExportKey, updatePeriod } from '../domain/analytics';
-import type { ActionName, Me } from '@hbac/contract';
+import type { ActionName, Me, PaymentHistoryQuery } from '@hbac/contract';
 import { checkMemberDeletion, deleteMember } from '../domain/member-delete';
 import { getSettings, setConfigValue } from '../db/config';
 import { resolvePublicLink, resolveRecordId, type PublicLinkTable } from '../db/public-ids';
@@ -59,7 +59,8 @@ import {
 } from '../domain/tasks';
 import { LIMITS, limitPerMember } from '../lib/limit';
 import { checkIn, createEvent, deleteEvent, getEvent, getMyAttendance, getMyCalendar, getMyUpcoming, listEvents, presentEvent, setAttendance, updateEvent } from '../domain/club-events';
-import { getDashboardData, getMyDebts, getPendingCounts, getUnpaidDebtSummary, getUnsettledShares } from '../domain/queries';
+import { getMyPaymentHistory } from '../db/payment-history';
+import { getDashboardData, getMyDebts, getMyOutstandingPayments, getPendingCounts, getUnpaidDebtSummary, getUnsettledShares } from '../domain/queries';
 
 /**
  * One handler per contract action.
@@ -273,6 +274,11 @@ export const handlers: Record<ActionName, Handler> = {
   // --- Own account ---
   getData: (env, m) => getAppData(env, must(m)),
   getMyProfile: async (_env, m) => must(m),
+  getMyOutstandingPayments: (env, m) => getMyOutstandingPayments(env, must(m)),
+  getMyPaymentHistory: (env, m, [query]) => {
+    const input = query as Partial<PaymentHistoryQuery> | undefined;
+    return getMyPaymentHistory(env, must(m), input?.page, input?.pageSize, input?.q, input?.focusBillId);
+  },
   getMyDebts: (env, m) => getMyDebts(env, must(m)),
   changePassword: (env, m, [oldPw, newPw]) => changePassword(env, must(m), String(oldPw), String(newPw)),
   updateMyBank: (env, m, [bank]) => updateMyBank(env, must(m), bank as never),

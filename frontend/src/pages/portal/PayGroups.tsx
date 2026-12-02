@@ -32,7 +32,7 @@ export function PayGroups({
         const one = g.open.length === 1 ? g.open[0]! : null;
         const busy = busyPayer === g.payerId;
         return (
-          <li key={g.payerId} data-testid="pay-group" className={flat ? 'px-5 py-4' : `${ui.card} !px-4 !py-3.5`}>
+          <li key={g.payerId} id={`pay-group-${g.payerId}`} data-testid="pay-group" className={flat ? 'px-5 py-4' : `${ui.card} !px-4 !py-3.5`}>
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
                 <Avatar name={g.payerName} url={avatarOf(g.payerId)} className="h-9 w-9 shrink-0 text-sm" />

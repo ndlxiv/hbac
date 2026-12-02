@@ -1,5 +1,5 @@
 import { VN_OFFSET_MS, dueOf } from '@hbac/contract';
-import type { AgingBucket, DashboardData, DebtItem, Me, MemberDebts, MonthlyPoint, PendingCounts, UnpaidDebtSummaryRow, UnsettledShare } from '@hbac/contract';
+import type { AgingBucket, DashboardData, DebtItem, Me, MemberDebts, OutstandingPayments, MonthlyPoint, PendingCounts, UnpaidDebtSummaryRow, UnsettledShare } from '@hbac/contract';
 import { tasksForMeStatement } from '../db/tasks';
 import { getConfigValue } from '../db/config';
 import { can } from './rbac';
@@ -67,6 +67,15 @@ function toDebtItem(r: DebtJoinRow, threshold: number): DebtItem {
   return item;
 }
 
+const DEBT_CONFIG = "SELECT value FROM system_config WHERE key = 'REMINDER_DAYS_THRESHOLD'";
+
+function outstanding(rowsToPay: DebtJoinRow[], config: { value: string } | undefined) {
+  const stored = Number(config?.value);
+  const threshold = Number.isFinite(stored) ? stored : 2;
+  const debts = rowsToPay.map((r) => toDebtItem(r, threshold));
+  return { debts, totalDebt: debts.reduce((sum, d) => sum + d.amount, 0), threshold };
+}
+
 const DEBT_SELECT = `
   SELECT s.bill_id, b.description, s.amount, s.transfer_content, s.paid_status, s.paid_date,
          b.bill_date, ${OWED_FROM} AS owed_from,
@@ -89,17 +98,24 @@ export async function getMyDebts(env: Env, member: Me): Promise<MemberDebts> {
   const [unpaid, paid, config] = await env.DB.batch<DebtJoinRow>([
     env.DB.prepare(`${DEBT_SELECT} AND s.paid_status != 'PAID' ORDER BY s.bill_id DESC`).bind(id),
     env.DB.prepare(`${DEBT_SELECT} AND s.paid_status = 'PAID' ORDER BY s.bill_id DESC LIMIT 200`).bind(id),
-    env.DB.prepare("SELECT value FROM system_config WHERE key = 'REMINDER_DAYS_THRESHOLD'"),
+    env.DB.prepare(DEBT_CONFIG),
   ]);
-  const stored = Number(rows(config as unknown as D1Result<{ value: string }>)[0]?.value);
-  const threshold = Number.isFinite(stored) ? stored : 2;
+  const { debts, totalDebt, threshold } = outstanding(rows(unpaid), firstRow(config as unknown as D1Result<{ value: string }> | undefined));
+  return { debts, totalDebt, paidHistory: rows(paid).map((r) => toDebtItem(r, threshold)) };
+}
 
-  const debts = rows(unpaid).map((r) => toDebtItem(r, threshold));
-  return {
-    totalDebt: debts.reduce((sum, d) => sum + d.amount, 0),
-    debts,
-    paidHistory: rows(paid).map((r) => toDebtItem(r, threshold)),
-  };
+export async function getMyOutstandingPayments(env: Env, member: Me): Promise<OutstandingPayments> {
+  const id = Number(member.memberId);
+  const [unpaid, paid, config] = await env.DB.batch([
+    env.DB.prepare(`${DEBT_SELECT} AND s.paid_status != 'PAID' ORDER BY s.bill_id DESC`).bind(id),
+    env.DB.prepare(`SELECT EXISTS (
+      SELECT 1 FROM splits s JOIN bills b ON b.id = s.bill_id
+      WHERE s.member_id = ? AND s.paid_status = 'PAID' AND b.status IN ('OPEN', 'DONE')
+    ) AS found`).bind(id),
+    env.DB.prepare(DEBT_CONFIG),
+  ]);
+  const { debts, totalDebt } = outstanding(rows(unpaid as D1Result<DebtJoinRow>), firstRow(config as D1Result<{ value: string }>));
+  return { debts, totalDebt, hasPaidHistory: firstRow(paid as D1Result<{ found: number }>)?.found === 1 };
 }
 
 /** The last `count` months as 'YYYY-MM', oldest first, including the current one. */

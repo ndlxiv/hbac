@@ -26,7 +26,6 @@ describe('one table', () => {
       'pages/logs/Logs.tsx',
       'pages/members/ClubActivity.tsx',
       'pages/dashboard/DebtReportModal.tsx',
-      'pages/bills/MyPayments.tsx',
       'pages/settings/ImportMembersDialog.tsx',
       'pages/tasks/TasksPage.tsx',
     ]) expect(using).toContain(f);

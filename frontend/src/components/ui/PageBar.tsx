@@ -17,7 +17,7 @@ const step =
  * so that hidden line stays inside it, see AppLayout's main); `note` is a warning that must stay in view
  * (rows hidden by the filters), shown even with one page.
  */
-export function PageBar({ paged, noun, note, className = '' }: { paged: Paged; noun: string; note?: React.ReactNode; className?: string }) {
+export function PageBar({ paged, noun, note, className = '' }: { paged: Pick<Paged, 'page' | 'pages' | 'start' | 'end' | 'total' | 'size' | 'picker' | 'setPage' | 'setSize'>; noun: string; note?: React.ReactNode; className?: string }) {
   const { page, pages, start, end, total, size, picker, setPage, setSize } = paged;
   const id = useId();
   if (total === 0 || (pages <= 1 && !picker && !note)) return null;

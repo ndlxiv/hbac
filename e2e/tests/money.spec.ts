@@ -34,7 +34,7 @@ test('Thu/Chi says what is still to pay, by person, apart from what was reported
   await expect(page.getByTestId('portal-to-pay')).toContainText('200.000');
   await expect(page.getByTestId('portal-reported')).toHaveCount(0);
 
-  const groups = page.locator('section[aria-labelledby="portal-debts"]').getByTestId('pay-group');
+  const groups = page.getByTestId('outstanding-payments').getByTestId('pay-group');
   await expect(groups).toHaveCount(2);
   // The late one first, with the day it was due.
   await expect(groups.first()).toContainText('Trả cho Nguyễn Minh Anh');
@@ -87,11 +87,11 @@ test('the one who fronted it sees who waits on them in the list', async ({ page 
   await expect(row).not.toContainText('chưa thanh toán');
 });
 
-test('a phone shows the same groups, a card each, nothing wider than the screen', async ({ page }) => {
+test('a phone shows the same groups with nothing wider than the screen', async ({ page }) => {
   await signInAs(page, bao);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/bills?payment=1');
-  const groups = page.locator('section[aria-labelledby="portal-debts-m"]').getByTestId('pay-group');
+  const groups = page.getByTestId('outstanding-payments').getByTestId('pay-group');
   await expect(groups.first()).toContainText('Trả cho Nguyễn Minh Anh');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
 });

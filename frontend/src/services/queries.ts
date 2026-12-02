@@ -108,6 +108,15 @@ export function useMyDebts() {
   });
 }
 
+export function usePaymentHistory(page: number, size: number, q: string, enabled: boolean, focus?: number) {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: [...qk.myDebts, 'history', page, size, q, focus ?? null],
+    queryFn: () => getApi().getMyPaymentHistory({ page, pageSize: size, q, focusBillId: focus }),
+    enabled: Boolean(token) && enabled,
+  });
+}
+
 /**
  * Resolve a UUID link (or an old numeric one) to the internal key used by existing task and bill actions.
  * `enabled` false: the screen already found it in what it holds (Plan CK), so nothing is asked.
