@@ -7486,7 +7486,7 @@ và Sắp tới đã có ở `/members/<id>` và trong Cài đặt, nên không 
 - Chuyển nhóm thanh toán, QR và lịch sử vào `/bills?payment=1`. Link cũ chuyển sang đúng luồng. Thành viên mở sự kiện từ lịch tháng, người quản lý mở được trang báo cáo riêng.
 - Dùng bố cục từ Kaneo làm tham chiếu cho lời chào, lịch tuần và hoạt động. Dùng các thành phần giao diện của HBAC và các quyền hiện có.
 
-## Thông báo tự động: mỗi loại thông báo một dòng, hết trùng (chờ duyệt)
+## Thông báo tự động: gửi ngay ở một phần, nhắc theo lịch ở một phần (chờ duyệt)
 
 **Vấn đề.** Cài đặt → Thông báo tự động có hai thẻ cùng nói về một việc, mỗi thẻ một chỗ lưu:
 
@@ -7505,26 +7505,34 @@ Nhắc thanh toán quá hạn (`AUTO_REMINDER_*`) không có cặp, nhưng là v
 **Hướng làm: chỉ đổi giao diện, không đổi dữ liệu.** Không có migration, không đổi khoá `system_config`, không đổi
 `scheduled.ts`, `event-reminders.ts` hay `inbox.ts`: hành vi của hệ thống giữ nguyên, chỉ gộp chỗ cấu hình và nói rõ hơn.
 
-### Giao diện mới
+### Giao diện mới: hai phần, theo lúc mail được gửi
 
-Một thẻ cho mỗi nhóm (`MAIL_GROUPS`: Tiền, Công việc, Vai trò và gen, Thông báo CLB), mỗi loại thông báo **một dòng**:
+Chốt theo lời bạn (02/12/2026): phần lớn mail báo là **ngay khi có thao tác** (khoản, thanh toán, giao việc, vai trò, sự kiện mới...), chỉ
+mail **nhắc** mới theo giờ và ngày. Nên không xếp theo nhóm Tiền, Công việc nữa mà theo hai phần:
 
-1. Tên loại và ai nhận (`kindRow`), như bây giờ.
-2. Công tắc **Gửi kèm mail** (`MAIL_NOTIFY_KINDS`), như bây giờ.
-3. Nếu loại đó do một tác vụ theo giờ tạo ra (nhắc sự kiện, nhắc hạn việc), thêm công tắc **Tự nhắc** (`*_ENABLED`) và, mở ngay dưới dòng, các ô **Giờ** và **Nhắc trước (ngày)**, lưu bằng thanh lưu của thẻ. Tên tác vụ bỏ chữ "Mail" (nhắc là một việc, mail là việc khác).
-4. Công tắc Gửi kèm mail mờ, kèm một dòng chữ lý do, khi tác vụ tạo ra nó đang tắt ("Cần bật Tự nhắc").
-5. Dưới dòng của tác vụ: lần chạy gần nhất (`getScheduleRuns`), như đang có.
+**1. Gửi ngay khi có thao tác.** Mỗi loại một dòng: tên, ai nhận (`kindRow`), một công tắc **Gửi kèm mail** (`MAIL_NOTIFY_KINDS`). Không có giờ,
+không có ngày: mail đi cùng thao tác, qua hàng đợi như bây giờ. Gồm mọi loại trừ `TASK_DUE` và `EVENT_REMINDER`.
 
-Hai việc không có thông báo tương ứng thành dòng riêng trong nhóm Tiền, ngay cạnh cặp gần nhất:
+**2. Nhắc theo lịch.** Chỉ 4 dòng, mỗi dòng có công tắc bật, **Giờ** (0 đến 23, giờ Việt Nam) và số **ngày** của nó; lần chạy gần nhất ngay dưới:
 
-- **Nhắc khoản quá hạn** (`AUTO_REMINDER_*`): công tắc, giờ, quá hạn sau, nhắc lại mỗi, tối đa. Ghi rõ "luôn gửi bằng mail".
-- **Tóm tắt khoản chờ xác nhận mỗi ngày** (`ADMIN_REPORT_*`): đặt ngay dưới "Có người báo đã chuyển tiền", mô tả "Mail ngay mỗi lần có người báo; mail tóm tắt mỗi ngày gom những khoản còn chờ".
+| Dòng | Giờ | Ngày | Có gửi mail không |
+|---|---|---|---|
+| Nhắc khoản quá hạn (`AUTO_REMINDER_*`) | có | quá hạn sau N ngày, nhắc lại mỗi N ngày, tối đa N lần | luôn mail |
+| Tóm tắt khoản chờ xác nhận (`ADMIN_REPORT_*`) | có | không | luôn mail |
+| Nhắc hạn công việc (`TASK_REMINDER_*`) | có | nhắc trước N ngày | công tắc Gửi kèm mail (`TASK_DUE`) |
+| Nhắc trước sự kiện (`EVENT_REMINDER_*`) | có | nhắc trước N ngày | công tắc Gửi kèm mail (`EVENT_REMINDER`) |
+
+Công tắc Gửi kèm mail của hai dòng cuối mờ, kèm chữ lý do, khi dòng đang tắt ("Cần bật nhắc"). Như vậy `TASK_DUE` và `EVENT_REMINDER`
+không còn nằm trong danh sách "ngay khi có thao tác", nơi người đọc tưởng chúng cũng gửi ngay.
+
+**Giới hạn hiện có, không đổi trong plan này:** hệ thống kiểm tra mỗi giờ (`0 * * * *`) nên giờ chỉ chọn theo giờ tròn, không có phút; mỗi tác vụ chạy
+một lần mỗi ngày; không chọn thứ trong tuần. Muốn có phút hoặc thứ thì phải đổi lịch chạy và `jobsDue`, là một việc riêng.
 
 Thẻ "Mặc định của CLB" giữ nguyên. Cài đặt → Thông báo của từng thành viên (tắt theo nhóm) không đổi.
 
 ### Việc cần làm, mỗi mục một commit
 
-1. **Bảng dòng** thuần trong hợp đồng (`shared/contract`, `NOTICE_RULES`): mỗi dòng là một loại thông báo hoặc một tác vụ, có nhóm, loại thư (nếu có), tác vụ (nếu có) và các ô của nó. Test giữ: mỗi `ScheduleJob` có đúng một dòng, mỗi loại trong `MAILABLE_KINDS` xuất hiện nhiều nhất một lần, nên không ai thêm lại chỗ trùng.
+1. **Bảng dòng** thuần trong hợp đồng (`shared/contract`, `NOTICE_RULES`): mỗi dòng là một loại thông báo (phần ngay) hoặc một tác vụ theo lịch, có loại thư (nếu có), tác vụ (nếu có) và các ô giờ, ngày của nó. Test giữ: mỗi `ScheduleJob` có đúng một dòng, mỗi loại trong `MAILABLE_KINDS` xuất hiện nhiều nhất một lần, nên không ai thêm lại chỗ trùng.
 2. **`NoticeRulesPanel`** thay `SchedulesPanel` và `MailKindsPanel` trong `ClubSection` (giữ `schedule-form.ts`, `mail-kinds.ts` và test của chúng). Công tắc lưu ngay như bây giờ; giờ và ngày qua thanh lưu.
 3. **e2e**: `mail-notify.spec.ts` và `settings-automation.spec.ts` theo dòng mới (hai test id `mail-kinds`, `jobs-save` được giữ, cộng axe, 390 px và 1280 px, sáng và tối).
 4. **Chữ và tài liệu**: nhãn thẻ và `hint` trong `settings-sections.ts`; nhãn ô "Gửi mail nhắc trước" ở form sự kiện nói đó là "chọn sự kiện nào được nhắc"; `AGENTS.md` (Scheduled jobs), `docs/decisions.md`.
