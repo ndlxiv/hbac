@@ -1,4 +1,4 @@
-import { ChevronDown, MoreHorizontal, type LucideIcon } from 'lucide-react';
+import { ChevronDown, MoreHorizontal, Plus, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent, useCallback, useLayoutEffect } from 'react';
 import { afterSheetClosed, BottomSheet, sheetRow } from './BottomSheet';
 import * as ui from './styles';
@@ -22,7 +22,7 @@ export interface MoreMenuItem {
  * menu only, never the dialog it sits in. On a phone the same items rise in a bottom sheet
  * named by `label` (Plan BY): a small menu beside a small button is hard to press.
  */
-export function MoreMenu({ items, label = 'Thêm thao tác', triggerLabel }: { items: MoreMenuItem[]; label?: string; /** A word on the button instead of the three dots, for a menu that is the main way to act ("Thao tác"). */ triggerLabel?: string }) {
+export function MoreMenu({ items, label = 'Thêm thao tác', triggerLabel, prominent = false }: { items: MoreMenuItem[]; label?: string; /** A word on the button instead of the three dots, for a menu that is the main way to act ("Thao tác"). */ triggerLabel?: string; /** The screen's one main action: a solid brand button with a plus before the word ("+ Tạo"). */ prominent?: boolean }) {
   const [open, setOpen] = useState(false);
   // Read when it opens: a list of many rows need not listen for the window's size.
   const [sheet, setSheet] = useState(false);
@@ -116,9 +116,9 @@ export function MoreMenu({ items, label = 'Thêm thao tác', triggerLabel }: { i
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
-        className={triggerLabel ? ui.button.secondarySm : `${ui.iconButton} h-10 w-10`}
+        className={triggerLabel ? (prominent ? ui.button.primary : ui.button.secondarySm) : `${ui.iconButton} h-10 w-10`}
       >
-        {triggerLabel ? <>{triggerLabel} <ChevronDown size={16} aria-hidden /></> : <MoreHorizontal size={18} />}
+        {triggerLabel ? <>{prominent && <Plus size={17} aria-hidden />}{triggerLabel} <ChevronDown size={16} aria-hidden /></> : <MoreHorizontal size={18} />}
       </button>
       {open && sheet && (
         <BottomSheet title={label} onClose={() => setOpen(false)}>

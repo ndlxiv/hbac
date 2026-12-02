@@ -55,7 +55,7 @@ function Home() {
           <p className={metadata}>{homeDate(now)}</p>
           <p className="mt-1 break-words text-2xl font-bold tracking-tight sm:text-3xl">{greetingFor(now)}{member?.fullName ? `, ${member.fullName}` : ''}</p>
         </div>
-        {!isAlumni && <div className="hidden shrink-0 md:block"><MoreMenu label="Tạo mới" triggerLabel="Tạo" items={create.map((entry) => ({ label: entry.label, icon: entry.icon, onClick: () => navigate(entry.to) }))} /></div>}
+        {!isAlumni && <div className="hidden shrink-0 md:block"><MoreMenu prominent label="Tạo mới" triggerLabel="Tạo" items={create.map((entry) => ({ label: entry.label, icon: entry.icon, onClick: () => navigate(entry.to) }))} /></div>}
       </header>
       {isAlumni ? (
         <div data-testid="alumni-banner" className="flex items-center gap-3 rounded-xl bg-brand-50 p-4 text-sm text-brand-900 dark:bg-brand-500/10 dark:text-brand-200">
