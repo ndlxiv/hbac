@@ -212,11 +212,11 @@ export function useUpdateSettings() {
 }
 
 /** Duyệt (Plan BV): the khoản waiting on the viewer, or the ones they dealt with; the page stays up while the next loads. */
-export function useMyApprovals(query: MyApprovalsQuery) {
+export function useMyApprovals(query: MyApprovalsQuery, wanted = true) {
   const { token } = useAuth();
   return useQuery({
     ...myApprovalsQuery(query),
-    enabled: Boolean(token),
+    enabled: Boolean(token) && wanted,
     // A new page or filter keeps the rows on screen; the other tab does not borrow them.
     placeholderData: (prev, prevQuery) => ((prevQuery?.queryKey[2] as MyApprovalsQuery | undefined)?.view === query.view ? prev : undefined),
   });
