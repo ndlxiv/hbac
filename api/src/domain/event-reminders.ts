@@ -103,7 +103,7 @@ export async function remindEventsDue(env: Env, nowMs = Date.now()): Promise<{ o
         kind: 'EVENT_REMINDER' as const,
         title: eventReminderTitle(e.title, ahead),
         body: exempt.has(c.member_id) ? `Sự kiện diễn ra lúc ${eventWhen(e.starts_at)}${place}.` : `Sự kiện diễn ra lúc ${eventWhen(e.starts_at)}${place}.\n${checkInNote(e.starts_at, e.late_minutes)}`,
-        link: `/portal?cal=${e.starts_at.slice(0, 7)}&day=${e.starts_at.slice(0, 10)}&event=${e.id}#portal-cal`,
+        link: `/portal?day=${e.starts_at.slice(0, 10)}&event=${e.id}`,
       })),
     );
     people += claimed.length;

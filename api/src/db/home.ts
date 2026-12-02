@@ -82,7 +82,7 @@ export async function homeActivity(
     items: page.map(({ id, kind, title, actor, at, ref, day }) => ({
       id: `${kind}-${id}`, kind, title, actor, at: vnIso(at),
       link: kind === 'document' ? `/docs/${ref}`
-        : kind === 'event' ? `/portal?cal=${day?.slice(0, 7)}&day=${day}&event=${ref}#portal-cal`
+        : kind === 'event' ? `/portal?day=${day}&event=${ref}`
         : kind === 'announcement' ? `/notifications?notice=${ref}`
         : `/tasks?task=${ref}`,
     })),

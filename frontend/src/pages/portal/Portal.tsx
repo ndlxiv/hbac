@@ -11,7 +11,6 @@ import { paths } from '../../routes/paths';
 import { useHomeActivity, useHomeProjects } from '../../services/home-queries';
 import { useMyDebts, usePendingCounts } from '../../services/queries';
 import { greetingFor, homeDate } from './home-dates';
-import { MiniCalendar } from './MiniCalendar';
 import { MyActions } from './MyActions';
 import { debtSummary } from './pay-groups';
 import { WeekStrip } from './WeekStrip';
@@ -42,11 +41,11 @@ function Home() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const calendarOpen = params.has('cal');
+  // A link from a mail or the feed to a day or an event (`?day=`, the old `?cal=`) or to "Sắp tới" scrolls to the week.
+  const toWeek = params.has('day') || params.has('cal') || params.get('focus') === 'upcoming';
   useEffect(() => {
-    if (calendarOpen) document.getElementById('portal-cal')?.scrollIntoView({ block: 'start' });
-    else if (params.get('focus') === 'upcoming') document.getElementById('portal-next')?.scrollIntoView({ block: 'start' });
-  }, [calendarOpen, params]);
+    if (toWeek) document.getElementById('portal-next')?.scrollIntoView({ block: 'start' });
+  }, [toWeek]);
 
   return (
     <div data-testid="member-home" className={`${ui.page.manage} space-y-5`}>
@@ -95,7 +94,6 @@ function Home() {
           <FinanceSummary />
         </div>
       </div>
-      {!isAlumni && calendarOpen && <MiniCalendar />}
     </div>
   );
 }
