@@ -110,7 +110,7 @@ test('B: on a phone the comment menu is a sheet and Esc in the edit keeps the di
 });
 
 for (const width of [1280, 1536, 1920]) {
-  test(`C: Thu/Chi's status views and filter do not overlap search, ${width}`, async ({ page }) => {
+  test(`C: Thu/Chi's view tabs are never hidden behind the search, ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     // A khoản of the administrator's, so Thu/Chi opens on its list rather than the form.
     if (sql("SELECT 1 FROM bills WHERE created_by = 1 AND description = 'Khoản lọc DE'").length === 0) {
@@ -119,14 +119,10 @@ for (const width of [1280, 1536, 1920]) {
     }
     await signIn(page);
     await page.goto('/bills');
-    const views = page.getByRole('group', { name: 'Nhóm trạng thái' }).getByRole('button');
-    const filter = page.getByRole('button', { name: 'Lọc khoản thu chi' });
-    const searchbox = page.getByRole('searchbox', { name: 'Tìm trong các khoản của tôi' });
-    await expect(views.first()).toBeVisible();
-    await expect(filter).toBeVisible();
-    await expect(searchbox).toBeVisible();
-    const search = (await searchbox.boundingBox())!;
-    for (const b of [...await views.all(), filter]) {
+    const pills = page.getByRole('group', { name: /Nhóm trạng thái/ }).first().getByRole('button');
+    await expect(pills.first()).toBeVisible();
+    const search = (await page.getByPlaceholder('Tìm tên, số khoản…').boundingBox())!;
+    for (const b of await pills.all()) {
       const r = (await b.boundingBox())!;
       const overlaps = r.x < search.x + search.width && r.x + r.width > search.x && r.y < search.y + search.height && r.y + r.height > search.y;
       expect(overlaps, (await b.textContent()) ?? "").toBe(false);

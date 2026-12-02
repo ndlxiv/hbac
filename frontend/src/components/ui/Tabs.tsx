@@ -95,7 +95,7 @@ export function Tabs<K extends string>({ items, value, onChange, label, stretch 
               dragged.current = null;
               if (source !== null && source !== key) onReorder?.(source, key);
             } : undefined}
-            className={`relative flex min-h-[30px] flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-[12.5px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 sm:min-h-9 sm:px-4 sm:text-sm ${stretch ? '' : 'sm:flex-none'} ${
+            className={`relative flex min-h-9 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 sm:min-h-9 sm:px-4 sm:text-sm ${stretch ? '' : 'sm:flex-none'} ${
               on ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100'
             }`}
           >

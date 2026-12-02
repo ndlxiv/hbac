@@ -225,7 +225,7 @@ export function Portal() {
     return (
       <div className={`${ui.page.manage} animate-pulse space-y-5`}>
         <div className="h-32 w-full rounded-2xl bg-slate-200 dark:bg-navy-800" />
-        <div className="grid gap-5 min-[1400px]:grid-cols-[minmax(0,1fr)_22.5rem]">
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <div className="h-72 rounded-2xl bg-slate-200 dark:bg-navy-800" />
           <div className="h-56 rounded-2xl bg-slate-200 dark:bg-navy-800" />
         </div>
@@ -306,7 +306,7 @@ export function Portal() {
         </Link>
       )}
 
-      <div className="grid items-start gap-5 min-[1400px]:grid-cols-[minmax(0,1fr)_22.5rem]">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         {/* A phone: the title and the tabs on one line, then a card per share (as drawn). */}
         <section aria-labelledby="portal-debts-m" className="min-w-0 space-y-3 lg:hidden">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">

@@ -78,7 +78,7 @@ export function DocsPage() {
                 enterKeyHint="search"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder="Tìm quy trình, biểu mẫu"
+                placeholder="Tìm tài liệu"
                 aria-label="Tìm tài liệu"
                 className={`${ui.field} pl-9 pr-9`}
               />

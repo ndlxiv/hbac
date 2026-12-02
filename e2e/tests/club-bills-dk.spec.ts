@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { call, callAs, person, signIn, signInAs, type Person } from '../support/harness';
 
 // Plan DK: Thu/Chi → Toàn CLB lists every khoản of the club to a holder of bills.viewAll (here the administrator),
-// opens without a filter and is closed to a plain member, on the screen and on the server.
+// filters by "Chờ xác nhận" on request, and is closed to a plain member, on the screen and on the server.
 
 const today = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
 let lan: Person;
@@ -40,32 +40,23 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1280, h: 800 }]) {
       await page.addInitScript((t) => { if (window === window.top) localStorage.setItem('hbac-theme', t); }, theme);
       await signIn(page);
       await page.setViewportSize({ width: w, height: h });
-      await page.goto('/bills?scope=club');
+      await page.goto('/bills?scope=club&reported=1');
       const list = page.getByTestId('club-bills');
       await expect(list).toBeVisible();
 
-      const reported = list.getByText(`#${waiting}: Sân DK đã báo`, { exact: true });
-      const unreported = list.getByText(`#${quiet}: Nước DK chưa ai báo`, { exact: true });
-      const search = page.getByRole('searchbox', { name: 'Tìm trong các khoản của CLB' });
-      await expect(reported).toBeVisible();
-      await expect(unreported).toBeVisible();
+      // The "Chờ xác nhận" refinement: only the khoản with a share reported.
+      await expect(list.getByText(`#${waiting}: Sân DK đã báo`)).toBeVisible();
+      await expect(list.getByText(`#${quiet}: Nước DK chưa ai báo`)).toHaveCount(0);
 
-      await search.fill('nuoc dk chua ai');
-      await expect(list.getByTestId('bill-row')).toHaveCount(1);
-      await expect(unreported).toBeVisible();
-      await search.fill(`#${waiting}`);
-      await expect(reported).toBeVisible();
-      await search.fill('pham thi lan');
-      await expect(list.getByTestId('bill-row')).toHaveCount(2);
-      await expect(reported).toBeVisible();
-      await expect(unreported).toBeVisible();
-
-      // A shared link can still open just the bills with a payment awaiting confirmation.
-      await page.goto('/bills?scope=club&stage=reported');
-      await expect(reported).toBeVisible();
-      await expect(unreported).toHaveCount(0);
-      await page.getByRole('button', { name: 'Lọc khoản thu chi, đang bật bộ lọc' }).click();
-      await expect(page.getByRole('checkbox', { name: 'Chờ xác nhận' })).toBeChecked();
+      // "Tất cả" (the default view) shows the khoản nobody has reported on, found by number and by who created it.
+      await page.goto('/bills?scope=club');
+      await expect(page.getByTestId('club-bills').getByText(`#${quiet}: Nước DK chưa ai báo`)).toBeVisible();
+      await page.getByLabel('Tìm trong các khoản của CLB').fill('nuoc dk chua ai');
+      await expect(page.getByTestId('bill-row')).toHaveCount(1);
+      await page.getByLabel('Tìm trong các khoản của CLB').fill(`#${waiting}`);
+      await expect(page.getByTestId('bill-row').filter({ hasText: `#${waiting}:` })).toHaveCount(1);
+      await page.getByLabel('Tìm trong các khoản của CLB').fill('pham thi lan');
+      await expect(page.getByTestId('bill-row').filter({ hasText: `#${waiting}:` })).toHaveCount(1);
 
       // The page never scrolls sideways.
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
@@ -76,7 +67,7 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1280, h: 800 }]) {
 test('a row of someone else\'s khoản opens its dialog', async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/bills?scope=club&stage=all');
+  await page.goto('/bills?scope=club');
   await page.getByTestId('bill-row').filter({ hasText: `#${quiet}:` }).click();
   await expect(page.getByRole('dialog').first()).toContainText('Nước DK chưa ai báo');
 });

@@ -28,7 +28,7 @@ test.beforeEach(async ({ page }) => {
 
 test('who stayed carries both gens, who left keeps the old one, who came in only the new', async ({ page }) => {
   await page.goto('/settings?tab=members');
-  await page.getByRole('searchbox', { name: 'Tìm thành viên' }).fill('o-');
+  await page.getByLabel('Tìm thành viên').fill('o-');
   const row = (name: string) => page.locator('tr', { hasText: name }).getByTestId('gen-chips');
   await expect(row('Người Ở Lại')).toContainText(`Gen hiện tại, ${GEN2}`);
   await expect(row('Người Ở Lại')).toContainText('2');
@@ -38,8 +38,8 @@ test('who stayed carries both gens, who left keeps the old one, who came in only
   await expect(row('Người Rời Đi')).not.toContainText(GEN2);
 
   // "Gen E2E 2" is everyone who was in it: the one who stayed too.
-  await page.getByRole('button', { name: 'Lọc thành viên' }).click();
-  await page.getByRole('combobox', { name: 'Gen', exact: true }).selectOption({ label: GEN2 });
+  await page.getByTestId('member-filter-button').click();
+  await page.locator('#member-filter-gen').selectOption({ label: GEN2 });
   await expect(page.locator('tr', { hasText: 'Người Ở Lại' })).toBeVisible();
   await expect(page.locator('tr', { hasText: 'Người Mới Vào' })).toBeVisible();
   await expect(page.locator('tr', { hasText: 'Người Rời Đi' })).toHaveCount(0);
@@ -47,7 +47,7 @@ test('who stayed carries both gens, who left keeps the old one, who came in only
 
 test('an administrator corrects the gens someone was in', async ({ page }) => {
   await page.goto('/settings?tab=members');
-  await page.getByRole('searchbox', { name: 'Tìm thành viên' }).fill('o-leave');
+  await page.getByLabel('Tìm thành viên').fill('o-leave');
   await page.getByRole('button', { name: 'Thao tác với Người Rời Đi' }).first().click();
   await page.getByRole('button', { name: 'Sửa tên và email' }).click();
   const edit = page.getByTestId('member-edit');
