@@ -29,6 +29,7 @@ for (const [label, width, height] of [['phone', 390, 844], ['computer', 1280, 80
       await expect(strip).toBeVisible();
       const day = strip.locator(`button[data-day="${MONTH}-10"]`);
       await expect(day).toHaveAttribute('aria-label', /1 sự kiện, 1 việc/);
+      await expect(day).not.toContainText('Không có lịch');
       await expect(day).toHaveAttribute('aria-pressed', 'true');
       const list = page.getByTestId('calendar-day');
       await expect(list).toContainText('Họp lịch E2E');
@@ -36,7 +37,7 @@ for (const [label, width, height] of [['phone', 390, 844], ['computer', 1280, 80
       // The week moves by whole weeks, in the address, and Hôm nay comes back.
       await strip.getByRole('button', { name: 'Tuần sau' }).click();
       await expect(page).toHaveURL(/week=2031-03-17/);
-      await expect(list).toContainText('Không có gì trong ngày này.');
+      await expect(list).toHaveCount(0);
       await strip.getByRole('button', { name: 'Tuần trước' }).click();
       await expect(page).toHaveURL(/week=2031-03-10/);
       await strip.locator(`button[data-day="${MONTH}-10"]`).click();
