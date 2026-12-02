@@ -1,6 +1,6 @@
 import { homeProjectsQuery } from '../services/home-queries';
 import type { QueryClient } from '@tanstack/react-query';
-import { approvalsCountQuery, approvalsQueryFor, billsSection, legacyApprovalsParams } from './bills-sections';
+import { approvalsQueryFor, billsSection, legacyApprovalsParams } from './bills-sections';
 import { tasksQuery } from '../services/queries';
 import {
   allPostsQuery, campaignsQuery, clubBillsQuery, mailBudgetQuery, myApprovalsQuery, myCreatedBillsQuery, myDebtsQuery,
@@ -50,8 +50,7 @@ export function screenPrefetch(pathname: string, search: string, who: PrefetchWh
       const section = billsSection(params);
       if (section === 'payments') return [plain(myDebtsQuery())];
       if (section === 'work') {
-        const main = approvalsQueryFor(params);
-        return [plain(myApprovalsQuery(main)), ...(main.view === 'done' ? [plain(myApprovalsQuery(approvalsCountQuery))] : [])];
+        return [plain(myApprovalsQuery(approvalsQueryFor(params)))];
       }
       return params.get('scope') === 'club' && can('bills.viewAll')
         ? [plain(clubBillsQuery())]

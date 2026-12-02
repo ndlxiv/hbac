@@ -19,7 +19,7 @@ import { allIn, someIn } from '../../lib/selection';
 import { dayVN, formatCurrency } from '../../lib/format';
 import { paths } from '../../routes/paths';
 import { approvalsCountQuery, approvalsQueryFor, billsSection, legacyApprovalsParams, type BillsSection } from '../../routes/bills-sections';
-import { useBillDraft, useClubBills, useMyApprovals, useMyCreatedBills, useMyDebts } from '../../services/queries';
+import { useBillDraft, useClubBills, useMyApprovals, useMyCreatedBills, useMyDebts, usePendingCounts } from '../../services/queries';
 import { useBillLink } from './use-bill-link';
 import { MyPayments } from './MyPayments';
 import { OwedCard } from './OwedCard';
@@ -73,7 +73,16 @@ export function BillsPage() {
   const legacyPayment = params.has('payment');
   const approvalQuery = approvalsQueryFor(params);
   const showingTodo = section === 'work' && approvalQuery.view === 'todo';
-  const todo = useMyApprovals(showingTodo ? approvalQuery : approvalsCountQuery, !legacyPayment && !legacyApprovals);
+  const { data: pending } = usePendingCounts();
+  // The existing nav counts bound the number of distinct bills. For zero or one,
+  // they already answer it without loading the work queue.
+  const upperBound = pending ? pending.ownerPending + pending.pendingBills + (pending.reimbursePending ?? 0) : undefined;
+  const mayOverlap = upperBound !== undefined && upperBound > 1;
+  const todo = useMyApprovals(
+    showingTodo ? approvalQuery : approvalsCountQuery,
+    !legacyPayment && !legacyApprovals && (showingTodo || mayOverlap),
+  );
+  const todoCount = showingTodo || mayOverlap ? todo.data?.all : upperBound;
 
   if (legacyApprovals || legacyPayment) {
     const next = legacyApprovals ? legacyApprovalsParams(params) : new URLSearchParams(params);
@@ -102,12 +111,12 @@ export function BillsPage() {
       <Tabs<BillsSection> label="Thu/Chi" idPrefix="finance-tab-" value={section} onChange={pick} items={[
         { key: 'bills', label: 'Khoản' },
         { key: 'payments', label: 'Thanh toán' },
-        { key: 'work', label: 'Xử lý', count: todo.data?.all, alert: true },
+        { key: 'work', label: 'Xử lý', count: todoCount, alert: true },
       ]} />
       <section role="tabpanel" aria-labelledby={`finance-tab-${section}`} className="min-w-0">
         {section === 'payments' ? <MyPayments /> : section === 'work' ? (
           <Suspense fallback={<p role="status">Đang tải…</p>}>
-            <Approvals todoCount={todo.data?.all} />
+            <Approvals todoCount={todoCount} />
           </Suspense>
         ) : <BillsList />}
       </section>
@@ -330,7 +339,7 @@ function BillsList() {
                     testId="bills-filter-button"
                   >
                     <div className="space-y-2 sm:hidden">
-                                  <label htmlFor="bills-filter-view" className={ui.label}>Nhóm trạng thái</label>
+                      <label htmlFor="bills-filter-view" className={ui.label}>Nhóm trạng thái</label>
                       <Select
                         id="bills-filter-view"
                         value={view}

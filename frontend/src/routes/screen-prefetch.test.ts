@@ -32,7 +32,7 @@ describe('screenPrefetch (Plan DL 4)', () => {
   it('reads the finance section in view and prefetches old links at the new keys', () => {
     expect(keys('/approvals', '', [])).toEqual(keys('/bills', '?section=work', []));
     expect(keys('/bills', '?section=work', [])).toHaveLength(1);
-    expect(keys('/approvals', '?tab=done&chip=approved', [])).toHaveLength(2);
+    expect(keys('/approvals', '?tab=done&chip=approved', [])).toHaveLength(1);
     expect(keys('/approvals', '?tab=payments', [])).toEqual(keys('/bills', '?section=work', []));
     expect(keys('/bills', '?scope=club', ['bills.viewAll'])).toEqual([JSON.stringify(qk.clubBills)]);
   });

@@ -1,4 +1,4 @@
-import { BILL_PAYMENTS_PATH, BILL_WORK_PATH, friendlyError, vnDate } from '@hbac/contract';
+import { BILL_PAYMENTS_PATH, billWorkLink, friendlyError, vnDate } from '@hbac/contract';
 import { Modal } from '../../components/ui/Modal';
 import type { DebtItem } from '@hbac/contract';
 import { PayGroups } from '../portal/PayGroups';
@@ -252,7 +252,7 @@ export function MyPayments() {
             <ul className="divide-y divide-slate-100 dark:divide-navy-700">
               {owed.slice(0, 5).map((x) => (
                 <li key={`${x.billId}-${x.memberId}`}>
-                  <Link to={BILL_WORK_PATH} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50 dark:hover:bg-navy-700/40">
+                  <Link to={x.paidStatus === 'PENDING' ? billWorkLink(String(x.billId)) : `/bills?unpaid=1&bill=${x.billId}`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50 dark:hover:bg-navy-700/40">
                     <span className="flex min-w-0 items-center gap-3">
                       <Avatar name={x.memberName} url={avatarOf(x.memberId)} className="h-7 w-7 text-xs" />
                       <span className="min-w-0">
