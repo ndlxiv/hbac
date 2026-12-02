@@ -7510,7 +7510,8 @@ Nhắc thanh toán quá hạn (`AUTO_REMINDER_*`) không có cặp, nhưng là v
 Chốt theo lời bạn (02/12/2026): phần lớn mail báo là **ngay khi có thao tác** (khoản, thanh toán, giao việc, vai trò, sự kiện mới...), chỉ
 mail **nhắc** mới theo giờ và ngày. Nên không xếp theo nhóm Tiền, Công việc nữa mà theo hai phần:
 
-**1. Gửi ngay khi có thao tác.** Mỗi loại một dòng: tên, ai nhận (`kindRow`), một công tắc **Gửi kèm mail** (`MAIL_NOTIFY_KINDS`). Không có giờ,
+**1. Gửi kèm mail** (tiêu đề ngắn, một dòng mô tả: "Mail đi cùng lúc có thông báo").
+ Mỗi loại một dòng: tên, ai nhận (`kindRow`), một công tắc **Gửi kèm mail** (`MAIL_NOTIFY_KINDS`). Không có giờ,
 không có ngày: mail đi cùng thao tác, qua hàng đợi như bây giờ. Gồm mọi loại trừ `TASK_DUE` và `EVENT_REMINDER`.
 
 **2. Nhắc theo lịch.** Chỉ 3 dòng, mỗi dòng có công tắc bật, **Giờ** (0 đến 23, giờ Việt Nam) và số **ngày** của nó; lần chạy gần nhất ngay dưới:
@@ -7547,13 +7548,13 @@ Nhắc thường là một mốc cố định trước hạn (30 phút, 1 tiến
   - Việc **có giờ** nhắc theo mốc phút (khoá `TASK_REMINDER_OFFSETS`, mặc định `60`), trong `mailTick`, bảng `task_reminder_marks (task_id, member_id, offset_minutes)`.
   - Việc **chỉ có ngày** giữ cách hôm nay (`TASK_REMINDER_TIME`, `TASK_REMINDER_DAYS_BEFORE`, một dòng "Việc chỉ có ngày" trong dòng Nhắc hạn công việc), nên việc cũ không mất nhắc.
   - Người nhận như hôm nay: người được giao, người tạo khi chưa có ai nhận (Plan DE A), không nhắc việc đã xong.
-- **Cũng đã chốt nhờ lời bạn:** gộp hẳn hai thẻ thành một (phần "gửi ngay" và phần "nhắc theo lịch"), bỏ mail tóm tắt hằng ngày.
+- **Cũng đã chốt nhờ lời bạn:** gộp hẳn hai thẻ thành một (phần "Gửi kèm mail" và phần "nhắc theo lịch"), bỏ mail tóm tắt hằng ngày.
 
 ### Việc cần làm, mỗi mục một commit (làm theo thứ tự, mỗi mục hoàn nguyên được riêng)
 
 1. **Bảng dòng** thuần trong hợp đồng (`NOTICE_RULES`): mỗi dòng là một loại thông báo (phần ngay) hoặc một tác vụ theo lịch, có loại thư (nếu có), tác vụ (nếu có), các ô giờ, ngày, mốc.
    Test giữ: mỗi `ScheduleJob` còn lại có đúng một dòng, mỗi loại trong `MAILABLE_KINDS` xuất hiện nhiều nhất một lần.
-2. **`NoticeRulesPanel`** thay `SchedulesPanel` và `MailKindsPanel` trong `ClubSection` (giữ `schedule-form.ts`, `mail-kinds.ts` và test của chúng): phần "Gửi ngay khi có thao tác" (một công tắc mail mỗi loại)
+2. **`NoticeRulesPanel`** thay `SchedulesPanel` và `MailKindsPanel` trong `ClubSection` (giữ `schedule-form.ts`, `mail-kinds.ts` và test của chúng): phần "Gửi kèm mail" (một công tắc mail mỗi loại)
    và phần "Nhắc theo lịch" (Nhắc khoản quá hạn: giờ và ngày; Nhắc hạn công việc và Nhắc trước sự kiện: các ô mốc, công tắc Gửi kèm mail mờ kèm lý do khi dòng tắt).
 3. **e2e** `mail-notify.spec.ts` và `settings-automation.spec.ts` theo giao diện mới (giữ test id `mail-kinds`, `jobs-save`; axe, 390 và 1280 px, sáng và tối).
 4. **Bỏ tóm tắt hằng ngày** (`digest`): khỏi `JOBS`, `ScheduleJob`, `scheduled.ts` (`sendApprovalDigest`), panel, mẫu mail, test; khoá `ADMIN_REPORT_*` không xoá khỏi D1.
