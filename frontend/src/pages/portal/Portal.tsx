@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronRight, FolderKanban, GraduationCap, History, Wallet } from 'lucide-react';
+import { ChevronRight, GraduationCap, History, Wallet } from 'lucide-react';
 import type { HomeActivity } from '@hbac/contract';
 import { MoreMenu } from '../../components/ui/MoreMenu';
 import * as ui from '../../components/ui/styles';
@@ -36,9 +36,6 @@ function Home() {
   const [now, setNow] = useState(Date.now);
   const projects = useHomeProjects(!isAlumni);
   const create = createEntries(can, paths.portal);
-  if (projects.data?.length || can('tasks.manage')) {
-    create.push({ key: 'task', label: 'Công việc', to: `${paths.tasks}?new=1`, icon: FolderKanban, home: paths.tasks });
-  }
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
