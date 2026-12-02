@@ -49,7 +49,7 @@ function toDebtItem(r: DebtJoinRow, threshold: number): DebtItem {
     description: r.description,
     amount: r.amount,
     // Derived, never stored: see the note in domain/bills.ts.
-    qrUrl: vietQrUrl(
+    qrUrl: r.paid_status === 'PAID' ? '' : vietQrUrl(
       { bankCode: r.payer_bank_code, bankNumber: r.payer_bank_number, bankOwner: r.payer_bank_owner },
       r.amount,
       r.transfer_content,
@@ -63,7 +63,7 @@ function toDebtItem(r: DebtJoinRow, threshold: number): DebtItem {
     pending: r.paid_status === 'PENDING',
   };
   if (r.paid_date) item.paidDate = r.paid_date;
-  else if (r.payer_bank_code && r.payer_bank_number) item.payerBank = { bankCode: r.payer_bank_code, bankNumber: r.payer_bank_number, bankOwner: r.payer_bank_owner };
+  if (r.paid_status !== 'PAID' && r.payer_bank_code && r.payer_bank_number) item.payerBank = { bankCode: r.payer_bank_code, bankNumber: r.payer_bank_number, bankOwner: r.payer_bank_owner };
   return item;
 }
 

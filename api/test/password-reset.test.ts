@@ -17,7 +17,7 @@ vi.mock('../src/domain/roles', () => ({
   },
 }));
 vi.mock('../src/domain/auth', () => ({
-  issueSession: async (_env: unknown, id: number) => `session-${id}`,
+  issueSession: async (_env: unknown, id: number, version: number) => `session-${id}-${version}`,
   loadMe: async (_db: unknown, row: { id: number }) => ({ memberId: String(row.id) }),
   kLoginAttempts: (email: string) => `login:${email}`,
 }));
@@ -49,7 +49,7 @@ function fakeEnv() {
           run: async () => {
             const [hash, id, v] = args as [string, number, number];
             const row = rows.get(id);
-            if (!sql.startsWith('UPDATE members SET password_hash') || !row || row.token_version !== v) return { meta: { changes: 0 } };
+            if (!sql.startsWith('UPDATE members SET password_hash') || !row || row.token_version !== v || row.active !== 1) return { meta: { changes: 0 } };
             row.password_hash = hash;
             row.token_version += 1;
             return { meta: { changes: 1 } };
@@ -65,6 +65,7 @@ const admin = { memberId: '1', fullName: 'Admin', permissions: [] } as unknown a
 const linkOf = (html: string) => /\/login\?reset=([A-Za-z0-9_-]{43})/.exec(html)?.[1] ?? '';
 
 beforeEach(() => {
+  vi.restoreAllMocks();
   rows.clear();
   sent.length = 0;
   mailOutcome = { ok: true };
@@ -123,10 +124,25 @@ describe('using a link', () => {
     const { env } = fakeEnv();
     const token = await send(env);
     const session = await resetPasswordWithLink(env, token, 'matkhaumoi1');
-    expect(session.token).toBe('session-2');
+    expect(session.token).toBe('session-2-1');
     expect(rows.get(2)!.password_hash).toMatch(/^pbkdf2\$/);
     expect(rows.get(2)!.token_version).toBe(1);
     await expect(resetPasswordWithLink(env, token, 'matkhaumoi2')).rejects.toThrow('RESET_LINK_INVALID');
+  });
+
+  it('issues one session for simultaneous redemptions, and kicks only that member', async () => {
+    const { env } = fakeEnv();
+    const kick = vi.fn(async () => new Response());
+    env.TASK_HUB = { idFromName: () => 'club', get: () => ({ fetch: kick }) } as unknown as Env['TASK_HUB'];
+    const token = await send(env);
+    const results = await Promise.allSettled([
+      resetPasswordWithLink(env, token, 'matkhaumoi1'),
+      resetPasswordWithLink(env, token, 'matkhaumoi2'),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(results.find((r) => r.status === 'rejected')).toMatchObject({ reason: { code: 'RESET_LINK_INVALID' } });
+    expect(kick).toHaveBeenCalledTimes(1);
+    expect(kick).toHaveBeenCalledWith('https://hub/kick?members=2', { method: 'POST' });
   });
 
   it('is void once a newer link is sent', async () => {
@@ -143,6 +159,18 @@ describe('using a link', () => {
     const token = await send(env);
     rows.get(2)!.token_version = 5;
     await expect(resetPasswordWithLink(env, token, 'matkhaumoi1')).rejects.toThrow('RESET_LINK_INVALID');
+  });
+
+  it('rejects an expired timestamp even when the KV record is still readable', async () => {
+    const { env, kv } = fakeEnv();
+    const token = await send(env);
+    const expiresAt = JSON.parse(kv.get(`pwreset:${await hashToken(token)}`)!).expiresAt;
+    const now = vi.spyOn(Date, 'now').mockReturnValue(expiresAt);
+    try {
+      await expect(resetPasswordWithLink(env, token, 'matkhaumoi1')).rejects.toThrow('RESET_LINK_INVALID');
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it('refuses a short password, a made-up link, and a locked account', async () => {

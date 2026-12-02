@@ -189,6 +189,7 @@ export const handlers: Record<ActionName, Handler> = {
   // The screen of a campaign being sent asks for the next round: mail.campaigns, or whoever sent it with a grant (Plan DG C).
   sendCampaignRound: async (env, m, [id]) => {
     const me = must(m);
+    mailReader(me);
     if (!can(me, 'mail.campaigns')) {
       const lent = await env.DB.prepare("SELECT 1 FROM temp_grants WHERE member_id = ? AND kind = 'campaign' AND object_id = ? AND used_at IS NOT NULL").bind(Number(me.memberId), Number(id)).first();
       if (!lent) throw forbidden('Thiếu quyền gửi mail.');

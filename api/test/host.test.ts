@@ -65,8 +65,8 @@ describe('who gets https', () => {
   const index = readFileSync(fileURLToPath(new URL('../src/index.ts', import.meta.url)), 'utf8');
   it('every environment but local development redirects and sends HSTS', () => {
     // Development returns before the redirect and HSTS (it still gets the security headers).
-    expect(index).toMatch(/if \(c\.env\.ENVIRONMENT === 'development'\) \{\s*await next\(\);\s*c\.res = withSecurityHeaders\(c\.res\);\s*return;\s*\}/);
-    expect(index).toMatch(/c\.res = withSecurityHeaders\(withHsts\(c\.res, url\)\)/);
+    expect(index).toMatch(/if \(c\.env\.ENVIRONMENT === 'development'\) \{\s*await next\(\);\s*if \(c\.res\.status === 101\) return;\s*c\.res = withSecurityHeaders\(c\.res\);\s*return;\s*\}/);
+    expect(index).toMatch(/if \(c\.res\.status === 101\) return;\s*c\.res = withSecurityHeaders\(withHsts\(c\.res, url\)\)/);
   });
 });
 

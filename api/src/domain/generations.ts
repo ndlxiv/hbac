@@ -21,6 +21,9 @@ import { seesEmails } from './members';
  * and writes the outcome.
  */
 
+const revokeUnusedGrants = (db: D1Database, memberId: number) =>
+  db.prepare("UPDATE temp_grants SET revoked_at = datetime('now', '+7 hours') WHERE member_id = ? AND used_at IS NULL AND revoked_at IS NULL").bind(memberId);
+
 const CURRENT = "(SELECT id FROM generations WHERE status = 'current')";
 /** 3 parameters per new member: 33 rows keeps a statement under D1's 100-parameter limit. */
 const MEMBERS_PER_INSERT = 33;
@@ -172,6 +175,7 @@ export async function startNewGeneration(env: Env, me: Me, plan: HandoverPlan): 
         )
         .bind(oldGenId, actorId, id),
       db.prepare('DELETE FROM member_roles WHERE member_id = ?').bind(id),
+      revokeUnusedGrants(db, id),
       db
         .prepare("UPDATE members SET status = 'alumni', left_at = datetime('now', '+7 hours'), left_reason = ? WHERE id = ?")
         .bind(l.reason, id),
@@ -345,6 +349,7 @@ export async function setMemberStatus(env: Env, me: Me, memberId: string, status
         )
         .bind(snap.current.id, Number(me.memberId), id),
       env.DB.prepare('DELETE FROM member_roles WHERE member_id = ?').bind(id),
+      revokeUnusedGrants(env.DB, id),
       env.DB.prepare("UPDATE members SET status = 'alumni', left_at = datetime('now', '+7 hours'), left_reason = ? WHERE id = ?").bind(reason, id),
       // Out of their projects and unfinished tasks: access to the work goes with the roles.
       ...releaseMemberStatements(env.DB, [id]),
@@ -369,6 +374,7 @@ export async function setMemberStatus(env: Env, me: Me, memberId: string, status
     await env.DB.batch([
       env.DB.prepare("UPDATE members SET status = 'active', left_at = NULL, left_reason = '' WHERE id = ?").bind(Number(member.id)),
       currentGenForStatement(env.DB, Number(member.id)),
+      revokeUnusedGrants(env.DB, Number(member.id)), // Includes grants left open by older versions.
       // And the role every member holds (Plan DG B).
       ...memberRoleStatements(env.DB),
     ]);
@@ -393,11 +399,11 @@ export async function getMemberProfile(env: Env, me: Me, memberId: string): Prom
   if (id === null) throw notFound('Không tìm thấy thành viên.');
   const row = await env.DB
     .prepare(
-      `SELECT m.id, m.public_id, m.full_name, m.email, m.status, m.left_at, m.left_reason, g.name AS gen_name
+      `SELECT m.id, m.public_id, m.full_name, m.email, m.status, m.left_at, g.name AS gen_name
        FROM members m LEFT JOIN generations g ON g.id = m.gen_id WHERE m.id = ?`,
     )
     .bind(id)
-    .first<{ id: number; public_id: string; full_name: string; email: string; status: 'active' | 'alumni'; left_at: string | null; left_reason: string; gen_name: string | null }>();
+    .first<{ id: number; public_id: string; full_name: string; email: string; status: 'active' | 'alumni'; left_at: string | null; gen_name: string | null }>();
   if (!row) throw notFound('Không tìm thấy thành viên.');
 
   const [roles, history] = await Promise.all([

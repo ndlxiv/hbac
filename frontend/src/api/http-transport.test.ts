@@ -22,4 +22,25 @@ describe('HttpTransport errors (Plan CN 3)', () => {
     expect(fieldOf(err)).toBeNull();
     expect(errorCodeOf(err)).toBe('AUTH_FORBIDDEN');
   });
+
+  it.each(['45', new Date(Date.now() + 45_000).toUTCString()])('handles a Cloudflare HTML 429 with Retry-After %s', async (retryAfter) => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>Cloudflare</html>', {
+      status: 429, headers: { 'Content-Type': 'text/html', 'Retry-After': retryAfter },
+    })));
+    const err = await new HttpTransport().call('login', ['fake@example.test', 'password', '']).catch((e: unknown) => e);
+    expect(err).toMatchObject({ status: 429 });
+    expect(friendlyError(err)).toMatch(/^Có quá nhiều yêu cầu\. Vui lòng thử lại sau \d+ giây\.$/);
+  });
+
+  it('falls back to a Vietnamese message for an edge 429 without Retry-After', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>Cloudflare</html>', { status: 429 })));
+    await expect(new HttpTransport().call('login', ['fake@example.test', 'password', '']))
+      .rejects.toMatchObject({ status: 429, message: 'Có quá nhiều yêu cầu. Vui lòng đợi một lúc rồi thử lại.' });
+  });
+
+  it('preserves the contract error from a Worker JSON 429', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: false, error: 'LOGIN_LOCKED' }, { status: 429 })));
+    const err = await new HttpTransport().call('login', ['fake@example.test', 'password', '']).catch((e: unknown) => e);
+    expect(errorCodeOf(err)).toBe('LOGIN_LOCKED');
+  });
 });
