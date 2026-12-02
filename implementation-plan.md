@@ -7490,7 +7490,7 @@ và Sắp tới đã có ở `/members/<id>` và trong Cài đặt, nên không 
 
 **Vấn đề.** Cài đặt → Thông báo tự động có hai thẻ cùng nói về một việc, mỗi thẻ một chỗ lưu:
 
-- **Tác vụ tự động** (`SchedulesPanel`): công tắc và giờ chạy của 4 việc (`AUTO_REMINDER_*`, `ADMIN_REPORT_*`, `TASK_REMINDER_*`,
+- **Tác vụ tự động** (`SchedulesPanel`): công tắc và giờ chạy của 4 việc (một trong số đó, tóm tắt hằng ngày, bị bỏ theo lời bạn 02/12/2026) (`AUTO_REMINDER_*`, `ADMIN_REPORT_*`, `TASK_REMINDER_*`,
   `EVENT_REMINDER_*` trong `system_config`).
 - **Gửi kèm mail** (`MailKindsPanel`): một công tắc mỗi loại thông báo, lưu chung trong `MAIL_NOTIFY_KINDS`.
 
@@ -7513,12 +7513,11 @@ mail **nhắc** mới theo giờ và ngày. Nên không xếp theo nhóm Tiền,
 **1. Gửi ngay khi có thao tác.** Mỗi loại một dòng: tên, ai nhận (`kindRow`), một công tắc **Gửi kèm mail** (`MAIL_NOTIFY_KINDS`). Không có giờ,
 không có ngày: mail đi cùng thao tác, qua hàng đợi như bây giờ. Gồm mọi loại trừ `TASK_DUE` và `EVENT_REMINDER`.
 
-**2. Nhắc theo lịch.** Chỉ 4 dòng, mỗi dòng có công tắc bật, **Giờ** (0 đến 23, giờ Việt Nam) và số **ngày** của nó; lần chạy gần nhất ngay dưới:
+**2. Nhắc theo lịch.** Chỉ 3 dòng, mỗi dòng có công tắc bật, **Giờ** (0 đến 23, giờ Việt Nam) và số **ngày** của nó; lần chạy gần nhất ngay dưới:
 
 | Dòng | Giờ | Ngày | Có gửi mail không |
 |---|---|---|---|
 | Nhắc khoản quá hạn (`AUTO_REMINDER_*`) | có | quá hạn sau N ngày, nhắc lại mỗi N ngày, tối đa N lần | luôn mail |
-| Tóm tắt khoản chờ xác nhận (`ADMIN_REPORT_*`) | có | không | luôn mail |
 | Nhắc hạn công việc (`TASK_DUE`) | không | **mốc nhắc trước hạn** (xem dưới) | công tắc Gửi kèm mail |
 | Nhắc trước sự kiện (`EVENT_REMINDER`) | không | **mốc nhắc trước giờ bắt đầu** (xem dưới) | công tắc Gửi kèm mail |
 
@@ -7549,8 +7548,9 @@ Thẻ "Mặc định của CLB" giữ nguyên. Cài đặt → Thông báo của
 1. **Bảng dòng** thuần trong hợp đồng (`shared/contract`, `NOTICE_RULES`): mỗi dòng là một loại thông báo (phần ngay) hoặc một tác vụ theo lịch, có loại thư (nếu có), tác vụ (nếu có) và các ô giờ, ngày của nó. Test giữ: mỗi `ScheduleJob` có đúng một dòng, mỗi loại trong `MAILABLE_KINDS` xuất hiện nhiều nhất một lần, nên không ai thêm lại chỗ trùng.
 2. **`NoticeRulesPanel`** thay `SchedulesPanel` và `MailKindsPanel` trong `ClubSection` (giữ `schedule-form.ts`, `mail-kinds.ts` và test của chúng). Công tắc lưu ngay như bây giờ; giờ và ngày qua thanh lưu.
 3. **e2e**: `mail-notify.spec.ts` và `settings-automation.spec.ts` theo dòng mới (hai test id `mail-kinds`, `jobs-save` được giữ, cộng axe, 390 px và 1280 px, sáng và tối).
-4. **Mốc nhắc cho sự kiện**: `EVENT_REMINDER_OFFSETS`, bảng `event_reminder_marks`, nhắc trong `mailTick`; test thuần cho "mốc nào đến hạn lúc này" (không đồng hồ, không D1). Nếu chọn B: thêm `tasks.due_time` và làm tương tự cho việc làm, ở các commit riêng.
-5. **Chữ và tài liệu**: nhãn thẻ và `hint` trong `settings-sections.ts`; nhãn ô "Gửi mail nhắc trước" ở form sự kiện nói đó là "chọn sự kiện nào được nhắc"; `AGENTS.md` (Scheduled jobs), `docs/decisions.md`.
+4. **Bỏ tóm tắt hằng ngày** (`digest`): bỏ khỏi `JOBS`, `ScheduleJob`, `scheduled.ts` (`sendApprovalDigest`), `SchedulesPanel`, mẫu mail và test của nó; khoá `ADMIN_REPORT_*` không xoá khỏi D1. Trước khi bỏ, đọc `ADMIN_REPORT_ENABLED` trên staging và production: nếu production đang **bật**, báo bạn trước (người ứng đang nhận mail này mỗi ngày; sau khi bỏ chỉ còn mail ngay mỗi lần có người báo đã chuyển).
+5. **Mốc nhắc cho sự kiện**: `EVENT_REMINDER_OFFSETS`, bảng `event_reminder_marks`, nhắc trong `mailTick`; test thuần cho "mốc nào đến hạn lúc này" (không đồng hồ, không D1). Nếu chọn B: thêm `tasks.due_time` và làm tương tự cho việc làm, ở các commit riêng.
+6. **Chữ và tài liệu**: nhãn thẻ và `hint` trong `settings-sections.ts`; nhãn ô "Gửi mail nhắc trước" ở form sự kiện nói đó là "chọn sự kiện nào được nhắc"; `AGENTS.md` (Scheduled jobs), `docs/decisions.md`.
 
 ### Giới hạn
 
@@ -7562,7 +7562,7 @@ Thẻ "Mặc định của CLB" giữ nguyên. Cài đặt → Thông báo của
 
 1. Gộp hẳn như trên (khuyến nghị), hay chỉ thêm dòng gợi ý dưới mỗi tác vụ và giữ hai thẻ?
 2. Mặc định hiện tại: nhắc sự kiện **tắt** nhưng mail nhắc sự kiện **bật**. Muốn bật nhắc sự kiện mặc định cho khớp, hay tắt mail nhắc sự kiện cho khớp?
-3. Mail tóm tắt hằng ngày cho người ứng (đang tắt mặc định) giữ là một dòng riêng như trên, hay bỏ luôn vì đã có mail ngay mỗi lần có người báo?
+3. ~~Mail tóm tắt hằng ngày~~: **bỏ** (bạn chốt 02/12/2026).
 4. Ô "Gửi mail nhắc trước" ở từng sự kiện giữ nguyên (chỉ đổi nhãn), hay bỏ để mọi sự kiện có người mời đều được nhắc khi tác vụ bật?
 5. Công việc: đường **A** (vẫn theo ngày) hay **B** (thêm giờ hạn để nhắc 30 phút, 1 tiếng trước)?
 6. Mốc chọn được cho sự kiện: 1 ngày, 3 giờ, 1 giờ, 30 phút, 15 phút. Đủ chưa, mặc định chọn mốc nào (khuyến nghị: 1 ngày và 1 giờ)?
