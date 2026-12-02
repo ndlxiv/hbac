@@ -110,7 +110,10 @@ describe('OTP and session revocation', () => {
     const { memberId } = a.profile;
     await updateMemberInfo(env, a.profile, memberId, 'New name', email.toUpperCase());
     await expect(requireSession(env, a.token)).resolves.toMatchObject({ fullName: 'New name' });
-    await updateMemberInfo(env, a.profile, memberId, 'New name', 'new@example.test');
+    // Editing one's own address keeps one's own session; someone else editing it revokes it.
+    await updateMemberInfo(env, a.profile, memberId, 'New name', 'self@example.test');
+    await expect(requireSession(env, a.token)).resolves.toMatchObject({ email: 'self@example.test' });
+    await updateMemberInfo(env, b.profile, memberId, 'New name', 'new@example.test');
     await expect(requireSession(env, a.token)).rejects.toThrow('AUTH_EXPIRED');
     await expect(requireSession(env, b.token)).resolves.toMatchObject({ email: otherEmail });
     await expect(setPasswordWithCode(env, email, code, password)).rejects.toThrow('OTP_EXPIRED');
@@ -168,8 +171,8 @@ describe('API cache policy', () => {
     }), env);
     expect(res.status).toBe(500);
     expect(res.headers.get('Cache-Control')).toBe('private, no-store');
-    expect(consoleError.mock.calls).toEqual([['UNHANDLED', 'GET /api/members/:memberId/profile']]);
+    expect(consoleError.mock.calls).toEqual([['UNHANDLED', 'GET /api/members/:memberId/profile: Error']]);
     expect(DB.raw.prepare("SELECT details FROM system_log WHERE action = 'UNHANDLED'").get())
-      .toMatchObject({ details: 'GET /api/members/:memberId/profile' });
+      .toMatchObject({ details: 'GET /api/members/:memberId/profile: Error' });
   });
 });

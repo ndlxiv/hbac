@@ -233,7 +233,8 @@ app.onError(async (err, c) => {
   }
 
   const route = routePath(c) || '*';
-  const detail = `${c.req.method} ${route}`;
+  // The class name only: a message from D1 can carry bound values (personal data).
+  const detail = `${c.req.method} ${route}: ${err instanceof Error ? err.constructor.name : typeof err}`;
   console.error('UNHANDLED', detail);
   try {
     await logEvent(c.env.DB, 'ERROR', 'UNHANDLED', detail);

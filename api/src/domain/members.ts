@@ -169,7 +169,8 @@ export async function updateMemberInfo(
   let emailChanged: boolean;
   try {
     const [revocation] = await env.DB.batch([
-      env.DB.prepare('UPDATE members SET token_version = token_version + 1 WHERE id = ? AND email != ? COLLATE NOCASE').bind(Number(memberId), mail),
+      // Someone editing their own address keeps the session they are using; anyone else's is revoked.
+      env.DB.prepare('UPDATE members SET token_version = token_version + 1 WHERE id = ? AND id != ? AND email != ? COLLATE NOCASE').bind(Number(memberId), Number(actor.memberId), mail),
       env.DB.prepare('UPDATE members SET full_name = ?, email = ? WHERE id = ?').bind(name, mail, Number(memberId)),
       ...(gens ? setMemberGensStatements(env.DB, Number(memberId), gens) : []),
     ]);
