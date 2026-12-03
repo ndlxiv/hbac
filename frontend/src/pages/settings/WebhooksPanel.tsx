@@ -3,7 +3,7 @@ import {
   type TelegramChat, type WebhookChannel, type WebhookChannelInput, type WebhookKind, type WebhookKindGroup, type WebhookProvider,
 } from '@hbac/contract';
 import { AlertTriangle, CheckCircle2, Loader2, Pencil, Plus, Search, Send, Trash2, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { Modal } from '../../components/ui/Modal';
 import { MoreMenu } from '../../components/ui/MoreMenu';
@@ -16,6 +16,7 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useDeleteWebhookChannel, useFindTelegramChats, useSaveWebhookChannel, useTestWebhookChannel, useWebhookChannels } from '../../services/webhook-queries';
 import { SettingsActions } from './settings-actions';
+import { WebhookWarnings } from './WebhookWarnings';
 
 const when = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' });
 
@@ -48,7 +49,7 @@ interface Form {
   enabled: boolean;
 }
 
-const blank = (): Form => ({ name: '', provider: 'ntfy', origin: 'https://ntfy.sh', topic: '', chatId: '', threadId: '', url: '', secret: '', kinds: [...WEBHOOK_KINDS], enabled: true });
+const blank = (provider: WebhookProvider = 'ntfy'): Form => ({ name: '', provider, origin: 'https://ntfy.sh', topic: '', chatId: '', threadId: '', url: '', secret: '', kinds: [...WEBHOOK_KINDS], enabled: true });
 
 const formOf = (c: WebhookChannel): Form => ({
   id: c.id, name: c.name, provider: c.provider, origin: c.target.origin ?? '', topic: c.target.topic ?? '', chatId: c.target.chatId ?? '',
@@ -66,8 +67,12 @@ function inputOf(f: Form): WebhookChannelInput {
 
 const asInput = (c: WebhookChannel, enabled: boolean): WebhookChannelInput => ({ ...inputOf(formOf(c)), enabled });
 
-/** Cài đặt → Kênh ngoài (Plan DV): the club's channels on ntfy, Discord, Telegram or a generic webhook. */
-export function WebhooksPanel() {
+/**
+ * Cài đặt → Kết nối (Plan DV, Plan DW): the club's channels on ntfy, Discord, Telegram or a generic webhook. Opened from
+ * a provider's card it holds that provider's channels only (`provider`), the form has no platform to pick, and a
+ * provider with no channel yet opens the add form at once.
+ */
+export function WebhooksPanel({ provider }: { provider?: WebhookProvider }) {
   const { data, isPending, error, refetch } = useWebhookChannels();
   const save = useSaveWebhookChannel();
   const del = useDeleteWebhookChannel();
@@ -76,6 +81,7 @@ export function WebhooksPanel() {
   const confirm = useConfirm();
   const handleAuthError = useAuthGuard();
   const [editing, setEditing] = useState<Form | null>(null);
+  const offered = useRef(false);
   const [busy, setBusy] = useState<ReadonlySet<number>>(new Set());
   const markBusy = (id: number, active: boolean) => setBusy((previous) => {
     const next = new Set(previous);
@@ -126,6 +132,14 @@ export function WebhooksPanel() {
       markBusy(c.id, false);
     }
   };
+
+  const channels = data ? data.channels.filter((c) => !provider || c.provider === provider) : [];
+  // "Kết nối" on a provider with no channel goes straight to the form, once.
+  useEffect(() => {
+    if (!provider || !data || offered.current) return;
+    offered.current = true;
+    if (channels.length === 0) setEditing(blank(provider));
+  }, [provider, data]); // eslint-disable-line react-hooks/exhaustive-deps -- once, on the first read
 
   if (isPending) return <Spinner />;
   if (!data) return (
@@ -189,26 +203,17 @@ export function WebhooksPanel() {
   return (
     <div className={ui.stack} data-testid="webhooks-panel">
       <SettingsActions>
-        <button type="button" onClick={() => setEditing(blank())} className={ui.button.primarySm} data-testid="webhook-add">
+        <button type="button" onClick={() => setEditing(blank(provider))} className={ui.button.primarySm} data-testid="webhook-add">
           <Plus size={16} aria-hidden /> Thêm kênh
         </button>
       </SettingsActions>
 
-      {!data.enabled && (
-        <p role="status" className="flex gap-2 rounded-xl bg-amber-50 px-3 py-2 text-[13px] text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
-          <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden /> Việc gửi tin ra kênh ngoài đang tắt cho cả hệ thống, nên chưa kênh nào nhận tin.
-        </p>
-      )}
-      {!data.canStore && (
-        <p role="status" className="flex gap-2 rounded-xl bg-amber-50 px-3 py-2 text-[13px] text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
-          <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden /> Hệ thống chưa có CONFIG_ENCRYPTION_KEY nên chưa lưu được token hay khoá của kênh.
-        </p>
-      )}
+      <WebhookWarnings enabled={data.enabled} canStore={data.canStore} />
 
       <section aria-label="Danh sách kênh" className="rounded-2xl border border-slate-200 bg-white dark:border-navy-700 dark:bg-navy-800">
         <DataTable
           label="Kênh ngoài"
-          rows={data.channels}
+          rows={channels}
           rowKey={(c) => c.id}
           rowProps={() => ({ testId: 'webhook-row' })}
           empty={<p className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">Chưa có kênh nào. Thêm một kênh để thông báo của CLB hiện luôn trên ntfy, Discord hay Telegram.</p>}
@@ -230,12 +235,12 @@ export function WebhooksPanel() {
         />
       </section>
 
-      {editing && <ChannelEditor initial={editing} saved={data.channels.find((c) => c.id === editing.id) ?? null} canStore={data.canStore} onClose={() => setEditing(null)} />}
+      {editing && <ChannelEditor lockedProvider={Boolean(provider)} initial={editing} saved={data.channels.find((c) => c.id === editing.id) ?? null} canStore={data.canStore} onClose={() => setEditing(null)} />}
     </div>
   );
 }
 
-function ChannelEditor({ initial, saved, canStore, onClose }: { initial: Form; saved: WebhookChannel | null; canStore: boolean; onClose: () => void }) {
+function ChannelEditor({ lockedProvider, initial, saved, canStore, onClose }: { lockedProvider: boolean; initial: Form; saved: WebhookChannel | null; canStore: boolean; onClose: () => void }) {
   const save = useSaveWebhookChannel();
   const test = useTestWebhookChannel();
   const find = useFindTelegramChats();
@@ -291,7 +296,7 @@ function ChannelEditor({ initial, saved, canStore, onClose }: { initial: Form; s
   return (
     <Modal open onClose={onClose} size="form" closedBy="closerequest" labelledBy="webhook-editor-title">
       <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
-        <h2 id="webhook-editor-title" className="text-base font-bold text-slate-900 dark:text-slate-100">{f.id ? 'Sửa kênh' : 'Thêm kênh'}</h2>
+        <h2 id="webhook-editor-title" className="text-base font-bold text-slate-900 dark:text-slate-100">{f.id ? 'Sửa kênh' : 'Thêm kênh'}{lockedProvider ? ` ${WEBHOOK_PROVIDER_LABEL[f.provider]}` : ''}</h2>
         <button type="button" onClick={onClose} aria-label="Đóng" className={`${ui.iconButton} -mr-2`}>
           <X size={18} aria-hidden />
         </button>
@@ -312,13 +317,17 @@ function ChannelEditor({ initial, saved, canStore, onClose }: { initial: Form; s
           <input id="wh-name" value={f.name} onChange={(e) => set({ name: e.target.value })} maxLength={WEBHOOK_NAME_MAX} placeholder="Thông báo CLB" className={ui.field} data-autofocus />
         </div>
 
-        <div>
-          <label htmlFor="wh-provider" className={ui.label}>Nền tảng</label>
-          <Select id="wh-provider" value={f.provider} onChange={(e) => set({ provider: e.target.value as WebhookProvider })} className={ui.field}>
-            {WEBHOOK_PROVIDERS.map((p) => <option key={p} value={p}>{WEBHOOK_PROVIDER_LABEL[p]}</option>)}
-          </Select>
-          <p className="mt-1.5 text-[13px] leading-5 text-slate-500 dark:text-slate-400">{GUIDE[f.provider]}</p>
-        </div>
+        {lockedProvider ? (
+          <p className="text-[13px] leading-5 text-slate-500 dark:text-slate-400">{GUIDE[f.provider]}</p>
+        ) : (
+          <div>
+            <label htmlFor="wh-provider" className={ui.label}>Nền tảng</label>
+            <Select id="wh-provider" value={f.provider} onChange={(e) => set({ provider: e.target.value as WebhookProvider })} className={ui.field}>
+              {WEBHOOK_PROVIDERS.map((p) => <option key={p} value={p}>{WEBHOOK_PROVIDER_LABEL[p]}</option>)}
+            </Select>
+            <p className="mt-1.5 text-[13px] leading-5 text-slate-500 dark:text-slate-400">{GUIDE[f.provider]}</p>
+          </div>
+        )}
 
         {f.provider === 'ntfy' && (
           <>
