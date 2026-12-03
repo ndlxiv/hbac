@@ -487,6 +487,12 @@ Telegram and generic HTTPS. The inbox queues eligible deliveries into `webhook_o
 the request and the minute job drain it. Whole-club news can carry a short excerpt, and approval notices carry
 fixed titles and links. `WEBHOOKS_ENABLED` pauses automatic delivery; channel credentials are encrypted with
 `CONFIG_ENCRYPTION_KEY`. See `api/test/webhooks-queue.test.ts` and `e2e/tests/webhooks.spec.ts`.
+A saved ntfy token is used or kept only for the server it was saved with (Plan DX, `ntfyServer`). Club news loses
+phone numbers, links, email addresses, runs of 7 digits or more and dot-grouped amounts; years, dates, times and
+room numbers stay. Withdrawing an announcement deletes its waiting messages. An event reminder's key is
+`ev:<event>:<moment>:<start>`. Telegram's 409, "chat not found" and a group turned supergroup say what to do; the
+queue treats them as before. Every request carries `User-Agent: HBAC-Webhook/1.0`, and a test that gets through to
+exactly what is saved clears the channel's last error.
 
 One inbox per member (`notifications` table, bell in the header, `/notifications`).
 Two sources: `domain/events.ts` raises one after each bill/payment change
@@ -841,6 +847,12 @@ follows its own permission (`SettingsSection.tabs`, `activeTab`); one who may op
 tab is `stab`, not `tab`, because the screens under the dialog own `tab`. Every address from before (`password`,
 `banks`, `teams`, `grants`, `email`, `google`, `webhooks`, and `/settings?tab=…`) goes through `LEGACY_SETTINGS` in
 `account-dialog.ts` and is replaced; the table never loses a row, since mail already sent carries them.
+
+A service's page heads with its mark, name and state (Plan DX, `connection-logos.tsx`: inline paths, notices in
+`THIRD_PARTY_NOTICES.md`). A provider with no channel shows numbered steps on the page itself (`ChannelSetup.tsx`,
+the same fields as the dialog, `channel-form.tsx`); once it has one, the list with the guide folded under it
+(`connect-guides.tsx`). The webhook samples in `connect-samples.ts` are run against the adapter by
+`api/test/webhooks-guide.test.ts`, so a change to the payload, headers or signature changes the guide too.
 
 
 ### Paying from a phone (Plan BZ, 05/11/2026)

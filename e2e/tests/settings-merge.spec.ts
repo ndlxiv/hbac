@@ -35,13 +35,12 @@ test('Kết nối is a grid of six cards, each with its state in words; a card o
   await expect(page.getByTestId('connections-grid')).toBeVisible();
   await expect(page).not.toHaveURL(/connect=/);
 
-  // Without a channel, "Kết nối" goes straight to the add form, which has no platform to pick.
+  // Without a channel, "Kết nối" opens the page with its steps, which have no platform to pick (Plan DX).
   await page.getByTestId('connection-discord').click();
   const form = page.getByTestId('webhook-form');
   await expect(form).toBeVisible();
   await expect(form.getByLabel('Nền tảng')).toHaveCount(0);
   await expect(form.getByLabel('URL webhook Discord')).toBeVisible();
-  await page.getByRole('button', { name: 'Huỷ', exact: true }).last().click();
 
   // The page's own way back, then Email and Google open their panels.
   await page.getByTestId(/connection-page-/).getByRole('button', { name: 'Kết nối', exact: true }).click();
@@ -88,13 +87,26 @@ test('a card with unsaved edits asks before its own back button leaves it', asyn
   await expect(page.getByTestId('connections-grid')).toBeVisible();
 });
 
+test('steps half filled in are asked about before their page is left', async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/home?settings=connections&connect=discord');
+  const card = page.getByTestId('connection-page-discord');
+  await card.getByLabel('Tên kênh').fill('Đang làm dở');
+  await card.getByRole('button', { name: 'Kết nối', exact: true }).click();
+  const ask = page.getByRole('alertdialog');
+  await expect(ask).toContainText('Rời mục này?');
+  await ask.getByRole('button', { name: 'Rời đi' }).click();
+  await expect(page.getByTestId('connections-grid')).toBeVisible();
+});
+
 test('a link straight to a card has no grid behind it: its way back replaces the address', async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/home?settings=connections&connect=telegram');
   await expect(page.getByTestId('connection-page-telegram')).toBeVisible();
-  // The add form opens at once, as the provider has no channel yet.
-  await page.getByRole('button', { name: 'Huỷ', exact: true }).last().click();
+  // The steps are on the page, as the provider has no channel yet.
+  await expect(page.getByTestId('webhook-form')).toBeVisible();
   await page.getByTestId(/connection-page-/).getByRole('button', { name: 'Kết nối', exact: true }).click();
   await expect(page.getByTestId('connections-grid')).toBeVisible();
   await expect(page).toHaveURL(/settings=connections$/);

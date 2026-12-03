@@ -77,7 +77,7 @@ export const GUIDES: Record<WebhookProvider, ProviderGuide> = {
     notes: (
       <ul className={LIST}>
         <li>Bot không đọc tin nhắn thường trong nhóm (privacy mode), và Telegram chỉ giữ tin gửi tới bot trong 24 giờ. Tìm nhóm không thấy thì gửi lại lệnh /start@tên_bot rồi tìm lại.</li>
-        <li>Nhóm có chủ đề (topics): gửi lệnh ngay trong chủ đề muốn nhận tin, Tìm nhóm sẽ điền cả mã chủ đề.</li>
+        <li>Nhóm có chủ đề (topics): gửi lệnh ngay trong chủ đề muốn nhận tin, Tìm nhóm điền sẵn mã chủ đề, hãy Gửi thử để chắc tin vào đúng chủ đề.</li>
         <li>Cũng có thể tự nhập Chat ID (nhóm thường bắt đầu bằng dấu trừ) hoặc @tên-kênh của kênh công khai.</li>
         <li>Nhóm được nâng thành supergroup sẽ đổi Chat ID. Gửi thử sẽ cho biết Chat ID mới.</li>
       </ul>
@@ -130,7 +130,7 @@ export const GUIDES: Record<WebhookProvider, ProviderGuide> = {
         <Snippet label="Mã kiểm chữ ký (Node.js)" value={VERIFY_SAMPLE} />
         <ul className={LIST}>
           <li>Lỗi 5xx hoặc quá 5 giây thì gửi lại sau 1, 5 và 15 phút. Mã 429 thì chờ theo Retry-After.</li>
-          <li>Mã 401, 403, 404 hoặc 410 làm kênh tự tắt.</li>
+          <li>Mã 401, 403, 404 hoặc 410 làm kênh tự tắt. Mã 400 năm lần liền cũng vậy.</li>
         </ul>
       </>
     ),
