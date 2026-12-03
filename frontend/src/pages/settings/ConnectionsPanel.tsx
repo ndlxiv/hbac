@@ -36,8 +36,13 @@ function useConnect() {
   const location = useLocation();
   const navigate = useNavigate();
   const state = (location.state as ConnectState | null) ?? {};
-  const open = (id: ConnectionId) =>
-    navigate({ search: withSectionParam(location.search, CONNECT_PARAM, id) }, { state: { ...state, acct: (state.acct ?? 0) + 1, conn: 1 } });
+  // A dialog opened from the app stands on history entries that closing goes back past, so a card adds one and counts it.
+  // One opened by a link has none before it: the card takes that entry's place.
+  const open = (id: ConnectionId) => {
+    const search = withSectionParam(location.search, CONNECT_PARAM, id);
+    if ((state.acct ?? 0) > 0) navigate({ search }, { state: { ...state, acct: (state.acct ?? 0) + 1, conn: 1 } });
+    else navigate({ search }, { replace: true, state });
+  };
   // Back goes to the grid when the card was opened from it; a link that opened the card has no grid behind it to step back to.
   const back = () => {
     if (state.conn) navigate(-1);

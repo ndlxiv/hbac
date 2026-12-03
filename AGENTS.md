@@ -830,6 +830,19 @@ and `page`; they go with the section. `SaveBar` tells the dialog about unsaved c
 (`useSettingsDirty`), and it asks before leaving them. Giao diện offers Sáng, Tối and Theo máy
 (`contexts/theme.tsx`: nothing stored is the device's, followed live).
 
+**Six club sections (Plan DW, 03/12/2026).** The club's 11 sections became 6 and the member's 5 became 4:
+Hồ sơ và đăng nhập (the password and Đăng xuất are cards of Hồ sơ), Thông tin CLB (`system`, with the banks list as a
+card), Thành viên (tabs Danh sách | Ban), Vai trò và quyền (tabs Vai trò | Cấp tạm), Thông báo tự động and
+**Kết nối** (`connections`, `ConnectionsPanel.tsx`): a grid of cards after Kaneo's Integrations (Email gửi đi, Google
+Sheets, ntfy, Discord, Telegram, Webhook), each with its state in words and a dot (`connections.ts`, from data already
+read, no new action) and one button; a card opens its page in the section (`&connect=<id>`, a history entry, so Back
+returns to the grid), and an outside channel's page lists that provider's channels only with no platform to pick. A tab
+follows its own permission (`SettingsSection.tabs`, `activeTab`); one who may open a single tab sees no tab row. The
+tab is `stab`, not `tab`, because the screens under the dialog own `tab`. Every address from before (`password`,
+`banks`, `teams`, `grants`, `email`, `google`, `webhooks`, and `/settings?tab=…`) goes through `LEGACY_SETTINGS` in
+`account-dialog.ts` and is replaced; the table never loses a row, since mail already sent carries them.
+
+
 ### Paying from a phone (Plan BZ, 05/11/2026)
 
 A phone cannot scan its own screen. The transfer dialog in Thu/Chi (`/bills?payment=1`), and a reimbursement on the khoản's dialog, offer
