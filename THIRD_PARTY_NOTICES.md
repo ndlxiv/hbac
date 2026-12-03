@@ -7,7 +7,10 @@ https://github.com/usekaneo/kaneo
 Used in `frontend/src/pages/settings/connection-logos.tsx` (the Discord and Telegram icon paths),
 `frontend/src/pages/settings/ConnectSteps.tsx` (the numbered setup steps, adapted from `integration-steps.tsx` and
 `integration-step.tsx`) and `frontend/src/pages/settings/connect-guides.tsx` (setup notes written in Vietnamese after
-the integration guides in `apps/docs/core/integrations/`).
+the integration guides in `apps/docs/core/integrations/`). Also in `frontend/src/pages/settings/settings-head.tsx`
+(the path bar and page title, adapted from `components/settings/settings-header.tsx` and `settings-page.tsx`) and
+`frontend/src/pages/settings/ConnectionsPanel.tsx` (the rows of services, adapted from
+`components/project/integrations/integration-row.tsx` and `integrations-group.tsx`).
 
 ```
 MIT License

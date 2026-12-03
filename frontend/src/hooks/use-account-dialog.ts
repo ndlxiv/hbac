@@ -4,6 +4,8 @@ import { assertCurrentTarget, withAccountDialog, type SettingsTarget } from '../
 /** How many history entries the open dialog stands on, so closing it goes back past all of them. */
 export interface AccountDialogState {
   acct?: number;
+  /** A service of Kết nối was opened from its list: the way back is one step of history. */
+  conn?: number;
 }
 
 /**
