@@ -79,13 +79,16 @@ export function AccountDialog() {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [about, setAbout] = useState<string | null>(null);
   const dirty = useRef(false);
-  const head = useMemo(() => ({ slot, setAbout, setDirty: (d: boolean) => { dirty.current = d; } }), [slot]);
   const mayLeave = async () => {
     if (!dirty.current) return true;
-    const ok = await confirm('Các thay đổi chưa lưu sẽ mất.', { title: 'Rời mục này?', danger: true, confirmText: 'Rời đi' });
+    const ok = Boolean(await confirm('Các thay đổi chưa lưu sẽ mất.', { title: 'Rời mục này?', danger: true, confirmText: 'Rời đi' }));
     if (ok) dirty.current = false;
     return ok;
   };
+  // A section (a card of Kết nối) asks the same question before its own way back, through the context (Plan DW).
+  const mayLeaveNow = useRef(mayLeave);
+  mayLeaveNow.current = mayLeave;
+  const head = useMemo(() => ({ slot, setAbout, setDirty: (d: boolean) => { dirty.current = d; }, confirmLeave: () => mayLeaveNow.current() }), [slot]);
 
   // Back past every entry the dialog stands on; a dialog opened from a link goes away in place.
   const close = () => {

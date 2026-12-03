@@ -1,6 +1,6 @@
 import type { WebhookProvider } from '@hbac/contract';
 import { Bell, ChevronLeft, Mail, MessageCircle, Send, Sheet, Webhook, type LucideIcon } from 'lucide-react';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useContext } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Spinner } from '../../components/ui/Spinner';
 import * as ui from '../../components/ui/styles';
@@ -11,6 +11,7 @@ import { useWebhookChannels } from '../../services/webhook-queries';
 import { CONNECT_PARAM, withSectionParam } from './account-dialog';
 import { channelState, CONNECTIONS, connectionOf, emailState, googleState, type Connection, type ConnectionId, type ConnectionState, type ConnectionTone } from './connections';
 import { MailSettingsPanel } from './MailSettingsPanel';
+import { SectionHead } from './settings-actions';
 import { WebhookWarnings } from './WebhookWarnings';
 
 // The Google connection and the outside channels load only when their card opens (Plan AF, Plan DV).
@@ -35,6 +36,7 @@ function useConnect() {
   const [params] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const { confirmLeave } = useContext(SectionHead);
   const state = (location.state as ConnectState | null) ?? {};
   // A dialog opened from the app stands on history entries that closing goes back past, so a card adds one and counts it.
   // One opened by a link has none before it: the card takes that entry's place.
@@ -44,9 +46,13 @@ function useConnect() {
     else navigate({ search }, { replace: true, state });
   };
   // Back goes to the grid when the card was opened from it; a link that opened the card has no grid behind it to step back to.
+  // Unsaved edits in the card are asked about first, as moving to another section or closing the dialog does.
   const back = () => {
-    if (state.conn) navigate(-1);
-    else navigate({ search: withSectionParam(location.search, CONNECT_PARAM, null) }, { replace: true, state });
+    void confirmLeave().then((ok) => {
+      if (!ok) return;
+      if (state.conn) navigate(-1);
+      else navigate({ search: withSectionParam(location.search, CONNECT_PARAM, null) }, { replace: true, state });
+    });
   };
   return { current: connectionOf(params.get(CONNECT_PARAM)), open, back };
 }

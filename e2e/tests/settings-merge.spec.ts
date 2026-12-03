@@ -58,6 +58,36 @@ test('Kết nối is a grid of six cards, each with its state in words; a card o
   await expect(page).not.toHaveURL(/settings=/);
 });
 
+test('a card with unsaved edits asks before its own back button leaves it', async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/home?settings=connections&connect=email');
+  const card = page.getByTestId('connection-page-email');
+  const field = card.getByLabel('Tên người gửi').first();
+  await expect(field).toBeVisible();
+  const before = await field.inputValue();
+  await field.fill(`${before} sửa dở`);
+
+  await card.getByRole('button', { name: 'Kết nối', exact: true }).click();
+  const ask = page.getByRole('alertdialog');
+  await expect(ask).toContainText('Rời mục này?');
+  // Staying keeps the card and what was typed.
+  await ask.getByRole('button', { name: 'Huỷ' }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(card).toBeVisible();
+  await expect(field).toHaveValue(`${before} sửa dở`);
+
+  // Leaving goes back to the grid.
+  await card.getByRole('button', { name: 'Kết nối', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Rời đi' }).click();
+  await expect(page.getByTestId('connections-grid')).toBeVisible();
+
+  // Nothing unsaved: no question.
+  await page.getByTestId('connection-email').click();
+  await page.getByTestId('connection-page-email').getByRole('button', { name: 'Kết nối', exact: true }).click();
+  await expect(page.getByTestId('connections-grid')).toBeVisible();
+});
+
 test('a link straight to a card has no grid behind it: its way back replaces the address', async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 1280, height: 800 });
