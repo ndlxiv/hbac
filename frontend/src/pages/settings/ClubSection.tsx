@@ -21,6 +21,8 @@ import { GrantsPanel } from './GrantsPanel';
 // Plan AF: the Google connection, with its mail-queries hooks, only when its section opens.
 // Plan U: periods, export keys and the tables, only when its section opens.
 const AnalyticsPanel = lazy(() => import('./AnalyticsPanel').then((m) => ({ default: m.AnalyticsPanel })));
+// Plan DV: the outside channels, only when their section opens.
+const WebhooksPanel = lazy(() => import('./WebhooksPanel').then((m) => ({ default: m.WebhooksPanel })));
 const GooglePanel = lazy(() => import('./GooglePanel').then((m) => ({ default: m.GooglePanel })));
 
 /** One of the club's sections inside the Cài đặt dialog (Plan BY); each only loads its own data. */
@@ -35,6 +37,11 @@ export function ClubSection({ section }: { section: SettingsKey }) {
       {section === 'google' && (
         <Suspense fallback={<Spinner />}>
           <GooglePanel />
+        </Suspense>
+      )}
+      {section === 'webhooks' && (
+        <Suspense fallback={<Spinner />}>
+          <WebhooksPanel />
         </Suspense>
       )}
       {section === 'banks' && <BanksPanel />}

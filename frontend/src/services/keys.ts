@@ -34,6 +34,7 @@ export const qk = {
   mailTemplates: ['mail', 'templates'] as const,
   googleStatus: ['mail', 'google'] as const,
   googleSettings: ['settings', 'google'] as const,
+  webhooks: ['settings', 'webhooks'] as const,
   campaign: (id: string | number) => ['mail', 'campaigns', id] as const,
   campaignPreview: (id: number, recipientId: number) => ['mail', 'campaigns', id, 'preview', recipientId] as const,
   me: ['me', 'profile'] as const,

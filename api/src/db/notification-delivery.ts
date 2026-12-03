@@ -18,6 +18,13 @@ export interface NewNotification {
   requiresAck?: boolean;
   /** Queue an email for this recipient (email_status 'pending'). */
   emailPending?: boolean;
+  /**
+   * Who the notification went to, when that is a whole audience (Plan DV): only `{ kind: 'all' }` lets an event or a
+   * document reach a club channel. Never stored; the recipients are what the inbox rows say.
+   */
+  audience?: Audience;
+  /** Safe excerpt for a club channel when the inbox message names a member. */
+  webhookBody?: string;
 }
 
 /**

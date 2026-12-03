@@ -41,6 +41,7 @@ import {
   createCampaign, decideCampaign, deleteCampaign, mustOwnCampaign, mustWriteMail, setCampaignHidden, viewerOf, duplicateCampaign, requestCampaignApproval, withdrawCampaignApproval, moveCampaignRest, scheduleCampaign, unscheduleCampaign, getCampaign, listCampaignRecipients, mailBudget, listCampaigns, pauseCampaign, previewCampaign, retryCampaign, saveCampaign, sendCampaign, sendCampaignRound, sendCampaignTest, setCampaignRecipients,
   setCampaignRecipientsFromSheet,
 } from '../domain/campaigns';
+import { deleteWebhookChannel, findTelegramChats, listWebhookChannels, saveWebhookChannel, testWebhookChannel } from '../domain/webhooks';
 import { getGoogleSettings, removeGoogleKey, saveGoogleKey, testGoogleSheet } from '../domain/google-settings';
 import { checkMailFormNow, listMailFormFailures, retryMailForm, checkSheet, createMailForm, deleteMailForm, googleStatus, listMailForms, updateMailForm } from '../domain/mail-forms';
 import {
@@ -219,6 +220,11 @@ export const handlers: Record<ActionName, Handler> = {
   setCampaignHidden: (env, m, [id, hidden]) => setCampaignHidden(env, must(m), Number(id), hidden),
   decideCampaign: (env, m, [id, approve, note]) => decideCampaign(env, must(m), Number(id), approve === true, note),
   getGoogleStatus: (env, m) => { mustWriteMail(must(m)); return googleStatus(env); },
+  listWebhookChannels: (env) => listWebhookChannels(env),
+  saveWebhookChannel: (env, m, [data]) => saveWebhookChannel(env, must(m), data),
+  deleteWebhookChannel: (env, m, [id]) => deleteWebhookChannel(env, must(m), Number(id)),
+  testWebhookChannel: async (env, m, [data]) => { await limitPerMember(env, 'testWebhookChannel', must(m), LIMITS.testWebhookChannel); return testWebhookChannel(env, data); },
+  findTelegramChats: async (env, m, [data]) => { await limitPerMember(env, 'findTelegramChats', must(m), LIMITS.findTelegramChats); return findTelegramChats(env, data); },
   getGoogleSettings: (env) => getGoogleSettings(env),
   saveGoogleKey: (env, m, [key]) => saveGoogleKey(env, must(m), key),
   removeGoogleKey: (env, m) => removeGoogleKey(env, must(m)),

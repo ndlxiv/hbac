@@ -20,5 +20,8 @@ export const LIMITS = {
   sendTestEmail: 5,
   sendCampaignTest: 10,
   testGoogleSheet: 10,
+  // Plan DV: a test message and a Telegram search each call an outside service.
+  testWebhookChannel: 10,
+  findTelegramChats: 10,
   buildExportNow: 3,
 } as const;

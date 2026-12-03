@@ -1,4 +1,4 @@
-import { BILL_WORK_PATH, billWorkLink } from '@hbac/contract';
+import { BILL_WORK_PATH, billWorkLink, type Audience } from '@hbac/contract';
 import { formatMoney } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import { activeHoldersOf } from '../db/notification-delivery';
@@ -352,7 +352,7 @@ export function eventWhen(startsAt: string): string {
   return m ? `${m[4]}:${m[5]} ${m[3]}/${m[2]}/${m[1]}` : startsAt;
 }
 
-export interface EventFacts { title: string; startsAt: string; location: string | null }
+export interface EventFacts { title: string; startsAt: string; location: string | null; /** Plan DV: who it is for; the whole club lets it reach the club's channels. */ audience?: Audience }
 
 const where = (e: EventFacts) => (e.location ? `, tại ${e.location}` : '');
 
@@ -364,6 +364,7 @@ export function eventCreated(env: Env, e: EventFacts, invited: number[], actorId
       title: `Sự kiện mới: ${e.title}`,
       body: `Bạn được mời tham dự lúc ${eventWhen(e.startsAt)}${where(e)}. Xem trong Cá nhân, mục Sắp tới.`,
       link: '/home',
+      ...(e.audience ? { audience: e.audience } : {}),
     });
   });
 }
@@ -376,6 +377,7 @@ export function eventChanged(env: Env, e: EventFacts, invited: number[], actorId
       title: `Sự kiện đổi lịch: ${e.title}`,
       body: `Sự kiện nay diễn ra lúc ${eventWhen(e.startsAt)}${where(e)}. Kiểm tra lại lịch của bạn trong Cá nhân, mục Sắp tới.`,
       link: '/home',
+      ...(e.audience ? { audience: e.audience } : {}),
     });
   });
 }
@@ -388,6 +390,7 @@ export function eventCancelled(env: Env, e: EventFacts, invited: number[], actor
       title: `Sự kiện bị huỷ: ${e.title}`,
       body: `Sự kiện dự kiến lúc ${eventWhen(e.startsAt)} đã bị huỷ, bạn không cần tham dự.`,
       link: '/home',
+      ...(e.audience ? { audience: e.audience } : {}),
     });
   });
 }

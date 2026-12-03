@@ -29,6 +29,8 @@ writeFileSync(envFile, [
   `CONFIG_ENCRYPTION_KEY=${randomBytes(32).toString('hex')}`,
   'PUBLIC_ORIGIN=',
   'GOOGLE_API_BASE=http://localhost:8798',
+  // Plan DV: where webhooks may be sent in a local run (a sink, below); nowhere else is reachable with http.
+  'WEBHOOK_TEST_ORIGIN=http://127.0.0.1:8797',
   'GOOGLE_SA_EMAIL=e2e@hbac-e2e.iam.gserviceaccount.com',
   `GOOGLE_SA_KEY="${privateKey.replace(/\n/g, '\\n')}"`,
   '',
@@ -80,6 +82,29 @@ createServer((req, res) => {
     return send(res, 200, { values: rows });
   });
 }).listen(8798, '127.0.0.1');
+
+// Plan DV: a stand-in for ntfy, Discord, Telegram and a generic receiver. It keeps every POST it gets (path, query,
+// headers, body) for GET /__sink and answers 200, or 404 on a path with "/gone" (a webhook deleted at its end), or
+// 429 on "/slow". A Telegram getUpdates answers with one group. DELETE /__sink empties it.
+const sink = [];
+createServer((req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  let raw = '';
+  req.on('data', (c) => { raw += c; });
+  req.on('end', () => {
+    if (url.pathname === '/__sink') {
+      if (req.method === 'DELETE') sink.length = 0;
+      return send(res, 200, req.method === 'GET' ? sink : {});
+    }
+    if (req.method === 'GET' && /\/bot[^/]+\/getUpdates$/.test(url.pathname)) {
+      return send(res, 200, { ok: true, result: [{ update_id: 1, message: { chat: { id: -1001234567890, title: 'CLB HBAC', type: 'supergroup' }, text: 'chào' } }] });
+    }
+    sink.push({ method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), headers: req.headers, body: raw });
+    if (url.pathname.includes('/gone')) return send(res, 404, { message: 'Unknown Webhook', code: 10015 });
+    if (url.pathname.includes('/slow')) { res.setHeader('retry-after', '3'); return send(res, 429, { retry_after: 3 }); }
+    return send(res, 200, { ok: true, result: {} });
+  });
+}).listen(8797, '127.0.0.1');
 
 const dev = spawn(process.execPath, [WRANGLER, 'dev', '--port', '8799', '--test-scheduled', '--config', CONFIG, '--persist-to', STATE, '--env-file', envFile], {
   cwd: ROOT,
