@@ -1,5 +1,42 @@
 # Implementation Plans
 
+# Plan DY: Nâng cấp frontend lên React 19, Tailwind 4, thêm Base UI (ĐÃ DUYỆT 04/12/2026)
+
+Chọn 04/12/2026 ("Nâng cấp như Kaneo"). Làm sau khi Plan DX vào `staging`, trên nhánh riêng, trước Plan DZ.
+Chỉ nâng nền tảng: giao diện không đổi.
+
+## Đã quyết
+
+1. **Máy cũ (chấp nhận).** Tailwind 4 cần Safari 16.4, Chrome 111, Firefox 128 trở lên. Thấp hơn thì trang vỡ giao diện, kể cả trang công khai.
+2. **Ngân sách tải: được nới** (duyệt 04/12/2026). Gói đầu đang 149,3 trên trần 150 KB gzip. Sau khi nâng, đo và đặt trần
+   mới sát số đo (thừa vài KB), ghi số cũ và mới vào `tools/perf-budget.mjs`.
+3. `docs/decisions.md` và ghi chú trong `tailwind.config.ts` ("v4 không có kế hoạch") được cập nhật theo quyết định này.
+
+## Các bước, mỗi bước một PR vào `staging`
+
+1. **React 19** ở `frontend`, `shared/article`, `api` (SSR bài viết) cùng `@types/*`, thư viện kèm theo. Giữ khớp HTML
+   SSR và trình duyệt (`article-ssr.test.ts`).
+2. **Tailwind 4:** bảng màu và font sang `@theme`, chạy công cụ nâng cấp chính thức rồi soát tay: `outline-none`, dấu `!`,
+   `space-y-*`, viền và ring mặc định, `dark:` theo class, `hover:` trên màn cảm ứng.
+3. **Base UI:** chỉ thêm khi Plan DZ cần (popover, menu), nằm trong chunk lazy.
+
+## Nghiệm thu
+
+Chụp mọi màn và hộp thoại chính trước và sau (390 và 1280 px, sáng và tối) rồi so ảnh; typecheck, lint, unit, build,
+budget, toàn bộ e2e; thử trên điện thoại thật ở staging trước khi lên `main`.
+
+# Plan DZ: Bộ lọc và ô tìm kiểu Kaneo cho mọi danh sách có lọc (chờ duyệt, sau Plan DY)
+
+- Thanh chung: ô tìm (phím `/` để nhảy vào, Esc để xoá), nút "Lọc" mở menu nhiều tầng (tiêu chí rồi giá trị), nút
+  "Hiển thị" ở màn có tuỳ chọn hiển thị, hàng chip đang lọc có nút xoá từng cái và xoá hết.
+- Một bộ component dùng chung thay `FilterBar`, `FilterPills`, `PhoneFilter`; bộ lọc vẫn nằm trong địa chỉ, link cũ giữ nguyên.
+- Màn áp dụng: Công việc, Thành viên, Thu/Chi, Duyệt, Sự kiện, Thông báo, Tài liệu, Bài viết, Gửi mail, Thống kê, Nhật ký.
+  Làm Công việc trước để bạn xem, rồi mới trải ra.
+- Điện thoại: menu Lọc là tấm trượt từ dưới như hiện nay.
+- Không thêm API, không thêm tìm kiếm toàn app.
+
+---
+
 # Plan DX: Sửa lỗi đẩy thông báo sau khi đối chiếu Kaneo, thêm hướng dẫn từng bước và logo (ĐÃ DUYỆT 04/12/2026)
 
 Đối chiếu với Kaneo tại commit `654267a92` (`D:\Repo\kaneo`, MIT): `apps/api/src/plugins/{discord,telegram,generic-webhook}`,
@@ -70,7 +107,7 @@ Typecheck, lint, unit, build, budget, e2e xanh. Sonnet code, phiên chính revie
 - Gửi thật tới ntfy, Discord, Telegram. Discord có thể trả `429` cho IP dùng chung của Cloudflare Workers.
 - Số truy vấn D1 mỗi lần chạy trên gói Free khi `mailTick` gửi 10 tin cùng lúc với hàng đợi mail.
 
-## Phần 5: Đầu trang và mục con kiểu Kaneo (chờ duyệt, làm sau phần 1 đến 4)
+## Phần 5: Đầu trang và mục con kiểu Kaneo (ĐÃ DUYỆT 04/12/2026, làm sau phần 1 đến 4)
 
 Đã chọn 04/12/2026: **giữ hộp nổi** (Plan BY không đổi), đầu trang kiểu Kaneo, **tab thành mục con ở thanh bên**.
 
