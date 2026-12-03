@@ -1,6 +1,8 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readPreference } from '../../contexts/theme';
-import { accountView, currentSettingsAddress, LEGACY_SETTINGS, MEMBER_PARAMS, settingsFromOldAddress, withAccountDialog } from './account-dialog';
+import { accountView, assertCurrentTarget, currentSettingsAddress, SETTINGS_LINKS, LEGACY_SETTINGS, MEMBER_PARAMS, settingsFromOldAddress, withAccountDialog } from './account-dialog';
 
 describe('the account settings dialog in the address', () => {
   it('is closed without the key', () => {
@@ -99,6 +101,29 @@ describe('the sections Plan DW moved', () => {
     expect(withAccountDialog('?settings=connections&connect=discord', 'members')).toBe('?settings=members');
     expect(withAccountDialog('?settings=members&stab=teams&mq=an', 'roles')).toBe('?settings=roles');
     expect(withAccountDialog('?settings=members&stab=teams', 'members')).toBe('?settings=members&stab=teams');
+  });
+});
+
+describe('the app’s own links to Cài đặt', () => {
+  const files = (dir: string): string[] => readdirSync(dir).flatMap((n) => {
+    const p = join(dir, n);
+    return statSync(p).isDirectory() ? files(p) : /\.tsx?$/.test(n) && !/\.test\./.test(n) ? [p] : [];
+  });
+  const src = files(join(__dirname, '..', '..'));
+
+  it('names only current sections, and builds the address with them', () => {
+    for (const t of Object.values(SETTINGS_LINKS)) expect(() => assertCurrentTarget(t)).not.toThrow();
+    for (const old of Object.keys(LEGACY_SETTINGS)) expect(() => assertCurrentTarget({ section: old })).toThrow();
+    expect(withAccountDialog('?task=1', SETTINGS_LINKS.email)).toBe('?task=1&settings=connections&connect=email');
+    expect(withAccountDialog('', SETTINGS_LINKS.google)).toBe('?settings=connections&connect=google');
+    expect(withAccountDialog('', SETTINGS_LINKS.teams)).toBe('?settings=members&stab=teams');
+  });
+
+  it('is never written by hand: no /settings?tab= link and no old key given to a link builder', () => {
+    const old = Object.keys(LEGACY_SETTINGS).join('|');
+    const byHand = new RegExp(String.raw`/settings\?tab=|\.(link|open)\(\s*['"](${old})['"]`);
+    const found = src.filter((f) => byHand.test(readFileSync(f, 'utf8')) && !/SettingsRedirect|account-dialog/.test(f)).map((f) => f.slice(f.indexOf('src')));
+    expect(found).toEqual([]);
   });
 });
 

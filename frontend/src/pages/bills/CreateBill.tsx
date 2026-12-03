@@ -12,6 +12,7 @@ import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { useConfirm } from '../../contexts/confirm';
 import { useAccountDialog } from '../../hooks/use-account-dialog';
+import { SETTINGS_LINKS } from '../settings/account-dialog';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useFieldErrors } from '../../hooks/use-field-errors';
 import { FieldError, FormError } from '../../components/ui/FieldError';
@@ -933,7 +934,7 @@ function NeedsBank() {
           <h2 className="text-base font-bold text-slate-800 dark:text-slate-100">Cần tài khoản ngân hàng để tạo khoản</h2>
           <p className="text-sm text-slate-500 [text-wrap:balance] dark:text-slate-400">Mọi người chuyển tiền vào tài khoản của người ứng tiền qua mã QR.</p>
         </div>
-        <Link {...accountDialog.link('bank')} className={`${ui.button.primary} w-full`}>
+        <Link {...accountDialog.link(SETTINGS_LINKS.bank)} className={`${ui.button.primary} w-full`}>
           Cập nhật tài khoản
         </Link>
       </section>

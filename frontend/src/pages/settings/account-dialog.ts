@@ -102,19 +102,21 @@ function dropOtherSectionParams(q: URLSearchParams, section: string | null) {
  * The address's query with the dialog set to `value` (an old section key lands where it moved), or taken
  * out (null); the screen's keys kept and the keys of the sections left behind dropped.
  */
-export function withAccountDialog(search: string, value: string | null): string {
+export function withAccountDialog(search: string, value: string | SettingsTarget | null): string {
   const q = new URLSearchParams(search);
   if (value === null) {
     q.delete(SETTINGS_PARAM);
     dropOtherSectionParams(q, null);
   } else {
-    const target = settingsTarget(value);
+    // A key from an address may be an old section (it lands where it moved); a target built in the app never is.
+    const target = typeof value === 'string' ? settingsTarget(value) : value;
+    const legacy = typeof value === 'string' && value in LEGACY_SETTINGS;
     // The tab belongs to the section that was open, which may share its key with the next one.
     const current = q.get(SETTINGS_PARAM);
     if (current !== null && settingsTarget(current).section !== target.section) q.delete(TAB_PARAM);
     q.set(SETTINGS_PARAM, target.section);
     // An old key lands on what it names, not on whatever the section had open before.
-    dropOtherSectionParams(q, value in LEGACY_SETTINGS ? null : target.section);
+    dropOtherSectionParams(q, legacy ? null : target.section);
     for (const [key, v] of [[TAB_PARAM, target.tab], [CONNECT_PARAM, target.connect], [ANCHOR_PARAM, target.anchor]] as const) {
       if (v) q.set(key, v);
     }
@@ -122,6 +124,24 @@ export function withAccountDialog(search: string, value: string | null): string 
   const s = q.toString();
   return s ? `?${s}` : '';
 }
+
+/** The in-app link builders refuse a section Plan DW moved: they say where it is now (see `LEGACY_SETTINGS`). */
+export function assertCurrentTarget(target: SettingsTarget): SettingsTarget {
+  if (target.section in LEGACY_SETTINGS) {
+    const now = LEGACY_SETTINGS[target.section]!;
+    throw new Error(`Cài đặt: "${target.section}" đã chuyển sang ${JSON.stringify(now)}; dùng địa chỉ mới.`);
+  }
+  return target;
+}
+
+/** The targets the app links to, so no screen builds a section by hand. */
+export const SETTINGS_LINKS = {
+  email: { section: 'connections', connect: 'email' },
+  google: { section: 'connections', connect: 'google' },
+  teams: { section: 'members', tab: 'teams' },
+  bank: { section: 'bank' },
+  menu: { section: 'menu' },
+} as const satisfies Record<string, SettingsTarget>;
 
 /** The address with the open section's own key (a tab, a card) set, or taken out (null). */
 export function withSectionParam(search: string, key: typeof TAB_PARAM | typeof CONNECT_PARAM | typeof ANCHOR_PARAM, value: string | null): string {
