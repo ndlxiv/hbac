@@ -1,5 +1,5 @@
 import type { WebhookProvider } from '@hbac/contract';
-import { Bell, ChevronLeft, Mail, MessageCircle, Send, Sheet, Webhook, type LucideIcon } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { lazy, Suspense, useContext } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Spinner } from '../../components/ui/Spinner';
@@ -9,6 +9,7 @@ import { useMailAccounts } from '../../services/queries';
 import { useGoogleSettings } from '../../services/mail-queries';
 import { useWebhookChannels } from '../../services/webhook-queries';
 import { CONNECT_PARAM, withSectionParam } from './account-dialog';
+import { ConnectionLogo } from './connection-logos';
 import { channelState, CONNECTIONS, connectionOf, emailState, googleState, type Connection, type ConnectionId, type ConnectionState, type ConnectionTone } from './connections';
 import { MailSettingsPanel } from './MailSettingsPanel';
 import { SectionHead } from './settings-actions';
@@ -18,7 +19,6 @@ import { WebhookWarnings } from './WebhookWarnings';
 const GooglePanel = lazy(() => import('./GooglePanel').then((m) => ({ default: m.GooglePanel })));
 const WebhooksPanel = lazy(() => import('./WebhooksPanel').then((m) => ({ default: m.WebhooksPanel })));
 
-const ICON: Record<ConnectionId, LucideIcon> = { email: Mail, google: Sheet, ntfy: Bell, discord: MessageCircle, telegram: Send, webhook: Webhook };
 const DOT: Record<ConnectionTone, string> = {
   ok: 'bg-emerald-500',
   warn: 'bg-amber-500',
@@ -86,7 +86,6 @@ function ConnectionsGrid({ open }: { open: (id: ConnectionId) => void }) {
       <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {CONNECTIONS.map((c) => {
           const state = stateOf(c);
-          const Icon = ICON[c.id];
           return (
             <li key={c.id} className="flex">
               <button
@@ -96,15 +95,13 @@ function ConnectionsGrid({ open }: { open: (id: ConnectionId) => void }) {
                 className="flex w-full flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left transition-colors hover:border-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:border-navy-700 dark:bg-navy-800 dark:hover:border-brand-400 dark:focus-visible:ring-brand-400"
               >
                 <span className="flex items-center gap-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-100 text-brand-800 dark:bg-brand-500/15 dark:text-brand-200">
-                    <Icon size={20} aria-hidden />
-                  </span>
+                  <ConnectionLogo id={c.id} />
                   <span className="min-w-0 text-[15px] font-bold text-slate-900 dark:text-slate-100">{c.label}</span>
                 </span>
                 <span className="block flex-1 text-[13px] leading-5 text-slate-600 dark:text-slate-300">{c.about}</span>
                 <span className="flex items-center justify-between gap-3">
                   <span className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-slate-700 dark:text-slate-200" data-testid={`connection-${c.id}-state`}>
-                    <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${DOT[state.tone]}`} />
+                    <StateDot state={state} />
                     <span className="truncate">{state.text}</span>
                   </span>
                   <span className={`${ui.button.secondarySm} pointer-events-none shrink-0 border border-slate-200 bg-white dark:border-navy-600 dark:bg-navy-800`}>{state.action}</span>
@@ -118,22 +115,47 @@ function ConnectionsGrid({ open }: { open: (id: ConnectionId) => void }) {
   );
 }
 
+const StateDot = ({ state }: { state: ConnectionState }) => <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${DOT[state.tone]}`} />;
+
+/** The state beside a page's title, in words. Each kind reads only its own service, which its page reads anyway. */
+function StateBadge({ state }: { state: ConnectionState }) {
+  return (
+    <span className="flex items-center gap-2 rounded-full border border-slate-200 px-3 py-1 text-[13px] font-medium text-slate-700 dark:border-navy-600 dark:text-slate-200" data-testid="connection-page-state">
+      <StateDot state={state} /> {state.text}
+    </span>
+  );
+}
+
+function EmailBadge() {
+  return <StateBadge state={emailState(useMailAccounts().data?.accounts)} />;
+}
+
+function GoogleBadge() {
+  return <StateBadge state={googleState(useGoogleSettings().data?.source)} />;
+}
+
+function ChannelBadge({ provider }: { provider: WebhookProvider }) {
+  return <StateBadge state={channelState(useWebhookChannels().data?.channels.filter((c) => c.provider === provider))} />;
+}
+
 function ConnectionPage({ connection, back }: { connection: Connection; back: () => void }) {
-  const Icon = ICON[connection.id];
   return (
     <div className={ui.stack} data-testid={`connection-page-${connection.id}`}>
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" onClick={back} className={`${ui.button.secondarySm} border border-slate-200 bg-white dark:border-navy-600 dark:bg-navy-800`}>
           <ChevronLeft size={16} aria-hidden /> Kết nối
         </button>
-        <h3 className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-slate-100">
-          <Icon size={18} aria-hidden /> {connection.label}
+        <h3 className="flex items-center gap-2.5 text-base font-bold text-slate-900 dark:text-slate-100">
+          <ConnectionLogo id={connection.id} /> {connection.label}
         </h3>
+        {connection.id === 'email' && <EmailBadge />}
+        {connection.id === 'google' && <GoogleBadge />}
+        {connection.provider && <ChannelBadge provider={connection.provider} />}
       </div>
       {connection.id === 'email' && <MailSettingsPanel />}
       <Suspense fallback={<Spinner />}>
         {connection.id === 'google' && <GooglePanel />}
-        {connection.provider && <WebhooksPanel provider={connection.provider as WebhookProvider} />}
+        {connection.provider && <WebhooksPanel provider={connection.provider} />}
       </Suspense>
     </div>
   );
