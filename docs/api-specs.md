@@ -1,8 +1,8 @@
-# Đặc tả API (API Specs)
+# Đặc tả API
 
 ## 1. Tổng quan
 
-Toàn bộ API của hệ thống HBAC được định nghĩa tập trung theo mô hình **Contract-First** tại [`shared/contract/src/actions.ts`](../shared/contract/src/actions.ts). Cả client phía frontend và bảng route phía Cloudflare Worker (Hono) đều được sinh tự động từ file hợp đồng này — không duy trì bảng route thủ công ở hai nơi.
+Toàn bộ API của hệ thống HBAC được định nghĩa tập trung theo mô hình **Contract-First** tại [`shared/contract/src/actions.ts`](../shared/contract/src/actions.ts). Cả client phía frontend và bảng route phía Cloudflare Worker đều được sinh tự động từ file hợp đồng này — không duy trì bảng route thủ công ở hai nơi.
 
 Quy tắc bắt buộc khi thay đổi API: xem [`.agents/rules/api-contract.md`](../.agents/rules/api-contract.md) và [`.agents/rules/public-surface.md`](../.agents/rules/public-surface.md).
 
@@ -13,8 +13,8 @@ shared/contract/src/
 ├── actions.ts          # Khai báo toàn bộ actions: method, path, args, auth + ApiSignatures
 ├── permissions.ts      # Danh mục quyền RBAC cố định
 ├── errors.ts           # Mã lỗi chuẩn giữa API và Frontend
-├── time.ts             # Chuẩn hoá thời gian giờ Việt Nam (UTC+7)
-└── types/              # Domain types dùng chung
+├── time.ts             # Chuẩn hoá thời gian giờ Việt Nam UTC+7
+└── types/              # Kiểu dữ liệu nghiệp vụ dùng chung
 
 api/src/
 ├── index.ts            # Đăng ký route từ ACTIONS, middleware xác thực & error boundary
@@ -23,7 +23,7 @@ api/src/
 └── db/                 # Tầng truy vấn D1 (nơi duy nhất chứa SQL)
 ```
 
-## 3. Xác thực & Phân quyền (Auth & RBAC)
+## 3. Xác thực & Phân quyền
 
 - **Token:** Stateless HMAC-SHA256 gửi qua header `Authorization: Bearer <token>` (không truyền token trong body hay query).
 - **Mức truy cập (`auth`):**
@@ -41,12 +41,12 @@ Danh sách chi tiết từng endpoint (method, path, kiểu input/output) nằm 
 | **Auth & Public** | Đăng nhập, OTP/đặt lại mật khẩu, đọc bài viết công khai | `public` |
 | **Account & Session** | Hồ sơ cá nhân, đổi mật khẩu, ảnh đại diện, ngân hàng nhận tiền | `session` |
 | **Bills & Approvals** | Tạo/sửa/duyệt/huỷ/xoá khoản thu chi, xác nhận thanh toán, hoàn quỹ, hoá đơn, hàng đợi mail | `session` / `bills.approve` / `fund.pay` / `bills.delete` |
-| **Members, Gen & Roles** | Quản lý thành viên, nhập CSV, chuyển gen, cựu thành viên, phân quyền RBAC, Ban (Teams) | `session` / `members.manage` / `roles.manage` / `teams.manage` |
+| **Members, Gen & Roles** | Quản lý thành viên, nhập CSV, chuyển gen, cựu thành viên, phân quyền RBAC, Ban | `session` / `members.manage` / `roles.manage` / `teams.manage` |
 | **Notifications & Announcements** | Hộp thư thông báo cá nhân, gửi thông báo nội bộ | `session` / quyền thông báo |
 | **Events & Check-in** | Sự kiện, điểm danh QR, thống kê tham dự | `session` / quyền sự kiện |
 | **Projects & Tasks** | Bảng Kanban dự án, công việc, bình luận | `session` (phân quyền theo dự án) |
 | **Documents** | Kho tài liệu nội bộ thành viên (không công khai) | `session` (kiểm tra `docAccess`) |
-| **Articles (CMS)** | Quản lý bài viết tin tức công khai | `posts.manage` |
+| **Articles** | Quản lý bài viết tin tức công khai | `posts.manage` |
 | **Mail Campaigns & Operations** | Gửi mail theo danh sách, mẫu mail, báo cáo, cài đặt hệ thống, nhật ký | `mail.campaigns` / `reports.view` / `logs.view` (admin-only) |
 
 ## 5. Chi tiết quy trình thêm hoặc sửa Endpoint

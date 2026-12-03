@@ -62,6 +62,9 @@ nhánh tính năng ──PR──► staging ──Actions──► staging.hbac
 | Tài liệu | Nội dung |
 |---|---|
 | [`docs/decisions.md`](docs/decisions.md) | Các quyết định đã chốt; **ưu tiên cao nhất** khi các nguồn khác nhau |
+| [`docs/README.md`](docs/README.md) | Mục lục tài liệu kỹ thuật, cài đặt local, đặc tả API và mẫu Wiki |
+| [`docs/workflow.md`](docs/workflow.md) | Quy trình quản lý dự án trên GitHub: Wiki, mẫu đầu việc, bảng tiến độ và PR |
+| [GitHub Wiki](https://github.com/ndlxiv/hbac/wiki) | Tài liệu nghiệp vụ, luồng xử lý, link design UI/UX và quy tắc nghiệp vụ chung |
 | [AGENTS.md](AGENTS.md) | Kiến trúc, cấu trúc thư mục, quy ước và lý do của từng phần |
 | [`docs/architecture.md`](docs/architecture.md) | Sơ đồ, các điểm nối, mô hình dữ liệu, xác thực |
 | [`.agents/rules/`](.agents/rules) | Quy tắc theo loại thay đổi: phần công khai, hợp đồng API, deploy, giao diện |

@@ -1,5 +1,5 @@
-name: ⚙️ Task Kỹ thuật (BE / FE / DB / QA)
-description: Đầu việc kỹ thuật cụ thể (thường được gắn làm Sub-issue của WP Nghiệp vụ)
+name: Task Kỹ thuật
+description: Đầu việc kỹ thuật cụ thể, thường được gắn làm đầu việc con của WP Nghiệp vụ
 title: "[TASK] "
 labels: ["type:task"]
 body:
@@ -20,15 +20,15 @@ body:
     id: details
     attributes:
       label: Chi tiết triển khai kỹ thuật
-      placeholder: Mô tả API cần viết, màn hình cần dựng hoặc kịch bản cần test.
+      placeholder: Mô tả API cần viết, màn hình cần dựng hoặc kịch bản cần kiểm thử.
     validations:
       required: true
 
   - type: textarea
     id: dod
     attributes:
-      label: Checklist hoàn thành (Definition of Done)
+      label: Checklist hoàn thành
       value: |
         - [ ] Code hoàn thiện, không lỗi build/lint.
-        - [ ] Đã tự test trên môi trường local/dev.
+        - [ ] Đã tự kiểm thử trên môi trường local/dev.
         - [ ] Đã cập nhật tài liệu kỹ thuật trong `/docs` (nếu có thay đổi API/DB).
