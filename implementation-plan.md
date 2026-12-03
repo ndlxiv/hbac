@@ -1,5 +1,135 @@
 # Implementation Plans
 
+# Plan DV: Đẩy thông báo của CLB ra ntfy, Discord, Telegram và Webhook chung (ĐÃ DUYỆT 03/12/2026, mặc định ở mục 9)
+
+## Mục tiêu và ranh giới
+
+Một số thông báo của CLB được gửi thêm vào kênh chat chung, ví dụ `#thong-bao-clb` hoặc `#tai-chinh`, để mọi người thấy ngay mà không phải mở app. Mỗi sự kiện chỉ gửi **một tin cho một kênh**, không nhân theo số người nhận. Plan này **chỉ gửi đi**, không thêm đường nhận nào vào Worker.
+
+- **Không mở cửa công khai mới.** Vẫn đúng 6 public action, không có route nhận webhook. `public-surface.md` không đổi.
+- **Không trái quyết định 20/11/2026 (Plan LIVE).** Quyết định đó chọn WebSocket cho việc cập nhật màn hình trong app thay cho HTTP webhook, và vẫn giữ nguyên. Plan này là kênh gửi ra ngoài app, giống mail, nên khi duyệt sẽ ghi thêm một mục vào `docs/decisions.md`.
+- **Đi qua hàng đợi như mail.** Hàng đợi là bảng D1, lấy việc bằng `UPDATE … RETURNING`, gửi ở nền qua `env.defer` và job mỗi phút `mailTick` làm phần còn lại. Không thêm dịch vụ, binding hay gói trả phí. Lỗi khi gửi ra kênh ngoài không bao giờ làm hỏng thao tác chính.
+- **Kênh chung không chứa dữ liệu cá nhân.** Không có số tài khoản, QR, email, số điện thoại, số tiền của từng người. Tin chỉ có tiêu đề và link về HBAC; người đọc mở app để xem tiếp, và app tự kiểm quyền.
+- **Ngoài phạm vi đợt này:** kênh cá nhân cho từng thành viên (Giai đoạn 2, plan riêng, xem mục 7), lọc theo Ban, Slack và Mattermost.
+
+## 1. Dữ liệu (`api/migrations/0077_webhooks.sql`, chỉ thêm bảng)
+
+**`webhook_channels`**, mỗi dòng một kênh:
+
+| Cột | Ý nghĩa |
+|---|---|
+| `id`, `name` (tối đa 80 ký tự) | |
+| `provider` | `CHECK IN ('ntfy', 'discord', 'telegram', 'generic')` |
+| `target_json` | Phần không bí mật: ntfy `origin`, `topic`; Telegram `chatId`, `threadId`; Discord `threadId`; generic `url` |
+| `secret_enc` | Mã hoá bằng `encryptSecret` (`lib/config-secrets.ts`, `CONFIG_ENCRYPTION_KEY`), cùng cách lưu mật khẩu SMTP và khoá Google. Chứa URL webhook Discord, token bot Telegram, token ntfy hoặc khoá ký của webhook chung |
+| `kinds` | Các loại thông báo kênh nhận, nối bằng dấu phẩy, lấy trong `CLUB_WEBHOOK_KINDS` |
+| `enabled`, `failures`, `disabled_reason`, `last_sent_at`, `last_error` | Trạng thái để hiện trên màn hình |
+| `created_by` | `REFERENCES members(id) ON DELETE SET NULL`, để không chặn việc xoá hẳn thành viên |
+| `created_at`, `updated_at` | Mặc định `datetime('now', '+7 hours')` |
+
+**`webhook_outbox`**: `id`, `channel_id` (`ON DELETE CASCADE`), `event_key`, `payload_json` (`{ title, body, link }`), `status` (`pending`, `sent`, `failed`), `attempts`, `next_at`, `claimed_at`, `sent_at`, `error`, `created_at`. Có `UNIQUE(channel_id, event_key)` và index `(status, next_at)`.
+
+- `event_key` là `n:<id thông báo đầu tiên của nhóm>`, hoặc `a:<id thông báo CLB>` với thông báo do người gửi. Một lần gọi `deliver` ghi nhiều dòng thông báo nhưng chỉ ra một khoá, nên gửi một lượt cho nhiều người vẫn chỉ thành một tin.
+- Công tắc tổng `WEBHOOKS_ENABLED` nằm trong `system_config`, mặc định `'true'`. Tắt được mà không cần deploy, theo cùng cách với `TASKS_LIVE_ENABLED`.
+- Job hằng giờ xoá các dòng outbox đã xong quá 14 ngày.
+
+## 2. Loại thông báo được gửi ra kênh chung (`shared/contract/src/webhooks.ts`)
+
+`CLUB_WEBHOOK_KINDS` là bảng cố định trong contract, có test giữ. Mỗi loại ghi nhóm và cho biết có kèm nội dung hay không:
+
+| Nhóm | Loại | Tin gửi |
+|---|---|---|
+| Tin CLB | `ANNOUNCEMENT`, `EVENT_NEW`, `EVENT_CHANGED`, `EVENT_CANCELLED`, `EVENT_REMINDER`, `DOC_UPDATED` | Tiêu đề, nội dung cắt còn 300 ký tự, link |
+| Việc chờ xử lý | `BILL_PENDING_APPROVAL`, `REIMBURSE_TO_PAY`, `TASK_SUBMITTED`, `CAMPAIGN_PENDING` | Chỉ tiêu đề và link, không kèm nội dung (nội dung có số tiền và tên người) |
+
+- Thông báo và sự kiện chỉ ra kênh chung khi **người nhận là cả CLB** (`audience.kind === 'all'`). Thông báo gửi cho một vai trò, một Ban hay vài người thì không gửi ra, vì kênh chung có thể có người ngoài nhóm đó.
+- Loại gửi cho từng người (thanh toán, vai trò, giao việc…) không có trong bảng, nên không bao giờ ra kênh chung.
+- Tiêu đề và nội dung lấy từ thông báo trong app, đã viết theo `docs/wording.md`. Không thêm chữ mới ngoài nhãn nút "Mở trên HBAC" và tiền tố `[Staging]`.
+
+## 3. Gửi theo từng nền tảng (`api/src/webhooks/`)
+
+Tổ chức như `api/src/mail/`. Phần dựng nội dung là hàm thuần, có test; phần gửi là một `fetch` có `redirect: 'manual'` và `AbortSignal.timeout(5000)`.
+
+- **`ntfy.ts`:** `POST <origin>/` với JSON `{ topic, title, message, click, tags }` (JSON API, nên tiếng Việt có dấu không bị hỏng trong header). Gửi kèm `Authorization: Bearer` khi kênh có token.
+- **`discord.ts`:** `POST <webhook URL>?wait=true`, thêm `&thread_id=` khi có thread. Gửi một embed (tiêu đề gắn link, mô tả, footer tên CLB) kèm **`allowed_mentions: { parse: [] }`**, để chữ trong khoản hay thông báo không thể gọi `@everyone`.
+- **`telegram.ts`:** `POST https://api.telegram.org/bot<token>/sendMessage`, `parse_mode: 'HTML'` có escape `& < >`, tuỳ chọn `message_thread_id`, nút inline "Mở trên HBAC". Có thêm `findTelegramChats`, gọi `getUpdates` ở server để admin chọn nhóm vừa nhắn cho bot mà không phải tự tìm Chat ID.
+- **`generic.ts`:** `POST` JSON `{ id, kind, title, body, url, occurredAt, club }`, kèm `X-HBAC-Event` và `X-HBAC-Timestamp`. Khi kênh có khoá ký, gửi thêm `X-HBAC-Signature: sha256=<hex>`, là HMAC-SHA256 trên `<timestamp>.<body>`; có timestamp thì bên nhận chống được việc gửi lại tin cũ.
+- Mỗi lần gửi trả về `ok`, `retry` (kèm số giây chờ nếu có) hoặc `dead` (cấu hình hỏng).
+
+## 4. An toàn
+
+- **Kiểm địa chỉ khi lưu và trước mỗi lần gửi (`webhooks/safety.ts`):**
+  - Discord: host `discord.com` hoặc `discordapp.com`, đường dẫn `/api/webhooks/<id>/<token>`.
+  - Telegram: không nhận URL, luôn gọi `api.telegram.org`.
+  - ntfy và generic: chỉ `https`, không cho host là IP, `localhost`, `*.local` hay `*.internal`, không có `user:pass@`, không trỏ về `hbac.io.vn` hoặc `staging.hbac.io.vn`.
+  - Worker vốn không gọi được vào mạng nội bộ, nên lớp chặn chính là danh sách host cho phép và `redirect: 'manual'`. Không có bước kiểm DNS.
+  - ntfy: topic phải khớp `^[A-Za-z0-9_-]{1,64}$`. Màn hình cảnh báo khi dùng `ntfy.sh` mà không có token: topic công khai, ai biết tên là đọc được.
+- **Bí mật không quay về trình duyệt.** API chỉ trả `hasSecret` và 4 ký tự cuối. Khi sửa, để trống ô bí mật nghĩa là giữ khoá cũ. `cleanWebhookError()` xoá token và URL khỏi lỗi trước khi ghi vào `last_error`, outbox và nhật ký.
+- **Staging:** tiêu đề mọi tin có tiền tố `[Staging]`. Staging có dữ liệu riêng (`staging:refresh` chỉ nạp dữ liệu giả), nên kênh chỉ tồn tại khi có người tạo trên staging. Có test giữ việc `staging-refresh` không chép `webhook_channels`.
+- **Development:** `WEBHOOK_TEST_ORIGIN` cho phép `http://127.0.0.1` để e2e bắn vào sink local. Biến này chỉ có tác dụng khi `ENVIRONMENT` là `development`, cùng cách với `GOOGLE_API_BASE`.
+
+## 5. Hàng đợi, giới hạn Workers Free, thử lại
+
+- **Điểm nối duy nhất là `domain/inbox.ts`.** Sau khi ghi thông báo, `deliver`, `deliverEach` và `sendAnnouncement` gọi `queueWebhooks(env, rows)` trong `try/catch`. Hàm này lọc loại theo `CLUB_WEBHOOK_KINDS` và người nhận, gom nhóm theo `(kind, link, title)`, rồi `INSERT OR IGNORE` một dòng cho mỗi kênh khớp. Mọi việc chạy trong `env.defer`, nên không làm chậm câu trả lời.
+- **Gửi:** `drainWebhooks(env, limit)` lấy hàng bằng `UPDATE … RETURNING` (lượt lấy cũ quá 3 phút thì được lấy lại).
+  - Gọi qua `env.defer` ngay sau khi ghi, tối đa 5 tin.
+  - Gọi trong `mailTick`, tối đa 10 tin, cho phần dư và lượt thử lại.
+  - Mức 5 và 10 giữ tổng `fetch` mỗi lần chạy dưới trần 50 subrequest của gói Free, chừa chỗ cho mail. Thời gian chờ mạng không tính vào CPU.
+- **Thử lại:**
+  - `429`: chờ theo `Retry-After` hoặc `retry_after` (tối đa 1 giờ), không tính là một lần thử.
+  - `5xx`, timeout, lỗi mạng: thử lại sau 1, 5, rồi 15 phút, sau đó `failed`.
+  - `401`, `403`, `404`, `410` (webhook bị xoá hoặc token thu hồi): **tắt kênh ngay**, ghi `disabled_reason`, ghi `WARN` vào nhật ký.
+  - `400` lặp 5 lần liên tiếp: cũng tắt kênh. Gửi thành công thì đặt `failures` về 0.
+
+## 6. API, quyền và giao diện
+
+**Action** (`settings.manage`, khai trong `actions.ts`, handler trong `routes/handlers.ts`, thêm vào `mock-transport.ts`):
+
+| Action | Hiệu ứng live (`live/effects.ts`) |
+|---|---|
+| `listWebhookChannels`: kênh kèm trạng thái, lần gửi gần nhất, lỗi gần nhất | đọc |
+| `saveWebhookChannel`: tạo hoặc sửa | topic `settings` |
+| `deleteWebhookChannel` | topic `settings` |
+| `testWebhookChannel`: gửi một tin thử, trả lỗi bằng tiếng Việt | `none` (không ghi gì) |
+| `findTelegramChats` | `none` (chỉ đọc) |
+
+Mỗi lần tạo, sửa hay xoá kênh ghi một dòng nhật ký (`WEBHOOK_SAVE`, `WEBHOOK_DELETE`), không chứa bí mật.
+
+**Giao diện:** Cài đặt, nhóm Hệ thống, mục **Kênh ngoài** (`?settings=webhooks`, chunk của `ClubSection`). Dùng `settings-ui.tsx`, `Modal size="form"`, `Select`, `Switch`, `MoreMenu`, `useConfirm`, `useToast`, chế độ tối, không dùng `·` và `—`. Đọc `modern-web-guidance` trước khi làm.
+
+- **Danh sách:** tên, nền tảng, công tắc bật, số loại đang nhận, lần gửi gần nhất. Kênh lỗi hoặc tự tắt hiện lý do bằng chữ. Nút ⋯ có Sửa, Gửi thử, Xoá.
+- **Form:**
+  - Chọn nền tảng, rồi hiện đúng các ô của nền tảng đó kèm một dòng hướng dẫn (Discord: Cài đặt kênh → Tích hợp → Webhook; Telegram: @BotFather, rồi nút "Tìm nhóm"; ntfy: máy chủ và topic).
+  - Chọn loại thông báo theo hai nhóm của mục 2.
+  - Nút Gửi thử báo lỗi ngay trong form.
+
+## 7. Giai đoạn 2 (plan riêng, chỉ ghi ràng buộc)
+
+Mỗi thành viên tự gắn tối đa 2 kênh riêng (ntfy, Telegram, Discord) trong Cài đặt → Thông báo, theo 4 nhóm `MAIL_GROUPS`, áp dụng quy tắc `memberSkip`. Bắt buộc:
+
+- Kênh ntfy cá nhân phải có token hoặc topic ngẫu nhiên do server tạo.
+- Tin cá nhân chỉ có tiêu đề và link.
+- Bản đồ dữ liệu cá nhân ghi rõ đây là dữ liệu gửi sang bên thứ ba.
+
+Phần này sẽ thêm cột `member_id` vào `webhook_channels`.
+
+## 8. Commit và nghiệm thu
+
+1. **Nền:** migration 0077, contract (`webhooks.ts`, `CLUB_WEBHOOK_KINDS`), `safety.ts`, bốn adapter. Unit test cho payload từng nền tảng, escape HTML, `allowed_mentions`, chữ ký HMAC, danh sách host cho phép, xoá bí mật khỏi lỗi.
+2. **Hàng đợi:** `queueWebhooks` trong `inbox.ts`, `drainWebhooks`, `mailTick`, dọn hằng giờ, các action, `effects.ts`. Test D1: một tin cho mỗi kênh khi gửi cho nhiều người, bỏ qua người nhận không phải cả CLB, lấy hàng không trùng, thử lại, tắt kênh khi 401/404, công tắc tổng. Phải xanh `contract.test`, `live-effects.test`, `no-separators.test` và test giờ Việt Nam trong SQL.
+3. **Giao diện và e2e:** `e2e/tests/webhooks.spec.ts` chạy qua Worker và D1 thật, bắn vào sink trong `e2e/server.mjs`. Kiểm tạo, sửa, tắt, gửi thử, xoá; thông báo cả CLB đến được sink, còn thông báo cho một vai trò thì không; thành viên thường bị `403`. Kiểm axe, 390 và 1280 px, sáng và tối. Ngân sách entry không đổi vì mục này nằm trong chunk của Cài đặt.
+4. **Tài liệu:** `AGENTS.md` (mục Notifications), mục mới trong `docs/decisions.md`, một dòng trong bảng bằng chứng rà soát dữ liệu cá nhân.
+
+Mỗi bước là một PR vào `staging`, CI xanh rồi mới merge. Thử trên staging với ntfy, Discord và Telegram thật, rồi xin duyệt riêng trước khi lên `main`.
+
+## 9. Mặc định đã chọn (đổi được khi duyệt)
+
+- **Chỉ làm Giai đoạn 1.** Giai đoạn 2 cần quyết định về dữ liệu cá nhân trước.
+- **4 nền tảng: ntfy, Discord, Telegram, Webhook chung.** Slack và Mattermost cần payload riêng, để sau.
+- **Telegram: mỗi kênh một token bot**, không cần cấu hình bot chung. Một CLB vẫn có thể dùng một bot cho mọi kênh, chỉ cần dán cùng token.
+
+---
+
 # Plan DT: Chuẩn hóa kiểu tab trên toàn bộ màn hình (đã duyệt triển khai)
 
 ## Kiểu hiển thị
