@@ -2,17 +2,23 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { call, person, signIn, signInAs, sql } from '../support/harness';
 
-// Plan DW (03/12/2026): Cài đặt's club sections went from 11 to 6. Kết nối is a grid of cards, Thành viên and Vai trò
-// have tabs, and every old address still opens the right place.
+// Plan DW (03/12/2026): Cài đặt's club sections went from 11 to 6, and every old address still opens the right place.
+// Plan DX part 5 (04/12/2026): a path bar and a title row over each page, the tabs of Thành viên and Vai trò as
+// sub-items of the column, and Kết nối as rows.
 
 test.beforeEach(async () => {
   const left = await call<{ channels: Array<{ id: number }> }>('GET', '/settings/webhooks');
   for (const c of left.data.channels) await call('DELETE', `/settings/webhooks/${c.id}`);
 });
 
-const CARDS = ['email', 'google', 'ntfy', 'discord', 'telegram', 'webhook'];
+const SERVICES = ['email', 'google', 'ntfy', 'discord', 'telegram', 'webhook'];
 
-test('Kết nối is a grid of six cards, each with its state in words; a card opens its page and Back returns to the grid', async ({ page }) => {
+const column = (page: Page) => page.getByRole('navigation', { name: 'Mục cài đặt' });
+const path = (page: Page) => page.getByRole('navigation', { name: 'Đường dẫn' });
+/** The way back from a service's page on a computer: its step in the path bar. */
+const toList = (page: Page) => path(page).getByRole('button', { name: 'Kết nối', exact: true });
+
+test('Kết nối is a list of six rows, each with its state in words; a row opens its page and Back returns to the list', async ({ page }) => {
   const made = await call('POST', '/settings/webhooks', { data: { name: 'Kênh ntfy e2e', provider: 'ntfy', target: { origin: 'https://ntfy.sh', topic: 'hbac-e2e-dw' }, secret: '', kinds: ['ANNOUNCEMENT'], enabled: true } });
   expect(made.ok, made.error).toBe(true);
   await signIn(page);
@@ -22,7 +28,7 @@ test('Kết nối is a grid of six cards, each with its state in words; a card o
   await page.getByTestId('account-menu').click();
   await page.getByRole('menuitem', { name: 'Cài đặt tài khoản' }).click();
   await page.getByRole('navigation', { name: 'Mục cài đặt' }).getByRole('button', { name: 'Kết nối' }).click();
-  for (const id of CARDS) await expect(page.getByTestId(`connection-${id}`)).toBeVisible();
+  for (const id of SERVICES) await expect(page.getByTestId(`connection-${id}`)).toBeVisible();
   await expect(page.getByTestId('connection-ntfy-state')).toHaveText('1 kênh');
   await expect(page.getByTestId('connection-ntfy')).toContainText('Cấu hình');
   await expect(page.getByTestId('connection-discord-state')).toHaveText('Chưa kết nối');
@@ -42,8 +48,12 @@ test('Kết nối is a grid of six cards, each with its state in words; a card o
   await expect(form.getByLabel('Nền tảng')).toHaveCount(0);
   await expect(form.getByLabel('URL webhook Discord')).toBeVisible();
 
-  // The page's own way back, then Email and Google open their panels.
-  await page.getByTestId(/connection-page-/).getByRole('button', { name: 'Kết nối', exact: true }).click();
+  // The path names the page, the title is the service's name, and the path's step goes back; then Email and Google.
+  await expect(path(page).getByRole('listitem')).toHaveText(['Hệ thống', 'Kết nối', 'Discord']);
+  await expect(path(page).locator('[aria-current="page"]')).toHaveText('Discord');
+  await expect(page.getByRole('heading', { level: 3, name: 'Discord', exact: true })).toBeFocused();
+  await expect(page.getByTestId('connection-page-state')).toHaveText('Chưa kết nối');
+  await toList(page).click();
   await expect(page.getByTestId('connections-grid')).toBeVisible();
   await page.getByTestId('connection-email').click();
   await expect(page.getByTestId('connection-page-email')).toBeVisible();
@@ -51,13 +61,13 @@ test('Kết nối is a grid of six cards, each with its state in words; a card o
   await page.getByTestId('connection-google').click();
   await expect(page.getByTestId('google-panel')).toBeVisible();
 
-  // Closing the dialog from a card goes back past every entry it stood on.
+  // Closing the dialog from a service page goes back past every entry it stood on.
   await page.getByRole('button', { name: 'Đóng cài đặt' }).click();
   await expect(page.getByTestId('account-dialog')).toHaveCount(0);
   await expect(page).not.toHaveURL(/settings=/);
 });
 
-test('a card with unsaved edits asks before its own back button leaves it', async ({ page }) => {
+test('a service page with unsaved edits asks before the path bar leaves it', async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/home?settings=connections&connect=email');
@@ -67,23 +77,23 @@ test('a card with unsaved edits asks before its own back button leaves it', asyn
   const before = await field.inputValue();
   await field.fill(`${before} sửa dở`);
 
-  await card.getByRole('button', { name: 'Kết nối', exact: true }).click();
+  await toList(page).click();
   const ask = page.getByRole('alertdialog');
   await expect(ask).toContainText('Rời mục này?');
-  // Staying keeps the card and what was typed.
+  // Staying keeps the page and what was typed.
   await ask.getByRole('button', { name: 'Huỷ' }).click();
   await expect(ask).toHaveCount(0);
   await expect(card).toBeVisible();
   await expect(field).toHaveValue(`${before} sửa dở`);
 
-  // Leaving goes back to the grid.
-  await card.getByRole('button', { name: 'Kết nối', exact: true }).click();
+  // Leaving goes back to the list.
+  await toList(page).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Rời đi' }).click();
   await expect(page.getByTestId('connections-grid')).toBeVisible();
 
   // Nothing unsaved: no question.
   await page.getByTestId('connection-email').click();
-  await page.getByTestId('connection-page-email').getByRole('button', { name: 'Kết nối', exact: true }).click();
+  await toList(page).click();
   await expect(page.getByTestId('connections-grid')).toBeVisible();
 });
 
@@ -93,21 +103,21 @@ test('steps half filled in are asked about before their page is left', async ({ 
   await page.goto('/home?settings=connections&connect=discord');
   const card = page.getByTestId('connection-page-discord');
   await card.getByLabel('Tên kênh').fill('Đang làm dở');
-  await card.getByRole('button', { name: 'Kết nối', exact: true }).click();
+  await toList(page).click();
   const ask = page.getByRole('alertdialog');
   await expect(ask).toContainText('Rời mục này?');
   await ask.getByRole('button', { name: 'Rời đi' }).click();
   await expect(page.getByTestId('connections-grid')).toBeVisible();
 });
 
-test('a link straight to a card has no grid behind it: its way back replaces the address', async ({ page }) => {
+test('a link straight to a service has no list behind it: its way back replaces the address', async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/home?settings=connections&connect=telegram');
   await expect(page.getByTestId('connection-page-telegram')).toBeVisible();
   // The steps are on the page, as the provider has no channel yet.
   await expect(page.getByTestId('webhook-form')).toBeVisible();
-  await page.getByTestId(/connection-page-/).getByRole('button', { name: 'Kết nối', exact: true }).click();
+  await toList(page).click();
   await expect(page.getByTestId('connections-grid')).toBeVisible();
   await expect(page).toHaveURL(/settings=connections$/);
 });
@@ -129,7 +139,8 @@ test('every address from before Plan DW opens its new place', async ({ page }) =
   await expect(page.getByLabel('Tên câu lạc bộ')).toBeVisible();
 
   await go('/home?settings=teams', /settings=members&stab=teams/);
-  await expect(page.getByRole('tab', { name: 'Ban', selected: true })).toBeVisible();
+  await expect(column(page).getByRole('button', { name: 'Ban', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(path(page).getByRole('listitem')).toHaveText(['Câu lạc bộ', 'Thành viên', 'Ban']);
   await go('/home?settings=grants', /settings=roles&stab=grants/);
   await expect(page.getByTestId('grants-panel')).toBeVisible();
   await go('/home?settings=email', /settings=connections&connect=email/);
@@ -148,7 +159,7 @@ test('every address from before Plan DW opens its new place', async ({ page }) =
   await expect(page).not.toHaveURL(/settings=|stab=/);
 });
 
-test('a tab follows its own permission: two tabs for two, none for one', async ({ page }) => {
+test('a sub-item follows its own permission: two for two, only the parent for one', async ({ page }) => {
   const stamp = Date.now();
   const roleOf = async (name: string, permissions: string[]) => {
     const r = await call<{ id: number }>('POST', '/roles', { data: { name: `${name} ${stamp}`, description: '', permissions, teamPermissions: [] } });
@@ -167,41 +178,126 @@ test('a tab follows its own permission: two tabs for two, none for one', async (
 
   await signInAs(page, both);
   await page.goto('/home?settings=members');
-  await expect(page.getByRole('tab', { name: 'Danh sách', selected: true })).toBeVisible();
-  await page.getByRole('tab', { name: 'Ban' }).click();
+  const item = (name: string) => column(page).getByRole('button', { name, exact: true });
+  await expect(item('Danh sách')).toHaveAttribute('aria-current', 'page');
+  await expect(item('Thành viên')).not.toHaveAttribute('aria-current');
+  await expect(page.getByRole('tablist')).toHaveCount(0);
+  await item('Ban').click();
   await expect(page).toHaveURL(/stab=teams/);
-  await expect(page.getByRole('tab', { name: 'Ban', selected: true })).toBeVisible();
-  await page.getByRole('tab', { name: 'Danh sách' }).click();
+  await expect(item('Ban')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('heading', { level: 3, name: 'Ban', exact: true })).toBeFocused();
+  await item('Danh sách').click();
   await expect(page).toHaveURL(/stab=list/);
+  // The parent opens the first of them.
+  await item('Ban').click();
+  await item('Thành viên').click();
+  await expect(page).toHaveURL(/stab=list/);
+  await expect(page.getByRole('dialog', { name: 'Cài đặt' })).toBeVisible();
 
   const other = await page.context().newPage();
   await signInAs(other, teamsOnly);
   await other.setViewportSize({ width: 1280, height: 800 });
   await other.goto('/home?settings=members');
   await expect(other.getByTestId('settings-members')).toBeVisible();
-  await expect(other.getByRole('tablist')).toHaveCount(0);
+  await expect(column(other).getByRole('button', { name: 'Thành viên', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(column(other).getByRole('button', { name: 'Ban', exact: true })).toHaveCount(0);
+  await expect(path(other).getByRole('listitem')).toHaveText(['Câu lạc bộ', 'Thành viên']);
   await expect(other.getByRole('button', { name: 'Thêm thành viên' })).toHaveCount(0);
   // The tab asked for in the address is one they may not open: they get theirs.
   await other.goto('/home?settings=members&stab=list');
-  await expect(other.getByRole('tablist')).toHaveCount(0);
-  await expect(other.getByRole('button', { name: 'Thêm ban' }).or(other.getByTestId('team-row').first())).toBeVisible();
+  await expect(column(other).getByRole('button', { name: 'Danh sách', exact: true })).toHaveCount(0);
+  await expect(other.getByRole('button', { name: 'Tạo ban' })).toBeVisible();
   // The club sections they may not open are not in the list.
   await expect(other.getByRole('navigation', { name: 'Mục cài đặt' }).getByRole('button', { name: 'Kết nối' })).toHaveCount(0);
 });
 
+test('moving to a sub-item asks about unsaved changes; pressing the page already open asks nothing', async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/home?settings=system');
+  const url = page.getByTestId('settings-system').getByLabel('Địa chỉ website');
+  await url.fill('https://chua-luu.example');
+  await column(page).getByRole('button', { name: 'Thông tin CLB' }).click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await column(page).getByRole('button', { name: 'Ban', exact: true }).click();
+  const ask = page.getByRole('alertdialog');
+  await expect(ask).toContainText('Rời mục này?');
+  await ask.getByRole('button', { name: 'Huỷ' }).click();
+  await expect(url).toHaveValue('https://chua-luu.example');
+  await column(page).getByRole('button', { name: 'Ban', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Rời đi' }).click();
+  await expect(page).toHaveURL(/settings=members&stab=teams/);
+});
+
+test('a row of Kết nối is one stop for the keyboard; a page keeps to a column, a table takes the width and its head sticks', async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/home?settings=connections');
+  await expect(page.getByRole('heading', { level: 4 })).toHaveText(['Gửi mail và dữ liệu', 'Chat và webhook']);
+  await page.getByTestId('connection-email').focus();
+  for (const id of SERVICES.slice(1)) {
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId(`connection-${id}`)).toBeFocused();
+  }
+  const column768 = await page.getByTestId('settings-connections').boundingBox();
+  expect(column768!.width).toBeLessThanOrEqual(768);
+
+  // Thành viên takes the whole width, and the table's head stays at the top of what scrolls.
+  await page.setViewportSize({ width: 1440, height: 600 });
+  if (sql("SELECT 1 FROM members WHERE email LIKE 'dx5-%@e2e.test'").length === 0) {
+    const rows = Array.from({ length: 12 }, (_, i) => ({ fullName: `Người DX5 ${i + 1}`, email: `dx5-${i + 1}@e2e.test` }));
+    expect((await call('POST', '/members/import', { rows })).ok).toBe(true);
+  }
+  await page.goto('/home?settings=members&mq=dx5-');
+  const table = page.getByTestId('account-dialog').getByRole('table', { name: 'Thành viên' });
+  await expect(table).toBeVisible();
+  expect((await page.getByTestId('settings-members').boundingBox())!.width).toBeGreaterThan(768);
+  const head = table.locator('thead');
+  const scrollerTop = await head.evaluate((el) => {
+    let box = el.parentElement!;
+    while (!/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement!;
+    box.scrollTop = box.scrollHeight;
+    return box.getBoundingClientRect().top;
+  });
+  await expect.poll(async () => Math.abs(Math.round((await head.boundingBox())!.y - scrollerTop))).toBe(0);
+  // Another page starts at its top.
+  await column(page).getByRole('button', { name: 'Ban', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 3, name: 'Ban', exact: true })).toBeInViewport();
+});
+
+test('a phone lists the sub-items as rows, and its back button leaves a service for the list of Kết nối', async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/home?settings=menu');
+  for (const name of ['Danh sách', 'Ban', 'Vai trò', 'Cấp tạm']) await expect(column(page).getByRole('button', { name, exact: true })).toBeVisible();
+  await column(page).getByRole('button', { name: 'Ban', exact: true }).click();
+  await expect(page).toHaveURL(/settings=members&stab=teams/);
+  await expect(page.getByRole('dialog', { name: 'Ban' })).toBeVisible();
+  await expect(path(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Quay lại danh sách cài đặt' }).click();
+  await column(page).getByRole('button', { name: 'Kết nối', exact: true }).click();
+  await page.getByTestId('connection-discord').click();
+  await expect(page.getByTestId('connection-page-discord').getByRole('heading', { name: 'Discord' })).toBeVisible();
+  await page.getByTestId('connection-page-discord').getByLabel('Tên kênh').fill('Đang làm dở');
+  await page.getByRole('button', { name: 'Quay lại Kết nối' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Rời đi' }).click();
+  await expect(page.getByTestId('connections-grid')).toBeVisible();
+});
+
 for (const [label, width, height] of [['phone', 390, 844], ['computer', 1280, 800]] as const) {
   for (const theme of ['light', 'dark'] as const) {
-    test(`Kết nối, its card page and the merged sections have no accessibility problem or overflow, ${label}, ${theme}`, async ({ page }) => {
+    test(`Kết nối, its service page and the merged sections have no accessibility problem or overflow, ${label}, ${theme}`, async ({ page }) => {
       await call('POST', '/settings/webhooks', { data: { name: 'Kênh có lỗi DW', provider: 'discord', target: {}, secret: 'http://127.0.0.1:8797/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz_ABCD', kinds: ['ANNOUNCEMENT'], enabled: true } });
       await signIn(page);
       await page.addInitScript((t) => { if (window === window.top) localStorage.setItem('hbac-theme', t); }, theme);
       await page.setViewportSize({ width, height });
       for (const [address, ready, name] of [
-        ['/home?settings=connections', 'connections-grid', 'lưới Kết nối'],
+        ['/home?settings=connections', 'connections-grid', 'danh sách Kết nối'],
+        ['/home?settings=members', 'settings-members', 'Thành viên, Danh sách'],
         ['/home?settings=connections&connect=discord', 'webhooks-panel', 'trang Discord'],
         ['/home?settings=system', 'settings-system', 'Thông tin CLB'],
-        ['/home?settings=members&stab=teams', 'settings-members', 'Thành viên, tab Ban'],
-        ['/home?settings=roles&stab=grants', 'grants-panel', 'Vai trò, tab Cấp tạm'],
+        ['/home?settings=members&stab=teams', 'settings-members', 'Thành viên, Ban'],
+        ['/home?settings=roles&stab=grants', 'grants-panel', 'Vai trò, Cấp tạm'],
         ['/home?settings=profile', 'account-dialog', 'Hồ sơ và đăng nhập'],
       ] as const) {
         await page.goto(address);

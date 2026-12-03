@@ -828,7 +828,13 @@ the screen the member is on, holding the member's own sections and every club se
 a modal over it, never a third layer. The section is in the address (`?settings=<section>`, `menu` for
 the phone's list; `account-dialog.ts`, `use-account-dialog.ts`), so Back closes it and a link opens it
 where it should. From lg a column of sections beside the open one (80 rem wide, 60 for someone with no
-club section); below it the whole screen, the list, then one section with a way back. Its own chunk
+club section); below it the whole screen, the list, then one section with a way back. **The page's head
+(Plan DX part 5, 04/12/2026, after Kaneo, `settings-head.tsx`):** from lg a thin path bar ("Câu lạc bộ, Thành
+viên, Ban" as steps, with Đóng), then, in what scrolls, the title, one line and the section's buttons at the
+right, in a centred column (Thành viên and Dữ liệu phân tích, which are tables, take the width). A section's
+tabs are sub-items indented under it in the column and in the phone's list; the phone keeps its own head, whose
+back button leaves a service's page for the list of Kết nối. Every page starts at its top with the focus on its
+title. Its own chunk
 (`AccountDialog.tsx`), the club's sections another (`ClubSection.tsx`). `/settings?tab=…` lands in it
 over Cá nhân (`SettingsRedirect`, `settingsFromOldAddress`). The members table's keys have a prefix
 (`mq`, `mstate`, `memPage`, …: `MEMBER_PARAMS`) because the dialog lies over a screen with its own `q`
@@ -838,12 +844,14 @@ and `page`; they go with the section. `SaveBar` tells the dialog about unsaved c
 
 **Six club sections (Plan DW, 03/12/2026).** The club's 11 sections became 6 and the member's 5 became 4:
 Hồ sơ và đăng nhập (the password and Đăng xuất are cards of Hồ sơ), Thông tin CLB (`system`, with the banks list as a
-card), Thành viên (tabs Danh sách | Ban), Vai trò và quyền (tabs Vai trò | Cấp tạm), Thông báo tự động and
-**Kết nối** (`connections`, `ConnectionsPanel.tsx`): a grid of cards after Kaneo's Integrations (Email gửi đi, Google
-Sheets, ntfy, Discord, Telegram, Webhook), each with its state in words and a dot (`connections.ts`, from data already
-read, no new action) and one button; a card opens its page in the section (`&connect=<id>`, a history entry, so Back
-returns to the grid), and an outside channel's page lists that provider's channels only with no platform to pick. A tab
-follows its own permission (`SettingsSection.tabs`, `activeTab`); one who may open a single tab sees no tab row. The
+card), Thành viên (Danh sách, Ban), Vai trò và quyền (Vai trò, Cấp tạm), Thông báo tự động and
+**Kết nối** (`connections`, `ConnectionsPanel.tsx`): rows after Kaneo's Integrations in two groups, "Gửi mail và dữ
+liệu" (Email gửi đi, Google Sheets) and "Chat và webhook" (ntfy, Discord, Telegram, Webhook), each with its state in
+words and a dot (`connections.ts`, from data already read, no new action) and one button, the row being one stop for the
+keyboard (a grid of cards until Plan DX part 5); a row opens its page in the section (`&connect=<id>`, a history entry,
+so Back returns to the list), and an outside channel's page lists that provider's channels only with no platform to pick.
+A tab (a sub-item since Plan DX part 5) follows its own permission (`SettingsSection.tabs`, `activeTab`); one who may
+open a single one sees only the section. The
 tab is `stab`, not `tab`, because the screens under the dialog own `tab`. Every address from before (`password`,
 `banks`, `teams`, `grants`, `email`, `google`, `webhooks`, and `/settings?tab=…`) goes through `LEGACY_SETTINGS` in
 `account-dialog.ts` and is replaced; the table never loses a row, since mail already sent carries them.
