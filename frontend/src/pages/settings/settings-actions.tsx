@@ -6,10 +6,17 @@ import { createPortal } from 'react-dom';
  * viên's Nhập từ CSV and Thêm thành viên) and, when it has one, a line of its own under the title
  * ("48 người · Gen 7 là gen hiện tại") in place of the fixed one.
  */
-export const SectionHead = createContext<{ slot: HTMLElement | null; setAbout: (text: string | null) => void; setDirty: (dirty: boolean) => void }>({
+export const SectionHead = createContext<{
+  slot: HTMLElement | null;
+  setAbout: (text: string | null) => void;
+  setDirty: (dirty: boolean) => void;
+  /** Asks before unsaved changes are left behind; true when there are none or the member agreed (Plan DW). */
+  confirmLeave: () => Promise<boolean>;
+}>({
   slot: null,
   setAbout: () => undefined,
   setDirty: () => undefined,
+  confirmLeave: () => Promise.resolve(true),
 });
 
 export function SettingsActions({ children }: { children: ReactNode }) {

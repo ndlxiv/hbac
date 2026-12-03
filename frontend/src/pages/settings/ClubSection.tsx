@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { getApi } from '../../api';
 import { FieldError, FormError } from '../../components/ui/FieldError';
 import { useFieldErrors } from '../../hooks/use-field-errors';
@@ -8,53 +9,112 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAppData, useInvalidateAppData } from '../../services/queries';
 import { BanksPanel } from './BanksPanel';
-import { MailSettingsPanel } from './MailSettingsPanel';
+import { ConnectionsPanel } from './ConnectionsPanel';
 import { MailKindsPanel } from './MailKindsPanel';
 import { SchedulesPanel } from './SchedulesPanel';
 import { MembersPanel } from './MembersPanel';
 import { RolesPanel } from './RolesPanel';
-import type { SettingsKey } from './settings-sections';
+import { ANCHOR_PARAM, TAB_PARAM, withSectionParam } from './account-dialog';
+import { useSettingsAbout } from './settings-actions';
+import { activeTab, SETTINGS_GROUPS, visibleTabs, type SettingsKey } from './settings-sections';
+import { Tabs } from '../../components/ui/Tabs';
+import { useAuth } from '../../contexts/auth';
 import { SaveBar, SettingsCard, SettingsRow } from './settings-ui';
 import { TeamsPanel } from './TeamsPanel';
 import { GrantsPanel } from './GrantsPanel';
+import { useNavigate } from 'react-router-dom';
 
 // Plan AF: the Google connection, with its mail-queries hooks, only when its section opens.
 // Plan U: periods, export keys and the tables, only when its section opens.
 const AnalyticsPanel = lazy(() => import('./AnalyticsPanel').then((m) => ({ default: m.AnalyticsPanel })));
-// Plan DV: the outside channels, only when their section opens.
-const WebhooksPanel = lazy(() => import('./WebhooksPanel').then((m) => ({ default: m.WebhooksPanel })));
-const GooglePanel = lazy(() => import('./GooglePanel').then((m) => ({ default: m.GooglePanel })));
 
-/** One of the club's sections inside the Cài đặt dialog (Plan BY); each only loads its own data. */
+const TEAMS_ABOUT = 'Các ban và người trong từng ban. Ban chỉ để nhóm người, không cấp quyền.';
+const GRANTS_ABOUT = 'Cho một thành viên trong Ban đăng 1 bài hoặc gửi 1 đợt mail, trong 3 ngày; dùng xong thì quyền tự thu hồi.';
+
+/** Puts a tab's own line under the section's title while the tab is open. */
+function TabAbout({ text }: { text: string }) {
+  useSettingsAbout(text);
+  return null;
+}
+
+/**
+ * A section with tabs (Plan DW): Thành viên | Ban, Vai trò | Cấp tạm. Each tab follows its own permission, the open one is
+ * in the address (`stab`, replaced as the members table's filters are), and someone who may open one has no tab row.
+ */
+function TabbedSection({ section, children }: { section: 'members' | 'roles'; children: (tab: string) => ReactNode }) {
+  const { can } = useAuth();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const def = SETTINGS_GROUPS.flatMap((g) => g.sections).find((s) => s.key === section)!;
+  const tabs = visibleTabs(def, can);
+  const tab = activeTab(def, params.get(TAB_PARAM), can);
+  if (!tab) return null;
+  return (
+    <div className={ui.stack}>
+      {tabs.length > 1 && (
+        <Tabs
+          items={tabs.map((t) => ({ key: t.key, label: t.label }))}
+          value={tab}
+          label={def.label}
+          idPrefix={`${section}-tab-`}
+          onChange={(k) => navigate({ search: withSectionParam(location.search, TAB_PARAM, k) }, { replace: true, state: location.state })}
+        />
+      )}
+      <div role={tabs.length > 1 ? 'tabpanel' : undefined} aria-labelledby={tabs.length > 1 ? `${section}-tab-${tab}` : undefined} className={ui.stack}>
+        {children(tab)}
+      </div>
+    </div>
+  );
+}
+
+/** One of the club's sections inside the Cài đặt dialog (Plan BY, merged by Plan DW); each only loads its own data. */
 export function ClubSection({ section }: { section: SettingsKey }) {
   const { data: appData } = useAppData();
   const onMembersChanged = useInvalidateAppData();
   return (
     <div className={ui.stack} data-testid={`settings-${section}`}>
-      {section === 'system' && <SystemTab />}
-      {section === 'email' && <MailSettingsPanel />}
+      {section === 'system' && <SystemSection />}
       {section === 'automation' && (appData?.settings ? <><MailKindsPanel settings={appData.settings} /><SchedulesPanel settings={appData.settings} /></> : <Spinner />)}
-      {section === 'google' && (
-        <Suspense fallback={<Spinner />}>
-          <GooglePanel />
-        </Suspense>
-      )}
-      {section === 'webhooks' && (
-        <Suspense fallback={<Spinner />}>
-          <WebhooksPanel />
-        </Suspense>
-      )}
-      {section === 'banks' && <BanksPanel />}
+      {section === 'connections' && <ConnectionsPanel />}
       {section === 'analytics' && (
         <Suspense fallback={<Spinner />}>
           <AnalyticsPanel />
         </Suspense>
       )}
-      {section === 'members' && <MembersPanel members={appData?.members ?? []} loading={!appData} onMembersChanged={onMembersChanged} />}
-      {section === 'teams' && <TeamsPanel />}
-      {section === 'grants' && <GrantsPanel />}
-      {section === 'roles' && <RolesPanel />}
+      {section === 'members' && (
+        <TabbedSection section="members">
+          {(tab) => (tab === 'teams'
+            ? <><TabAbout text={TEAMS_ABOUT} /><TeamsPanel /></>
+            : <MembersPanel members={appData?.members ?? []} loading={!appData} onMembersChanged={onMembersChanged} />)}
+        </TabbedSection>
+      )}
+      {section === 'roles' && (
+        <TabbedSection section="roles">
+          {(tab) => (tab === 'grants' ? <><TabAbout text={GRANTS_ABOUT} /><GrantsPanel /></> : <RolesPanel />)}
+        </TabbedSection>
+      )}
     </div>
+  );
+}
+
+/** Thông tin CLB: the club's name and website, then the banks the QR codes are built from (moved here by Plan DW). */
+function SystemSection() {
+  const [params] = useSearchParams();
+  const banks = useRef<HTMLElement>(null);
+  const anchor = params.get(ANCHOR_PARAM);
+  // An old `?settings=banks` link lands here and brings the banks into view.
+  useEffect(() => {
+    if (anchor === 'banks') banks.current?.scrollIntoView({ block: 'start' });
+  }, [anchor]);
+  return (
+    <>
+      <SystemTab />
+      <section ref={banks} id="settings-banks" aria-labelledby="settings-banks-title" className="scroll-mt-4 space-y-3 pt-2">
+        <h3 id="settings-banks-title" className="px-1 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Ngân hàng cho mã QR</h3>
+        <BanksPanel />
+      </section>
+    </>
   );
 }
 

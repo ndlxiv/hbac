@@ -1,5 +1,5 @@
 import { useLocation, useNavigate, type To } from 'react-router-dom';
-import { withAccountDialog } from '../pages/settings/account-dialog';
+import { assertCurrentTarget, withAccountDialog, type SettingsTarget } from '../pages/settings/account-dialog';
 
 /** How many history entries the open dialog stands on, so closing it goes back past all of them. */
 export interface AccountDialogState {
@@ -13,13 +13,13 @@ export interface AccountDialogState {
 export function useAccountDialog() {
   const location = useLocation();
   const navigate = useNavigate();
-  const link = (key: string): { to: To; state: unknown } => ({
-    to: { pathname: location.pathname, search: withAccountDialog(location.search, key) },
+  const link = (target: SettingsTarget): { to: To; state: unknown } => ({
+    to: { pathname: location.pathname, search: withAccountDialog(location.search, assertCurrentTarget(target)) },
     state: { ...((location.state as object | null) ?? {}), acct: 1 },
   });
-  const open = (key?: string) => {
+  const open = (target?: SettingsTarget) => {
     // A phone opens on the list of sections, a computer on Hồ sơ.
-    const l = link(key ?? (window.matchMedia('(min-width: 1024px)').matches ? 'profile' : 'menu'));
+    const l = link(target ?? { section: window.matchMedia('(min-width: 1024px)').matches ? 'profile' : 'menu' });
     navigate(l.to, { state: l.state });
   };
   return { link, open };

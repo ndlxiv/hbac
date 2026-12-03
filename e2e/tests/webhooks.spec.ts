@@ -36,14 +36,17 @@ test.afterAll(async () => {
 test('create, test, edit, switch off and delete a channel from Cài đặt', async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/home?settings=webhooks');
+  await page.goto('/home?settings=connections&connect=webhook');
   const panel = page.getByTestId('webhooks-panel');
+  const form = page.getByTestId('webhook-form');
+  // Plan DW: a provider with no channel opens its add form at once, with no platform to pick.
+  await expect(form).toBeVisible();
+  await expect(form.getByLabel('Nền tảng')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Huỷ', exact: true }).last().click();
   await expect(panel).toContainText('Chưa có kênh nào');
 
   await page.getByTestId('webhook-add').click();
-  const form = page.getByTestId('webhook-form');
   await form.getByLabel('Tên kênh').fill('Kênh e2e');
-  await form.getByLabel('Nền tảng').selectOption('generic');
   await form.getByLabel('Địa chỉ nhận').fill(`${SINK}/hook`);
   await form.getByLabel('Khoá ký (không bắt buộc)').fill('khoa-ky-e2e-123');
 
@@ -149,10 +152,10 @@ test('discord gets an embed that can mention nobody, telegram its HTML and a but
   // The screen finds the Telegram group for whoever typed the bot's token.
   await signIn(page);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/home?settings=webhooks');
+  await page.goto('/home?settings=connections&connect=telegram');
   await page.getByTestId('webhook-add').click();
   const form = page.getByTestId('webhook-form');
-  await form.getByLabel('Nền tảng').selectOption('telegram');
+  await expect(form).toBeVisible();
   await form.getByLabel('Token bot Telegram').fill(TELEGRAM_TOKEN);
   await form.getByRole('button', { name: 'Tìm nhóm' }).click();
   await form.getByTestId('telegram-chats').getByRole('button', { name: /CLB HBAC/ }).click();
@@ -173,7 +176,7 @@ test('a webhook deleted at its end switches the channel off, says so, and nothin
 
   await signIn(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/home?settings=webhooks');
+  await page.goto('/home?settings=connections&connect=discord');
   await expect(page.getByTestId('webhook-problem').filter({ visible: true })).toContainText('Đã tự tắt');
 });
 
@@ -199,14 +202,13 @@ for (const [label, width, height] of [['phone', 390, 844], ['computer', 1280, 80
       await signIn(page);
       await page.addInitScript((t) => { if (window === window.top) localStorage.setItem('hbac-theme', t); }, theme);
       await page.setViewportSize({ width, height });
-      await page.goto('/home?settings=webhooks');
+      await page.goto('/home?settings=connections&connect=ntfy');
       await expect(page.getByTestId('webhooks-panel')).toBeVisible();
       await expect(page.locator('html').first()).toHaveClass(theme === 'dark' ? /dark/ : /^(?!.*\bdark\b).*$/);
       await expectClean(page, 'danh sách kênh');
 
       await page.getByTestId('webhook-add').click();
       await expect(page.getByTestId('webhook-form')).toBeVisible();
-      await page.getByLabel('Nền tảng').selectOption('ntfy');
       await page.getByLabel('Máy chủ ntfy').fill('https://ntfy.sh');
       await expect(page.getByTestId('ntfy-public-warning')).toBeVisible();
       await page.getByTestId('webhook-save').click();

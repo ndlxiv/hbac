@@ -239,3 +239,9 @@ Just enough, never decorative. Helpers in `frontend/src/public/components/motion
   that change with navigation, like the news pages: those must appear at once.
 - A text effect keeps the real text in the DOM (hide letters, never duplicate
   them), so headings stay correct for SEO and screen readers.
+
+## Card grid (Plan DW, 03/12/2026)
+
+- A grid of choices (Cài đặt → Kết nối) is 1 column on a phone, 2 from `sm`, 3 from `lg`; a card is one `button` holding an icon, a name, one line, its state and the action, so it is one stop for the keyboard.
+- State is words plus a dot, never the colour alone (`connections.ts` says it from data the screen already has). Icons come from lucide; no outside logos.
+- A card's page is in the address and a history entry, so Back returns to the grid.

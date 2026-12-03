@@ -2,6 +2,8 @@ import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
 import { friendlyError, TEMP_GRANT_PERMISSION, type CampaignStatus, type CampaignSummary, CAMPAIGN_STATUS_LABEL } from '@hbac/contract';
 import { LendDialog } from '../../components/LendDialog';
 import { Modal } from '../../components/ui/Modal';
+import { useAccountDialog } from '../../hooks/use-account-dialog';
+import { SETTINGS_LINKS } from '../settings/account-dialog';
 import { useAuth } from '../../contexts/auth';
 import { CheckCircle2, CircleAlert, ClipboardList, Clock, Copy, ExternalLink, Eye, EyeOff, Inbox, LayoutTemplate, Library, Loader2, Pause, PenLine, Pencil, Play, Plus, RotateCcw, Search, Send, ShieldCheck, UserPlus, X, Trash2, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -281,6 +283,7 @@ function CampaignCard({ c }: { c: CampaignSummary }) {
 
 /** Gửi mail (Plan AB): campaigns to a list, forms that mail by themselves (?tab=forms), templates (?tab=templates). */
 export function MailPage() {
+  const settingsDialog = useAccountDialog();
   const { data, isPending, isError, refetch } = useCampaigns();
   const { can } = useAuth();
   const qc = useQueryClient();
@@ -461,7 +464,7 @@ export function MailPage() {
                 <p>
                   Chưa gửi được mail: {budget.data.problem}{' '}
                   {can('settings.manage')
-                    ? <Link to="/settings?tab=email" className="font-semibold underline">Mở Cài đặt, Email</Link>
+                    ? <Link {...settingsDialog.link(SETTINGS_LINKS.email)} className="font-semibold underline">Mở Cài đặt, Email</Link>
                     : 'Nhờ quản trị viên cấu hình.'}
                 </p>
               </div>

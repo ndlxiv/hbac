@@ -1,5 +1,72 @@
 # Implementation Plans
 
+# Plan DW: Gộp Cài đặt, Kết nối dạng thẻ như Kaneo (ĐÃ DUYỆT 03/12/2026)
+
+## Hiện trạng
+
+Hộp Cài đặt (Plan BY) có 5 mục cá nhân và 11 mục của CLB. Nhiều mục chỉ có một thẻ, cùng một việc lại nằm ở nhiều nơi:
+
+- **Kết nối rải ở 3 mục:** Email (SMTP hoặc Resend, nhận phản hồi), Google Sheets và Kênh ngoài (Plan DV). Cả ba đều là "nối HBAC với dịch vụ ngoài", nhưng mỗi mục một kiểu: Google có thẻ "Tình trạng kết nối", Email có thẻ "Tình trạng gửi mail", Kênh ngoài là một bảng.
+- **Người và quyền rải ở 4 mục:** Thành viên, Ban, Vai trò và quyền, Cấp tạm. Cấp tạm chỉ là một thẻ.
+- **Mục chỉ có một thẻ:** Thông tin chung có 2 ô (Tên CLB, website). Ngân hàng cho mã QR là một danh mục. Phía cá nhân, Mật khẩu và đăng nhập tách khỏi Hồ sơ.
+
+## Cấu trúc mới: 11 + 5 mục thành 6 + 4
+
+| Nhóm | Mục mới | Gồm | Quyền để thấy |
+|---|---|---|---|
+| Của bạn | **Hồ sơ và đăng nhập** (`profile`) | Hồ sơ, Mật khẩu, Phiên đăng nhập | mọi người |
+| | Ngân hàng nhận tiền (`bank`) | như cũ | mọi người |
+| | Thông báo qua mail (`notifications`) | như cũ | mọi người |
+| | Giao diện (`appearance`) | như cũ | mọi người |
+| Câu lạc bộ | **Thông tin CLB** (`system`) | Tên CLB, website; thẻ Ngân hàng cho mã QR (BanksPanel) | `settings.manage` |
+| | **Thành viên** (`members`) | tab Danh sách, tab Ban | `members.manage` hoặc `teams.manage`, mỗi tab theo quyền của nó |
+| | **Vai trò và quyền** (`roles`) | tab Vai trò, tab Cấp tạm | `roles.manage` hoặc `grants.*`, mỗi tab theo quyền của nó |
+| Hệ thống | Thông báo tự động (`automation`) | như cũ | `settings.manage` |
+| | **Kết nối** (`connections`) | lưới thẻ: Email gửi đi, Google Sheets, ntfy, Discord, Telegram, Webhook | `settings.manage` |
+| | Dữ liệu phân tích (`analytics`) | như cũ | `analytics.manage` |
+
+- **Tab trong một mục** dùng kit `Tabs` hiện có (kiểu chung của Plan DT). Tab nằm trong địa chỉ (`&tab=teams`, `&tab=grants`). Tab đầu là tab đầu tiên người xem có quyền. Người chỉ có quyền của một tab thì không thấy hàng tab.
+- **Không đổi API, dữ liệu, quyền hay migration.** Chỉ dời panel và thêm lưới Kết nối. Các panel giữ nguyên test id để test cũ còn chạy.
+
+## Kết nối, dạng thẻ như Kaneo Integrations
+
+- **Lưới thẻ:** 2 cột từ `sm`, 3 cột từ `lg`, 1 cột trên điện thoại. Mỗi thẻ có:
+  - Biểu tượng (icon lucide sẵn có: `Mail`, `Sheet`, `Bell`, `MessageCircle`, `Send`, `Webhook`; không tải logo hãng từ ngoài).
+  - Tên và một dòng mô tả việc nó làm cho CLB.
+  - Trạng thái bằng chữ kèm chấm màu: "Đã kết nối", "Chưa kết nối", "2 kênh", "Có lỗi".
+  - Một nút: "Kết nối" khi chưa có, "Cấu hình" khi đã có.
+- **Trạng thái lấy từ dữ liệu sẵn có:** cấu hình mail (đã có tài khoản gửi), trạng thái Google (`connected`), danh sách kênh ngoài đếm theo `provider`, cờ `disabledReason`/`lastError`. Không thêm action.
+- **Bấm thẻ mở trang chi tiết trong cùng mục**, giữ trong địa chỉ (`?settings=connections&connect=discord`): Back quay về lưới, link mở thẳng được. Đầu trang có nút quay về "Kết nối" và tên dịch vụ.
+  - Email: `MailSettingsPanel` như cũ.
+  - Google Sheets: `GooglePanel` như cũ.
+  - ntfy, Discord, Telegram, Webhook: danh sách kênh **của đúng nền tảng đó** (lọc theo `provider`) và nút "Thêm kênh". Form thêm/sửa không còn ô chọn nền tảng, vì đã biết từ thẻ. Thẻ của một nền tảng chưa có kênh thì nút "Kết nối" mở thẳng form thêm kênh.
+- Công tắc tổng `WEBHOOKS_ENABLED` và cảnh báo thiếu `CONFIG_ENCRYPTION_KEY` hiện một lần ở đầu lưới, không lặp trong từng thẻ.
+
+## Địa chỉ cũ vẫn mở đúng chỗ
+
+Mở rộng `account-dialog.ts`: một bảng thuần, có test, đổi địa chỉ cũ sang địa chỉ mới bằng `replace`.
+
+| Cũ | Mới |
+|---|---|
+| `settings=password` | `settings=profile` |
+| `settings=banks` | `settings=system` (cuộn tới thẻ Ngân hàng) |
+| `settings=teams` | `settings=members&tab=teams` |
+| `settings=grants` | `settings=roles&tab=grants` |
+| `settings=email`, `google`, `webhooks` | `settings=connections&connect=email`, `google`; `webhooks` về lưới |
+
+`settingsFromOldAddress` (`/settings?tab=…`) đi qua cùng bảng. Mail và thông báo đã gửi chứa các địa chỉ cũ, nên bảng này không được bỏ dòng.
+
+## Commit và nghiệm thu
+
+1. **Bảng mục và địa chỉ:** `settings-sections.ts`, `account-dialog.ts`, bảng địa chỉ cũ sang mới. Unit test cho mục thấy được theo quyền, tab đầu theo quyền, mọi địa chỉ cũ.
+2. **Gộp mục:** Thông tin CLB thêm thẻ Ngân hàng; Thành viên có tab Ban; Vai trò có tab Cấp tạm; Hồ sơ gồm Mật khẩu và Phiên đăng nhập.
+3. **Kết nối:** `ConnectionsPanel.tsx` (lưới, trang chi tiết), `WebhooksPanel` nhận `provider` để lọc và bỏ ô chọn nền tảng. Chunk lazy như hiện nay, ngân sách entry không đổi.
+4. **e2e và tài liệu:** sửa các spec đang dùng `settings=teams|grants|email|google|webhooks|banks|system|password`. Thêm `settings-merge.spec.ts`: lưới Kết nối và trạng thái, mở chi tiết rồi Back, địa chỉ cũ, tab theo quyền. axe, 390 và 1280 px, sáng và tối. Cập nhật `AGENTS.md` (Cài đặt, one dialog) và `.agents/rules/ui-conventions.md` nếu có quy ước mới cho lưới thẻ.
+
+Typecheck, lint, unit, build, budget, e2e xanh trước mỗi commit. Đọc `modern-web-guidance` trước khi làm giao diện. Code và commit tiếng Anh, giao diện tiếng Việt theo `docs/wording.md`.
+
+---
+
 # Plan DV: Đẩy thông báo của CLB ra ntfy, Discord, Telegram và Webhook chung (ĐÃ DUYỆT 03/12/2026, mặc định ở mục 9)
 
 ## Mục tiêu và ranh giới
@@ -296,6 +363,7 @@ HBAC phục vụ cả trang công khai và nghiệp vụ thành viên qua một 
 | Điểm danh, thông báo và live (D1, Durable Objects → máy chiếu hoặc người nhận) | Sửa điểm danh cần `events.manage`, thành viên đọc lịch sử của mình. TaskHub gửi thông báo riêng theo ID người nhận; khóa, xóa hoặc rời CLB gọi đóng socket. Vé máy chiếu gắn với sự kiện; projector đã mở chưa có bằng chứng bị đóng khi người mở mất quyền. | Thông báo giữ theo quyết định của CLB. Chủ sự kiện và kỹ thuật cần nghiệm thu vòng đời máy chiếu đang mở và thời hạn lưu điểm danh. Xem `api/test/live.test.ts`, `api/test/task-live.test.ts`, `api/test/notifications.test.ts`. |
 | Kênh ngoài (D1 → ntfy, Discord, Telegram hoặc HTTPS do CLB cấu hình) | `settings.manage` cấu hình điểm nhận. Tin CLB chỉ gửi cho đối tượng cả CLB. Tin chờ duyệt dùng tiêu đề cố định và link. Trích đoạn tin CLB bỏ mẫu email, URL và chuỗi số dài; người soạn cần giữ dữ liệu cá nhân ngoài phần văn bản tự do. | Khoá mã hoá trong D1. Hàng đã xử lý được dọn sau 14 ngày. Bản tin đã gửi tuân theo thời hạn lưu tại nơi nhận. Xem `api/test/webhooks-queue.test.ts`, `api/test/webhooks-adapters.test.ts` và `e2e/tests/webhooks.spec.ts`. |
 | Thư, người nhận và tệp (D1/R2 → SMTP, Email Routing, hộp thư đích) | Đọc tệp trả lời cần `mail.campaigns`, đúng thread/message/index và prefix inbox. Mail đến có bản sao ở nhà cung cấp và người nhận. | Đã bỏ địa chỉ người gửi/nhận và lỗi nhà cung cấp thô khỏi log xử lý thư đến; ca thử SPF kiểm tra log chỉ giữ lý do. Hội thoại yên 90 ngày được dọn, tệp dùng chung còn giữ. Chủ mail xác minh lưu giữ tại nhà cung cấp. Xem `api/test/mail-replies.test.ts`. |
+| Kênh ngoài (Plan DV: D1 `webhook_outbox` → ntfy, Discord, Telegram, webhook chung) | Cấu hình kênh cần `settings.manage`; khoá, URL webhook và token mã hoá bằng `CONFIG_ENCRYPTION_KEY`, màn hình chỉ thấy 4 ký tự cuối. Bên nhận là nền tảng chat và mọi người trong kênh đó. | Chỉ tin cho cả CLB (đoạn trích đã bỏ link, email, số điện thoại) và việc chờ xử lý với tiêu đề cố định, không tên người hay số tiền. Hàng đợi xoá sau 14 ngày; bản đã gửi nằm ở nền tảng theo chính sách của họ, HBAC không thu hồi được. Chủ CLB chọn kênh nào được nhận. Xem `api/test/webhooks-queue.test.ts`, `e2e/tests/webhooks.spec.ts`. |
 | CSV phân tích (D1 → R2 → Sheets), nhật ký | Quản lý khóa cần `analytics.manage`; mỗi lần tải xét hạn, thu hồi, trạng thái và quyền hiện tại của chủ khóa. Đọc audit log cần admin. | Khóa xuất có hạn một năm; thu hồi chặn lần tải tiếp theo. Chủ Sheet và quản trị viên phải xác nhận chia sẻ, lịch xóa bản tải, người đọc Worker logs và thời hạn giữ bản sao. Xem `api/test/export.test.ts`, `api/src/domain/analytics.ts`. |
 | Phụ thuộc trình duyệt và CI | Lock đã chọn React Router/DOM 7.18.7. Hai lần chạy npm audit trên cùng lock, có và không tính devDependencies. | Kết quả local: 0 mục trong cây production, 14 mục khi tính công cụ phát triển/build (3 critical, 7 high, 4 moderate, gồm cả phụ thuộc bắc cầu). Người phụ trách CI cần thử nâng các nhóm Vite/Vitest/Wrangler tương thích trước PR. Kết quả audit phản ánh advisory tại thời điểm chạy. |
 

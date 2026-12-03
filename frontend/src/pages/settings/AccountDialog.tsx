@@ -1,5 +1,5 @@
 import { friendlyError, MAIL_GROUP_LABEL, MAIL_GROUPS, type Bank, type MailGroup } from '@hbac/contract';
-import { BellRing, Camera, Clock, ChartColumn, ChevronLeft, ChevronRight, Info, Landmark, LayoutGrid, Loader2, Lock, Mail, ShieldCheck, Sheet, SunMoon, UserRound, Users, X, type LucideIcon, KeyRound, Send } from 'lucide-react';
+import { BellRing, Camera, Clock, ChartColumn, ChevronLeft, ChevronRight, Info, Landmark, Loader2, Plug, ShieldCheck, SunMoon, UserRound, Users, X, type LucideIcon } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { getApi } from '../../api';
@@ -19,7 +19,7 @@ import { FieldError, FormError } from '../../components/ui/FieldError';
 import { useAdoptProfile, useAppData, useGenChipsOf, useMyMailPrefs, useSetMyAvatar, useSetMyMailPrefs } from '../../services/queries';
 import { Switch } from '../../components/ui/Switch';
 import { GenChips } from '../../components/ui/MemberBadges';
-import { ACCOUNT_SECTIONS, MENU, SETTINGS_PARAM, accountView, withAccountDialog, type AccountSection, type AccountSectionKey, type SettingsEntry } from './account-dialog';
+import { ACCOUNT_SECTIONS, MENU, SETTINGS_PARAM, accountView, currentSettingsAddress, withAccountDialog, type AccountSection, type AccountSectionKey, type SettingsEntry } from './account-dialog';
 import { AvatarEditor } from './AvatarEditor';
 import { SectionHead } from './settings-actions';
 import { SaveBar, SettingsCard, SettingsRow } from './settings-ui';
@@ -30,18 +30,12 @@ const ICONS: Record<AccountSectionKey | SettingsKey, LucideIcon> = {
   profile: UserRound,
   bank: Landmark,
   notifications: BellRing,
-  password: Lock,
   appearance: SunMoon,
   members: Users,
-  teams: LayoutGrid,
-  grants: KeyRound,
   roles: ShieldCheck,
   system: Info,
-  email: Mail,
   automation: Clock,
-  google: Sheet,
-  webhooks: Send,
-  banks: Landmark,
+  connections: Plug,
   analytics: ChartColumn,
 };
 const iconOf = (key: string) => ICONS[key as AccountSectionKey | SettingsKey];
@@ -75,17 +69,26 @@ export function AccountDialog() {
   const clubOpen = club.find((s) => s.key === view?.key) ?? null;
   const depth = (location.state as AccountDialogState | null)?.acct ?? 0;
 
+  // An address from before Plan DW (mail already sent, a shared link) is replaced by where its section went.
+  const current = currentSettingsAddress(location.search);
+  useEffect(() => {
+    if (current !== null) navigate({ search: current }, { replace: true, state: location.state });
+  }, [current, navigate, location.state]);
+
   // What a section adds to the head (its buttons, its own line), and whether it holds unsaved changes.
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [about, setAbout] = useState<string | null>(null);
   const dirty = useRef(false);
-  const head = useMemo(() => ({ slot, setAbout, setDirty: (d: boolean) => { dirty.current = d; } }), [slot]);
   const mayLeave = async () => {
     if (!dirty.current) return true;
-    const ok = await confirm('Các thay đổi chưa lưu sẽ mất.', { title: 'Rời mục này?', danger: true, confirmText: 'Rời đi' });
+    const ok = Boolean(await confirm('Các thay đổi chưa lưu sẽ mất.', { title: 'Rời mục này?', danger: true, confirmText: 'Rời đi' }));
     if (ok) dirty.current = false;
     return ok;
   };
+  // A section (a card of Kết nối) asks the same question before its own way back, through the context (Plan DW).
+  const mayLeaveNow = useRef(mayLeave);
+  mayLeaveNow.current = mayLeave;
+  const head = useMemo(() => ({ slot, setAbout, setDirty: (d: boolean) => { dirty.current = d; }, confirmLeave: () => mayLeaveNow.current() }), [slot]);
 
   // Back past every entry the dialog stands on; a dialog opened from a link goes away in place.
   const close = () => {
@@ -291,7 +294,6 @@ function SectionBody({ section }: { section: AccountSection }) {
       <div className="space-y-4 pt-4 lg:pt-5">
         {section.key === 'profile' && <ProfileSection />}
         {section.key === 'notifications' && <MailPrefsSection />}
-        {section.key === 'password' && <PasswordSection />}
         {section.key === 'appearance' && <AppearanceSection />}
       </div>
     </div>
@@ -365,6 +367,7 @@ function ProfileSection() {
         {genLabels.ofIds(member.genIds ?? []).length ? <GenChips chips={genLabels.ofIds(member.genIds ?? [])} className="h-7" /> : <p className={value}>Chưa có</p>}
       </SettingsRow>
       </SettingsCard>
+      <PasswordSection />
       <Link to={`/members/${member.publicId}`} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand-700 hover:text-brand-800 hover:underline dark:text-brand-300">
         Xem trang hồ sơ của bạn <ChevronRight size={16} aria-hidden />
       </Link>
