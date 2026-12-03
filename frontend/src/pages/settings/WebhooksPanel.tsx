@@ -1,5 +1,5 @@
 import {
-  CLUB_WEBHOOK_KINDS, WEBHOOK_GROUP_LABEL, WEBHOOK_KINDS, WEBHOOK_NAME_MAX, WEBHOOK_PROVIDERS, WEBHOOK_PROVIDER_LABEL, friendlyError,
+  CLUB_WEBHOOK_KINDS, WEBHOOK_GROUP_LABEL, WEBHOOK_KINDS, WEBHOOK_NAME_MAX, WEBHOOK_PROVIDERS, WEBHOOK_PROVIDER_LABEL, friendlyError, ntfyServer,
   type TelegramChat, type WebhookChannel, type WebhookChannelInput, type WebhookKind, type WebhookKindGroup, type WebhookProvider,
 } from '@hbac/contract';
 import { AlertTriangle, CheckCircle2, Loader2, Pencil, Plus, Search, Send, Trash2, X } from 'lucide-react';
@@ -255,7 +255,10 @@ function ChannelEditor({ lockedProvider, initial, saved, canStore, onClose }: { 
     setResult(null);
     setProblem(null);
   };
-  const hasSecret = Boolean(saved?.hasSecret) && saved?.provider === f.provider;
+  const savedSecret = Boolean(saved?.hasSecret) && saved?.provider === f.provider;
+  // Plan DX 1: the server keeps a saved ntfy token for its own server only.
+  const movedServer = savedSecret && f.provider === 'ntfy' && ntfyServer(f.origin) !== ntfyServer(saved?.target.origin);
+  const hasSecret = savedSecret && !movedServer;
   const secretHint = hasSecret ? `Đã lưu (kết thúc bằng ${saved?.secretTail || '…'}). Để trống để giữ nguyên.` : undefined;
   const publicNtfy = f.provider === 'ntfy' && /^https:\/\/ntfy\.sh\/?$/i.test(f.origin.trim()) && !f.secret.trim() && !hasSecret;
   const toggleKind = (k: WebhookKind) => set({ kinds: f.kinds.includes(k) ? f.kinds.filter((x) => x !== k) : [...f.kinds, k] });
@@ -389,6 +392,11 @@ function ChannelEditor({ lockedProvider, initial, saved, canStore, onClose }: { 
           <label htmlFor="wh-secret" className={ui.label}>{SECRET_LABEL[f.provider]}</label>
           <input id="wh-secret" type="password" autoComplete="off" value={f.secret} onChange={(e) => set({ secret: e.target.value })} placeholder={secretHint} disabled={!canStore} className={ui.field} />
           <p className="mt-1.5 text-[13px] text-slate-500 dark:text-slate-400">Được mã hoá khi lưu và không hiện lại ở đâu, kể cả với người đã nhập.</p>
+          {movedServer && (
+            <p role="status" className="mt-2 flex gap-2 rounded-xl bg-amber-50 px-3 py-2 text-[13px] text-amber-800 dark:bg-amber-500/10 dark:text-amber-200" data-testid="ntfy-token-dropped">
+              <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden /> Máy chủ đã đổi nên token đã lưu không được dùng cho máy chủ này. Nhập token mới nếu máy chủ cần; để trống thì kênh gửi không kèm token.
+            </p>
+          )}
           {publicNtfy && (
             <p role="status" className="mt-2 flex gap-2 rounded-xl bg-amber-50 px-3 py-2 text-[13px] text-amber-800 dark:bg-amber-500/10 dark:text-amber-200" data-testid="ntfy-public-warning">
               <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden /> ntfy.sh không có token là topic công khai: ai biết tên topic đều đọc được tin. Hãy đặt topic khó đoán hoặc dùng token.

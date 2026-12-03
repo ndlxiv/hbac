@@ -17,7 +17,7 @@ import { notifyLive } from '../live/task-push';
 import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { mailProblem } from '../mail/send';
-import { groupSources, queueWebhooks } from './webhooks';
+import { dropQueuedWebhooks, groupSources, queueWebhooks } from './webhooks';
 
 // --- The caller's inbox ------------------------------------------------------
 
@@ -127,7 +127,7 @@ export async function deliverEach(env: Env, items: Array<{ memberId: number } & 
       groupSources(clean, (n) => {
         const id = idsByMember.get(n.memberId)?.pop();
         return id ? `n:${id}` : null;
-      }).map(({ item, key }) => ({ key, kind: item.kind, title: item.title, body: item.webhookBody ?? item.body, link: item.link, ...(item.audience ? { audience: item.audience } : {}) })),
+      }).map(({ item, key }) => ({ key: item.webhookKey ?? key, kind: item.kind, title: item.title, body: item.webhookBody ?? item.body, link: item.link, ...(item.audience ? { audience: item.audience } : {}) })),
     );
     if (items[0]) await mailToo(env, items[0].kind, rows);
   } catch (e) {
@@ -257,6 +257,8 @@ export async function deleteAnnouncement(env: Env, me: Me, id: number): Promise<
   await mustOwnAnnouncement(env, me, id);
   const row = await deleteAnnouncementRow(env.DB, id, Number(me.memberId));
   if (!row) throw notFound('Không tìm thấy thông báo.');
+  // Plan DX 3: a message still waiting for a club channel is withdrawn with it.
+  await dropQueuedWebhooks(env, `a:${id}`);
   await logEvent(env.DB, 'INFO', 'DELETE_ANNOUNCEMENT', `"${row.title}"`, me.fullName);
   return { success: true };
 }

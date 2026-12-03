@@ -25,6 +25,8 @@ export interface NewNotification {
   audience?: Audience;
   /** Safe excerpt for a club channel when the inbox message names a member. */
   webhookBody?: string;
+  /** One channel message for one event however many deliveries it takes (Plan DX 4); read by `deliverEach` only. */
+  webhookKey?: string;
 }
 
 /**

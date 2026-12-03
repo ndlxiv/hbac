@@ -102,6 +102,8 @@ export async function remindEventsDue(env: Env, nowMs = Date.now()): Promise<{ o
         body: exempt.has(c.member_id) ? `Sự kiện diễn ra lúc ${eventWhen(e.starts_at)}${place}.` : `Sự kiện diễn ra lúc ${eventWhen(e.starts_at)}${place}.\n${checkInNote(e.starts_at, e.late_minutes)}`,
         link: `/home?day=${e.starts_at.slice(0, 10)}&event=${e.id}`,
         audience,
+        // Plan DX 4: one channel message per moment, whoever is reminded in a later run; a new start is a new one.
+        webhookKey: `ev:${e.id}:${offset}:${e.starts_at.replace(' ', 'T')}`,
       })),
     );
     people += claimed.length;

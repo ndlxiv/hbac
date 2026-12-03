@@ -1,5 +1,5 @@
 import {
-  CLUB_WEBHOOK_KINDS, WEBHOOK_BODY_MAX, WEBHOOK_PROVIDERS, isWebhookKind, vnIso,
+  CLUB_WEBHOOK_KINDS, WEBHOOK_BODY_MAX, WEBHOOK_PROVIDERS, isWebhookKind, ntfyServer, vnIso,
   type Audience, type Me, type Ok, type TelegramChat, type WebhookChannel, type WebhookChannelInput, type WebhookChannelList, type WebhookDraft,
   type WebhookKind, type WebhookProvider, type WebhookTarget, type WebhookTestResult,
 } from '@hbac/contract';
@@ -7,7 +7,7 @@ import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import {
   claimWebhooks, countRefusal, releaseWebhooks, deleteChannelRow, disableChannel, enqueueWebhooks, failWebhook, getChannelRow, insertChannel, listChannelRows, listEnabledChannels,
-  markWebhookSent, pendingByChannel, purgeWebhookRows, rescheduleWebhook, updateChannel, type ChannelRow, type ClaimedWebhook, type QueuedWebhook,
+  deletePendingWebhooks, markWebhookSent, pendingByChannel, purgeWebhookRows, rescheduleWebhook, updateChannel, type ChannelRow, type ClaimedWebhook, type QueuedWebhook,
 } from '../db/webhooks';
 import type { Env } from '../env';
 import { canStoreSecrets, decryptSecret, encryptSecret } from '../lib/config-secrets';
@@ -93,11 +93,23 @@ export function sanitizeChannelInput(env: Pick<Env, 'ENVIRONMENT' | 'WEBHOOK_TES
   return { name, provider, target: checked.target, secret, kinds, enabled: d.enabled !== false };
 }
 
+/**
+ * The saved secret an empty field stands for: only the same provider's, and an ntfy token only for the server it was
+ * saved with. The token travels to whatever server the channel names, so a new address never gets the old one
+ * (Plan DX 1).
+ */
+async function keptSecret(env: Env, row: ChannelRow | null, provider: unknown, target: unknown): Promise<string> {
+  if (!row || row.provider !== provider || !row.secret_enc) return '';
+  if (row.provider === 'ntfy' && ntfyServer((target as WebhookTarget | null)?.origin) !== ntfyServer(targetOf(row).origin)) return '';
+  return decryptSecret(env, row.secret_enc);
+}
+
 export async function saveWebhookChannel(env: Env, me: Me, raw: unknown): Promise<WebhookChannel> {
   const id = Number((raw as { id?: unknown } | null)?.id ?? 0) || 0;
   const existing = id ? await getChannelRow(env.DB, id) : null;
   if (id && !existing) throw notFound('Không tìm thấy kênh.');
-  const savedSecret = existing && existing.provider === (raw as { provider?: unknown }).provider && existing.secret_enc ? await decryptSecret(env, existing.secret_enc) : '';
+  const sent = raw as { provider?: unknown; target?: unknown } | null;
+  const savedSecret = await keptSecret(env, existing, sent?.provider, sent?.target);
   const input = sanitizeChannelInput(env, raw, savedSecret);
   if (input.secret && !canStoreSecrets(env)) throw badRequest('Hệ thống chưa có CONFIG_ENCRYPTION_KEY nên chưa lưu được khoá hay token.');
   if (!existing && (await listChannelRows(env.DB)).length >= CHANNELS_MAX) throw badRequest(`Tối đa ${CHANNELS_MAX} kênh.`);
@@ -135,11 +147,7 @@ async function draftConfig(env: Env, raw: unknown): Promise<{ cfg: ChannelConfig
   const provider = String(d.provider ?? '') as WebhookProvider;
   if (!WEBHOOK_PROVIDERS.includes(provider)) return { cfg: null, error: 'Chọn nền tảng của kênh.', secrets: [] };
   const typed = String(d.secret ?? '').trim();
-  let secret = typed;
-  if (!typed && d.id) {
-    const row = await getChannelRow(env.DB, Number(d.id));
-    if (row && row.provider === provider && row.secret_enc) secret = await decryptSecret(env, row.secret_enc);
-  }
+  const secret = typed || (d.id ? await keptSecret(env, await getChannelRow(env.DB, Number(d.id)), provider, d.target) : '');
   const checked = checkTarget(env, provider, (d.target ?? {}) as WebhookTarget, secret);
   if (!checked.ok) return { cfg: null, error: checked.error, secrets: [secret] };
   return { cfg: { provider, target: checked.target, secret }, error: null, secrets: [secret] };
@@ -177,7 +185,10 @@ export async function findTelegramChats(env: Env, raw: unknown): Promise<{ chats
 // --- Queueing (from the inbox) ---------------------------------------------------------------------------------------
 
 export interface WebhookSource {
-  /** `n:<first inbox row of the delivery>` or `a:<announcement id>`: one event, one key, however many recipients. */
+  /**
+   * `n:<first inbox row of the delivery>`, `a:<announcement id>` or `ev:<event>:<moment>:<start>` (a reminder): one
+   * event, one key, however many recipients.
+   */
   key: string;
   kind: string;
   title: string;
@@ -194,12 +205,33 @@ export interface WebhookPayload {
   link: string;
 }
 
-/** Club news can contain free text. Keep contact details and links typed into it out of the excerpt. */
+/** A calendar date with its year (2026-12-05, 05/12/2026, 05.12.2026): digits and separators, but nobody's number. */
+const DATE = /(?<!\d|\d[./-])(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}([./-])\d{1,2}\1\d{4})(?!\d|[./-]\d)/g;
+/**
+ * A phone number: starts with 0 or +, 9 to 12 digits, written together or with spaces, dots, dashes or parentheses.
+ * " - " before a 0 or a + is not part of it: that is where a second number starts.
+ */
+const PHONE = /(?<!\d|\d[.-])\(?(?:\+ ?\d|0)(?:(?: - (?![0+(])|[ .()-]{0,2})\d){8,11}(?!\d)/g;
+/** An amount grouped by dots from a million up (1.500.000), and any unbroken run of 7 digits or more (an account). */
+const GROUPED_NUMBER = /(?<![\d.])\d{1,3}(?:\.\d{3}){2,}(?!\d|\.\d)/g;
+const LONG_NUMBER = /\d{7,}/g;
+/** Where a date is set aside while numbers are taken out: private-use characters, which no number pattern reads. */
+const HELD = 0xe000;
+
+/**
+ * Club news can contain free text. Keep contact details, links and account-like numbers typed into it out of the
+ * excerpt; years, dates, times and room numbers stay (Plan DX 2).
+ */
 function externalExcerpt(text: string, max: number): string {
+  const dates: string[] = [];
   const redacted = text
     .replace(/(?:https?:\/\/|www\.)[^\s<>]+/gi, '…')
     .replace(/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu, '…')
-    .replace(/\+?\d(?:[ .()-]*\d){6,}/g, '…');
+    .replace(DATE, (date) => String.fromCharCode(HELD + dates.push(date) - 1))
+    .replace(PHONE, '…')
+    .replace(GROUPED_NUMBER, '…')
+    .replace(LONG_NUMBER, '…')
+    .replace(/[\ue000-\uf8ff]/g, (mark) => dates[mark.charCodeAt(0) - HELD] ?? mark);
   return cut(redacted.trim(), max);
 }
 
@@ -258,6 +290,18 @@ export async function queueWebhooks(env: Env, sources: readonly WebhookSource[])
   })();
   if (env.defer) env.defer(run);
   else await run;
+}
+
+/**
+ * What still waits for an event that was taken back (a withdrawn announcement, Plan DX 3) never goes out; what was
+ * sent stays on record. NEVER throws: the withdrawal has already happened.
+ */
+export async function dropQueuedWebhooks(env: Env, eventKey: string): Promise<void> {
+  try {
+    await deletePendingWebhooks(env.DB, eventKey);
+  } catch (e) {
+    await logEvent(env.DB, 'WARN', 'WEBHOOK_QUEUE_FAILED', cleanWebhookError(String(e))).catch(() => undefined);
+  }
 }
 
 // --- Sending ---------------------------------------------------------------------------------------------------------

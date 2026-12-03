@@ -95,6 +95,9 @@ export async function enqueueWebhooks(db: D1Database, items: readonly QueuedWebh
   for (let i = 0; i < statements.length; i += 50) await db.batch(statements.slice(i, i + 50));
 }
 
+export const deletePendingWebhooks = (db: D1Database, eventKey: string): Promise<D1Result> =>
+  db.prepare("DELETE FROM webhook_outbox WHERE event_key = ? AND status = 'pending'").bind(eventKey).run();
+
 export interface ClaimedWebhook {
   id: number;
   channel_id: number;
