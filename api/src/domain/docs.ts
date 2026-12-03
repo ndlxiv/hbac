@@ -184,6 +184,8 @@ async function notifyDocReaders(env: Env, me: Me, doc: Doc, created: boolean): P
       title: created ? `Tài liệu mới: ${doc.title}` : `Tài liệu đã cập nhật: ${doc.title}`,
       body: `${me.fullName} đã lưu tài liệu. Mở để đọc nội dung.`,
       link: `/docs/${doc.slug}`,
+      // Plan DV: a document every member may read can be announced on the club's channels; a restricted one never is.
+      ...(doc.readerRoleIds.length === 0 ? { audience: { kind: 'all' as const } } : {}),
     });
   } catch (error) {
     console.warn('document notification failed:', error);

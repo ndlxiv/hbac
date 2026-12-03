@@ -49,3 +49,11 @@ test('staging fixtures load locally, retain QA edits on retry and contain only s
   ]);
   assert.equal(query('SELECT COUNT(*) AS count FROM bills')[0].count, 3);
 });
+
+// Plan DV: a webhook channel holds a bot token or a webhook address that can post to a real chat. Staging has its own
+// channels, made by hand there; the refresh never carries production's, and never touches the tables.
+test('the staging refresh neither reads nor writes webhook channels or their queue', () => {
+  const script = readFileSync(join(root, 'tools/staging-refresh.mjs'), 'utf8');
+  const sql = fixtureSql([{ kind: 'split', status: 'OPEN' }]);
+  for (const text of [script, sql]) assert.doesNotMatch(text, /webhook_(channels|outbox)/i);
+});

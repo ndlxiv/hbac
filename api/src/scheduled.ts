@@ -3,6 +3,7 @@ import { loadConfig, getConfigValue } from './db/config';
 import { logEvent } from './db/log';
 import { drainBillMails, queueReminder } from './domain/bill-mail';
 import { drainOutbox } from './domain/outbox';
+import { WEBHOOKS_PER_TICK, drainWebhooks, purgeWebhooks } from './domain/webhooks';
 import { pushBillChanged } from './live/bill-push';
 import { HOURLY_CRON, MAIL_CRON, jobsDue, remindGapHours, vnHour } from './domain/schedule';
 import { CRON_ROUND, drainQueue, purgeOldRecipients, releaseDueCampaigns } from './domain/campaigns';
@@ -55,6 +56,12 @@ export async function runScheduled(cron: string, env: Env, nowMs = Date.now()): 
     await (await import('./domain/mail-replies')).purgeOldThreads(env);
   } catch (e) {
     console.warn('mail purge failed:', e);
+  }
+  // Plan DV: sent and failed messages for outside channels are kept 14 days.
+  try {
+    await purgeWebhooks(env);
+  } catch (e) {
+    console.warn('webhook purge failed:', e);
   }
   // Articles scheduled for this hour go public whatever the jobs' switches say (Plan Z).
   try {
@@ -172,5 +179,7 @@ export async function mailTick(env: Env): Promise<void> {
   } catch (e) {
     console.warn('mail queue failed:', e);
   }
+  // Plan DV: messages for the club's outside channels a write did not send, and the ones to try again. Never throws.
+  await drainWebhooks(env, { limit: WEBHOOKS_PER_TICK, minAgeSeconds: 60 });
 }
 
