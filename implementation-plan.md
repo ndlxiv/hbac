@@ -70,6 +70,21 @@ Typecheck, lint, unit, build, budget, e2e xanh. Sonnet code, phiên chính revie
 - Gửi thật tới ntfy, Discord, Telegram. Discord có thể trả `429` cho IP dùng chung của Cloudflare Workers.
 - Số truy vấn D1 mỗi lần chạy trên gói Free khi `mailTick` gửi 10 tin cùng lúc với hàng đợi mail.
 
+## Phần 5: Đầu trang và mục con kiểu Kaneo (chờ duyệt, làm sau phần 1 đến 4)
+
+Đã chọn 04/12/2026: **giữ hộp nổi** (Plan BY không đổi), đầu trang kiểu Kaneo, **tab thành mục con ở thanh bên**.
+
+- **Thanh đường dẫn mỏng** (khoảng 48 px) ở đầu khung phải: "Câu lạc bộ › Thành viên › Ban" và nút đóng. Ở trang một kết nối:
+  "Hệ thống › Kết nối › Discord", bấm "Kết nối" là quay về (thay nút quay lại hiện có, vẫn hỏi nếu chưa lưu).
+- **Tiêu đề trang** nằm trong vùng cuộn: tiêu đề, một dòng mô tả, nút của mục ở bên phải. Một cột căn giữa, rộng vừa phải;
+  mục có bảng (Thành viên, Dữ liệu phân tích) dùng hết bề ngang.
+- **Mục con** thụt vào dưới "Thành viên" (Danh sách, Ban) và "Vai trò và quyền" (Vai trò, Cấp tạm), luôn mở. Bỏ hàng tab.
+  Người chỉ có quyền một phần thì chỉ thấy mục cha như hiện nay. Địa chỉ (`stab`) và các link cũ không đổi.
+- **Điện thoại:** giữ thanh đầu có nút quay lại. Danh sách mục hiện các mục con thành dòng thụt vào.
+- **Kết nối:** đổi lưới thẻ thành danh sách dòng như Kaneo (logo, tên, trạng thái, một dòng mô tả, nút), hai nhóm
+  "Gửi mail và dữ liệu" (Email, Google Sheets) và "Chat và webhook" (ntfy, Discord, Telegram, Webhook).
+- Ghi quyết định vào `docs/decisions.md`; sửa e2e đang bấm tab; axe, 390 và 1280 px, sáng và tối.
+
 ---
 
 # Plan DW: Gộp Cài đặt, Kết nối dạng thẻ như Kaneo (ĐÃ DUYỆT 03/12/2026)

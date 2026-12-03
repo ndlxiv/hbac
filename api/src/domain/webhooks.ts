@@ -6,7 +6,7 @@ import {
 import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import {
-  claimWebhooks, countRefusal, releaseWebhooks, deleteChannelRow, disableChannel, enqueueWebhooks, failWebhook, getChannelRow, insertChannel, listChannelRows, listEnabledChannels,
+  claimWebhooks, clearChannelError, countRefusal, releaseWebhooks, deleteChannelRow, disableChannel, enqueueWebhooks, failWebhook, getChannelRow, insertChannel, listChannelRows, listEnabledChannels,
   deletePendingWebhooks, markWebhookSent, pendingByChannel, purgeWebhookRows, rescheduleWebhook, updateChannel, type ChannelRow, type ClaimedWebhook, type QueuedWebhook,
 } from '../db/webhooks';
 import type { Env } from '../env';
@@ -166,7 +166,20 @@ export async function testWebhookChannel(env: Env, raw: unknown): Promise<Webhoo
     club: await getConfigValue(env.DB, 'CLUB_NAME', 'HBAC'),
   };
   const out = await sendToChannel(env, cfg, msg);
-  return out.status === 'ok' ? { ok: true, error: null } : { ok: false, error: cleanWebhookError(out.error, secrets) };
+  if (out.status !== 'ok') return { ok: false, error: cleanWebhookError(out.error, secrets) };
+  await forgetErrorIfSaved(env, Number((raw as Partial<WebhookDraft> | null)?.id ?? 0), cfg);
+  return { ok: true, error: null };
+}
+
+/**
+ * A test that got through, to exactly what is saved (same provider, address and secret), answers the channel's "last
+ * error" (Plan DX 7). A form edited and not saved says nothing about the saved channel.
+ */
+async function forgetErrorIfSaved(env: Env, id: number, cfg: ChannelConfig): Promise<void> {
+  const row = id ? await getChannelRow(env.DB, id) : null;
+  if (!row?.last_error || row.provider !== cfg.provider || row.target_json !== JSON.stringify(cfg.target)) return;
+  if ((row.secret_enc ? await decryptSecret(env, row.secret_enc) : '') !== cfg.secret) return;
+  await clearChannelError(env.DB, row.id);
 }
 
 export async function findTelegramChats(env: Env, raw: unknown): Promise<{ chats: TelegramChat[] }> {

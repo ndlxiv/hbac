@@ -3,18 +3,20 @@ import { buildDiscord } from './discord';
 import { buildGeneric } from './generic';
 import { buildNtfy } from './ntfy';
 import { checkTarget, cleanWebhookError, telegramBase } from './safety';
-import { buildTelegram, chatsFromUpdates, type TelegramChatFound } from './telegram';
+import { buildTelegram, chatsFromUpdates, telegramProblem, type TelegramChatFound } from './telegram';
 import type { ChannelConfig, Prepared, SendOutcome, WebhookEnv, WebhookMessage } from './types';
 
 /** A receiver slower than this is given up on; the wait is network time, not CPU. */
 export const SEND_TIMEOUT_MS = 5000;
+/** Who is asking, so a receiver's log or firewall can tell the club's messages from others (Plan DX 7). */
+export const USER_AGENT = 'HBAC-Webhook/1.0';
 const MAX_RETRY_AFTER = 3600;
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
 /** Never follows a redirect (a receiver must not send the Worker somewhere else) and never waits more than 5 s. */
 async function post(fetchImpl: FetchLike, p: Prepared): Promise<Response> {
-  return fetchImpl(p.url, { ...p.init, redirect: 'manual', signal: AbortSignal.timeout(SEND_TIMEOUT_MS) });
+  return fetchImpl(p.url, { ...p.init, headers: { ...p.init.headers, 'user-agent': USER_AGENT }, redirect: 'manual', signal: AbortSignal.timeout(SEND_TIMEOUT_MS) });
 }
 
 async function prepare(env: WebhookEnv, cfg: ChannelConfig, msg: WebhookMessage): Promise<Prepared | null> {
@@ -56,6 +58,13 @@ export function classify(status: number, headers: Pick<Headers, 'get'>, bodyText
   return { status: 'dead', disable: false, ...(status === 400 ? { malformed: true } : {}), error: why(status >= 300 && status < 400 ? 'Kênh chuyển hướng sang nơi khác' : 'Kênh không nhận tin này') };
 }
 
+/** `classify`, with Telegram's refusals said as what to do about them. */
+function explain(provider: ChannelConfig['provider'], res: Response, text: string, secrets: readonly string[]): SendOutcome {
+  const out = classify(res.status, res.headers, text, secrets);
+  const hint = provider === 'telegram' && out.status !== 'ok' ? telegramProblem(res.status, text) : null;
+  return hint && out.status !== 'ok' ? { ...out, error: hint } : out;
+}
+
 /** One message to one channel. Never throws: every way it can go wrong is an outcome. */
 export async function sendToChannel(env: WebhookEnv, cfg: ChannelConfig, msg: WebhookMessage, fetchImpl: FetchLike = fetch): Promise<SendOutcome> {
   const secrets = [cfg.secret];
@@ -67,7 +76,7 @@ export async function sendToChannel(env: WebhookEnv, cfg: ChannelConfig, msg: We
     const res = await post(fetchImpl, prepared);
     const text = res.ok ? '' : (await res.text().catch(() => '')).slice(0, 500);
     if (res.ok) await res.body?.cancel().catch(() => undefined);
-    return classify(res.status, res.headers, text, secrets);
+    return explain(cfg.provider, res, text, secrets);
   } catch (e) {
     const timeout = e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError');
     return { status: 'retry', error: timeout ? `Kênh không trả lời trong ${SEND_TIMEOUT_MS / 1000} giây.` : 'Không kết nối được tới kênh.' };
@@ -79,10 +88,13 @@ export async function findTelegramChatsWith(env: WebhookEnv, token: string, fetc
   const checked = checkTarget(env, 'telegram', { chatId: '0' }, token);
   if (!checked.ok) return { chats: [], error: checked.error };
   try {
-    const res = await fetchImpl(`${telegramBase(env)}/bot${token}/getUpdates?limit=100`, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(SEND_TIMEOUT_MS) });
+    // offset=-100: the newest 100 updates even when more are waiting.
+    const res = await fetchImpl(`${telegramBase(env)}/bot${token}/getUpdates?offset=-100&limit=100`, {
+      method: 'GET', headers: { 'user-agent': USER_AGENT }, redirect: 'manual', signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+    });
     const text = await res.text().catch(() => '');
     if (!res.ok) {
-      const out = classify(res.status, res.headers, text, [token]);
+      const out = explain('telegram', res, text, [token]);
       return { chats: [], error: out.status === 'ok' ? null : out.error };
     }
     const json = JSON.parse(text) as { ok?: boolean; result?: unknown };

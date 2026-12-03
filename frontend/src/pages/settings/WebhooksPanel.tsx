@@ -24,7 +24,7 @@ const when = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 
 const GUIDE: Record<WebhookProvider, string> = {
   ntfy: 'Nhập máy chủ ntfy và tên topic. Ai đăng ký topic đó trên app ntfy sẽ nhận được tin.',
   discord: 'Trong Discord: Cài đặt kênh, Tích hợp, Webhook, Webhook mới, rồi chép URL webhook dán vào ô bên dưới.',
-  telegram: 'Tạo bot với @BotFather để lấy token, thêm bot vào nhóm, nhắn một tin trong nhóm rồi bấm "Tìm nhóm".',
+  telegram: 'Tạo bot với @BotFather để lấy token, thêm bot vào nhóm, nhắn /start@tên_bot trong nhóm rồi bấm "Tìm nhóm".',
   generic: 'CLB gửi một yêu cầu POST JSON tới địa chỉ này. Nếu có khoá ký, mỗi yêu cầu kèm X-HBAC-Signature để bên nhận kiểm tra.',
 };
 const SECRET_LABEL: Record<WebhookProvider, string> = {
@@ -357,7 +357,7 @@ function ChannelEditor({ lockedProvider, initial, saved, canStore, onClose }: { 
               {!f.secret.trim() && !hasSecret && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Nhập token bot Telegram để tìm nhóm.</p>}
               {chats && (
                 <ul className="mt-2 space-y-1" data-testid="telegram-chats">
-                  {chats.length === 0 && <li className="text-[13px] text-slate-500 dark:text-slate-400">Chưa thấy nhóm nào. Nhắn một tin trong nhóm có bot rồi bấm Tìm nhóm lại.</li>}
+                  {chats.length === 0 && <li className="text-[13px] text-slate-500 dark:text-slate-400">Chưa thấy nhóm nào. Nhắn /start@tên_bot trong nhóm (thay tên_bot bằng tên của bot) rồi bấm Tìm nhóm lại. Telegram chỉ giữ tin trong 24 giờ.</li>}
                   {chats.map((c) => (
                     <li key={c.chatId}>
                       <button type="button" onClick={() => set({ chatId: c.chatId, threadId: c.threadIds[0] ?? '' })} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-left text-[13px] hover:border-brand-600 dark:border-navy-600 dark:hover:border-brand-400">

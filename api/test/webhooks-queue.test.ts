@@ -454,6 +454,23 @@ describe('the channels, as the settings screen reads them', () => {
     expect(s.chan(id).last_error).toBeNull();
   });
 
+  it('a test that gets through clears the last error of the saved channel, not one of an edited form (Plan DX 7)', async () => {
+    const s = setup();
+    const id = await s.channel();
+    const broken = () => s.db.raw.prepare("UPDATE webhook_channels SET last_error = 'Kênh đang lỗi (500).' WHERE id = ?").run(id);
+    const form = { id, provider: 'generic', target: { url: HOOK } };
+    broken();
+    for (const edited of [{ ...form, target: { url: `${HOOK}/khac` } }, { ...form, secret: 'khoa-khac' }]) {
+      expect((await testWebhookChannel(s.env, edited)).ok).toBe(true);
+      expect(s.chan(id).last_error).toContain('500');
+    }
+    answers = [500];
+    expect((await testWebhookChannel(s.env, form)).ok).toBe(false);
+    expect(s.chan(id).last_error).toContain('500');
+    expect((await testWebhookChannel(s.env, form)).ok).toBe(true);
+    expect(s.chan(id).last_error).toBeNull();
+  });
+
   it('deleting a channel takes its queue with it and is logged without a secret', async () => {
     const s = setup();
     const id = await s.channel();

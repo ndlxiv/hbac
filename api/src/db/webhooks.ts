@@ -69,6 +69,9 @@ export async function updateChannel(db: D1Database, id: number, w: ChannelWrite,
   return (r.meta?.changes ?? 0) > 0;
 }
 
+export const clearChannelError = (db: D1Database, id: number): Promise<D1Result> =>
+  db.prepare('UPDATE webhook_channels SET last_error = NULL WHERE id = ?').bind(id).run();
+
 export async function deleteChannelRow(db: D1Database, id: number): Promise<ChannelRow | null> {
   const row = await getChannelRow(db, id);
   if (!row) return null;

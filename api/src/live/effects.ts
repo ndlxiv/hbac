@@ -126,7 +126,8 @@ export const LIVE_EFFECTS = {
   testGoogleSheet: CHECK,
   saveWebhookChannel: t('settings'),
   deleteWebhookChannel: t('settings'),
-  testWebhookChannel: none('sends one test message to the channel being set up; no screen shows it'),
+  // A test that gets through clears the saved channel's last error (Plan DX 7).
+  testWebhookChannel: t('settings'),
   findTelegramChats: CHECK,
   updateMailSettings: t('settings'),
   removeMailAccount: t('settings'),
