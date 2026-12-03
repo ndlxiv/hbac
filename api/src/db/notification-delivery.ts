@@ -23,6 +23,8 @@ export interface NewNotification {
    * document reach a club channel. Never stored; the recipients are what the inbox rows say.
    */
   audience?: Audience;
+  /** Safe excerpt for a club channel when the inbox message names a member. */
+  webhookBody?: string;
 }
 
 /**

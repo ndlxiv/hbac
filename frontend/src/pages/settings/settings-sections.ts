@@ -6,7 +6,7 @@ import type { Permission } from '@hbac/contract';
  * Material's list-detail and iOS Settings; a column of sections beside the open one on a computer,
  * the list itself on a phone, each section opening on its own screen.
  */
-export type SettingsKey = 'system' | 'email' | 'automation' | 'google' | 'banks' | 'members' | 'teams' | 'roles' | 'grants' | 'analytics';
+export type SettingsKey = 'system' | 'email' | 'automation' | 'google' | 'webhooks' | 'banks' | 'members' | 'teams' | 'roles' | 'grants' | 'analytics';
 
 export interface SettingsSection {
   key: SettingsKey;
@@ -40,6 +40,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       { key: 'email', label: 'Email', hint: 'Tài khoản gửi mail', about: 'Mọi mail đi từ tài khoản chính; hết hạn mức thì tự sang tài khoản dự phòng.', needs: ['settings.manage'] },
       { key: 'automation', label: 'Thông báo tự động', hint: 'Nhắc tự động, thông báo gửi kèm mail', about: 'Các tác vụ chạy theo giờ và loại thông báo nào gửi kèm mail, cho cả CLB.', needs: ['settings.manage'] },
       { key: 'google', label: 'Google Sheets', hint: 'Đọc Google Sheets', about: 'Kết nối để đọc danh sách và câu trả lời từ Google Sheets', needs: ['settings.manage'] },
+      { key: 'webhooks', label: 'Kênh ngoài', hint: 'Đẩy tin ra ntfy, Discord, Telegram', about: 'Gửi một số thông báo của CLB vào kênh chat chung: ntfy, Discord, Telegram hoặc một webhook. Mỗi sự kiện chỉ một tin cho một kênh.', needs: ['settings.manage'] },
       { key: 'analytics', label: 'Dữ liệu phân tích', hint: 'Kỳ thời gian, Power BI, Looker Studio', about: 'Các kỳ CLB khai báo, khoá đọc dữ liệu và các bảng cho Power BI, Looker Studio.', needs: ['analytics.manage'] },
       { key: 'banks', label: 'Ngân hàng', hint: 'Ngân hàng cho mã QR', about: 'Danh sách ngân hàng thành viên chọn, và mã BIN để tạo mã QR', needs: ['settings.manage'] },
     ],

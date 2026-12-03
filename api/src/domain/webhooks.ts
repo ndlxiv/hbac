@@ -194,6 +194,15 @@ export interface WebhookPayload {
   link: string;
 }
 
+/** Club news can contain free text. Keep contact details and links typed into it out of the excerpt. */
+function externalExcerpt(text: string, max: number): string {
+  const redacted = text
+    .replace(/(?:https?:\/\/|www\.)[^\s<>]+/gi, '…')
+    .replace(/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu, '…')
+    .replace(/\+?\d(?:[ .()-]*\d){6,}/g, '…');
+  return cut(redacted.trim(), max);
+}
+
 /**
  * What a notification becomes on a club channel, or null when it must not leave (Plan DV 2). The news kinds go only
  * when the whole club is the audience; the work kinds carry their title and link and no text, since the text holds
@@ -205,8 +214,8 @@ export function webhookPayload(src: Pick<WebhookSource, 'kind' | 'title' | 'body
   if (info.needsClubAudience && src.audience?.kind !== 'all') return null;
   return {
     kind: src.kind,
-    title: cut((info.fixedTitle ?? src.title).trim(), 200),
-    body: info.withBody ? cut(src.body.trim(), WEBHOOK_BODY_MAX) : '',
+    title: externalExcerpt(info.fixedTitle ?? src.title, 200),
+    body: info.withBody ? externalExcerpt(src.body, WEBHOOK_BODY_MAX) : '',
     link: src.link && src.link.startsWith('/') && !src.link.startsWith('//') ? src.link : '/',
   };
 }
@@ -242,7 +251,7 @@ export async function queueWebhooks(env: Env, sources: readonly WebhookSource[])
       );
       if (rows.length === 0) return;
       await enqueueWebhooks(env.DB, rows);
-      await drainWebhooks(env, { limit: WEBHOOKS_NOW });
+      if (!env.queueWebhooksOnly) await drainWebhooks(env, { limit: WEBHOOKS_NOW });
     } catch (e) {
       await logEvent(env.DB, 'WARN', 'WEBHOOK_QUEUE_FAILED', cleanWebhookError(String(e))).catch(() => undefined);
     }
@@ -342,9 +351,9 @@ async function sendOne(env: Env, channel: ChannelRow | null, secret: string, row
     await rescheduleWebhook(env.DB, row.id, channel.id, RETRY_SECONDS[Math.min(row.attempts, RETRY_SECONDS.length) - 1] ?? 900, error, true);
     return { ...res, retried: 1 };
   }
-  await failWebhook(env.DB, row.id, channel.id, error);
+  await failWebhook(env.DB, row.id, channel.id, error, outcome.malformed);
   let switchOff = outcome.disable ? error : null;
-  if (!switchOff && (await countRefusal(env.DB, channel.id)) >= REFUSALS_BEFORE_OFF) switchOff = `Kênh từ chối ${REFUSALS_BEFORE_OFF} tin liên tiếp nên đã tự tắt. ${error}`;
+  if (!switchOff && outcome.malformed && (await countRefusal(env.DB, channel.id)) >= REFUSALS_BEFORE_OFF) switchOff = `Kênh từ chối ${REFUSALS_BEFORE_OFF} tin liên tiếp nên đã tự tắt. ${error}`;
   if (switchOff) {
     await disableChannel(env.DB, channel.id, switchOff);
     await logEvent(env.DB, 'WARN', 'WEBHOOK_DISABLED', `"${channel.name}" (${channel.provider}): ${switchOff}`);

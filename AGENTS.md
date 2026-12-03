@@ -482,6 +482,12 @@ Columns: Thành viên | Vai trò | Ban | **Trạng thái** (active / alumni / lo
 
 ### Notifications (in-app)
 
+**Club channels (Plan DV, 03/12/2026).** Cài đặt → Kênh ngoài (`settings.manage`) configures ntfy, Discord,
+Telegram and generic HTTPS. The inbox queues eligible deliveries into `webhook_outbox`, one per event and channel;
+the request and the minute job drain it. Whole-club news can carry a short excerpt, and approval notices carry
+fixed titles and links. `WEBHOOKS_ENABLED` pauses automatic delivery; channel credentials are encrypted with
+`CONFIG_ENCRYPTION_KEY`. See `api/test/webhooks-queue.test.ts` and `e2e/tests/webhooks.spec.ts`.
+
 One inbox per member (`notifications` table, bell in the header, `/notifications`).
 Two sources: `domain/events.ts` raises one after each bill/payment change
 (the in-app twin of `notify.ts`, which does email), and members holding

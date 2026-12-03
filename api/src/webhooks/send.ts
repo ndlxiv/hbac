@@ -53,7 +53,7 @@ export function classify(status: number, headers: Pick<Headers, 'get'>, bodyText
   if (status === 401 || status === 403 || status === 404 || status === 410) {
     return { status: 'dead', disable: true, error: why('Kênh từ chối hoặc không còn tồn tại, có thể webhook đã bị xoá hay token bị thu hồi') };
   }
-  return { status: 'dead', disable: false, error: why(status >= 300 && status < 400 ? 'Kênh chuyển hướng sang nơi khác' : 'Kênh không nhận tin này') };
+  return { status: 'dead', disable: false, ...(status === 400 ? { malformed: true } : {}), error: why(status >= 300 && status < 400 ? 'Kênh chuyển hướng sang nơi khác' : 'Kênh không nhận tin này') };
 }
 
 /** One message to one channel. Never throws: every way it can go wrong is an outcome. */

@@ -79,7 +79,7 @@ export async function deliver(env: Env, memberIds: number[], n: NewNotification)
     const msg = liveOf({ ...n, link });
     await notifyLive(env, [...new Set(memberIds)].map((id) => [id, msg]));
     // Plan DV: one message for the club's channels per delivery, not one per recipient. Never throws.
-    if (rows[0]) await queueWebhooks(env, [{ key: `n:${rows[0].id}`, kind: n.kind, title: n.title, body: n.body, link, ...(n.audience ? { audience: n.audience } : {}) }]);
+    if (rows[0]) await queueWebhooks(env, [{ key: `n:${rows[0].id}`, kind: n.kind, title: n.title, body: n.webhookBody ?? n.body, link, ...(n.audience ? { audience: n.audience } : {}) }]);
     await mailToo(env, n.kind, rows);
   } catch (e) {
     try {
@@ -116,10 +116,18 @@ export async function deliverEach(env: Env, items: Array<{ memberId: number } & 
     const rows = await insertNotificationsEach(env.DB, clean);
     await notifyLive(env, clean.map((n) => [n.memberId, liveOf(n)]));
     // Plan DV: the same notice written for many people is one message, keyed by its first inbox row.
-    const firstRow = (memberId: number) => rows.find((r) => r.member_id === memberId)?.id;
+    const idsByMember = new Map<number, number[]>();
+    for (const { id, member_id } of [...rows].sort((a, b) => b.id - a.id)) {
+      const ids = idsByMember.get(member_id) ?? [];
+      ids.push(id);
+      idsByMember.set(member_id, ids);
+    }
     await queueWebhooks(
       env,
-      groupSources(clean, (n) => { const id = firstRow(n.memberId); return id ? `n:${id}` : null; }).map(({ item, key }) => ({ key, kind: item.kind, title: item.title, body: item.body, link: item.link, ...(item.audience ? { audience: item.audience } : {}) })),
+      groupSources(clean, (n) => {
+        const id = idsByMember.get(n.memberId)?.pop();
+        return id ? `n:${id}` : null;
+      }).map(({ item, key }) => ({ key, kind: item.kind, title: item.title, body: item.webhookBody ?? item.body, link: item.link, ...(item.audience ? { audience: item.audience } : {}) })),
     );
     if (items[0]) await mailToo(env, items[0].kind, rows);
   } catch (e) {

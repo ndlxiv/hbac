@@ -8,6 +8,17 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-12-03: Club notifications can go to outside channels (Plan DV)
+
+Holders of `settings.manage` configure ntfy, Discord, Telegram and generic HTTPS channels. The Worker only
+sends outbound requests. In-app updates continue over TaskHub WebSockets. The D1 outbox deduplicates each
+event per channel and retries within the existing scheduled Worker. `WEBHOOKS_ENABLED` pauses automatic delivery.
+
+News leaves only for the whole club; approval notices use fixed titles and links. Whole-club news can carry a
+short excerpt. Authors keep personal details out of that prose; the Worker removes common contact-number,
+email and link patterns and excludes the document author's name from its own message. Channel secrets are
+encrypted at rest. Staging uses separately configured channels and marks every title `[Staging]`.
+
 
 
 ## 2026-12-03: One finance screen and grouped tabs (Plans DT and DU)

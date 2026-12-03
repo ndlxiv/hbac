@@ -33,7 +33,7 @@ export interface Prepared {
 export type SendOutcome =
   | { status: 'ok' }
   | { status: 'retry'; error: string; afterSeconds?: number; rateLimited?: boolean }
-  | { status: 'dead'; error: string; disable: boolean };
+  | { status: 'dead'; error: string; disable: boolean; malformed?: boolean };
 
 /** The part of the Worker's environment the adapters read. */
 export interface WebhookEnv {

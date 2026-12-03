@@ -181,6 +181,13 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
     task: { id: 1, projectId: 1, title: 'Thiết kế poster HBAAC', status: 'doing', priority: 'high', dueDate: '2026-10-05', assignees: [{ memberId: '1', fullName: 'Nguyễn Văn An' }], createdBy: { memberId: '1', fullName: 'Nguyễn Văn An' }, updatedAt: '2026-09-26T02:00:00Z', doneAt: null, commentCount: 1, linkCount: 1, description: 'Khổ A3.', links: [{ url: 'https://docs.google.com/presentation/d/x/edit', title: 'Bản nháp' }], createdAt: '2026-09-25T02:00:00Z' },
     activity: [{ id: 1, kind: 'created', by: { memberId: '1', fullName: 'Nguyễn Văn An' }, body: '', fromStatus: null, toStatus: null, at: '2026-09-25T02:00:00Z' }],
   },
+  listWebhookChannels: {
+    channels: [{ id: 1, name: 'Thông báo CLB', provider: 'ntfy', target: { origin: 'https://ntfy.sh', topic: 'hbac-thong-bao' }, hasSecret: false, secretTail: '', kinds: ['ANNOUNCEMENT', 'EVENT_NEW'], enabled: true, disabledReason: null, failures: 0, lastSentAt: '2026-10-20T09:00:00+07:00', lastError: null, pending: 0 }],
+    canStore: true,
+    enabled: true,
+  },
+  testWebhookChannel: { ok: true, error: null },
+  findTelegramChats: { chats: [] },
   listBanksAdmin: [
     { code: 'VCB', name: 'Vietcombank', vietqrId: '970436', memberCount: 1 },
     { code: 'TCB', name: 'Techcombank', vietqrId: '970407', memberCount: 1 },

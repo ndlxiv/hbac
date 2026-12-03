@@ -47,10 +47,10 @@ export const CLUB_WEBHOOK_KINDS: Record<WebhookKind, WebhookKindInfo> = {
   EVENT_CANCELLED: { group: 'news', withBody: true, label: 'Sự kiện bị huỷ', needsClubAudience: true },
   EVENT_REMINDER: { group: 'news', withBody: true, label: 'Nhắc sự kiện', needsClubAudience: true },
   DOC_UPDATED: { group: 'news', withBody: true, label: 'Tài liệu mới hoặc cập nhật', needsClubAudience: true },
-  BILL_PENDING_APPROVAL: { group: 'work', withBody: false, label: 'Khoản chờ duyệt', needsClubAudience: false },
+  BILL_PENDING_APPROVAL: { group: 'work', withBody: false, fixedTitle: 'Có khoản chờ duyệt', label: 'Khoản chờ duyệt', needsClubAudience: false },
   REIMBURSE_TO_PAY: { group: 'work', withBody: false, fixedTitle: 'Có khoản chờ hoàn tiền', label: 'Khoản cần hoàn tiền', needsClubAudience: false },
-  TASK_SUBMITTED: { group: 'work', withBody: false, label: 'Việc chờ duyệt', needsClubAudience: false },
-  CAMPAIGN_PENDING: { group: 'work', withBody: false, label: 'Đợt gửi mail chờ duyệt', needsClubAudience: false },
+  TASK_SUBMITTED: { group: 'work', withBody: false, fixedTitle: 'Có việc chờ duyệt', label: 'Việc chờ duyệt', needsClubAudience: false },
+  CAMPAIGN_PENDING: { group: 'work', withBody: false, fixedTitle: 'Có đợt gửi mail chờ duyệt', label: 'Đợt gửi mail chờ duyệt', needsClubAudience: false },
 };
 
 export const WEBHOOK_KINDS = Object.keys(CLUB_WEBHOOK_KINDS) as WebhookKind[];

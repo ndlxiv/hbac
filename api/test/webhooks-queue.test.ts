@@ -49,6 +49,8 @@ describe('what leaves, and what never does', () => {
     expect(webhookPayload({ ...base, kind: 'TASK_SUBMITTED' })).toMatchObject({ body: '' });
     expect(webhookPayload({ title: 'Cần hoàn 500.000 đ cho An', body: 'chi tiết', link: '//evil.example', kind: 'REIMBURSE_TO_PAY' })).toEqual({ kind: 'REIMBURSE_TO_PAY', title: 'Có khoản chờ hoàn tiền', body: '', link: '/' });
     expect(webhookPayload({ ...base, body: 'x'.repeat(900), kind: 'ANNOUNCEMENT', audience: { kind: 'all' } })!.body.length).toBe(300);
+    expect(webhookPayload({ ...base, title: 'Mua đồ cho Lê An', kind: 'BILL_PENDING_APPROVAL' })).toMatchObject({ title: 'Có khoản chờ duyệt', body: '' });
+    expect(webhookPayload({ ...base, body: 'Gọi 090 123 4567, gửi tới tv@example.com hoặc https://example.com/qr', kind: 'ANNOUNCEMENT', audience: { kind: 'all' } })?.body).toBe('Gọi …, gửi tới … hoặc …');
   });
 });
 
@@ -99,6 +101,15 @@ describe('queueing from the inbox', () => {
     await deliverEach(env, [item(1), item(2), item(3)]);
     expect(outbox()).toHaveLength(1);
     expect(calls).toHaveLength(1);
+  });
+
+  it('deliverEach gives different notices to the same member different outbox keys', async () => {
+    const { env, channel, outbox } = setup();
+    await channel();
+    await deliverEach(env, ['Họp', 'Dã ngoại'].map((title) => ({
+      memberId: 1, kind: 'EVENT_NEW', title, body: '', link: '/home', audience: { kind: 'all' },
+    })));
+    expect(outbox().map((r) => r.event_key)).toEqual(['n:1', 'n:2']);
   });
 
   it('an event for the whole club goes to the channels; one for a Ban does not', async () => {
@@ -231,7 +242,9 @@ describe('claiming, retrying and switching off', () => {
     const row = s.db.raw.prepare("SELECT (julianday(next_at) - julianday(datetime('now', '+7 hours'))) * 86400 AS s FROM webhook_outbox").get() as { s: number };
     expect(row.s).toBeGreaterThan(5);
     expect(row.s).toBeLessThan(15);
+    await deliver(s.env, [1], { kind: 'ANNOUNCEMENT', title: 'Tin tiếp theo', body: '', link: '/notifications', audience: { kind: 'all' } });
     expect((await drainWebhooks(s.env, { limit: 10 })).sent).toBe(0);
+    expect(calls).toHaveLength(1);
   });
 
   it.each([401, 403, 404, 410])('a %i switches the channel off at once, says why and logs it', async (status) => {
@@ -259,6 +272,9 @@ describe('claiming, retrying and switching off', () => {
     };
     for (let i = 0; i < 4; i++) await send(`Bị từ chối ${i}`, 400);
     expect(s.chan(id)).toMatchObject({ enabled: 1, failures: 4 });
+    await send('Chuyển hướng', 302);
+    expect(s.chan(id)).toMatchObject({ enabled: 1, failures: 0 });
+    await send('Bị từ chối', 400);
     await send('Được nhận', 200);
     expect(s.chan(id)).toMatchObject({ enabled: 1, failures: 0 });
     for (let i = 0; i < 5; i++) await send(`Lại bị từ chối ${i}`, 400);

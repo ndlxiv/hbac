@@ -61,7 +61,7 @@ export async function updateChannel(db: D1Database, id: number, w: ChannelWrite,
   const r = await db
     .prepare(
       `UPDATE webhook_channels SET name = ?, provider = ?, target_json = ?, secret_enc = ?, kinds = ?, enabled = ?,
-         failures = 0, disabled_reason = NULL${resetError ? ', last_error = NULL' : ''}, updated_at = ${WEBHOOK_NOW}
+         failures = 0, disabled_reason = NULL${resetError ? ', last_error = NULL, paused_until = NULL' : ''}, updated_at = ${WEBHOOK_NOW}
        WHERE id = ?`,
     )
     .bind(w.name, w.provider, w.targetJson, w.secretEnc, w.kinds, w.enabled ? 1 : 0, id)
@@ -116,6 +116,12 @@ export async function claimWebhooks(db: D1Database, limit: number, minAgeSeconds
        WHERE id IN (
          SELECT o.id FROM webhook_outbox o JOIN webhook_channels c ON c.id = o.channel_id
          WHERE o.status = 'pending' AND c.enabled = 1 AND o.next_at <= ${WEBHOOK_NOW}
+           AND (c.paused_until IS NULL OR c.paused_until <= ${WEBHOOK_NOW})
+           AND NOT EXISTS (
+             SELECT 1 FROM webhook_outbox active
+             WHERE active.channel_id = o.channel_id AND active.status = 'pending'
+               AND active.claimed_at > datetime('now', '+7 hours', '${STALE_CLAIM}')
+           )
            AND (o.claimed_at IS NULL OR o.claimed_at <= datetime('now', '+7 hours', '${STALE_CLAIM}')) ${age}
          ORDER BY o.id LIMIT ?)
        RETURNING id, channel_id, event_key, payload_json, attempts, created_at`,
@@ -132,15 +138,19 @@ export const markWebhookSent = (db: D1Database, rowId: number, channelId: number
   ]);
 
 /** Back to the queue for another try after `seconds`; a rate limit does not count as a try. */
-export const rescheduleWebhook = (db: D1Database, rowId: number, channelId: number, seconds: number, error: string, countsAsTry: boolean): Promise<D1Result[]> =>
-  db.batch([
+export function rescheduleWebhook(db: D1Database, rowId: number, channelId: number, seconds: number, error: string, countsAsTry: boolean): Promise<D1Result[]> {
+  const delay = `+${Math.max(1, Math.floor(seconds))} seconds`;
+  return db.batch([
     db
       .prepare(
         `UPDATE webhook_outbox SET claimed_at = NULL, error = ?, next_at = datetime('now', '+7 hours', ?)${countsAsTry ? '' : ', attempts = MAX(0, attempts - 1)'} WHERE id = ?`,
       )
-      .bind(error, `+${Math.max(1, Math.floor(seconds))} seconds`, rowId),
-    db.prepare('UPDATE webhook_channels SET last_error = ? WHERE id = ?').bind(error, channelId),
+      .bind(error, delay, rowId),
+    countsAsTry
+      ? db.prepare('UPDATE webhook_channels SET last_error = ?, failures = 0 WHERE id = ?').bind(error, channelId)
+      : db.prepare("UPDATE webhook_channels SET last_error = ?, failures = 0, paused_until = datetime('now', '+7 hours', ?) WHERE id = ?").bind(error, delay, channelId),
   ]);
+}
 
 /** Rows a run claimed and did not reach go back as they were. */
 export async function releaseWebhooks(db: D1Database, ids: readonly number[]): Promise<void> {
@@ -148,10 +158,10 @@ export async function releaseWebhooks(db: D1Database, ids: readonly number[]): P
   await db.prepare(`UPDATE webhook_outbox SET claimed_at = NULL, attempts = MAX(0, attempts - 1) WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).run();
 }
 
-export const failWebhook = (db: D1Database, rowId: number, channelId: number, error: string): Promise<D1Result[]> =>
+export const failWebhook = (db: D1Database, rowId: number, channelId: number, error: string, malformed = false): Promise<D1Result[]> =>
   db.batch([
     db.prepare("UPDATE webhook_outbox SET status = 'failed', claimed_at = NULL, error = ? WHERE id = ?").bind(error, rowId),
-    db.prepare('UPDATE webhook_channels SET last_error = ? WHERE id = ?').bind(error, channelId),
+    db.prepare(`UPDATE webhook_channels SET last_error = ?${malformed ? '' : ', failures = 0'} WHERE id = ?`).bind(error, channelId),
   ]);
 
 /** One more message the channel refused as malformed (a 400). Returns how many in a row. */

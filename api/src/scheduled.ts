@@ -163,12 +163,13 @@ async function remindTimedTasks(env: Env): Promise<void> {
 
 /** Every minute: send what is queued (Plan AB). Never throws: the next tick tries again. */
 export async function mailTick(env: Env): Promise<void> {
+  const queueEnv = { ...env, queueWebhooksOnly: true };
   try {
     // Campaigns whose time has come join the queue (Plan CA, part 4), then new answers to watched forms (Plan AB part 2).
-    await releaseDueCampaigns(env);
-    await checkForms(env);
-    await remindEvents(env);
-    await remindTimedTasks(env);
+    await releaseDueCampaigns(queueEnv);
+    await checkForms(queueEnv);
+    await remindEvents(queueEnv);
+    await remindTimedTasks(queueEnv);
     const r = await drainQueue(env, CRON_ROUND, undefined, formComposer(env));
     if (r.sent || r.failed) await logEvent(env.DB, r.failed ? 'WARN' : 'INFO', 'MAIL_QUEUE', `sent=${r.sent} failed=${r.failed}${r.paused ? ' paused' : ''}`);
     // A bill's mail a screen did not send (closed tab) and failed mail to retry (Plan BM). Rows

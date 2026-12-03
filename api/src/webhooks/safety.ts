@@ -95,7 +95,7 @@ export function checkTarget(env: WebhookEnv, provider: WebhookProvider, target: 
     const d = discordUrl(env, secret);
     if ('error' in d) return d;
     const thread = String(t.threadId ?? '').trim();
-    if (thread && !THREAD.test(thread)) return { ok: false, error: 'Mã thread Discord chỉ gồm chữ số.' };
+    if (thread && !/^\d{1,20}$/.test(thread)) return { ok: false, error: 'Mã thread Discord cần có tối đa 20 chữ số.' };
     return { ok: true, target: thread ? { threadId: thread } : {} };
   }
   if (provider === 'telegram') {

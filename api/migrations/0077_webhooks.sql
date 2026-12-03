@@ -9,6 +9,7 @@ CREATE TABLE webhook_channels (
   kinds           TEXT    NOT NULL DEFAULT '',
   enabled         INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
   failures        INTEGER NOT NULL DEFAULT 0,
+  paused_until    TEXT,
   disabled_reason TEXT,
   last_sent_at    TEXT,
   last_error      TEXT,
