@@ -25,7 +25,7 @@ Chỉ nâng nền tảng: giao diện không đổi.
 Chụp mọi màn và hộp thoại chính trước và sau (390 và 1280 px, sáng và tối) rồi so ảnh; typecheck, lint, unit, build,
 budget, toàn bộ e2e; thử trên điện thoại thật ở staging trước khi lên `main`.
 
-# Plan DZ: Bộ lọc và ô tìm kiểu Kaneo cho mọi danh sách có lọc (chờ duyệt, sau Plan DY)
+# Plan DZ: Bộ lọc và ô tìm kiểu Kaneo cho mọi danh sách có lọc (ĐÃ DUYỆT 04/12/2026, sau Plan DY)
 
 - Thanh chung: ô tìm (phím `/` để nhảy vào, Esc để xoá), nút "Lọc" mở menu nhiều tầng (tiêu chí rồi giá trị), nút
   "Hiển thị" ở màn có tuỳ chọn hiển thị, hàng chip đang lọc có nút xoá từng cái và xoá hết.
