@@ -6,71 +6,51 @@
 ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)
 ![License](https://img.shields.io/badge/license-proprietary-lightgrey)
 
-Website và hệ thống nội bộ của CLB HBAC (HUST Business Analytics Club): trang giới thiệu, tin tức, trang cuộc thi
-HBAAC và khu thành viên (thu chi, sự kiện, công việc, tài liệu, gửi mail). Toàn bộ chạy trên **Cloudflare** trong
-**một Worker**: một lần deploy, không có CORS. React + Vite ở frontend, Hono + D1 + KV + R2 + Durable Objects ở API.
+Website and internal system of HBAC (HUST Business Analytics Club): landing page, news, the HBAAC competition page and
+a members' area (finance, events, tasks, documents, mail). The interface is in Vietnamese. Everything runs on
+Cloudflare as a single Worker.
 
-| Môi trường | Địa chỉ | Nhánh |
+| Environment | URL | Branch |
 |---|---|---|
 | Production | https://hbac.io.vn | `main` |
-| Staging | https://staging.hbac.io.vn (cùng code, dữ liệu riêng, mọi mail về một hộp thư) | `staging` |
+| Staging | https://staging.hbac.io.vn | `staging` |
 
-Đang ở đâu và việc tiếp theo: [STATUS.md](STATUS.md).
+## Tech stack
 
-## Bắt đầu
+- **Frontend:** React, Vite, TypeScript, Tailwind CSS
+- **API:** Hono on Cloudflare Workers
+- **Data:** D1, KV, R2, Durable Objects, Cron Triggers
+- **Testing:** Vitest, Playwright
 
-Cần Node.js 22 (`.nvmrc`; tối thiểu 20) và Git. Không cần tài khoản Cloudflare hay mail để chạy ở máy.
+## Getting started
+
+Requires Git and Node.js 22 (20 at least). No Cloudflare or mail account is needed to run locally.
 
 ```bash
 git clone https://github.com/ndlxiv/hbac.git && cd hbac
 npm ci
-npm run build -w @hbac/contract && npm run build -w @hbac/article   # các package khác đọc kiểu từ đây
-cp api/.dev.vars.example api/.dev.vars   # rồi điền AUTH_SECRET (tối thiểu 32 ký tự)
-npm run db:migrate:local && npm run build && npm run dev   # http://localhost:8787
+cp api/.dev.vars.example api/.dev.vars   # set AUTH_SECRET (32 characters or more)
+npm run db:migrate:local
+npm run build
+npm run dev                              # http://localhost:8787
 ```
 
-Chỉ làm giao diện, không cần Worker hay cơ sở dữ liệu: `VITE_USE_MOCK=1 npm run dev:frontend`.
+UI only, on mock data: `VITE_USE_MOCK=1 npm run dev:frontend`.
 
-## Lệnh hay dùng
+## Scripts
 
-| Lệnh | Việc |
+| Command | Description |
 |---|---|
-| `npm run dev` | Chạy Worker ở máy (`wrangler dev`, cổng 8787) |
-| `npm run build` | Build hợp đồng rồi frontend |
-| `npm run typecheck` | `tsc -b` toàn repo |
-| `npm run lint` | ESLint, số cảnh báo chỉ được giảm |
-| `npm run test` | Test của mọi workspace |
-| `npm run e2e` | Playwright trên app thật ở máy (chạy `npm run build` trước) |
-| `npm run db:migrate:local` | Áp migration vào D1 ở máy |
-| `npm run deploy:staging` | Deploy tay lên staging |
+| `npm run dev` | Run the Worker locally on port 8787 |
+| `npm run build` | Build the shared packages and the frontend |
+| `npm run typecheck` | Type-check the whole repository |
+| `npm run lint` | Run ESLint |
+| `npm run test` | Run the unit tests of every workspace |
+| `npm run e2e` | Run the end-to-end tests (build first) |
+| `npm run db:migrate:local` | Apply migrations to the local database |
+| `npm run deploy:staging` | Deploy to staging by hand |
 
-## Làm việc và triển khai
+## License
 
-```
-nhánh tính năng ──PR──► staging ──Actions──► staging.hbac.io.vn
-                           └──PR──► main ──Actions──► hbac.io.vn
-```
-
-- Tạo nhánh từ `staging`, mở PR vào `staging`; mỗi PR chạy CI đầy đủ. Production chỉ nhận code đã chạy ở staging.
-- Commit theo [Conventional Commits](https://www.conventionalcommits.org/). Người mới đọc [CONTRIBUTING.md](CONTRIBUTING.md).
-- Cùng một cơ sở dữ liệu chứa tin tức công khai và tài khoản ngân hàng của thành viên: đọc
-  [`.agents/rules/public-surface.md`](.agents/rules/public-surface.md) trước khi chạm phần xem được khi chưa đăng nhập.
-- Không commit secret. Phát hiện lỗ hổng: báo riêng cho người giữ repo (`@ndlxiv`), không mở issue công khai.
-
-## Tài liệu
-
-| Tài liệu | Nội dung |
-|---|---|
-| [`docs/decisions.md`](docs/decisions.md) | Các quyết định đã chốt; **ưu tiên cao nhất** khi các nguồn khác nhau |
-| [AGENTS.md](AGENTS.md) | Kiến trúc, cấu trúc thư mục, quy ước và lý do của từng phần |
-| [`docs/architecture.md`](docs/architecture.md) | Sơ đồ, các điểm nối, mô hình dữ liệu, xác thực |
-| [`.agents/rules/`](.agents/rules) | Quy tắc theo loại thay đổi: phần công khai, hợp đồng API, deploy, giao diện |
-| [`.agents/rules/deploy.md`](.agents/rules/deploy.md) | Secret, migration, tên miền, quay lại bản trước |
-| [STATUS.md](STATUS.md) | Trạng thái hiện tại và việc tiếp theo |
-| [`docs/google-sheets.md`](docs/google-sheets.md) | Kết nối Google Sheets cho gửi mail |
-| [`docs/mail-replies.md`](docs/mail-replies.md) | Nhận và trả lời phản hồi mail trên web |
-
-## Giấy phép
-
-Mã nguồn đóng, giữ mọi quyền: xem [LICENSE](LICENSE). Tên, logo, ảnh và nội dung của HBAC và HBAAC không thuộc phạm vi
-này; thư viện và font bên thứ ba giữ giấy phép riêng của chúng.
+Proprietary, all rights reserved: see [LICENSE](LICENSE). The HBAC and HBAAC names, logos, images and content are not
+covered by it; third-party libraries and fonts keep their own licenses.
