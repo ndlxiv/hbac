@@ -5,7 +5,6 @@ import { lazy, Suspense, useEffect, useMemo } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { FilterCheck, FilterPopover, ViewTabs } from '../../components/ui/FilterBar';
 import { PageBar } from '../../components/ui/PageBar';
-import { PageHeader } from '../../components/ui/PageHeader';
 import { Select } from '../../components/ui/Select';
 import { SelectBox } from '../../components/ui/SelectBox';
 import { SelectionHeader } from '../../components/ui/SelectionHeader';
@@ -56,12 +55,6 @@ const isKind = (v: string | null): v is BillKind => v === 'split' || v === 'reim
 const isDetailStatus = (v: string | null): v is Exclude<BillDetailStatus, 'all'> =>
   v === 'pending' || v === 'open' || v === 'rejected' || v === 'cancelled';
 
-const BILL_VIEW_DOT: Partial<Record<BillViewTab, string>> = {
-  active: 'bg-brand-500 dark:bg-brand-400',
-  done: 'bg-emerald-500 dark:bg-emerald-400',
-  closed: 'bg-slate-400 dark:bg-slate-500',
-};
-
 const Approvals = lazy(() => import('../approvals/Approvals').then((module) => ({ default: module.Approvals })));
 
 export function BillsPage() {
@@ -103,16 +96,19 @@ export function BillsPage() {
 
   return (
     <div className={`${ui.page.manage} ${ui.stack}`}>
-      <PageHeader className="hidden md:flex" title="Thu/Chi" actions={!isAlumni && (
-        <Link to={paths.create} className={ui.button.primary} data-testid="bills-new">
-          <Plus size={16} aria-hidden /> Tạo khoản
-        </Link>
-      )} />
-      <Tabs<BillsSection> label="Thu/Chi" idPrefix="finance-tab-" value={section} onChange={pick} items={[
-        { key: 'bills', label: 'Khoản' },
-        { key: 'payments', label: 'Thanh toán' },
-        { key: 'work', label: 'Xử lý', count: todoCount, alert: true },
-      ]} />
+      {/* One row (Plan EA): the page's areas, and what is made here beside them from md. */}
+      <div className="flex items-center justify-between gap-3">
+        <Tabs<BillsSection> label="Thu/Chi" idPrefix="finance-tab-" value={section} onChange={pick} items={[
+          { key: 'bills', label: 'Khoản' },
+          { key: 'payments', label: 'Thanh toán' },
+          { key: 'work', label: 'Xử lý', count: todoCount, alert: true },
+        ]} />
+        {!isAlumni && (
+          <Link to={paths.create} className={`${ui.button.primary} hidden shrink-0 md:inline-flex`} data-testid="bills-new">
+            <Plus size={16} aria-hidden /> Tạo khoản
+          </Link>
+        )}
+      </div>
       <section role="tabpanel" aria-labelledby={`finance-tab-${section}`} className="min-w-0">
         {section === 'payments' ? <MyPayments /> : section === 'work' ? (
           <Suspense fallback={<p role="status">Đang tải…</p>}>
@@ -232,6 +228,19 @@ function BillsList() {
     return <Navigate to={{ search: next.toString() }} replace />;
   }
 
+  const scopeSelect = viewAll && (
+    <Select
+      aria-label="Phạm vi"
+      data-testid="bills-scope"
+      value={scope}
+      onChange={(e) => patchParams({ scope: e.target.value as 'mine' | 'club' })}
+      className={`${ui.fieldBox} h-8 w-full shrink-0 py-0 pr-9 font-semibold sm:h-9 sm:w-36`}
+    >
+      <option value="mine">Của tôi</option>
+      <option value="club">Toàn CLB</option>
+    </Select>
+  );
+
   if (source.isPending && !source.data) {
     return (
       <div className="animate-pulse space-y-3" aria-busy="true">
@@ -248,15 +257,6 @@ function BillsList() {
 
   return (
     <div className={ui.stack} data-testid="bills-page">
-      {viewAll && (
-        <Tabs
-          label="Phạm vi"
-          value={scope}
-          onChange={(k) => patchParams({ scope: k })}
-          items={[{ key: 'mine' as const, label: 'Của tôi' }, { key: 'club' as const, label: 'Toàn CLB' }]}
-        />
-      )}
-
       {scope === 'mine' && <OwedCard compact />}
       {scope === 'mine' && debts.isError && !debts.data && (
         <ErrorState detail="Chưa tải được thông tin thanh toán." retry={() => void debts.refetch()} />
@@ -274,6 +274,9 @@ function BillsList() {
           </Link>
         </p>
       )}
+
+      {/* Without a list there is no head: the choice still has to be there, or an empty "Của tôi" holds the reader. */}
+      {scopeSelect && !(source.data && list.length > 0) && <div>{scopeSelect}</div>}
 
       {source.isError && !source.data ? (
         <ErrorState detail={club ? 'Chưa tải được các khoản của CLB.' : 'Chưa tải được danh sách thu chi của bạn.'} retry={() => void source.refetch()} />
@@ -304,18 +307,18 @@ function BillsList() {
             />
           ) : (
             <div className="border-b border-slate-100 bg-white dark:border-navy-700 dark:bg-navy-800">
-              <div className="flex flex-col gap-2 px-3 py-2 sm:px-5 sm:py-2.5 md:flex-row md:items-center md:justify-between">
-                <div className="hidden min-w-0 items-center gap-2 sm:flex">
+              <div className="flex flex-col gap-2 px-3 py-2 sm:px-5 sm:py-2.5 md:flex-row md:flex-wrap md:items-center md:justify-between">
+                <div className={`min-w-0 items-center gap-2 ${scopeSelect ? 'flex' : 'hidden sm:flex'}`}>
+                  {scopeSelect}
                   <ViewTabs
                     label="Nhóm trạng thái"
                     hideEmpty
-                    className="-ml-2.5 hidden sm:flex"
+                    className="hidden sm:flex"
                     value={view}
                     onChange={(k) => patchParams({ view: k, status: 'all' })}
                     items={BILL_VIEW_TABS.map((t) => ({
                       key: t.key,
                       label: t.label,
-                      dot: BILL_VIEW_DOT[t.key],
                       count: viewCounts[t.key],
                     }))}
                   />

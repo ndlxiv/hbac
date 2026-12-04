@@ -32,7 +32,7 @@ describe('the screens of Plan BT decide by permission, not by role', () => {
     const body = code(sources['./pages/bills/BillsPage.tsx']!);
     expect(body).toMatch(/can\('bills\.viewAll'\)/);
     // The Toàn CLB view is drawn, and read, only when the permission is held.
-    expect(body).toMatch(/\{viewAll && \(\s*<Tabs/);
+    expect(body).toMatch(/const scopeSelect = viewAll && \(\s*<Select/);
     expect(body).toMatch(/const scope: 'mine' \| 'club' = viewAll &&/);
   });
 

@@ -4,16 +4,10 @@ import { FilterPopover, ViewTabs } from '../../components/ui/FilterBar';
 import { Select } from '../../components/ui/Select';
 import * as ui from '../../components/ui/styles';
 import { SORT_LABEL, STATES, STATE_SHORT } from './member-bits';
-import { STATE_LABEL, type MemberState, type SortKey, type TableQuery } from './member-table';
-
-const STATE_TAB_DOT: Record<MemberState, string> = {
-  active: 'bg-emerald-500 dark:bg-emerald-400',
-  alumni: 'bg-slate-400 dark:bg-slate-500',
-  locked: 'bg-rose-500 dark:bg-rose-400',
-};
+import { STATE_LABEL, type SortKey, type TableQuery } from './member-table';
 
 /**
- * The members list's head (Plan DM): single-row header with colour-dot ViewTabs (desktop) and
+ * The members list's head (Plan DM): single-row header with ViewTabs (desktop) and
  * search + FilterPopover (indicator dot when active; filter details stay inside the popover/sheet).
  */
 export function MemberFilters({ query, setQuery, stateCounts, loading, teams, roles, gens }: {
@@ -35,7 +29,7 @@ export function MemberFilters({ query, setQuery, stateCounts, loading, teams, ro
       <div className="flex flex-col gap-2 px-3 py-2 sm:px-4 sm:py-2.5 lg:flex-row lg:items-center lg:justify-between">
         <ViewTabs
           label="Lọc theo trạng thái"
-          className="-ml-2.5 hidden sm:flex"
+          className="hidden sm:flex"
           value={query.state}
           onChange={(state) => setQuery({ state })}
           items={[
@@ -44,7 +38,6 @@ export function MemberFilters({ query, setQuery, stateCounts, loading, teams, ro
               key: k,
               label: STATE_LABEL[k],
               short: STATE_SHORT[k],
-              dot: STATE_TAB_DOT[k],
               count: loading ? undefined : stateCounts[k],
             })),
           ]}
