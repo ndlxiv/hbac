@@ -234,7 +234,7 @@ function BillsList() {
       data-testid="bills-scope"
       value={scope}
       onChange={(e) => patchParams({ scope: e.target.value as 'mine' | 'club' })}
-      className={`${ui.fieldBox} h-8 w-full shrink-0 py-0 pr-9 font-semibold sm:h-9 sm:w-36`}
+      className={`${ui.fieldBox} h-8 w-full shrink-0 !py-0 pr-9 font-semibold sm:h-9 sm:w-36`}
     >
       <option value="mine">Của tôi</option>
       <option value="club">Toàn CLB</option>
@@ -332,7 +332,7 @@ function BillsList() {
                       onChange={(e) => patchParams({ q: e.target.value })}
                       placeholder="Tìm tên, số khoản…"
                       aria-label={club ? 'Tìm trong các khoản của CLB' : 'Tìm trong các khoản của tôi'}
-                      className={`${ui.field} h-8 py-0 pl-8 sm:h-9 sm:pl-9`}
+                      className={`${ui.field} h-8 !py-0 pl-8 sm:h-9 sm:pl-9`}
                     />
                   </div>
                   <FilterPopover

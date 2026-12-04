@@ -1,5 +1,14 @@
 # Implementation Plans
 
+# Plan EB: sửa ô chọn bị cắt chữ và màn viết bài trên điện thoại (sửa lỗi, 04/12/2026)
+
+Người dùng báo. Nhánh `fix/select-and-post-phone` từ `staging`.
+
+1. `ui.field`, `ui.fieldBox` mang `py-2.5`, đứng sau `py-0` trong CSS nên ô cao 32 đến 36px cắt chữ. Mọi chỗ ghi đè dùng `!py-0`.
+2. Viết bài dưới 768px: thanh tiêu đề một hàng; Lưu nháp, Hẹn giờ, Đăng bài và trạng thái lưu ở thanh đáy; ẩn menu đáy
+   (như Tài liệu và Gửi mail); thanh định dạng dính ngay dưới thanh tiêu đề.
+3. Test: `e2e/tests/phone-editor-select.spec.ts`.
+
 # Plan EA: Thu/Chi gọn đầu trang, chấm báo việc ở góc tab (ĐÃ DUYỆT 04/12/2026)
 
 Người dùng chọn phương án 1 từ bản vẽ và đặt quy tắc chấm cho toàn app. Nhánh riêng từ `staging`, trước Plan DZ.

@@ -75,7 +75,7 @@ const PersonRow = memo(function PersonRow({
               value={formatVnd(amount)}
               onChange={(e) => onAmount(m.memberId, toAmount(e.target.value))}
               placeholder="0"
-              className={`${ui.fieldBox} h-10 w-32 py-0 pr-7 text-right font-bold tabular-nums`}
+              className={`${ui.fieldBox} h-10 w-32 !py-0 pr-7 text-right font-bold tabular-nums`}
             />
             <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500 dark:text-slate-400">đ</span>
           </span>
@@ -90,7 +90,7 @@ const PersonRow = memo(function PersonRow({
 });
 
 /** Every field of the form one height (Plan DA 1): an input, a date, a choice, the search, the payer. */
-const FIELD = `${ui.field} h-11 py-0`;
+const FIELD = `${ui.field} h-11 !py-0`;
 
 /** How many of the list show before "Xem thêm" (everyone ticked always shows). */
 const FIRST_SHOWN = 12;

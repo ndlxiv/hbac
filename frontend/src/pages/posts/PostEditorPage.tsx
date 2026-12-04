@@ -337,17 +337,54 @@ function Editor({ post }: { post: AdminPost | null }) {
   // pace React can spare (typing stays first), and on a phone only while its tab is open.
   const shownDraft = useDeferredValue(draft);
   const wide = useMediaQuery('(min-width: 1024px)');
+  // Below md the actions stand at the foot, where the app's bottom menu is on other screens (Plan EB).
+  const phone = useMediaQuery('(max-width: 767.98px)');
   const preview = useMemo(
     () => ({ ...shownDraft, publishedAt: published ? (post?.publishedAt ?? '') : '', authorName: post?.authorName ?? member?.fullName ?? '' }),
     [shownDraft, published, post, member],
   );
 
+  const saveState = (
+    <span className="text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
+      {stats.words.toLocaleString('vi-VN')} chữ, {stats.minutes} phút đọc.{' '}
+      {dirty ? (serverAt ? `Chưa lưu bài, nháp tự lưu lúc ${clock(Date.parse(serverAt))}` : keptAt ? `Chưa lưu, đã giữ trên máy lúc ${clock(keptAt)}` : 'Chưa lưu') : 'Đã lưu'}
+    </span>
+  );
+  const scheduledChip = post?.scheduledAt && !published && (
+    <span className="flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300" data-testid="scheduled-chip">
+      <CalendarClock size={12} /> Hẹn đăng {whenLabel(post.scheduledAt)}
+      <button type="button" aria-label="Huỷ hẹn giờ" title="Huỷ hẹn giờ" onClick={() => void cancelSchedule()} className="-my-1 -mr-1 rounded-full p-0.5 hover:bg-brand-100 dark:hover:bg-brand-500/20">
+        <X size={12} />
+      </button>
+    </span>
+  );
+  // On a phone three actions share the width: no icons, one line each.
+  const action = (look: string) => `${look} flex-1 whitespace-nowrap sm:flex-none max-md:px-2`;
+  const actions = (
+    <>
+      <button type="button" onClick={() => void onSave()} disabled={busy || (!dirty && Boolean(post))} className={action(published ? ui.button.primary : ui.button.secondary)}>
+        {busy && !setStatus.isPending ? <Loader2 size={16} className="animate-spin" /> : null} {published ? 'Cập nhật' : 'Lưu nháp'}
+      </button>
+      {!published && (
+        <button type="button" onClick={() => setScheduleOpen(true)} disabled={busy} className={action(ui.button.secondary)}>
+          {!phone && <CalendarClock size={16} />} Hẹn giờ
+        </button>
+      )}
+      {!published && (
+        <button type="button" onClick={() => void onPublish()} disabled={busy} className={action(ui.button.primary)}>
+          {setStatus.isPending ? <Loader2 size={16} className="animate-spin" /> : !phone && <Send size={16} />} Đăng bài
+        </button>
+      )}
+    </>
+  );
+
   return (
     <div className={`${ui.page.work} space-y-4`} data-testid="post-editor">
       <FormError id={fe.formErrorId} message={fe.formError} />
-      {/* Title bar: where you are, what state the article is in, and the two actions. It stays on top
-          while a long article scrolls, so saving never means scrolling back up. */}
-      <div className="sticky top-0 z-10 -mx-4 -mt-4 flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-4 py-3 dark:border-navy-700 dark:bg-navy-800 md:-mx-8 md:-mt-6 md:px-6">
+      {/* Title bar: where you are, what state the article is in, and from md the actions. It stays on top
+          while a long article scrolls, so saving never means scrolling back up. On a phone it is one row and
+          the actions stand at the foot (Plan EB). */}
+      <div data-testid="post-editor-head" className="sticky top-0 z-10 -mx-4 -mt-4 flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-4 py-3 dark:border-navy-700 dark:bg-navy-800 md:-mx-8 md:-mt-6 md:px-6">
         <button type="button" onClick={() => void leave()} aria-label="Về danh sách bài viết" className={ui.iconButton}>
           <ArrowLeft size={18} />
         </button>
@@ -355,33 +392,9 @@ function Editor({ post }: { post: AdminPost | null }) {
         <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${published ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300'}`}>
           {published ? 'Đã đăng' : 'Nháp'}
         </span>
-        {post?.scheduledAt && !published && (
-          <span className="flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300" data-testid="scheduled-chip">
-            <CalendarClock size={12} /> Hẹn đăng {whenLabel(post.scheduledAt)}
-            <button type="button" aria-label="Huỷ hẹn giờ" title="Huỷ hẹn giờ" onClick={() => void cancelSchedule()} className="-my-1 -mr-1 rounded-full p-0.5 hover:bg-brand-100 dark:hover:bg-brand-500/20">
-              <X size={12} />
-            </button>
-          </span>
-        )}
-        <span className="text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
-          {stats.words.toLocaleString('vi-VN')} chữ, {stats.minutes} phút đọc.{' '}
-          {dirty ? (serverAt ? `Chưa lưu bài, nháp tự lưu lúc ${clock(Date.parse(serverAt))}` : keptAt ? `Chưa lưu, đã giữ trên máy lúc ${clock(keptAt)}` : 'Chưa lưu') : 'Đã lưu'}
-        </span>
-        <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
-          <button type="button" onClick={() => void onSave()} disabled={busy || (!dirty && Boolean(post))} className={`${published ? ui.button.primary : ui.button.secondary} flex-1 sm:flex-none`}>
-            {busy && !setStatus.isPending ? <Loader2 size={16} className="animate-spin" /> : null} {published ? 'Cập nhật' : 'Lưu nháp'}
-          </button>
-          {!published && (
-            <button type="button" onClick={() => setScheduleOpen(true)} disabled={busy} className={`${ui.button.secondary} flex-1 sm:flex-none`}>
-              <CalendarClock size={16} /> Hẹn giờ
-            </button>
-          )}
-          {!published && (
-            <button type="button" onClick={() => void onPublish()} disabled={busy} className={`${ui.button.primary} flex-1 sm:flex-none`}>
-              {setStatus.isPending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Đăng bài
-            </button>
-          )}
-        </div>
+        {!phone && scheduledChip}
+        {!phone && saveState}
+        {!phone && <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">{actions}</div>}
       </div>
 
       {localCopy && (
@@ -483,7 +496,7 @@ function Editor({ post }: { post: AdminPost | null }) {
             <label htmlFor="post-body" className={ui.label}>Nội dung</label>
             {/* Toolbar: the Markdown without remembering it. It sticks under the title bar while a long body scrolls by
                 (Plan CQ 3: the body grows with its text now, as Tài liệu's does). */}
-            <div className="sticky top-[4.5rem] z-[5] -mx-1 bg-white px-1 py-1 dark:bg-navy-800">
+            <div className="sticky top-[3.8125rem] z-[5] -mx-1 bg-white px-1 py-1 dark:bg-navy-800 md:top-[4.5rem]">
             <MarkdownToolbar apply={apply} onLink={openLink}>
               <ToolButton icon={AlignLeft} label="Căn trái (bỏ căn)" onClick={() => align('left')} />
               <ToolButton icon={AlignCenter} label="Căn giữa" onClick={() => align('center')} />
@@ -560,6 +573,15 @@ function Editor({ post }: { post: AdminPost | null }) {
           </section>
         </div>
       </div>
+
+      {phone && (
+        <div className="sticky bottom-0 z-20 -mx-4 -mb-4 border-t border-slate-200 bg-white px-4 pb-safe dark:border-navy-700 dark:bg-navy-900" data-testid="post-editor-bar">
+          <div className="space-y-2 py-2">
+            <div className="flex flex-wrap items-center gap-2">{scheduledChip}{saveState}</div>
+            <div className="flex gap-2">{actions}</div>
+          </div>
+        </div>
+      )}
 
       {linkOpen && <LinkDialog initial={linkOpen.label} onClose={() => setLinkOpen(null)} onInsert={(label, url) => {
         const text = bodyArea.current?.value ?? draft.body;
