@@ -28,9 +28,13 @@ export function useDeleteWebhookChannel() {
   });
 }
 
-/** A test message to the channel as the form stands; writes nothing. */
+/** A test message to the channel as the form stands. One that gets through clears the saved channel's last error. */
 export function useTestWebhookChannel() {
-  return useMutation({ mutationFn: (data: WebhookDraft) => api().testWebhookChannel(data) });
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: WebhookDraft) => api().testWebhookChannel(data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.webhooks }),
+  });
 }
 
 export function useFindTelegramChats() {

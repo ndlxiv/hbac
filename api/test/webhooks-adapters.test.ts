@@ -178,6 +178,58 @@ describe('sending', () => {
   });
 });
 
+describe('what Telegram refuses, in words that say what to do (Plan DX 6)', () => {
+  const tg: ChannelConfig = { provider: 'telegram', target: { chatId: '-1001' }, secret: TG_TOKEN };
+  const refuse = (status: number, body: object): FetchLike => async () => new Response(JSON.stringify(body), { status });
+  const notFound = { ok: false, error_code: 400, description: 'Bad Request: chat not found' };
+  const migrated = { ok: false, error_code: 400, description: 'Bad Request: group chat was upgraded to a supergroup chat', parameters: { migrate_to_chat_id: -1002003004005 } };
+  const hooked = { ok: false, error_code: 409, description: "Conflict: can't use getUpdates method while webhook is active; use deleteWebhook to delete the webhook first" };
+
+  it('chat not found: the same outcome as any 400, with the thing to check', async () => {
+    const out = await sendToChannel(env, tg, msg, refuse(400, notFound));
+    expect(out).toMatchObject({ status: 'dead', disable: false, malformed: true });
+    expect((out as { error: string }).error).toMatch(/không tìm thấy chat.*Chat ID/);
+    expect((out as { error: string }).error).not.toContain('Bad Request');
+  });
+  it('a group that became a supergroup: the new Chat ID', async () => {
+    const out = await sendToChannel(env, tg, msg, refuse(400, migrated));
+    expect(out).toMatchObject({ status: 'dead', disable: false, malformed: true });
+    expect((out as { error: string }).error).toContain('-1002003004005');
+    expect(cleanWebhookError((out as { error: string }).error, [TG_TOKEN])).toContain('-1002003004005');
+  });
+  it('409: the bot has a webhook elsewhere', async () => {
+    const found = await findTelegramChatsWith(env, TG_TOKEN, refuse(409, hooked));
+    expect(found.error).toMatch(/bot đang bật webhook/i);
+    expect(found.error).not.toContain('Conflict');
+  });
+  it('keeps the token out, and leaves other refusals and other providers as they were', async () => {
+    const out = await sendToChannel(env, tg, msg, refuse(400, { description: `Bad Request: nothing ${TG_TOKEN}` }));
+    expect((out as { error: string }).error).toContain('Kênh không nhận tin này');
+    expect(JSON.stringify(out)).not.toContain(TG_TOKEN);
+    const other = await sendToChannel(env, { provider: 'generic', target: { url: 'https://hooks.example.com/in' }, secret: '' }, msg, refuse(400, notFound));
+    expect((other as { error: string }).error).toContain('Kênh không nhận tin này');
+  });
+});
+
+describe('every request names itself (Plan DX 7)', () => {
+  it('sends a User-Agent to each provider and to getUpdates', async () => {
+    const seen: string[] = [];
+    const record: FetchLike = async (_u, init) => {
+      seen.push(new Headers(init.headers).get('user-agent') ?? '');
+      return new Response(JSON.stringify({ ok: true, result: [] }), { status: 200 });
+    };
+    const channels: ChannelConfig[] = [
+      { provider: 'ntfy', target: { origin: 'https://ntfy.sh', topic: 'a' }, secret: '' },
+      { provider: 'discord', target: {}, secret: DISCORD },
+      { provider: 'telegram', target: { chatId: '1' }, secret: TG_TOKEN },
+      { provider: 'generic', target: { url: 'https://hooks.example.com/in' }, secret: 'k' },
+    ];
+    for (const c of channels) await sendToChannel(env, c, msg, record);
+    await findTelegramChatsWith(env, TG_TOKEN, record);
+    expect(seen).toEqual(Array(5).fill('HBAC-Webhook/1.0'));
+  });
+});
+
 describe('finding the Telegram groups', () => {
   it('lists the groups that wrote to the bot, groups before private chats, with their topics', () => {
     const chats = chatsFromUpdates([
@@ -197,6 +249,8 @@ describe('finding the Telegram groups', () => {
     const fetchOk: FetchLike = async (u) => { seen = u; return new Response(JSON.stringify({ ok: true, result: [] }), { status: 200 }); };
     expect(await findTelegramChatsWith(env, TG_TOKEN, fetchOk)).toEqual({ chats: [], error: null });
     expect(seen.startsWith('https://api.telegram.org/bot')).toBe(true);
+    // Plan DX 6: the newest 100 updates, however long the queue is.
+    expect(new URL(seen).searchParams.get('offset')).toBe('-100');
     const r = await findTelegramChatsWith(env, TG_TOKEN, async () => new Response(`unauthorized ${TG_TOKEN}`, { status: 401 }));
     expect(r.error).toBeTruthy();
     expect(r.error).not.toContain(TG_TOKEN);

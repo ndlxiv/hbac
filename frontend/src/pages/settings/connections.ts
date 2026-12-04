@@ -1,7 +1,7 @@
 import type { WebhookChannel, WebhookProvider } from '@hbac/contract';
 
 /**
- * Kết nối (Plan DW): the cards of Cài đặt → Kết nối, after Kaneo's Integrations. Each is a service HBAC is joined to;
+ * Kết nối (Plan DW): the rows of Cài đặt → Kết nối, after Kaneo's Integrations. Each is a service HBAC is joined to;
  * the address holds the open one (`?settings=connections&connect=discord`).
  */
 export type ConnectionId = 'email' | 'google' | 'ntfy' | 'discord' | 'telegram' | 'webhook';
@@ -24,14 +24,14 @@ export const CONNECTIONS: readonly Connection[] = [
   { id: 'webhook', label: 'Webhook', about: 'Gửi thông báo tới một địa chỉ bất kỳ, kèm chữ ký.', provider: 'generic' },
 ];
 
-/** The card an address names; anything else is the grid. */
+/** The service an address names; anything else is the list. */
 export function connectionOf(id: string | null): Connection | null {
   return CONNECTIONS.find((c) => c.id === id) ?? null;
 }
 
 export type ConnectionTone = 'ok' | 'warn' | 'error' | 'off' | 'wait';
 
-/** How a card stands, in words (a dot beside them is never the only sign) and the button it offers. */
+/** How a service stands, in words (a dot beside them is never the only sign) and the button it offers. */
 export interface ConnectionState {
   tone: ConnectionTone;
   text: string;

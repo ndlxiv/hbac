@@ -69,6 +69,9 @@ export async function updateChannel(db: D1Database, id: number, w: ChannelWrite,
   return (r.meta?.changes ?? 0) > 0;
 }
 
+export const clearChannelError = (db: D1Database, id: number): Promise<D1Result> =>
+  db.prepare('UPDATE webhook_channels SET last_error = NULL WHERE id = ?').bind(id).run();
+
 export async function deleteChannelRow(db: D1Database, id: number): Promise<ChannelRow | null> {
   const row = await getChannelRow(db, id);
   if (!row) return null;
@@ -94,6 +97,9 @@ export async function enqueueWebhooks(db: D1Database, items: readonly QueuedWebh
   );
   for (let i = 0; i < statements.length; i += 50) await db.batch(statements.slice(i, i + 50));
 }
+
+export const deletePendingWebhooks = (db: D1Database, eventKey: string): Promise<D1Result> =>
+  db.prepare("DELETE FROM webhook_outbox WHERE event_key = ? AND status = 'pending'").bind(eventKey).run();
 
 export interface ClaimedWebhook {
   id: number;

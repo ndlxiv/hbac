@@ -1,5 +1,130 @@
 # Implementation Plans
 
+# Plan DY: Nâng cấp frontend lên React 19, Tailwind 4, thêm Base UI (ĐÃ DUYỆT 04/12/2026)
+
+Chọn 04/12/2026 ("Nâng cấp như Kaneo"). Làm sau khi Plan DX vào `staging`, trên nhánh riêng, trước Plan DZ.
+Chỉ nâng nền tảng: giao diện không đổi.
+
+## Đã quyết
+
+1. **Máy cũ (chấp nhận).** Tailwind 4 cần Safari 16.4, Chrome 111, Firefox 128 trở lên. Thấp hơn thì trang vỡ giao diện, kể cả trang công khai.
+2. **Ngân sách tải: được nới** (duyệt 04/12/2026). Gói đầu đang 149,3 trên trần 150 KB gzip. Sau khi nâng, đo và đặt trần
+   mới sát số đo (thừa vài KB), ghi số cũ và mới vào `tools/perf-budget.mjs`.
+3. `docs/decisions.md` và ghi chú trong `tailwind.config.ts` ("v4 không có kế hoạch") được cập nhật theo quyết định này.
+
+## Các bước, mỗi bước một PR vào `staging`
+
+1. **React 19** ở `frontend`, `shared/article`, `api` (SSR bài viết) cùng `@types/*`, thư viện kèm theo. Giữ khớp HTML
+   SSR và trình duyệt (`article-ssr.test.ts`).
+2. **Tailwind 4:** bảng màu và font sang `@theme`, chạy công cụ nâng cấp chính thức rồi soát tay: `outline-none`, dấu `!`,
+   `space-y-*`, viền và ring mặc định, `dark:` theo class, `hover:` trên màn cảm ứng.
+3. **Base UI:** chỉ thêm khi Plan DZ cần (popover, menu), nằm trong chunk lazy.
+
+## Nghiệm thu
+
+Chụp mọi màn và hộp thoại chính trước và sau (390 và 1280 px, sáng và tối) rồi so ảnh; typecheck, lint, unit, build,
+budget, toàn bộ e2e; thử trên điện thoại thật ở staging trước khi lên `main`.
+
+# Plan DZ: Bộ lọc và ô tìm kiểu Kaneo cho mọi danh sách có lọc (ĐÃ DUYỆT 04/12/2026, sau Plan DY)
+
+- Thanh chung: ô tìm (phím `/` để nhảy vào, Esc để xoá), nút "Lọc" mở menu nhiều tầng (tiêu chí rồi giá trị), nút
+  "Hiển thị" ở màn có tuỳ chọn hiển thị, hàng chip đang lọc có nút xoá từng cái và xoá hết.
+- Một bộ component dùng chung thay `FilterBar`, `FilterPills`, `PhoneFilter`; bộ lọc vẫn nằm trong địa chỉ, link cũ giữ nguyên.
+- Màn áp dụng: Công việc, Thành viên, Thu/Chi, Duyệt, Sự kiện, Thông báo, Tài liệu, Bài viết, Gửi mail, Thống kê, Nhật ký.
+  Làm Công việc trước để bạn xem, rồi mới trải ra.
+- Điện thoại: menu Lọc là tấm trượt từ dưới như hiện nay.
+- Không thêm API, không thêm tìm kiếm toàn app.
+
+---
+
+# Plan DX: Sửa lỗi đẩy thông báo sau khi đối chiếu Kaneo, thêm hướng dẫn từng bước và logo (ĐÃ DUYỆT 04/12/2026)
+
+Đối chiếu với Kaneo tại commit `654267a92` (`D:\Repo\kaneo`, MIT): `apps/api/src/plugins/{discord,telegram,generic-webhook}`,
+`notification-preferences/delivery.ts` (ntfy), `utils/outbound-request.ts`, `apps/web/src/components/project/integrations/`,
+`apps/docs/core/integrations/*.mdx`.
+
+## Đã đối chiếu, giữ nguyên cách của HBAC
+
+| Điểm | Kaneo | HBAC |
+|---|---|---|
+| ntfy tiếng Việt | header `Title`, mã hoá RFC 2047 | JSON publish, không cần mã hoá |
+| Chặn mention Discord | chèn ký tự ẩn vào chữ | `allowed_mentions: { parse: [] }` |
+| Telegram trả lỗi | kiểm tra thêm trường `ok` | theo mã HTTP, API chính thức trả mã lỗi khi `ok` sai |
+| Gửi lỗi | ghi log, không thử lại | hàng đợi, thử lại, tự tắt kênh hỏng |
+| Chuyển hướng, thời gian chờ | `redirect: manual`, 10 đến 15 giây | `redirect: manual`, 5 giây |
+
+## Lỗi cần sửa
+
+1. **Token ntfy đã lưu có thể bị gửi sang máy chủ khác.** Sửa hoặc gửi thử kênh ntfy với địa chỉ máy chủ mới mà để trống ô
+   token thì token cũ được gửi tới máy chủ mới (`saveWebhookChannel`, `draftConfig`). Chỉ người có `settings.manage` làm được,
+   nhưng người đó vốn không đọc được token. Kaneo bắt nhập lại token khi đổi máy chủ Telegram.
+   Sửa: đổi máy chủ ntfy thì không dùng lại token đã lưu: gửi không token, hoặc nhập token mới (ô token báo rõ).
+2. **Lọc dữ liệu cá nhân xoá nhầm năm và ngày.** Mẫu số điện thoại bắt mọi chuỗi từ 7 chữ số có gạch ngang:
+   "Tuyển Gen 2026-2027" ra "Tuyển Gen …" (đã chạy thử). "2026-12-05" cũng vậy. Sửa: chỉ lọc chuỗi giống số điện thoại
+   (bắt đầu bằng `0` hoặc `+`, 9 đến 12 chữ số), và số dài từ 7 chữ số viết liền hoặc phân nhóm bằng dấu chấm như số tiền.
+   Bổ sung (duyệt 04/12/2026): dãy số viết cách nhau bằng dấu cách, tổng từ 10 chữ số (số tài khoản `1903 1234 5678`), cũng bị lọc.
+3. **Thu hồi thông báo không huỷ tin đang chờ.** Tin chờ thử lại vẫn ra kênh sau khi thông báo đã thu hồi.
+   Sửa: `deleteAnnouncement` xoá các dòng `webhook_outbox` đang chờ có `event_key = a:<id>`.
+4. **Nhắc sự kiện có thể ra kênh hai lần.** Khoá chống trùng là mã dòng thông báo, nên người được mời thêm trong cùng mốc
+   nhắc tạo ra một tin thứ hai. Sửa: khoá `ev:<id sự kiện>:<mốc>:<giờ bắt đầu>`.
+5. **Hướng dẫn Telegram còn thiếu.** "Tìm nhóm" thấy được nhóm khi bot vừa được thêm vào (`my_chat_member`), nhưng Telegram
+   chỉ giữ cập nhật 24 giờ, và bot bật privacy mode nên không nhận tin nhắn thường. Hướng dẫn hiện tại ("nhắn một tin trong
+   nhóm") vì vậy có thể không có tác dụng. Sửa: hướng dẫn nhắn `/start@tên_bot`.
+6. **Lỗi Telegram khó hiểu.** `409` (bot đang bật webhook), `400 chat not found`, nhóm đã đổi thành supergroup
+   (`migrate_to_chat_id`) hiện chỉ là câu chung kèm nguyên văn tiếng Anh của Telegram. Sửa: mỗi trường hợp một câu tiếng Việt
+   nói việc cần làm. `getUpdates` dùng `offset=-100` để lấy 100 cập nhật mới nhất khi hàng chờ dài hơn 100.
+7. **Nhỏ:** thêm header `User-Agent: HBAC-Webhook/1.0`; gửi thử thành công với kênh đã lưu thì xoá "Lỗi gần nhất".
+
+## Giao diện kết nối, theo kiểu Kaneo
+
+- **Logo:** Discord và Telegram lấy hình từ `apps/web/src/components/icons` của Kaneo; ntfy và Google Sheets từ gói
+  Simple Icons (CC0), chép nguyên đường dẫn SVG, không vẽ lại. Email và Webhook giữ icon lucide. Màu hãng chỉ ở logo.
+  SVG nằm trong chunk Kết nối, không tải gì từ ngoài.
+- **Trang mỗi dịch vụ:** đầu trang có logo, tên, nhãn trạng thái. Khi chưa có kênh, hiện luôn **các bước đánh số** ngay trên
+  trang (như `IntegrationSteps`): bước làm ở app kia, ô cần dán, bước chọn loại tin, nút Gửi thử, nút Kết nối.
+  Dấu tick khi bước đã đủ. Khi đã có kênh: danh sách kênh như hiện nay, hướng dẫn gập trong "Cách kết nối".
+- **Ghi chú theo nền tảng**, viết từ tài liệu Kaneo và các điểm riêng của HBAC:
+  - Discord: Cài đặt kênh, Tích hợp, Webhook, chép URL; cách lấy mã thread; kênh dạng forum bắt buộc có thread.
+  - Telegram: @BotFather, `/newbot`; thêm bot vào nhóm hoặc làm quản trị kênh; `/start@tên_bot`; Tìm nhóm; chủ đề.
+  - ntfy: cài app, đăng ký topic; nhập máy chủ không kèm topic; topic trên `ntfy.sh` không token là công khai.
+  - Webhook: mẫu payload, các header, đoạn mã kiểm chữ ký. Chữ ký tính trên `<timestamp>.<body>`
+    (khác Kaneo chỉ ký body), nên phải ghi rõ.
+  - Chung: cảnh báo "token như mật khẩu", loại tin nào ra kênh, cách xoay khoá và ngắt kết nối.
+- Mỗi chỗ có nút chép cho mẫu lệnh. Chữ theo `docs/wording.md`, không dùng `·` và `—`.
+
+Không đổi: nhiều kênh mỗi nền tảng, quyền `settings.manage`, schema D1, các action.
+
+## Commit và nghiệm thu
+
+1. Lỗi 1 đến 4, mỗi lỗi có test thất bại trước rồi mới sửa.
+2. Lỗi 5 đến 7.
+3. Logo và trang kết nối có các bước.
+4. e2e (`webhooks`, `settings-merge`), axe, 390 và 1280 px, sáng và tối; `AGENTS.md`.
+
+Typecheck, lint, unit, build, budget, e2e xanh. Sonnet code, phiên chính review, PR vào `staging`.
+
+## Chưa xác minh, cần thử trên staging
+
+- Gửi thật tới ntfy, Discord, Telegram. Discord có thể trả `429` cho IP dùng chung của Cloudflare Workers.
+- Số truy vấn D1 mỗi lần chạy trên gói Free khi `mailTick` gửi 10 tin cùng lúc với hàng đợi mail.
+
+## Phần 5: Đầu trang và mục con kiểu Kaneo (ĐÃ DUYỆT 04/12/2026, làm sau phần 1 đến 4)
+
+Đã chọn 04/12/2026: **giữ hộp nổi** (Plan BY không đổi), đầu trang kiểu Kaneo, **tab thành mục con ở thanh bên**.
+
+- **Thanh đường dẫn mỏng** (khoảng 48 px) ở đầu khung phải: "Câu lạc bộ › Thành viên › Ban" và nút đóng. Ở trang một kết nối:
+  "Hệ thống › Kết nối › Discord", bấm "Kết nối" là quay về (thay nút quay lại hiện có, vẫn hỏi nếu chưa lưu).
+- **Tiêu đề trang** nằm trong vùng cuộn: tiêu đề, một dòng mô tả, nút của mục ở bên phải. Một cột căn giữa, rộng vừa phải;
+  mục có bảng (Thành viên, Dữ liệu phân tích) dùng hết bề ngang.
+- **Mục con** thụt vào dưới "Thành viên" (Danh sách, Ban) và "Vai trò và quyền" (Vai trò, Cấp tạm), luôn mở. Bỏ hàng tab.
+  Người chỉ có quyền một phần thì chỉ thấy mục cha như hiện nay. Địa chỉ (`stab`) và các link cũ không đổi.
+- **Điện thoại:** giữ thanh đầu có nút quay lại. Danh sách mục hiện các mục con thành dòng thụt vào.
+- **Kết nối:** đổi lưới thẻ thành danh sách dòng như Kaneo (logo, tên, trạng thái, một dòng mô tả, nút), hai nhóm
+  "Gửi mail và dữ liệu" (Email, Google Sheets) và "Chat và webhook" (ntfy, Discord, Telegram, Webhook).
+- Ghi quyết định vào `docs/decisions.md`; sửa e2e đang bấm tab; axe, 390 và 1280 px, sáng và tối.
+
+---
+
 # Plan DW: Gộp Cài đặt, Kết nối dạng thẻ như Kaneo (ĐÃ DUYỆT 03/12/2026)
 
 ## Hiện trạng

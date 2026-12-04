@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { memoryKv, sqliteD1 } from './support/sqlite-d1';
-import { deliver, deliverEach, sendAnnouncement } from '../src/domain/inbox';
+import { deleteAnnouncement, deliver, deliverEach, sendAnnouncement } from '../src/domain/inbox';
+import { remindEventsDue } from '../src/domain/event-reminders';
 import { eventCreated } from '../src/domain/events';
 import { WEBHOOKS_NOW, deleteWebhookChannel, drainWebhooks, listWebhookChannels, purgeWebhooks, queueWebhooks, saveWebhookChannel, testWebhookChannel, webhookPayload } from '../src/domain/webhooks';
 import { mailTick } from '../src/scheduled';
@@ -51,6 +52,52 @@ describe('what leaves, and what never does', () => {
     expect(webhookPayload({ ...base, body: 'x'.repeat(900), kind: 'ANNOUNCEMENT', audience: { kind: 'all' } })!.body.length).toBe(300);
     expect(webhookPayload({ ...base, title: 'Mua đồ cho Lê An', kind: 'BILL_PENDING_APPROVAL' })).toMatchObject({ title: 'Có khoản chờ duyệt', body: '' });
     expect(webhookPayload({ ...base, body: 'Gọi 090 123 4567, gửi tới tv@example.com hoặc https://example.com/qr', kind: 'ANNOUNCEMENT', audience: { kind: 'all' } })?.body).toBe('Gọi …, gửi tới … hoặc …');
+  });
+});
+
+describe('what is taken out of club news (Plan DX 2)', () => {
+  const excerpt = (text: string) => webhookPayload({ title: text, body: text, link: '/', kind: 'ANNOUNCEMENT', audience: { kind: 'all' } })!;
+
+  it.each([
+    'Tuyển Gen 2026-2027',
+    'Năm học 2025 - 2026',
+    'Hạn nộp 2026-12-05',
+    'Từ 2026-12-05 - 2026-12-10',
+    'Từ 05/12/2026 đến 10/12/2026',
+    'Đợt 05.12.2026 - 10.12.2026',
+    'Đợt 05-12-2026 - 10-12-2026',
+    'Họp 19:00 - 21:30, 07h00 - 11h00',
+    'Phòng 302 - 303 - 304',
+    'Phí 500.000 đ cho 30 người',
+    'Giải thưởng 100000 đ',
+    'Khoá 2025 2026',
+    'Phòng 302 303 304',
+  ])('keeps years, dates, times and rooms: %s', (text) => {
+    expect(excerpt(text)).toMatchObject({ title: text, body: text });
+  });
+
+  it.each([
+    ['Gọi 0901234567 nhé', 'Gọi … nhé'],
+    ['Gọi 090 123 4567 nhé', 'Gọi … nhé'],
+    ['Gọi 090.123.4567 nhé', 'Gọi … nhé'],
+    ['Gọi 090-123-4567 nhé', 'Gọi … nhé'],
+    ['Gọi 090 - 123 - 4567 nhé', 'Gọi … nhé'],
+    ['Gọi (090) 123 4567 nhé', 'Gọi … nhé'],
+    ['Gọi +84 90 123 4567 nhé', 'Gọi … nhé'],
+    ['Gọi (+84) 90-123-4567 nhé', 'Gọi … nhé'],
+    ['Gọi +84901234567 nhé', 'Gọi … nhé'],
+    ['Máy bàn 024 3869 2008', 'Máy bàn …'],
+    ['Gọi 090 123 4567 - 091 234 5678', 'Gọi … - …'],
+    ['Số tài khoản 1903123456 tại TCB', 'Số tài khoản … tại TCB'],
+    ['Mã 1234567', 'Mã …'],
+    ['STK 1903 1234 5678 tại TCB', 'STK … tại TCB'],
+    ['STK 1234 567 890', 'STK …'],
+    ['STK 1903123456 78 nhé', 'STK … nhé'],
+    ['Chuyển 100 000 000 000 đ', 'Chuyển … đ'],
+    ['Chuyển 1.500.000 đ', 'Chuyển … đ'],
+    ['Quỹ còn 12.345.678đ', 'Quỹ còn …đ'],
+  ])('takes out a phone, a long number or a grouped amount: %s', (text, expected) => {
+    expect(excerpt(text)).toMatchObject({ title: expected, body: expected });
   });
 });
 
@@ -128,6 +175,43 @@ describe('queueing from the inbox', () => {
     await sendAnnouncement(env, admin, { title: 'Chỉ vài người', body: '', audience: { kind: 'members', memberIds: ['2', '3'] } });
     expect(outbox().map((r) => r.event_key)).toEqual(['a:1']);
     expect(calls).toHaveLength(1);
+  });
+
+  it('withdrawing an announcement drops its waiting messages and keeps the sent ones (Plan DX 3)', async () => {
+    const { env, channel, outbox, due } = setup();
+    await channel('A', ['ANNOUNCEMENT']);
+    await channel('B', ['ANNOUNCEMENT']);
+    answers = [200, 500];
+    await sendAnnouncement(env, admin, { title: 'Sẽ thu hồi', body: '', audience: { kind: 'all' } });
+    await sendAnnouncement(env, admin, { title: 'Giữ lại', body: '', audience: { kind: 'all' } });
+    const before = outbox().filter((r) => r.event_key === 'a:1').map((r) => r.status);
+    expect(before.sort()).toEqual(['pending', 'sent']);
+    await deleteAnnouncement(env, admin, 1);
+    expect(outbox().filter((r) => r.event_key === 'a:1').map((r) => r.status)).toEqual(['sent']);
+    expect(outbox().filter((r) => r.event_key === 'a:2')).toHaveLength(2);
+    const sentBefore = calls.length;
+    due();
+    await drainWebhooks(env, { limit: 10 });
+    expect(calls.slice(sentBefore).map((c) => c.body).join()).not.toContain('Sẽ thu hồi');
+  });
+
+  it('an event reminder is one message for its moment, however many runs reach it (Plan DX 4)', async () => {
+    const { env, db, channel, outbox } = setup();
+    await channel('Nhắc', ['EVENT_REMINDER']);
+    db.raw.prepare("INSERT INTO events (id, title, kind, location, starts_at, audience, created_by) VALUES (7, 'Họp CLB', 'meeting', '', '2026-11-28T19:00', '{\"kind\":\"all\"}', 1)").run();
+    const now = Date.UTC(2026, 10, 28, 11, 0); // 18:00 in Vietnam, an hour before
+    expect((await remindEventsDue(env, now)).people).toBe(4);
+    // Someone invited later in the same moment: their own inbox row and no second message.
+    db.raw.prepare("INSERT INTO members (id, full_name, email) VALUES (5, 'Mới', 'moi@x.vn')").run();
+    expect((await remindEventsDue(env, now + 5 * 60_000)).people).toBe(1);
+    expect(outbox().map((r) => r.event_key)).toEqual(['ev:7:60:2026-11-28T19:00']);
+    expect(calls).toHaveLength(1);
+    expect((db.raw.prepare("SELECT COUNT(*) AS n FROM notifications WHERE kind = 'EVENT_REMINDER'").get() as { n: number }).n).toBe(5);
+    // Moved to another hour, it is a new message.
+    db.raw.prepare("UPDATE events SET starts_at = '2026-11-28T19:30' WHERE id = 7").run();
+    db.raw.prepare("INSERT INTO members (id, full_name, email) VALUES (6, 'Sau nữa', 'sau@x.vn')").run();
+    expect((await remindEventsDue(env, now + 35 * 60_000)).people).toBe(1);
+    expect(outbox().map((r) => r.event_key)).toEqual(['ev:7:60:2026-11-28T19:00', 'ev:7:60:2026-11-28T19:30']);
   });
 
   it('a channel that does not list the kind, or is switched off, gets nothing; so does the whole feature when it is off', async () => {
@@ -324,6 +408,33 @@ describe('the channels, as the settings screen reads them', () => {
     await expect(saveWebhookChannel(s.env, admin, { id, name: 'Telegram', provider: 'telegram', target: { chatId: '-100123' }, secret: '', kinds: ['ANNOUNCEMENT'], enabled: true })).rejects.toThrow(/Token bot/);
   });
 
+  it('never sends a saved ntfy token to another server (Plan DX 1)', async () => {
+    const s = setup();
+    const base = { name: 'ntfy', provider: 'ntfy', kinds: ['ANNOUNCEMENT'], enabled: true };
+    const id = (await saveWebhookChannel(s.env, admin, { ...base, target: { origin: 'https://ntfy.example.com', topic: 'clb' }, secret: 'tk_saved_token' })).id;
+    const auth = () => calls[calls.length - 1]!.headers.authorization;
+
+    // The same server written another way: the token stays.
+    await testWebhookChannel(s.env, { id, provider: 'ntfy', target: { origin: 'HTTPS://NTFY.Example.com/', topic: 'clb' } });
+    expect(auth()).toBe('Bearer tk_saved_token');
+    // A test send to another server goes without it; one with a typed token uses that one.
+    await testWebhookChannel(s.env, { id, provider: 'ntfy', target: { origin: 'https://other.example.org', topic: 'clb' } });
+    expect(calls[calls.length - 1]!.url).toBe('https://other.example.org/');
+    expect(auth()).toBeUndefined();
+    await testWebhookChannel(s.env, { id, provider: 'ntfy', target: { origin: 'https://other.example.org', topic: 'clb' }, secret: 'tk_typed' });
+    expect(auth()).toBe('Bearer tk_typed');
+
+    // Saved with the same server written another way: kept.
+    expect(await saveWebhookChannel(s.env, admin, { ...base, id, target: { origin: 'https://NTFY.example.com/', topic: 'clb' }, secret: '' })).toMatchObject({ hasSecret: true, secretTail: 'oken' });
+    // Saved with another server and no token typed: the old one is not kept.
+    expect(await saveWebhookChannel(s.env, admin, { ...base, id, target: { origin: 'https://other.example.org', topic: 'clb' }, secret: '' })).toMatchObject({ hasSecret: false, secretTail: '' });
+    expect((s.db.raw.prepare('SELECT secret_enc FROM webhook_channels WHERE id = ?').get(id) as { secret_enc: string }).secret_enc).toBe('');
+    calls = [];
+    await deliver(s.env, [1], { kind: 'ANNOUNCEMENT', title: 'Họp', body: '', link: '/notifications', audience: { kind: 'all' } });
+    expect(calls[0]!.url).toBe('https://other.example.org/');
+    expect(auth()).toBeUndefined();
+  });
+
   it('refuses a bad address, no kind, no name and a missing encryption key', async () => {
     const s = setup();
     const base = { name: 'K', provider: 'generic', target: { url: HOOK }, kinds: ['ANNOUNCEMENT'], enabled: true };
@@ -346,6 +457,23 @@ describe('the channels, as the settings screen reads them', () => {
     expect(failed.error).not.toContain('hooks.example.com');
     expect((await testWebhookChannel(s.env, { provider: 'generic', target: { url: 'https://10.0.0.1/x' } })).error).toMatch(/tên miền công khai/);
     // A test writes nothing: the channel's own record is as it was.
+    expect(s.chan(id).last_error).toBeNull();
+  });
+
+  it('a test that gets through clears the last error of the saved channel, not one of an edited form (Plan DX 7)', async () => {
+    const s = setup();
+    const id = await s.channel();
+    const broken = () => s.db.raw.prepare("UPDATE webhook_channels SET last_error = 'Kênh đang lỗi (500).' WHERE id = ?").run(id);
+    const form = { id, provider: 'generic', target: { url: HOOK } };
+    broken();
+    for (const edited of [{ ...form, target: { url: `${HOOK}/khac` } }, { ...form, secret: 'khoa-khac' }]) {
+      expect((await testWebhookChannel(s.env, edited)).ok).toBe(true);
+      expect(s.chan(id).last_error).toContain('500');
+    }
+    answers = [500];
+    expect((await testWebhookChannel(s.env, form)).ok).toBe(false);
+    expect(s.chan(id).last_error).toContain('500');
+    expect((await testWebhookChannel(s.env, form)).ok).toBe(true);
     expect(s.chan(id).last_error).toBeNull();
   });
 

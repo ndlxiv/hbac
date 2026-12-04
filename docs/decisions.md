@@ -8,6 +8,13 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-12-04: Cài đặt stays a dialog, with a Kaneo-style head and tabs as sub-items (Plan DX part 5)
+
+Chosen by the user from previews. Cài đặt is still the one dialog over any screen (Plan BY unchanged). Over each page a
+thin path bar and, under it, the title with its buttons, one line and a centred column (tables take the width). The
+tabs of Thành viên and Vai trò became sub-items indented in the left column, and Kết nối's grid of cards became rows in
+two groups. Addresses (`settings`, `stab`, `connect`) and old links are unchanged.
+
 ## 2026-12-03: Club notifications can go to outside channels (Plan DV)
 
 Holders of `settings.manage` configure ntfy, Discord, Telegram and generic HTTPS channels. The Worker only

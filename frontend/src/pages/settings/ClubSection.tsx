@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { getApi } from '../../api';
 import { FieldError, FormError } from '../../components/ui/FieldError';
 import { useFieldErrors } from '../../hooks/use-field-errors';
@@ -14,15 +14,13 @@ import { MailKindsPanel } from './MailKindsPanel';
 import { SchedulesPanel } from './SchedulesPanel';
 import { MembersPanel } from './MembersPanel';
 import { RolesPanel } from './RolesPanel';
-import { ANCHOR_PARAM, TAB_PARAM, withSectionParam } from './account-dialog';
+import { ANCHOR_PARAM, TAB_PARAM } from './account-dialog';
 import { useSettingsAbout } from './settings-actions';
-import { activeTab, SETTINGS_GROUPS, visibleTabs, type SettingsKey } from './settings-sections';
-import { Tabs } from '../../components/ui/Tabs';
+import { activeTab, SETTINGS_GROUPS, type SettingsKey } from './settings-sections';
 import { useAuth } from '../../contexts/auth';
 import { SaveBar, SettingsCard, SettingsRow } from './settings-ui';
 import { TeamsPanel } from './TeamsPanel';
 import { GrantsPanel } from './GrantsPanel';
-import { useNavigate } from 'react-router-dom';
 
 // Plan AF: the Google connection, with its mail-queries hooks, only when its section opens.
 // Plan U: periods, export keys and the tables, only when its section opens.
@@ -38,34 +36,15 @@ function TabAbout({ text }: { text: string }) {
 }
 
 /**
- * A section with tabs (Plan DW): Thành viên | Ban, Vai trò | Cấp tạm. Each tab follows its own permission, the open one is
- * in the address (`stab`, replaced as the members table's filters are), and someone who may open one has no tab row.
+ * The open tab of a section with tabs (Plan DW): Thành viên (Danh sách, Ban), Vai trò (Vai trò, Cấp tạm). Each follows its
+ * own permission and is named in the address (`stab`); the dialog's column draws them as sub-items (Plan DX part 5).
  */
 function TabbedSection({ section, children }: { section: 'members' | 'roles'; children: (tab: string) => ReactNode }) {
   const { can } = useAuth();
   const [params] = useSearchParams();
-  const navigate = useNavigate();
-  const location = useLocation();
   const def = SETTINGS_GROUPS.flatMap((g) => g.sections).find((s) => s.key === section)!;
-  const tabs = visibleTabs(def, can);
   const tab = activeTab(def, params.get(TAB_PARAM), can);
-  if (!tab) return null;
-  return (
-    <div className={ui.stack}>
-      {tabs.length > 1 && (
-        <Tabs
-          items={tabs.map((t) => ({ key: t.key, label: t.label }))}
-          value={tab}
-          label={def.label}
-          idPrefix={`${section}-tab-`}
-          onChange={(k) => navigate({ search: withSectionParam(location.search, TAB_PARAM, k) }, { replace: true, state: location.state })}
-        />
-      )}
-      <div role={tabs.length > 1 ? 'tabpanel' : undefined} aria-labelledby={tabs.length > 1 ? `${section}-tab-${tab}` : undefined} className={ui.stack}>
-        {children(tab)}
-      </div>
-    </div>
-  );
+  return tab ? <>{children(tab)}</> : null;
 }
 
 /** One of the club's sections inside the Cài đặt dialog (Plan BY, merged by Plan DW); each only loads its own data. */

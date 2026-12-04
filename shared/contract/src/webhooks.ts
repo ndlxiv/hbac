@@ -72,6 +72,18 @@ export interface WebhookTarget {
   url?: string;
 }
 
+/**
+ * The server an ntfy address names, written one way (lower case, no trailing slash, no default port), or '' when it is
+ * not an address. Two channel forms with the same value talk to the same server (Plan DX 1).
+ */
+export function ntfyServer(origin: string | null | undefined): string {
+  try {
+    return new URL(String(origin ?? '').trim()).origin;
+  } catch {
+    return '';
+  }
+}
+
 export const WEBHOOK_NAME_MAX = 80;
 /** ntfy topics: letters, digits, underscore and dash. */
 export const NTFY_TOPIC_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;

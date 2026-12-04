@@ -1,6 +1,6 @@
 import { friendlyError, MAIL_GROUP_LABEL, MAIL_GROUPS, type Bank, type MailGroup } from '@hbac/contract';
 import { BellRing, Camera, Clock, ChartColumn, ChevronLeft, ChevronRight, Info, Landmark, Loader2, Plug, ShieldCheck, SunMoon, UserRound, Users, X, type LucideIcon } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { getApi } from '../../api';
 import { Avatar } from '../../components/ui/Avatar';
@@ -19,11 +19,13 @@ import { FieldError, FormError } from '../../components/ui/FieldError';
 import { useAdoptProfile, useAppData, useGenChipsOf, useMyMailPrefs, useSetMyAvatar, useSetMyMailPrefs } from '../../services/queries';
 import { Switch } from '../../components/ui/Switch';
 import { GenChips } from '../../components/ui/MemberBadges';
-import { ACCOUNT_SECTIONS, MENU, SETTINGS_PARAM, accountView, currentSettingsAddress, withAccountDialog, type AccountSection, type AccountSectionKey, type SettingsEntry } from './account-dialog';
+import { ACCOUNT_SECTIONS, CONNECT_PARAM, MENU, SETTINGS_PARAM, TAB_PARAM, accountView, currentSettingsAddress, withAccountDialog, withSectionParam, type AccountSection, type AccountSectionKey, type SettingsEntry } from './account-dialog';
 import { AvatarEditor } from './AvatarEditor';
+import { connectionOf } from './connections';
 import { SectionHead } from './settings-actions';
+import { Breadcrumb, PageHead, type Crumb } from './settings-head';
 import { SaveBar, SettingsCard, SettingsRow } from './settings-ui';
-import { visibleGroups, type SettingsKey } from './settings-sections';
+import { activeTab, visibleGroups, visibleTabs, type SettingsKey } from './settings-sections';
 import { Select } from '../../components/ui/Select';
 
 const ICONS: Record<AccountSectionKey | SettingsKey, LucideIcon> = {
@@ -46,11 +48,19 @@ const ClubSection = lazy(() => import('./ClubSection').then((m) => ({ default: m
 
 const groupHead = 'px-3 pb-1.5 pt-5 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400';
 
+/** The sections whose page is a table: they take the whole width, the others a centred column. */
+const FULL_WIDTH: readonly string[] = ['members', 'analytics'];
+
+const NAV_ROW = 'flex w-full items-center gap-3 rounded-[10px] text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400';
+const NAV_ON = 'bg-brand-100 font-semibold text-brand-800 dark:bg-brand-500/15 dark:text-brand-200';
+const NAV_OFF = 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-navy-700';
+
 /**
  * Cài đặt, every setting in one dialog over the screen (Plan BI; Plan BY, the user's word, 05/11/2026,
  * as Claude's settings): the member's own and the club's sections they may open. From lg a column of
- * sections beside the open one; on a phone the whole screen, the list first, then one section. What a
- * section does beyond its fields (a member's roles, a new Ban) opens a dialog over it. Unsaved changes
+ * sections beside the open one, a section's tabs indented under it, and over the page a path bar and the
+ * page's title row (Plan DX part 5, after Kaneo); on a phone the whole screen, the list first, then one
+ * page. What a section does beyond its fields (a member's roles, a new Ban) opens a dialog over it. Unsaved changes
  * are asked about before they are left behind, since a press beside the dialog is an easy slip.
  */
 /** The phone head's round buttons: 40 px, in the 52 px bar. */
@@ -67,6 +77,11 @@ export function AccountDialog() {
   const club = groups.flatMap((g) => g.sections);
   const view = accountView(params.get(SETTINGS_PARAM), wide, club);
   const clubOpen = club.find((s) => s.key === view?.key) ?? null;
+  // Where one is inside the section: its tab (a sub-item of the column), or a service of Kết nối.
+  const tabs = clubOpen ? visibleTabs(clubOpen, can) : [];
+  const tab = clubOpen ? activeTab(clubOpen, params.get(TAB_PARAM), can) : null;
+  const subTab = tabs.length > 1 ? tabs.find((t) => t.key === tab) ?? null : null;
+  const connection = clubOpen?.key === 'connections' ? connectionOf(params.get(CONNECT_PARAM)) : null;
   const depth = (location.state as AccountDialogState | null)?.acct ?? 0;
 
   // An address from before Plan DW (mail already sent, a shared link) is replaced by where its section went.
@@ -75,8 +90,10 @@ export function AccountDialog() {
     if (current !== null) navigate({ search: current }, { replace: true, state: location.state });
   }, [current, navigate, location.state]);
 
-  // What a section adds to the head (its buttons, its own line), and whether it holds unsaved changes.
+  // What a section adds to the head (its buttons, its own line, a service's mark and state), and whether it holds unsaved changes.
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [before, setBefore] = useState<HTMLElement | null>(null);
+  const [after, setAfter] = useState<HTMLElement | null>(null);
   const [about, setAbout] = useState<string | null>(null);
   const dirty = useRef(false);
   const mayLeave = async () => {
@@ -85,10 +102,11 @@ export function AccountDialog() {
     if (ok) dirty.current = false;
     return ok;
   };
-  // A section (a card of Kết nối) asks the same question before its own way back, through the context (Plan DW).
-  const mayLeaveNow = useRef(mayLeave);
-  mayLeaveNow.current = mayLeave;
-  const head = useMemo(() => ({ slot, setAbout, setDirty: (d: boolean) => { dirty.current = d; }, confirmLeave: () => mayLeaveNow.current() }), [slot]);
+  const head = useMemo(
+    // A phone keeps its own head, so a page there draws its mark and state itself (`title` null).
+    () => ({ slot, title: wide ? { before, after } : null, setAbout, setDirty: (d: boolean) => { dirty.current = d; } }),
+    [slot, before, after, wide],
+  );
 
   // Back past every entry the dialog stands on; a dialog opened from a link goes away in place.
   const close = () => {
@@ -98,70 +116,108 @@ export function AccountDialog() {
       else navigate({ search: withAccountDialog(location.search, null) }, { replace: true, state: location.state });
     });
   };
-  // A computer swaps sections in place; a phone steps from the list into one, so Back returns to the list.
-  const go = (key: string) => {
+  // A computer swaps pages in place; a phone steps from the list into one, so Back returns to the list.
+  const go = (key: string, toTab?: string) => {
+    // The page already open: nothing is left, so nothing is asked.
+    if (view?.key === key && (toTab === undefined || toTab === tab)) return;
     void mayLeave().then((ok) => {
       if (!ok) return;
       const step = !wide && key !== MENU && view === null;
       navigate(
-        { search: withAccountDialog(location.search, key) },
+        { search: withAccountDialog(location.search, toTab ? { section: key, tab: toTab } : key) },
         { replace: !step, state: { ...((location.state as object | null) ?? {}), acct: step ? depth + 1 : depth } },
       );
     });
   };
 
-  // Moving between the list and a section on a phone: the new heading is read out.
+  // A service's page back to the list of Kết nối: Back when it was opened from there; a link that opened it has no list
+  // behind it to step back to. Unsaved edits are asked about first.
+  const toConnections = () => {
+    void mayLeave().then((ok) => {
+      if (!ok) return;
+      const state = (location.state as AccountDialogState | null) ?? {};
+      if (state.conn) navigate(-1);
+      else navigate({ search: withSectionParam(location.search, CONNECT_PARAM, null) }, { replace: true, state });
+    });
+  };
+  const phoneBack = () => {
+    if (connection) toConnections();
+    else if (depth > 1) void mayLeave().then((ok) => ok && navigate(-1));
+    else go(MENU);
+  };
+
+  // Another page: it starts at its top, and its heading is read out.
+  const pageId = `${view?.key ?? MENU}/${tab ?? ''}/${connection?.id ?? ''}`;
+  const scroller = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = 0;
+  }, [pageId]);
   const heading = useRef<HTMLHeadingElement>(null);
-  const first = useRef(true);
+  const shownPage = useRef(pageId);
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+    if (shownPage.current === pageId) return;
+    shownPage.current = pageId;
     heading.current?.focus({ preventScroll: true });
-  }, [view?.key]);
+  }, [pageId]);
 
   if (view === undefined || !member) return null;
 
   const body = view && (
     clubOpen ? (
       <SectionHead.Provider value={head}>
-        {/* The top space is inside, not on the scroller: a sticky head stops at a scroller's padding, and rows showed above it. */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 lg:px-8">
-          <div className="pt-4 lg:pt-5">
-            <Suspense fallback={<Spinner />}>
-              <ClubSection section={clubOpen.key} />
-            </Suspense>
-          </div>
-        </div>
+        <Suspense fallback={<Spinner />}>
+          <ClubSection section={clubOpen.key} />
+        </Suspense>
       </SectionHead.Provider>
     ) : (
       <SectionBody section={view as AccountSection} />
     )
   );
-  const line = clubOpen ? about ?? clubOpen.about ?? clubOpen.hint : ACCOUNT_SECTIONS.find((s) => s.key === view?.key)?.about ?? null;
+  const line = clubOpen ? about ?? connection?.about ?? clubOpen.about ?? clubOpen.hint : ACCOUNT_SECTIONS.find((s) => s.key === view?.key)?.about ?? null;
+  const title = subTab?.label ?? view?.label ?? 'Cài đặt';
 
   if (wide) {
     const navRow = (s: SettingsEntry) => {
       const Icon = iconOf(s.key);
-      const on = s.key === view?.key;
+      const open = s.key === view?.key;
+      const section = club.find((c) => c.key === s.key);
+      const subs = section ? visibleTabs(section, can) : [];
+      const parent = subs.length > 1;
       return (
         <li key={s.key}>
           <button
             type="button"
-            onClick={() => go(s.key)}
-            aria-current={on ? 'page' : undefined}
-            className={`flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
-              on
-                ? 'bg-brand-100 font-semibold text-brand-800 dark:bg-brand-500/15 dark:text-brand-200'
-                : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-navy-700'
-            }`}
+            onClick={() => go(s.key, parent ? subs[0]!.key : undefined)}
+            aria-current={open && !parent ? 'page' : undefined}
+            className={`${NAV_ROW} h-10 px-3 ${open && !parent ? NAV_ON : open ? 'font-semibold text-slate-900 hover:bg-slate-100 dark:text-white dark:hover:bg-navy-700' : NAV_OFF}`}
           >
             <Icon size={18} aria-hidden className="shrink-0" /> <span className="truncate">{s.label}</span>
           </button>
+          {/* A section's tabs, indented and always open: the current one is the page. */}
+          {parent && (
+            <ul aria-label={s.label} className="mt-0.5 space-y-0.5">
+              {subs.map((t) => {
+                const on = open && t.key === tab;
+                return (
+                  <li key={t.key}>
+                    <button type="button" onClick={() => go(s.key, t.key)} aria-current={on ? 'page' : undefined} className={`${NAV_ROW} h-9 pl-[2.625rem] pr-3 ${on ? NAV_ON : NAV_OFF}`}>
+                      <span className="truncate">{t.label}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </li>
       );
     };
+    const group = clubOpen ? groups.find((g) => g.sections.some((x) => x.key === clubOpen.key))?.label : 'Tài khoản';
+    const crumbs: Crumb[] = [
+      { label: group ?? 'Cài đặt' },
+      { label: view?.label ?? '', onClick: connection ? toConnections : undefined },
+      ...(subTab ? [{ label: subTab.label }] : []),
+      ...(connection ? [{ label: connection.label }] : []),
+    ];
     return (
       // The work size (Plan CY 2), keeping what Plan BI settled for this one: 52rem tall, and 60rem wide for someone
       // with no club section, whose one column would stand in a mostly empty frame.
@@ -186,55 +242,61 @@ export function AccountDialog() {
             ))}
           </nav>
           <section aria-labelledby="account-section-title" className="flex min-w-0 flex-1 flex-col">
-            <div className="flex min-h-[4.75rem] shrink-0 items-center justify-between gap-4 border-b border-slate-100 py-3 pl-8 pr-5 dark:border-navy-700">
-              <div className="min-w-0">
-                <h3 ref={heading} tabIndex={-1} data-autofocus id="account-section-title" className="text-lg font-bold text-slate-900 focus:outline-none dark:text-white">
-                  {view?.label}
-                </h3>
-                {line && <p className="mt-0.5 text-[13px] text-slate-600 dark:text-slate-300">{line}</p>}
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <div ref={setSlot} className="flex flex-wrap items-center justify-end gap-2 empty:hidden" />
-                <button type="button" onClick={close} aria-label="Đóng cài đặt" className={PHONE_ROUND}>
-                  <X size={20} aria-hidden />
-                </button>
+            <div className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-slate-100 pl-8 pr-3 dark:border-navy-700">
+              <Breadcrumb crumbs={crumbs} />
+              <button type="button" onClick={close} aria-label="Đóng cài đặt" className={PHONE_ROUND}>
+                <X size={20} aria-hidden />
+              </button>
+            </div>
+            {/* The top space is inside, not on the scroller: a sticky head stops at a scroller's padding, and rows showed above it. */}
+            <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-8 pb-8">
+              <div className={`pt-6 ${clubOpen && FULL_WIDTH.includes(clubOpen.key) ? ui.page.work : ui.page.read}`}>
+                <PageHead title={connection?.label ?? title} line={line} headingRef={heading} beforeRef={setBefore} afterRef={setAfter} actionsRef={setSlot} />
+                <div className="pt-5">{body}</div>
               </div>
             </div>
-            {body}
           </section>
         </div>
       </Modal>
     );
   }
 
-  // A phone: the whole screen, the list first, then one section with a way back.
+  // A phone: the whole screen, the list first (a section's tabs as indented rows under it), then one page with a way back.
+  const ROW = 'flex w-full items-center gap-3.5 pr-4 text-left text-[15px] font-medium transition-colors hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none dark:hover:bg-navy-700 dark:focus-visible:bg-navy-700';
+  const chevron = <ChevronRight size={18} aria-hidden className="shrink-0 text-slate-500 dark:text-slate-400" />;
   const listRow = (s: SettingsEntry) => {
     const Icon = iconOf(s.key);
-    return (
-      <button
-        key={s.key}
-        type="button"
-        onClick={() => go(s.key)}
-        className="flex min-h-14 w-full items-center gap-3.5 px-4 text-left text-[15px] font-medium text-slate-900 transition-colors hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none dark:text-slate-100 dark:hover:bg-navy-700 dark:focus-visible:bg-navy-700"
-      >
+    const section = club.find((c) => c.key === s.key);
+    const subs = section ? visibleTabs(section, can) : [];
+    const parent = subs.length > 1;
+    return [
+      <button key={s.key} type="button" onClick={() => go(s.key, parent ? subs[0]!.key : undefined)} className={`${ROW} min-h-14 pl-4 text-slate-900 dark:text-slate-100`}>
         <Icon size={20} aria-hidden className="shrink-0 text-brand-700 dark:text-brand-300" />
         <span className="flex-1">{s.label}</span>
         {s.key === 'appearance' && <ThemeNow />}
-        <ChevronRight size={18} aria-hidden className="shrink-0 text-slate-500 dark:text-slate-400" />
-      </button>
-    );
+        {chevron}
+      </button>,
+      ...(parent
+        ? subs.map((t) => (
+            <button key={`${s.key}-${t.key}`} type="button" onClick={() => go(s.key, t.key)} className={`${ROW} min-h-12 pl-[3.125rem] text-slate-700 dark:text-slate-300`}>
+              <span className="flex-1">{t.label}</span>
+              {chevron}
+            </button>
+          ))
+        : []),
+    ];
   };
   const listBox = 'divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:divide-navy-700 dark:border-navy-700 dark:bg-navy-800';
   return (
     <Modal open onClose={close} size="work" labelledBy="account-dialog-title" className={view ? '' : '!bg-slate-50 dark:!bg-navy-950'} testId="account-dialog">
       <div className="flex h-[52px] shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-2 dark:border-navy-700 dark:bg-navy-800">
         {view && (
-          <button type="button" onClick={() => (depth > 1 ? navigate(-1) : go(MENU))} aria-label="Quay lại danh sách cài đặt" className={PHONE_ROUND}>
+          <button type="button" onClick={phoneBack} aria-label={connection ? 'Quay lại Kết nối' : 'Quay lại danh sách cài đặt'} className={PHONE_ROUND}>
             <ChevronLeft size={22} aria-hidden />
           </button>
         )}
         <h2 ref={heading} tabIndex={-1} data-autofocus id="account-dialog-title" className={`flex-1 truncate text-[17px] font-bold leading-none text-slate-900 focus:outline-none dark:text-white ${view ? '' : 'pl-2'}`}>
-          {view?.label ?? 'Cài đặt'}
+          {title}
         </h2>
         <button type="button" onClick={close} aria-label="Đóng cài đặt" className={ui.iconButton}>
           <X size={20} aria-hidden />
@@ -248,7 +310,9 @@ export function AccountDialog() {
         </div>
       )}
       {view ? (
-        body
+        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-4 pb-8">
+          <div className="pt-4">{body}</div>
+        </div>
       ) : (
         <div className="flex-1 space-y-5 overflow-y-auto px-4 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 dark:border-navy-700 dark:bg-navy-800">
@@ -284,18 +348,15 @@ function ThemeNow() {
   return <span className="text-sm text-slate-500 dark:text-slate-400">{THEME_LABEL[preference]}</span>;
 }
 
+/** A section of the member's own, in the club sections' cards (Plan CN 7, 28/11/2026): names and fields on the same two lines. */
 function SectionBody({ section }: { section: AccountSection }) {
   const { data: appData } = useAppData();
   if (section.key === 'bank') return <BankSection banks={appData?.banks ?? []} />;
   return (
-    // The club sections' scroller and cards (Plan CN 7, 28/11/2026): every section's names and fields stand on the
-    // same two lines, where the account sections had rows of their own, 88 px further left and with no card.
-    <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 lg:px-8">
-      <div className="space-y-4 pt-4 lg:pt-5">
-        {section.key === 'profile' && <ProfileSection />}
-        {section.key === 'notifications' && <MailPrefsSection />}
-        {section.key === 'appearance' && <AppearanceSection />}
-      </div>
+    <div className="space-y-4">
+      {section.key === 'profile' && <ProfileSection />}
+      {section.key === 'notifications' && <MailPrefsSection />}
+      {section.key === 'appearance' && <AppearanceSection />}
     </div>
   );
 }
@@ -420,12 +481,10 @@ function BankSection({ banks }: { banks: Bank[] }) {
     saved.code && saved.number ? `https://img.vietqr.io/image/${encodeURIComponent(saved.code)}-${encodeURIComponent(saved.number)}-qr_only.png` : '';
 
   return (
-    <>
-      {/* The other sections' scroller and card; Lưu at the card's foot as in theirs (Plan CN 7, 28/11/2026). */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 lg:px-8">
-        <div className="space-y-4 pt-4 lg:pt-5">
-        <FormError id={fe.formErrorId} message={fe.formError} />
-        <SettingsCard label="Tài khoản nhận tiền" title="Tài khoản nhận tiền" footer={<SaveBar dirty={dirty} saving={saving} onSave={() => void save()} onReset={reset} testId="bank-save" />}>
+    // The other sections' card; Lưu at the card's foot as in theirs (Plan CN 7, 28/11/2026).
+    <div className="space-y-4">
+      <FormError id={fe.formErrorId} message={fe.formError} />
+      <SettingsCard label="Tài khoản nhận tiền" title="Tài khoản nhận tiền" footer={<SaveBar dirty={dirty} saving={saving} onSave={() => void save()} onReset={reset} testId="bank-save" />}>
         <SettingsRow label="Chủ tài khoản" htmlFor="acc-owner">
           <input {...fe.props('bankOwner')} value={owner} onChange={(e) => { setOwner(e.target.value); fe.touch('bankOwner'); }} placeholder="VD: NGUYEN VAN AN" className={ui.field} />
           <FieldError {...fe.slot('bankOwner')} />
@@ -466,10 +525,8 @@ function BankSection({ banks }: { banks: Bank[] }) {
             </div>
           </SettingsRow>
         )}
-        </SettingsCard>
-        </div>
-      </div>
-    </>
+      </SettingsCard>
+    </div>
   );
 }
 

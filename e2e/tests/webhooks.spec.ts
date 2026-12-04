@@ -39,13 +39,18 @@ test('create, test, edit, switch off and delete a channel from Cài đặt', asy
   await page.goto('/home?settings=connections&connect=webhook');
   const panel = page.getByTestId('webhooks-panel');
   const form = page.getByTestId('webhook-form');
-  // Plan DW: a provider with no channel opens its add form at once, with no platform to pick.
+  // Plan DX: a provider with no channel shows the numbered steps on the page itself, no dialog and no platform to pick.
   await expect(form).toBeVisible();
-  await expect(form.getByLabel('Nền tảng')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Huỷ', exact: true }).last().click();
   await expect(panel).toContainText('Chưa có kênh nào');
-
-  await page.getByTestId('webhook-add').click();
+  await expect(form.getByLabel('Nền tảng')).toHaveCount(0);
+  await expect(page.getByTestId('webhook-add')).toHaveCount(0);
+  await expect(page.getByTestId('connection-page-state')).toHaveText('Chưa kết nối');
+  const step = (n: number) => form.getByTestId(`connect-step-${n}`);
+  for (let n = 1; n <= 5; n++) await expect(step(n)).toHaveAttribute('data-done', 'false');
+  // What a receiver is told stands under the steps, each sample with its copy button.
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByTestId('connect-notes').getByRole('button', { name: 'Sao chép mã kiểm chữ ký (node.js)' }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('timingSafeEqual');
   await form.getByLabel('Tên kênh').fill('Kênh e2e');
   await form.getByLabel('Địa chỉ nhận').fill(`${SINK}/hook`);
   await form.getByLabel('Khoá ký (không bắt buộc)').fill('khoa-ky-e2e-123');
@@ -58,13 +63,19 @@ test('create, test, edit, switch off and delete a channel from Cài đặt', asy
 
   await page.getByTestId('webhook-test').click();
   await expect(page.getByTestId('webhook-test-result')).toContainText('Đã gửi tin thử');
+  for (let n = 1; n <= 4; n++) await expect(step(n)).toHaveAttribute('data-done', 'true');
   const [test1] = (await hits()).filter((h) => h.path === '/hook');
   expect(test1!.headers['x-hbac-event']).toBe('TEST');
   expect(test1!.headers['x-hbac-signature']).toMatch(/^sha256=[0-9a-f]{64}$/);
 
-  await page.getByTestId('webhook-save').click();
+  await form.getByRole('button', { name: 'Kết nối Webhook chung' }).click();
   const row = panel.getByRole('row').filter({ hasText: 'Kênh e2e' });
   await expect(row).toContainText('Webhook chung');
+  // With a channel there, the guide folds under the list.
+  await expect(page.getByTestId('connection-page-state')).toHaveText('1 kênh');
+  await expect(page.getByTestId('connect-notes')).toBeHidden();
+  await page.getByTestId('connect-guide').getByText('Cách kết nối').click();
+  await expect(page.getByTestId('connect-notes')).toBeVisible();
   await expect(row).toContainText('10/10 loại');
 
   // The secret is saved and never comes back.
@@ -214,6 +225,38 @@ for (const [label, width, height] of [['phone', 390, 844], ['computer', 1280, 80
       await page.getByTestId('webhook-save').click();
       await expect(page.getByTestId('webhook-form-error')).toBeVisible();
       await expectClean(page, 'form kênh');
+    });
+  }
+}
+
+test('an ntfy channel moved to another server says its saved token stays behind', async ({ page }) => {
+  await make({ name: 'ntfy riêng', provider: 'ntfy', target: { origin: SINK, topic: 'hbac-e2e' }, secret: 'tk_e2e_token', kinds: ['ANNOUNCEMENT'], enabled: true });
+  await signIn(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/home?settings=connections&connect=ntfy');
+  await page.getByRole('button', { name: 'Thao tác với kênh ntfy riêng' }).click();
+  await page.getByRole('menuitem', { name: 'Sửa' }).click();
+  const form = page.getByTestId('webhook-form');
+  await expect(form.getByLabel('Token (không bắt buộc)')).toHaveAttribute('placeholder', /Đã lưu/);
+  await expect(page.getByTestId('ntfy-token-dropped')).toHaveCount(0);
+  await form.getByLabel('Máy chủ ntfy').fill('https://ntfy.sh');
+  await expect(page.getByTestId('ntfy-token-dropped')).toBeVisible();
+  await page.getByTestId('webhook-save').click();
+  await until('bỏ token cũ', async () => (await list()).channels[0]!.hasSecret === false);
+});
+
+for (const [label, width, height] of [['phone', 390, 844], ['computer', 1280, 800]] as const) {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`the steps of a provider with no channel have no accessibility problem or overflow, ${label}, ${theme}`, async ({ page }) => {
+      await signIn(page);
+      await page.addInitScript((t) => { if (window === window.top) localStorage.setItem('hbac-theme', t); }, theme);
+      await page.setViewportSize({ width, height });
+      for (const provider of ['ntfy', 'discord', 'telegram', 'webhook']) {
+        await page.goto(`/home?settings=connections&connect=${provider}`);
+        await expect(page.getByTestId('webhook-form')).toBeVisible();
+        await expect(page.getByTestId('connect-notes')).toBeVisible();
+        await expectClean(page, `các bước ${provider}`);
+      }
     });
   }
 }
