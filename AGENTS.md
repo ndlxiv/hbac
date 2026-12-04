@@ -488,7 +488,7 @@ the request and the minute job drain it. Whole-club news can carry a short excer
 fixed titles and links. `WEBHOOKS_ENABLED` pauses automatic delivery; channel credentials are encrypted with
 `CONFIG_ENCRYPTION_KEY`. See `api/test/webhooks-queue.test.ts` and `e2e/tests/webhooks.spec.ts`.
 A saved ntfy token is used or kept only for the server it was saved with (Plan DX, `ntfyServer`). Club news loses
-phone numbers, links, email addresses, runs of 7 digits or more and dot-grouped amounts; years, dates, times and
+phone numbers, links, email addresses, runs of 7 digits or more, space-grouped runs of 10 digits or more and dot-grouped amounts; years, dates, times and
 room numbers stay. Withdrawing an announcement deletes its waiting messages. An event reminder's key is
 `ev:<event>:<moment>:<start>`. Telegram's 409, "chat not found" and a group turned supergroup say what to do; the
 queue treats them as before. Every request carries `User-Agent: HBAC-Webhook/1.0`, and a test that gets through to

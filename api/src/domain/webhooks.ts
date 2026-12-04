@@ -228,6 +228,12 @@ const PHONE = /(?<!\d|\d[.-])\(?(?:\+ ?\d|0)(?:(?: - (?![0+(])|[ .()-]{0,2})\d){
 /** An amount grouped by dots from a million up (1.500.000), and any unbroken run of 7 digits or more (an account). */
 const GROUPED_NUMBER = /(?<![\d.])\d{1,3}(?:\.\d{3}){2,}(?!\d|\.\d)/g;
 const LONG_NUMBER = /\d{7,}/g;
+/**
+ * Digits written in groups with spaces (1903 1234 5678), taken out from 10 digits up, so two years beside each other
+ * stay. Never from the middle of a run, nor one starting with 0 or +: those are PHONE's, which runs after, so that an
+ * amount (100 000 000 000) is not half read as a phone number.
+ */
+const SPACED_NUMBER = /(?<![\d+]|\d[ \u00a0])[1-9]\d*(?:[ \u00a0]{1,2}\d+)+/g;
 /** Where a date is set aside while numbers are taken out: private-use characters, which no number pattern reads. */
 const HELD = 0xe000;
 
@@ -241,6 +247,7 @@ function externalExcerpt(text: string, max: number): string {
     .replace(/(?:https?:\/\/|www\.)[^\s<>]+/gi, '…')
     .replace(/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu, '…')
     .replace(DATE, (date) => String.fromCharCode(HELD + dates.push(date) - 1))
+    .replace(SPACED_NUMBER, (run) => (run.replace(/\D/g, '').length >= 10 ? '…' : run))
     .replace(PHONE, '…')
     .replace(GROUPED_NUMBER, '…')
     .replace(LONG_NUMBER, '…')

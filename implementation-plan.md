@@ -62,6 +62,7 @@ budget, toàn bộ e2e; thử trên điện thoại thật ở staging trước 
 2. **Lọc dữ liệu cá nhân xoá nhầm năm và ngày.** Mẫu số điện thoại bắt mọi chuỗi từ 7 chữ số có gạch ngang:
    "Tuyển Gen 2026-2027" ra "Tuyển Gen …" (đã chạy thử). "2026-12-05" cũng vậy. Sửa: chỉ lọc chuỗi giống số điện thoại
    (bắt đầu bằng `0` hoặc `+`, 9 đến 12 chữ số), và số dài từ 7 chữ số viết liền hoặc phân nhóm bằng dấu chấm như số tiền.
+   Bổ sung (duyệt 04/12/2026): dãy số viết cách nhau bằng dấu cách, tổng từ 10 chữ số (số tài khoản `1903 1234 5678`), cũng bị lọc.
 3. **Thu hồi thông báo không huỷ tin đang chờ.** Tin chờ thử lại vẫn ra kênh sau khi thông báo đã thu hồi.
    Sửa: `deleteAnnouncement` xoá các dòng `webhook_outbox` đang chờ có `event_key = a:<id>`.
 4. **Nhắc sự kiện có thể ra kênh hai lần.** Khoá chống trùng là mã dòng thông báo, nên người được mời thêm trong cùng mốc

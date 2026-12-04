@@ -70,6 +70,8 @@ describe('what is taken out of club news (Plan DX 2)', () => {
     'Phòng 302 - 303 - 304',
     'Phí 500.000 đ cho 30 người',
     'Giải thưởng 100000 đ',
+    'Khoá 2025 2026',
+    'Phòng 302 303 304',
   ])('keeps years, dates, times and rooms: %s', (text) => {
     expect(excerpt(text)).toMatchObject({ title: text, body: text });
   });
@@ -88,6 +90,10 @@ describe('what is taken out of club news (Plan DX 2)', () => {
     ['Gọi 090 123 4567 - 091 234 5678', 'Gọi … - …'],
     ['Số tài khoản 1903123456 tại TCB', 'Số tài khoản … tại TCB'],
     ['Mã 1234567', 'Mã …'],
+    ['STK 1903 1234 5678 tại TCB', 'STK … tại TCB'],
+    ['STK 1234 567 890', 'STK …'],
+    ['STK 1903123456 78 nhé', 'STK … nhé'],
+    ['Chuyển 100 000 000 000 đ', 'Chuyển … đ'],
     ['Chuyển 1.500.000 đ', 'Chuyển … đ'],
     ['Quỹ còn 12.345.678đ', 'Quỹ còn …đ'],
   ])('takes out a phone, a long number or a grouped amount: %s', (text, expected) => {
