@@ -119,7 +119,7 @@ export function PayerPicker({ id, people, ready, value, me, onChange }: {
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`${ui.fieldBox} flex h-11 w-full items-center gap-2.5 py-0 text-left`}
+        className={`${ui.fieldBox} flex h-11 w-full items-center gap-2.5 !py-0 text-left`}
         data-testid="payer-picker"
       >
         {current ? (

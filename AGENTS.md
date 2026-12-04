@@ -1334,7 +1334,9 @@ Two more views show the news card and the Facebook/Zalo link preview (built
 from the same fallbacks as `seo.ts`). Phones get Soạn / Xem trước tabs. A
 Markdown toolbar (pure edits in `lib/markdown-edit.ts`), a copy kept on the
 device while writing (`post-draft.ts`, offered back after a reload), and a
-title bar pinned on top with Lưu nháp / Hẹn giờ / Đăng bài or Cập nhật. After
+title bar pinned on top with Lưu nháp / Hẹn giờ / Đăng bài or Cập nhật
+(below md the bar is one row, and those actions with the save state stand at the foot, where the app's bottom menu
+is on other screens; Plan EB, 04/12/2026). After
 publishing, a dialog (Plan AM) gives the article's address and Xem bài, which
 opens it as visitors see it. An article is 896 px wide on a computer (max-w-4xl).
 

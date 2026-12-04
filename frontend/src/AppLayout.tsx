@@ -53,8 +53,8 @@ export function AppLayout() {
   const location = useLocation();
   /** Screens with their own bottom action bar (Tạo bill): no mobile menu under it, no padding for one. */
   // Screens with their own action bar at the bottom: Tạo bill, a mail campaign (Plan AW), and writing a document
-  // (Plan CE D: the phone's bar took the room of the words).
-  const actionScreen = location.pathname === paths.create || /^\/mail\/[^/]+$/.test(location.pathname) || /^\/docs\/(new|[^/]+\/edit)$/.test(location.pathname);
+  // (Plan CE D: the phone's bar took the room of the words), and writing a post (Plan EB).
+  const actionScreen = location.pathname === paths.create || /^\/mail\/[^/]+$/.test(location.pathname) || /^\/docs\/(new|[^/]+\/edit)$/.test(location.pathname) || /^\/posts\/(new|[^/]+\/edit)$/.test(location.pathname);
   // The task board takes every pixel of a wide screen (Plan AQ 1b); other pages keep a readable width.
   // The task board and Tài liệu (28/11/2026: read like a docs site, its tree and outline at the screen's edges) go edge to
   // edge, and Bài viết's, Gửi mail's and Thông báo's lists, laid out as the same hub (Plans CQ 2, CR, CU).
