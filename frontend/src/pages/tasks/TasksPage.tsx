@@ -367,7 +367,7 @@ export function TasksPage() {
           <label className="relative block min-w-0 flex-1 sm:w-60 sm:flex-none">
             <span className="sr-only">Tìm việc</span>
             <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setQ('')} placeholder="Tìm việc…" className={`${ui.field} h-11 py-0 pl-9 sm:h-9`} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setQ('')} placeholder="Tìm việc…" className={`${ui.field} h-11 !py-0 pl-9 sm:h-9`} />
           </label>
           <FilterMenu value={filter} onChange={setFilter} mineOption={view !== 'mine'} />
           <button type="button" onClick={() => addTask()} aria-label="Thêm việc" className={`${ui.button.primarySm} shrink-0 whitespace-nowrap`} data-testid="task-add">

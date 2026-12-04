@@ -299,11 +299,11 @@ function RoleEditor({ role, mine, onClose }: { role: RoleSummary | null; mine: r
               <p className="text-xs text-slate-500 dark:text-slate-400">Người giữ vai trò này có thêm quyền dưới đây khi đang ở Ban đó. Ban không tự cấp quyền cho ai.</p>
               {byBan.map((e, i) => (
                 <div key={i} className="flex flex-wrap items-center gap-2">
-                  <Select aria-label="Ban" value={String(e.teamId)} onChange={(ev) => setByBan((all) => all.map((x, j) => (j === i ? { ...x, teamId: Number(ev.target.value) } : x)))} className={`${ui.fieldBox} h-10 min-w-0 flex-1 py-0 pr-9`}>
+                  <Select aria-label="Ban" value={String(e.teamId)} onChange={(ev) => setByBan((all) => all.map((x, j) => (j === i ? { ...x, teamId: Number(ev.target.value) } : x)))} className={`${ui.fieldBox} h-10 min-w-0 flex-1 !py-0 pr-9`}>
                     <option value="0">Chọn Ban</option>
                     {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                   </Select>
-                  <Select aria-label="Quyền" value={e.permission} onChange={(ev) => setByBan((all) => all.map((x, j) => (j === i ? { ...x, permission: ev.target.value as Permission } : x)))} className={`${ui.fieldBox} h-10 min-w-0 flex-1 py-0 pr-9`}>
+                  <Select aria-label="Quyền" value={e.permission} onChange={(ev) => setByBan((all) => all.map((x, j) => (j === i ? { ...x, permission: ev.target.value as Permission } : x)))} className={`${ui.fieldBox} h-10 min-w-0 flex-1 !py-0 pr-9`}>
                     {grantable.map((p) => <option key={p} value={p}>{PERMISSIONS[p].label}</option>)}
                   </Select>
                   <button type="button" onClick={() => setByBan((all) => all.filter((_, j) => j !== i))} className={ui.button.secondarySm}>Bỏ</button>

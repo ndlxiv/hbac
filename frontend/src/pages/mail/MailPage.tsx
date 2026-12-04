@@ -416,7 +416,7 @@ export function MailPage() {
             <div className={HUB_BAR}>
               <div className="relative min-w-0 flex-1 sm:max-w-xl">
                 <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 sm:left-3 dark:text-slate-400" />
-                <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm đợt gửi" aria-label="Tìm đợt gửi" enterKeyHint="search" className={`${ui.field} h-8 py-0 pl-8 sm:h-9 sm:pl-9`} />
+                <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm đợt gửi" aria-label="Tìm đợt gửi" enterKeyHint="search" className={`${ui.field} h-8 !py-0 pl-8 sm:h-9 sm:pl-9`} />
               </div>
               <FilterPopover
                 label="Lọc đợt gửi"
