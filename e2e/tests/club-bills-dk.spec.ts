@@ -28,7 +28,7 @@ test('a member without bills.viewAll gets no tab and the server refuses the list
   await signInAs(page, binh);
   await page.goto('/bills');
   await expect(page.getByTestId('bills-page')).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Toàn CLB' })).toHaveCount(0);
+  await expect(page.getByTestId('bills-scope')).toHaveCount(0);
   const refused = await callAs(binh, 'GET', '/club/bills');
   expect(refused.ok).toBe(false);
   expect(refused.http).toBe(403);

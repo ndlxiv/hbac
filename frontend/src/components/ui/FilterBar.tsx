@@ -12,8 +12,6 @@ export interface ViewTab<K extends string> {
   short?: string;
   /** Longer description on hover when the tab uses a compact label. */
   title?: string;
-  /** Optional status colour dot (Tailwind bg-* class), replacing numeric count badges (Plan DM). */
-  dot?: string;
   /** Used only to hide zero-count tabs when `hideEmpty` is enabled; never rendered as a number badge (Plan DM). */
   count?: number;
 }
@@ -24,7 +22,7 @@ export function shownViewTabs<K extends string>(items: ReadonlyArray<ViewTab<K>>
 }
 
 /**
- * Primary view tabs (Plan DM): clean segmented/pill-free tabs with optional status dots and no numeric count badges.
+ * Primary view tabs (Plan DM): clean segmented tabs, words only (no status dots since Plan EA, no count badges).
  * Designed to share one horizontal row with search and FilterPopover on wide screens.
  */
 export function ViewTabs<K extends string>({ items, value, onChange, label, hideEmpty = false, className = '' }: {
@@ -55,7 +53,6 @@ export function ViewTabs<K extends string>({ items, value, onChange, label, hide
             title={it.title}
             className={`relative flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 text-sm font-bold ${segmentItem} ${segmentChoice(on)}`}
           >
-            {it.dot && <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${it.dot}`} />}
             {it.short ? (
               <>
                 <span className="sm:hidden">{it.short}</span>

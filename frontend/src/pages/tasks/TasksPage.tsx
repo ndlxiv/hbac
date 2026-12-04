@@ -88,13 +88,6 @@ const Card = memo(function Card({ card, projectName, today, dragging, locked, on
   );
 });
 
-const TASK_DOT: Record<TaskStatus, string> = {
-  todo: 'bg-slate-400 dark:bg-slate-500',
-  doing: 'bg-brand-500 dark:bg-brand-400',
-  review: 'bg-amber-500 dark:bg-amber-400',
-  done: 'bg-emerald-500 dark:bg-emerald-400',
-};
-
 const TASK_SHORT: Record<TaskStatus, string> = {
   todo: 'Cần làm',
   doing: 'Đang làm',
@@ -457,11 +450,11 @@ export function TasksPage() {
             <TaskTable groups={groups} names={view === 'mine' ? names : null} today={today} onOpen={open} onWarm={prefetch.task} />
           ) : (
             <>
-              {/* Phones and tablets: one column at a time, compact dot tabs without numbers so all 4 fit cleanly. */}
+              {/* Phones and tablets: one column at a time, compact tabs without numbers so all 4 fit cleanly. */}
               {!wide && (
                 <div>
                   <Tabs label="Cột" value={tab} onChange={setTab} stretch className="mb-2.5" items={
-                    TASK_STATUSES.map((key) => ({ key, label: TASK_SHORT[key], dot: TASK_DOT[key] }))
+                    TASK_STATUSES.map((key) => ({ key, label: TASK_SHORT[key] }))
                   } />
                   <ul className="space-y-2" data-testid="task-list">
                     {groups[tab].length ? groups[tab].map(cardFor) : empty}

@@ -8,6 +8,12 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-12-04: Tabs carry no status dots; work waiting is a dot in the corner (Plan EA)
+
+Chosen by the user. No tab on any screen has a coloured status dot. Where a tab has work waiting (Xử lý, Cần xử lý,
+Hộp thư) it carries one red dot at its top right, without the number. On Thu/Chi the Tạo khoản button shares the tabs’
+row and "Của tôi / Toàn CLB" is a choice in the list’s head, not a second row of tabs.
+
 ## 2026-12-04: Cài đặt stays a dialog, with a Kaneo-style head and tabs as sub-items (Plan DX part 5)
 
 Chosen by the user from previews. Cài đặt is still the one dialog over any screen (Plan BY unchanged). Over each page a

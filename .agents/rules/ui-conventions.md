@@ -68,6 +68,8 @@ nothing on the 39 member screens afterwards.
 - **Tabs** (`components/ui/Tabs`) are one Tab stop, arrows and Home/End move; a bar wider
   than the screen fades where tabs hide. **The ⋯ menu** opens on its first item and moves
   with the arrows; on a phone it is a `BottomSheet` (Plan BY).
+- **No status dots on tabs** (decided 04/12/2026, Plan EA). A tab with work waiting carries one red dot in its top right
+  corner and no number (`Tabs`, `alert` with `count`; the number is read out); with nothing waiting it carries nothing.
 - **Every field has a label tied to it** (`htmlFor`/`id` or wrapping); a placeholder is an
   example, never the label. Errors that stop a form show in the form (`role="alert"`), not
   only in a toast; error toasts stay 10 s.
@@ -77,7 +79,7 @@ nothing on the 39 member screens afterwards.
   what replaces it, and parts read later go below what is already there.
 - **A short choice on a phone is a `BottomSheet`** (Plan BY, after NN/g): a title, a visible Đóng, Back closes it, never one over another, and what a choice does goes through `afterSheetClosed`. Nothing long: that is a screen.
 - **Multi-filter screens use `ViewTabs` + `FilterPopover`** (`components/ui/FilterBar.tsx`, Plan DM, 01/12/2026):
-  mutually-exclusive primary view tabs with status dots (no numeric count badges) sit on the same row as search and a
+  mutually-exclusive primary view tabs, words only (no numeric count badges), sit on the same row as search and a
   single `Lọc` button. Secondary criteria open on demand in a native `popover="auto"` anchored via CSS Anchor
   Positioning (`hb-filter-popover` in `index.css`, viewport-clamped fallback) on `sm+` and a `BottomSheet` on phones
   (`< sm`, where `ViewTabs` fold into the sheet). Active filter conditions are not printed as chips outside the toolbar:
