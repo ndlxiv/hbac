@@ -1,5 +1,16 @@
 # Implementation Plans
 
+# Plan EA: Thu/Chi gọn đầu trang, chấm báo việc ở góc tab (ĐÃ DUYỆT 04/12/2026)
+
+Người dùng chọn phương án 1 từ bản vẽ và đặt quy tắc chấm cho toàn app. Nhánh riêng từ `staging`, trước Plan DZ.
+
+1. Thu/Chi: nút "Tạo khoản" cùng hàng với tab Khoản, Thanh toán, Xử lý. "Của tôi / Toàn CLB" thành ô chọn ở đầu khung danh sách
+   (vẫn có khi danh sách trống, đang tải hay lỗi).
+2. Không tab nào còn chấm màu trạng thái (Thu/Chi, Cài đặt → Thành viên, cột Công việc trên điện thoại).
+3. Tab còn việc (Xử lý, Cần xử lý, Hộp thư) chỉ có một chấm đỏ ở góc trên bên phải, không số; hết việc thì không có gì.
+   Trình đọc màn hình vẫn đọc số.
+4. Sửa chữ bị cắt ở thanh trạng thái (Thu/Chi và Thành viên) do `-ml-2.5` cùng `max-w-full`.
+
 # Plan DY: Nâng cấp frontend lên React 19, Tailwind 4, thêm Base UI (ĐÃ DUYỆT 04/12/2026)
 
 Chọn 04/12/2026 ("Nâng cấp như Kaneo"). Làm sau khi Plan DX vào `staging`, trên nhánh riêng, trước Plan DZ.

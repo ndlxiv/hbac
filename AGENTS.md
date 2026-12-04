@@ -938,7 +938,7 @@ A reimbursement has no splits, so every member-debt query, all of which join
   changes; `?bill=` still opens it. Tabs are in the address (`?tab=todo|done`, `&chip=`); the old six
   names arrive in mail already sent and go through `legacyTabTarget` (`approval-tabs.ts`): Chưa thu
   to Thu/Chi `?stage=unpaid`, Khoản người khác to Thu/Chi `?scope=club`, `mine` to `/bills`.
-  The Thu/Chi menu shows a red dot when work is waiting. The Xử lý tab shows the number of distinct khoản waiting. Old /approvals links retain these destinations.
+  The Thu/Chi menu shows a red dot when work is waiting. The Xử lý tab has a red dot in its corner while khoản wait (Plan EA; the number is read out, not shown). Old /approvals links retain these destinations.
 - **Paying a share is one flow (Plan BV)**: the member reports having paid, then the advancer (người
   ứng) confirms having received it. Confirming is offered only after the report (`canReview`); a
   share nobody reported (cash) is recorded from the person's ⋯ menu, "Ghi đã nhận tiền" (`canSettle`),

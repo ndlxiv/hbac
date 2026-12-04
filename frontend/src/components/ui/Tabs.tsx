@@ -9,9 +9,8 @@ export interface TabItem<K extends string> {
   short?: string;
   icon?: LucideIcon;
   count?: number;
-  /** The count is work waiting on the viewer: a red dot, like the menu's. */
+  /** The count is work waiting on the viewer: shown as a red dot in the tab's corner, no number (Plan EA). */
   alert?: boolean;
-  dot?: string;
 }
 
 /**
@@ -54,7 +53,7 @@ export function Tabs<K extends string>({ items, value, onChange, label, stretch 
 
   return (
     <div ref={bar} role="tablist" aria-label={label} onKeyDown={onKey} className={`${fade} flex w-full ${segmentRow} ${stretch ? '' : 'sm:inline-flex sm:w-auto sm:max-w-full'} ${className}`}>
-      {items.map(({ key, label: text, short, count, alert, dot }) => {
+      {items.map(({ key, label: text, short, count, alert }) => {
         const on = value === key;
         const sortable = !!onReorder && (canReorder?.(key) ?? true);
         return (
@@ -88,7 +87,6 @@ export function Tabs<K extends string>({ items, value, onChange, label, stretch 
             } : undefined}
             className={`relative flex min-h-9 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 text-[13px] font-bold sm:px-4 sm:text-sm ${segmentItem} ${segmentChoice(on)} ${stretch ? '' : 'sm:flex-none'}`}
           >
-            {dot && <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} />}
             {/* Tabs carry words only, as drawn (Plan BF); `icon` is kept on the item for menus that list them. */}
             {short ? (
               <>
@@ -98,15 +96,15 @@ export function Tabs<K extends string>({ items, value, onChange, label, stretch 
             ) : (
               text
             )}
-            {count !== undefined && (alert && count > 0 ? (
-              <span className="flex items-center gap-1 tabular-nums text-rose-700 dark:text-rose-300">
-                <span aria-hidden className="h-2 w-2 rounded-full bg-rose-600" />
-                {count}
-                <span className="sr-only"> cần xử lý</span>
-              </span>
-            ) : (
+            {count !== undefined && !alert && (
               <span className={`tabular-nums ${on ? 'text-brand-700 dark:text-brand-300' : 'text-slate-600 dark:text-slate-300'}`}>{count}</span>
-            ))}
+            )}
+            {alert && !!count && (
+              <>
+                <span aria-hidden data-testid="tab-alert" className="absolute right-1 top-1 h-2 w-2 rounded-full bg-rose-600 dark:bg-rose-400" />
+                <span className="sr-only">{count} cần xử lý</span>
+              </>
+            )}
           </button>
         );
       })}
