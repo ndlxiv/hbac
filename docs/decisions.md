@@ -8,6 +8,24 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-12-04: Cài đặt stays a dialog, with a Kaneo-style head and tabs as sub-items (Plan DX part 5)
+
+Chosen by the user from previews. Cài đặt is still the one dialog over any screen (Plan BY unchanged). Over each page a
+thin path bar and, under it, the title with its buttons, one line and a centred column (tables take the width). The
+tabs of Thành viên and Vai trò became sub-items indented in the left column, and Kết nối's grid of cards became rows in
+two groups. Addresses (`settings`, `stab`, `connect`) and old links are unchanged.
+
+## 2026-12-03: Club notifications can go to outside channels (Plan DV)
+
+Holders of `settings.manage` configure ntfy, Discord, Telegram and generic HTTPS channels. The Worker only
+sends outbound requests. In-app updates continue over TaskHub WebSockets. The D1 outbox deduplicates each
+event per channel and retries within the existing scheduled Worker. `WEBHOOKS_ENABLED` pauses automatic delivery.
+
+News leaves only for the whole club; approval notices use fixed titles and links. Whole-club news can carry a
+short excerpt. Authors keep personal details out of that prose; the Worker removes common contact-number,
+email and link patterns and excludes the document author's name from its own message. Channel secrets are
+encrypted at rest. Staging uses separately configured channels and marks every title `[Staging]`.
+
 
 
 ## 2026-12-03: One finance screen and grouped tabs (Plans DT and DU)

@@ -72,6 +72,10 @@ export interface Env {
   GOOGLE_SA_KEY?: string;
   /** Local development only: a stand-in for Google's APIs (honoured when ENVIRONMENT is development). */
   GOOGLE_API_BASE?: string;
+  /** Local development only (Plan DV): the one http address webhooks may be sent to, a stand-in (honoured when ENVIRONMENT is development). */
+  WEBHOOK_TEST_ORIGIN?: string;
+  /** Scheduled deliveries share the drain budget at the end of the tick. */
+  queueWebhooksOnly?: boolean;
 
   // Mail. Which of these matter depends on the MAIL_PROVIDER config value.
   SMTP_HOST?: string;

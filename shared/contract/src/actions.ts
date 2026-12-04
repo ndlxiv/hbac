@@ -31,6 +31,7 @@ import type { ActivityOverview, ActivityPeriod, ClubActivityRow, MemberActivity 
 import type { Doc, DocInput, DocSummary } from './docs.js';
 import type { ScheduleRun } from './schedules.js';
 import type { CampaignRound, MailThread, MailThreadList, CampaignDetail, CampaignInput, CampaignRecipientsPage, CampaignSummary, GoogleSettings, GoogleStatus, MailForm, MailFormFailure, MailFormInput, MailPreview, RecipientsQuery, RecipientsResult, SheetCheck, MailTemplate, MailTemplateInput, MailHtmlCheck, MailStyle, MailBudget } from './mail.js';
+import type { TelegramChat, WebhookChannel, WebhookChannelList, WebhookChannelInput, WebhookDraft, WebhookTestResult } from './webhooks.js';
 import type { Generation, GenerationInput, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, MemberProfile, MemberStatus } from './generations.js';
 
 /**
@@ -348,6 +349,12 @@ export const ACTIONS = {
   saveGoogleKey:        { method: 'POST',   path: '/settings/google',     args: ['key'],                            auth: 'settings.manage' },
   removeGoogleKey:      { method: 'DELETE', path: '/settings/google',     args: [],                                 auth: 'settings.manage' },
   testGoogleSheet:      { method: 'POST',   path: '/settings/google/test', args: ['url'],                           auth: 'settings.manage' },
+  // Plan DV: the club's outside channels (ntfy, Discord, Telegram, a generic webhook).
+  listWebhookChannels:  { method: 'GET',    path: '/settings/webhooks',   args: [],                                 auth: 'settings.manage' },
+  saveWebhookChannel:   { method: 'POST',   path: '/settings/webhooks',   args: ['data'],                           auth: 'settings.manage' },
+  deleteWebhookChannel: { method: 'DELETE', path: '/settings/webhooks/:channelId', args: ['channelId'],             auth: 'settings.manage' },
+  testWebhookChannel:   { method: 'POST',   path: '/settings/webhooks/test', args: ['data'],                        auth: 'settings.manage' },
+  findTelegramChats:    { method: 'POST',   path: '/settings/webhooks/telegram-chats', args: ['data'],               auth: 'settings.manage' },
   updateMailSettings:   { method: 'PATCH', path: '/settings/mail',        args: ['settings'],                       auth: 'settings.manage' },
   sendTestEmail:        { method: 'POST',  path: '/settings/mail/test',   args: ['account'],                        auth: 'settings.manage' },
   // Approvers, or the bill's payer reminding once a day (Plan Y): the record decides, in the handler.
@@ -591,6 +598,11 @@ export interface ApiSignatures {
   saveGoogleKey: [[key: string], GoogleSettings];
   removeGoogleKey: [[], GoogleSettings];
   testGoogleSheet: [[url: string], SheetCheck];
+  listWebhookChannels: [[], WebhookChannelList];
+  saveWebhookChannel: [[data: WebhookChannelInput], WebhookChannel];
+  deleteWebhookChannel: [[channelId: number], Ok];
+  testWebhookChannel: [[data: WebhookDraft], WebhookTestResult];
+  findTelegramChats: [[data: WebhookDraft], { chats: TelegramChat[] }];
   updateMailSettings: [[settings: MailSettingsInput], Ok];
   sendTestEmail: [[account?: number], MailTestResult];
   triggerBillAction: [[billId: number, action: BillAction], BillActionResult];

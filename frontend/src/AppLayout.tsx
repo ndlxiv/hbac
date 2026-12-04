@@ -177,7 +177,7 @@ export function AppLayout() {
 
   // Cài đặt opens over the screen you are on (Plan BY): the club's first section on a computer, the list on a phone.
   const settingsOpen = new URLSearchParams(location.search).has('settings');
-  const settingsLink = settingsDialog.link(window.matchMedia('(min-width: 1024px)').matches ? visibleGroups(can)[0]?.sections[0]?.key ?? 'profile' : 'menu');
+  const settingsLink = settingsDialog.link({ section: window.matchMedia('(min-width: 1024px)').matches ? visibleGroups(can)[0]?.sections[0]?.key ?? 'profile' : 'menu' });
   const navTo = (item: NavItem) => (item.key === 'settings' ? settingsLink : { to: item.path });
   const lit = (item: NavItem, here: boolean) => (item.key === 'settings' ? settingsOpen : (here && !settingsOpen) || litFor(item, location.pathname));
 

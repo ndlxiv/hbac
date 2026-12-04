@@ -239,3 +239,19 @@ Just enough, never decorative. Helpers in `frontend/src/public/components/motion
   that change with navigation, like the news pages: those must appear at once.
 - A text effect keeps the real text in the DOM (hide letters, never duplicate
   them), so headings stay correct for SEO and screen readers.
+
+## Rows of services and Cài đặt's page head (Plan DX part 5, 04/12/2026)
+
+- A list of services (Cài đặt → Kết nối) is rows after Kaneo's Integrations, in named groups, each group a card: mark,
+  name, state, one line, the action at the end. A row is one `button`, so it is one stop for the keyboard; the action
+  is only drawn inside it.
+- State is words plus a dot, never the colour alone (`connections.ts` says it from data the screen already has). Icons
+  come from lucide; a service's own mark is an inline SVG path (`connection-logos.tsx`, notices in
+  `THIRD_PARTY_NOTICES.md`), nothing is loaded from outside.
+- A service's page is in the address and a history entry, so Back returns to the list.
+- Over each page of Cài đặt, from lg: a path bar (`Breadcrumb`, a `nav` whose last step has `aria-current`; only a step
+  with a page to go back to is a button), then in what scrolls the title row (`PageHead`: the `h3`, one line, the
+  section's `SettingsActions` at the right). The page keeps to `ui.page.read`; a section that is a table takes the width
+  (`FULL_WIDTH`). A phone keeps its own head with the back button.
+- A section's tabs are sub-items indented under it in the column (and in the phone's list), always open, not a tab bar;
+  `aria-current` sits on the sub-item. One who may open only one sees just the section.

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Modal } from '../../components/ui/Modal';
 import * as ui from '../../components/ui/styles';
 import { useAccountDialog } from '../../hooks/use-account-dialog';
+import { SETTINGS_LINKS } from './account-dialog';
 import { useAppData } from '../../services/queries';
 
 /** The choice "in no Ban", next to the Ban ids. */
@@ -26,7 +27,7 @@ export function TeamPickSheet({ title, current, onPick, onClose, note }: {
   const start = current === undefined || current === null ? null : current;
   const [picked, setPicked] = useState<number | null>(start);
   const { link } = useAccountDialog();
-  const manage = link('teams');
+  const manage = link(SETTINGS_LINKS.teams);
   const team = teams.find((t) => t.id === picked);
   const changed = single ? picked !== (current ?? NONE) && picked !== null : !!team;
   const row = 'flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 hover:bg-slate-50 dark:hover:bg-navy-700';

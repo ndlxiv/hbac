@@ -482,6 +482,18 @@ Columns: Thành viên | Vai trò | Ban | **Trạng thái** (active / alumni / lo
 
 ### Notifications (in-app)
 
+**Club channels (Plan DV, 03/12/2026).** Cài đặt → Kênh ngoài (`settings.manage`) configures ntfy, Discord,
+Telegram and generic HTTPS. The inbox queues eligible deliveries into `webhook_outbox`, one per event and channel;
+the request and the minute job drain it. Whole-club news can carry a short excerpt, and approval notices carry
+fixed titles and links. `WEBHOOKS_ENABLED` pauses automatic delivery; channel credentials are encrypted with
+`CONFIG_ENCRYPTION_KEY`. See `api/test/webhooks-queue.test.ts` and `e2e/tests/webhooks.spec.ts`.
+A saved ntfy token is used or kept only for the server it was saved with (Plan DX, `ntfyServer`). Club news loses
+phone numbers, links, email addresses, runs of 7 digits or more, space-grouped runs of 10 digits or more and dot-grouped amounts; years, dates, times and
+room numbers stay. Withdrawing an announcement deletes its waiting messages. An event reminder's key is
+`ev:<event>:<moment>:<start>`. Telegram's 409, "chat not found" and a group turned supergroup say what to do; the
+queue treats them as before. Every request carries `User-Agent: HBAC-Webhook/1.0`, and a test that gets through to
+exactly what is saved clears the channel's last error.
+
 One inbox per member (`notifications` table, bell in the header, `/notifications`).
 Two sources: `domain/events.ts` raises one after each bill/payment change
 (the in-app twin of `notify.ts`, which does email), and members holding
@@ -816,13 +828,40 @@ the screen the member is on, holding the member's own sections and every club se
 a modal over it, never a third layer. The section is in the address (`?settings=<section>`, `menu` for
 the phone's list; `account-dialog.ts`, `use-account-dialog.ts`), so Back closes it and a link opens it
 where it should. From lg a column of sections beside the open one (80 rem wide, 60 for someone with no
-club section); below it the whole screen, the list, then one section with a way back. Its own chunk
+club section); below it the whole screen, the list, then one section with a way back. **The page's head
+(Plan DX part 5, 04/12/2026, after Kaneo, `settings-head.tsx`):** from lg a thin path bar ("Câu lạc bộ, Thành
+viên, Ban" as steps, with Đóng), then, in what scrolls, the title, one line and the section's buttons at the
+right, in a centred column (Thành viên and Dữ liệu phân tích, which are tables, take the width). A section's
+tabs are sub-items indented under it in the column and in the phone's list; the phone keeps its own head, whose
+back button leaves a service's page for the list of Kết nối. Every page starts at its top with the focus on its
+title. Its own chunk
 (`AccountDialog.tsx`), the club's sections another (`ClubSection.tsx`). `/settings?tab=…` lands in it
 over Cá nhân (`SettingsRedirect`, `settingsFromOldAddress`). The members table's keys have a prefix
 (`mq`, `mstate`, `memPage`, …: `MEMBER_PARAMS`) because the dialog lies over a screen with its own `q`
 and `page`; they go with the section. `SaveBar` tells the dialog about unsaved changes
 (`useSettingsDirty`), and it asks before leaving them. Giao diện offers Sáng, Tối and Theo máy
 (`contexts/theme.tsx`: nothing stored is the device's, followed live).
+
+**Six club sections (Plan DW, 03/12/2026).** The club's 11 sections became 6 and the member's 5 became 4:
+Hồ sơ và đăng nhập (the password and Đăng xuất are cards of Hồ sơ), Thông tin CLB (`system`, with the banks list as a
+card), Thành viên (Danh sách, Ban), Vai trò và quyền (Vai trò, Cấp tạm), Thông báo tự động and
+**Kết nối** (`connections`, `ConnectionsPanel.tsx`): rows after Kaneo's Integrations in two groups, "Gửi mail và dữ
+liệu" (Email gửi đi, Google Sheets) and "Chat và webhook" (ntfy, Discord, Telegram, Webhook), each with its state in
+words and a dot (`connections.ts`, from data already read, no new action) and one button, the row being one stop for the
+keyboard (a grid of cards until Plan DX part 5); a row opens its page in the section (`&connect=<id>`, a history entry,
+so Back returns to the list), and an outside channel's page lists that provider's channels only with no platform to pick.
+A tab (a sub-item since Plan DX part 5) follows its own permission (`SettingsSection.tabs`, `activeTab`); one who may
+open a single one sees only the section. The
+tab is `stab`, not `tab`, because the screens under the dialog own `tab`. Every address from before (`password`,
+`banks`, `teams`, `grants`, `email`, `google`, `webhooks`, and `/settings?tab=…`) goes through `LEGACY_SETTINGS` in
+`account-dialog.ts` and is replaced; the table never loses a row, since mail already sent carries them.
+
+A service's page heads with its mark, name and state (Plan DX, `connection-logos.tsx`: inline paths, notices in
+`THIRD_PARTY_NOTICES.md`). A provider with no channel shows numbered steps on the page itself (`ChannelSetup.tsx`,
+the same fields as the dialog, `channel-form.tsx`); once it has one, the list with the guide folded under it
+(`connect-guides.tsx`). The webhook samples in `connect-samples.ts` are run against the adapter by
+`api/test/webhooks-guide.test.ts`, so a change to the payload, headers or signature changes the guide too.
+
 
 ### Paying from a phone (Plan BZ, 05/11/2026)
 

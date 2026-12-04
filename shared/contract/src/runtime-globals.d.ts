@@ -7,6 +7,7 @@ declare class URL {
   constructor(input: string, base?: string);
   readonly protocol: string;
   readonly hostname: string;
+  readonly origin: string;
   readonly pathname: string;
   readonly searchParams: { get(name: string): string | null };
 }

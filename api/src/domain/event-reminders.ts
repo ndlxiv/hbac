@@ -80,7 +80,8 @@ export async function remindEventsDue(env: Env, nowMs = Date.now()): Promise<{ o
   const exempt = await attendanceExemptIds(env.DB);
   let people = 0;
   for (const { e, startsMs, offset } of due) {
-    const expected = await resolveAudience(env.DB, JSON.parse(e.audience) as Audience);
+    const audience = JSON.parse(e.audience) as Audience;
+    const expected = await resolveAudience(env.DB, audience);
     if (expected.length === 0) continue;
     // Claim first: only the people this statement inserted are reminded. Those checked in already, and those
     // reminded at this moment, are left out by the statement itself. The ids travel as one JSON parameter (D1 binds 100).
@@ -100,6 +101,9 @@ export async function remindEventsDue(env: Env, nowMs = Date.now()): Promise<{ o
         title: eventReminderTitle(e.title, startsMs, nowMs),
         body: exempt.has(c.member_id) ? `Sự kiện diễn ra lúc ${eventWhen(e.starts_at)}${place}.` : `Sự kiện diễn ra lúc ${eventWhen(e.starts_at)}${place}.\n${checkInNote(e.starts_at, e.late_minutes)}`,
         link: `/home?day=${e.starts_at.slice(0, 10)}&event=${e.id}`,
+        audience,
+        // Plan DX 4: one channel message per moment, whoever is reminded in a later run; a new start is a new one.
+        webhookKey: `ev:${e.id}:${offset}:${e.starts_at.replace(' ', 'T')}`,
       })),
     );
     people += claimed.length;

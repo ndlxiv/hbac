@@ -1,5 +1,327 @@
 # Implementation Plans
 
+# Plan DY: Nâng cấp frontend lên React 19, Tailwind 4, thêm Base UI (ĐÃ DUYỆT 04/12/2026)
+
+Chọn 04/12/2026 ("Nâng cấp như Kaneo"). Làm sau khi Plan DX vào `staging`, trên nhánh riêng, trước Plan DZ.
+Chỉ nâng nền tảng: giao diện không đổi.
+
+## Đã quyết
+
+1. **Máy cũ (chấp nhận).** Tailwind 4 cần Safari 16.4, Chrome 111, Firefox 128 trở lên. Thấp hơn thì trang vỡ giao diện, kể cả trang công khai.
+2. **Ngân sách tải: được nới** (duyệt 04/12/2026). Gói đầu đang 149,3 trên trần 150 KB gzip. Sau khi nâng, đo và đặt trần
+   mới sát số đo (thừa vài KB), ghi số cũ và mới vào `tools/perf-budget.mjs`.
+3. `docs/decisions.md` và ghi chú trong `tailwind.config.ts` ("v4 không có kế hoạch") được cập nhật theo quyết định này.
+
+## Các bước, mỗi bước một PR vào `staging`
+
+1. **React 19** ở `frontend`, `shared/article`, `api` (SSR bài viết) cùng `@types/*`, thư viện kèm theo. Giữ khớp HTML
+   SSR và trình duyệt (`article-ssr.test.ts`).
+2. **Tailwind 4:** bảng màu và font sang `@theme`, chạy công cụ nâng cấp chính thức rồi soát tay: `outline-none`, dấu `!`,
+   `space-y-*`, viền và ring mặc định, `dark:` theo class, `hover:` trên màn cảm ứng.
+3. **Base UI:** chỉ thêm khi Plan DZ cần (popover, menu), nằm trong chunk lazy.
+
+## Nghiệm thu
+
+Chụp mọi màn và hộp thoại chính trước và sau (390 và 1280 px, sáng và tối) rồi so ảnh; typecheck, lint, unit, build,
+budget, toàn bộ e2e; thử trên điện thoại thật ở staging trước khi lên `main`.
+
+# Plan DZ: Bộ lọc và ô tìm kiểu Kaneo cho mọi danh sách có lọc (ĐÃ DUYỆT 04/12/2026, sau Plan DY)
+
+- Thanh chung: ô tìm (phím `/` để nhảy vào, Esc để xoá), nút "Lọc" mở menu nhiều tầng (tiêu chí rồi giá trị), nút
+  "Hiển thị" ở màn có tuỳ chọn hiển thị, hàng chip đang lọc có nút xoá từng cái và xoá hết.
+- Một bộ component dùng chung thay `FilterBar`, `FilterPills`, `PhoneFilter`; bộ lọc vẫn nằm trong địa chỉ, link cũ giữ nguyên.
+- Màn áp dụng: Công việc, Thành viên, Thu/Chi, Duyệt, Sự kiện, Thông báo, Tài liệu, Bài viết, Gửi mail, Thống kê, Nhật ký.
+  Làm Công việc trước để bạn xem, rồi mới trải ra.
+- Điện thoại: menu Lọc là tấm trượt từ dưới như hiện nay.
+- Không thêm API, không thêm tìm kiếm toàn app.
+
+---
+
+# Plan DX: Sửa lỗi đẩy thông báo sau khi đối chiếu Kaneo, thêm hướng dẫn từng bước và logo (ĐÃ DUYỆT 04/12/2026)
+
+Đối chiếu với Kaneo tại commit `654267a92` (`D:\Repo\kaneo`, MIT): `apps/api/src/plugins/{discord,telegram,generic-webhook}`,
+`notification-preferences/delivery.ts` (ntfy), `utils/outbound-request.ts`, `apps/web/src/components/project/integrations/`,
+`apps/docs/core/integrations/*.mdx`.
+
+## Đã đối chiếu, giữ nguyên cách của HBAC
+
+| Điểm | Kaneo | HBAC |
+|---|---|---|
+| ntfy tiếng Việt | header `Title`, mã hoá RFC 2047 | JSON publish, không cần mã hoá |
+| Chặn mention Discord | chèn ký tự ẩn vào chữ | `allowed_mentions: { parse: [] }` |
+| Telegram trả lỗi | kiểm tra thêm trường `ok` | theo mã HTTP, API chính thức trả mã lỗi khi `ok` sai |
+| Gửi lỗi | ghi log, không thử lại | hàng đợi, thử lại, tự tắt kênh hỏng |
+| Chuyển hướng, thời gian chờ | `redirect: manual`, 10 đến 15 giây | `redirect: manual`, 5 giây |
+
+## Lỗi cần sửa
+
+1. **Token ntfy đã lưu có thể bị gửi sang máy chủ khác.** Sửa hoặc gửi thử kênh ntfy với địa chỉ máy chủ mới mà để trống ô
+   token thì token cũ được gửi tới máy chủ mới (`saveWebhookChannel`, `draftConfig`). Chỉ người có `settings.manage` làm được,
+   nhưng người đó vốn không đọc được token. Kaneo bắt nhập lại token khi đổi máy chủ Telegram.
+   Sửa: đổi máy chủ ntfy thì không dùng lại token đã lưu: gửi không token, hoặc nhập token mới (ô token báo rõ).
+2. **Lọc dữ liệu cá nhân xoá nhầm năm và ngày.** Mẫu số điện thoại bắt mọi chuỗi từ 7 chữ số có gạch ngang:
+   "Tuyển Gen 2026-2027" ra "Tuyển Gen …" (đã chạy thử). "2026-12-05" cũng vậy. Sửa: chỉ lọc chuỗi giống số điện thoại
+   (bắt đầu bằng `0` hoặc `+`, 9 đến 12 chữ số), và số dài từ 7 chữ số viết liền hoặc phân nhóm bằng dấu chấm như số tiền.
+   Bổ sung (duyệt 04/12/2026): dãy số viết cách nhau bằng dấu cách, tổng từ 10 chữ số (số tài khoản `1903 1234 5678`), cũng bị lọc.
+3. **Thu hồi thông báo không huỷ tin đang chờ.** Tin chờ thử lại vẫn ra kênh sau khi thông báo đã thu hồi.
+   Sửa: `deleteAnnouncement` xoá các dòng `webhook_outbox` đang chờ có `event_key = a:<id>`.
+4. **Nhắc sự kiện có thể ra kênh hai lần.** Khoá chống trùng là mã dòng thông báo, nên người được mời thêm trong cùng mốc
+   nhắc tạo ra một tin thứ hai. Sửa: khoá `ev:<id sự kiện>:<mốc>:<giờ bắt đầu>`.
+5. **Hướng dẫn Telegram còn thiếu.** "Tìm nhóm" thấy được nhóm khi bot vừa được thêm vào (`my_chat_member`), nhưng Telegram
+   chỉ giữ cập nhật 24 giờ, và bot bật privacy mode nên không nhận tin nhắn thường. Hướng dẫn hiện tại ("nhắn một tin trong
+   nhóm") vì vậy có thể không có tác dụng. Sửa: hướng dẫn nhắn `/start@tên_bot`.
+6. **Lỗi Telegram khó hiểu.** `409` (bot đang bật webhook), `400 chat not found`, nhóm đã đổi thành supergroup
+   (`migrate_to_chat_id`) hiện chỉ là câu chung kèm nguyên văn tiếng Anh của Telegram. Sửa: mỗi trường hợp một câu tiếng Việt
+   nói việc cần làm. `getUpdates` dùng `offset=-100` để lấy 100 cập nhật mới nhất khi hàng chờ dài hơn 100.
+7. **Nhỏ:** thêm header `User-Agent: HBAC-Webhook/1.0`; gửi thử thành công với kênh đã lưu thì xoá "Lỗi gần nhất".
+
+## Giao diện kết nối, theo kiểu Kaneo
+
+- **Logo:** Discord và Telegram lấy hình từ `apps/web/src/components/icons` của Kaneo; ntfy và Google Sheets từ gói
+  Simple Icons (CC0), chép nguyên đường dẫn SVG, không vẽ lại. Email và Webhook giữ icon lucide. Màu hãng chỉ ở logo.
+  SVG nằm trong chunk Kết nối, không tải gì từ ngoài.
+- **Trang mỗi dịch vụ:** đầu trang có logo, tên, nhãn trạng thái. Khi chưa có kênh, hiện luôn **các bước đánh số** ngay trên
+  trang (như `IntegrationSteps`): bước làm ở app kia, ô cần dán, bước chọn loại tin, nút Gửi thử, nút Kết nối.
+  Dấu tick khi bước đã đủ. Khi đã có kênh: danh sách kênh như hiện nay, hướng dẫn gập trong "Cách kết nối".
+- **Ghi chú theo nền tảng**, viết từ tài liệu Kaneo và các điểm riêng của HBAC:
+  - Discord: Cài đặt kênh, Tích hợp, Webhook, chép URL; cách lấy mã thread; kênh dạng forum bắt buộc có thread.
+  - Telegram: @BotFather, `/newbot`; thêm bot vào nhóm hoặc làm quản trị kênh; `/start@tên_bot`; Tìm nhóm; chủ đề.
+  - ntfy: cài app, đăng ký topic; nhập máy chủ không kèm topic; topic trên `ntfy.sh` không token là công khai.
+  - Webhook: mẫu payload, các header, đoạn mã kiểm chữ ký. Chữ ký tính trên `<timestamp>.<body>`
+    (khác Kaneo chỉ ký body), nên phải ghi rõ.
+  - Chung: cảnh báo "token như mật khẩu", loại tin nào ra kênh, cách xoay khoá và ngắt kết nối.
+- Mỗi chỗ có nút chép cho mẫu lệnh. Chữ theo `docs/wording.md`, không dùng `·` và `—`.
+
+Không đổi: nhiều kênh mỗi nền tảng, quyền `settings.manage`, schema D1, các action.
+
+## Commit và nghiệm thu
+
+1. Lỗi 1 đến 4, mỗi lỗi có test thất bại trước rồi mới sửa.
+2. Lỗi 5 đến 7.
+3. Logo và trang kết nối có các bước.
+4. e2e (`webhooks`, `settings-merge`), axe, 390 và 1280 px, sáng và tối; `AGENTS.md`.
+
+Typecheck, lint, unit, build, budget, e2e xanh. Sonnet code, phiên chính review, PR vào `staging`.
+
+## Chưa xác minh, cần thử trên staging
+
+- Gửi thật tới ntfy, Discord, Telegram. Discord có thể trả `429` cho IP dùng chung của Cloudflare Workers.
+- Số truy vấn D1 mỗi lần chạy trên gói Free khi `mailTick` gửi 10 tin cùng lúc với hàng đợi mail.
+
+## Phần 5: Đầu trang và mục con kiểu Kaneo (ĐÃ DUYỆT 04/12/2026, làm sau phần 1 đến 4)
+
+Đã chọn 04/12/2026: **giữ hộp nổi** (Plan BY không đổi), đầu trang kiểu Kaneo, **tab thành mục con ở thanh bên**.
+
+- **Thanh đường dẫn mỏng** (khoảng 48 px) ở đầu khung phải: "Câu lạc bộ › Thành viên › Ban" và nút đóng. Ở trang một kết nối:
+  "Hệ thống › Kết nối › Discord", bấm "Kết nối" là quay về (thay nút quay lại hiện có, vẫn hỏi nếu chưa lưu).
+- **Tiêu đề trang** nằm trong vùng cuộn: tiêu đề, một dòng mô tả, nút của mục ở bên phải. Một cột căn giữa, rộng vừa phải;
+  mục có bảng (Thành viên, Dữ liệu phân tích) dùng hết bề ngang.
+- **Mục con** thụt vào dưới "Thành viên" (Danh sách, Ban) và "Vai trò và quyền" (Vai trò, Cấp tạm), luôn mở. Bỏ hàng tab.
+  Người chỉ có quyền một phần thì chỉ thấy mục cha như hiện nay. Địa chỉ (`stab`) và các link cũ không đổi.
+- **Điện thoại:** giữ thanh đầu có nút quay lại. Danh sách mục hiện các mục con thành dòng thụt vào.
+- **Kết nối:** đổi lưới thẻ thành danh sách dòng như Kaneo (logo, tên, trạng thái, một dòng mô tả, nút), hai nhóm
+  "Gửi mail và dữ liệu" (Email, Google Sheets) và "Chat và webhook" (ntfy, Discord, Telegram, Webhook).
+- Ghi quyết định vào `docs/decisions.md`; sửa e2e đang bấm tab; axe, 390 và 1280 px, sáng và tối.
+
+---
+
+# Plan DW: Gộp Cài đặt, Kết nối dạng thẻ như Kaneo (ĐÃ DUYỆT 03/12/2026)
+
+## Hiện trạng
+
+Hộp Cài đặt (Plan BY) có 5 mục cá nhân và 11 mục của CLB. Nhiều mục chỉ có một thẻ, cùng một việc lại nằm ở nhiều nơi:
+
+- **Kết nối rải ở 3 mục:** Email (SMTP hoặc Resend, nhận phản hồi), Google Sheets và Kênh ngoài (Plan DV). Cả ba đều là "nối HBAC với dịch vụ ngoài", nhưng mỗi mục một kiểu: Google có thẻ "Tình trạng kết nối", Email có thẻ "Tình trạng gửi mail", Kênh ngoài là một bảng.
+- **Người và quyền rải ở 4 mục:** Thành viên, Ban, Vai trò và quyền, Cấp tạm. Cấp tạm chỉ là một thẻ.
+- **Mục chỉ có một thẻ:** Thông tin chung có 2 ô (Tên CLB, website). Ngân hàng cho mã QR là một danh mục. Phía cá nhân, Mật khẩu và đăng nhập tách khỏi Hồ sơ.
+
+## Cấu trúc mới: 11 + 5 mục thành 6 + 4
+
+| Nhóm | Mục mới | Gồm | Quyền để thấy |
+|---|---|---|---|
+| Của bạn | **Hồ sơ và đăng nhập** (`profile`) | Hồ sơ, Mật khẩu, Phiên đăng nhập | mọi người |
+| | Ngân hàng nhận tiền (`bank`) | như cũ | mọi người |
+| | Thông báo qua mail (`notifications`) | như cũ | mọi người |
+| | Giao diện (`appearance`) | như cũ | mọi người |
+| Câu lạc bộ | **Thông tin CLB** (`system`) | Tên CLB, website; thẻ Ngân hàng cho mã QR (BanksPanel) | `settings.manage` |
+| | **Thành viên** (`members`) | tab Danh sách, tab Ban | `members.manage` hoặc `teams.manage`, mỗi tab theo quyền của nó |
+| | **Vai trò và quyền** (`roles`) | tab Vai trò, tab Cấp tạm | `roles.manage` hoặc `grants.*`, mỗi tab theo quyền của nó |
+| Hệ thống | Thông báo tự động (`automation`) | như cũ | `settings.manage` |
+| | **Kết nối** (`connections`) | lưới thẻ: Email gửi đi, Google Sheets, ntfy, Discord, Telegram, Webhook | `settings.manage` |
+| | Dữ liệu phân tích (`analytics`) | như cũ | `analytics.manage` |
+
+- **Tab trong một mục** dùng kit `Tabs` hiện có (kiểu chung của Plan DT). Tab nằm trong địa chỉ (`&tab=teams`, `&tab=grants`). Tab đầu là tab đầu tiên người xem có quyền. Người chỉ có quyền của một tab thì không thấy hàng tab.
+- **Không đổi API, dữ liệu, quyền hay migration.** Chỉ dời panel và thêm lưới Kết nối. Các panel giữ nguyên test id để test cũ còn chạy.
+
+## Kết nối, dạng thẻ như Kaneo Integrations
+
+- **Lưới thẻ:** 2 cột từ `sm`, 3 cột từ `lg`, 1 cột trên điện thoại. Mỗi thẻ có:
+  - Biểu tượng (icon lucide sẵn có: `Mail`, `Sheet`, `Bell`, `MessageCircle`, `Send`, `Webhook`; không tải logo hãng từ ngoài).
+  - Tên và một dòng mô tả việc nó làm cho CLB.
+  - Trạng thái bằng chữ kèm chấm màu: "Đã kết nối", "Chưa kết nối", "2 kênh", "Có lỗi".
+  - Một nút: "Kết nối" khi chưa có, "Cấu hình" khi đã có.
+- **Trạng thái lấy từ dữ liệu sẵn có:** cấu hình mail (đã có tài khoản gửi), trạng thái Google (`connected`), danh sách kênh ngoài đếm theo `provider`, cờ `disabledReason`/`lastError`. Không thêm action.
+- **Bấm thẻ mở trang chi tiết trong cùng mục**, giữ trong địa chỉ (`?settings=connections&connect=discord`): Back quay về lưới, link mở thẳng được. Đầu trang có nút quay về "Kết nối" và tên dịch vụ.
+  - Email: `MailSettingsPanel` như cũ.
+  - Google Sheets: `GooglePanel` như cũ.
+  - ntfy, Discord, Telegram, Webhook: danh sách kênh **của đúng nền tảng đó** (lọc theo `provider`) và nút "Thêm kênh". Form thêm/sửa không còn ô chọn nền tảng, vì đã biết từ thẻ. Thẻ của một nền tảng chưa có kênh thì nút "Kết nối" mở thẳng form thêm kênh.
+- Công tắc tổng `WEBHOOKS_ENABLED` và cảnh báo thiếu `CONFIG_ENCRYPTION_KEY` hiện một lần ở đầu lưới, không lặp trong từng thẻ.
+
+## Địa chỉ cũ vẫn mở đúng chỗ
+
+Mở rộng `account-dialog.ts`: một bảng thuần, có test, đổi địa chỉ cũ sang địa chỉ mới bằng `replace`.
+
+| Cũ | Mới |
+|---|---|
+| `settings=password` | `settings=profile` |
+| `settings=banks` | `settings=system` (cuộn tới thẻ Ngân hàng) |
+| `settings=teams` | `settings=members&tab=teams` |
+| `settings=grants` | `settings=roles&tab=grants` |
+| `settings=email`, `google`, `webhooks` | `settings=connections&connect=email`, `google`; `webhooks` về lưới |
+
+`settingsFromOldAddress` (`/settings?tab=…`) đi qua cùng bảng. Mail và thông báo đã gửi chứa các địa chỉ cũ, nên bảng này không được bỏ dòng.
+
+## Commit và nghiệm thu
+
+1. **Bảng mục và địa chỉ:** `settings-sections.ts`, `account-dialog.ts`, bảng địa chỉ cũ sang mới. Unit test cho mục thấy được theo quyền, tab đầu theo quyền, mọi địa chỉ cũ.
+2. **Gộp mục:** Thông tin CLB thêm thẻ Ngân hàng; Thành viên có tab Ban; Vai trò có tab Cấp tạm; Hồ sơ gồm Mật khẩu và Phiên đăng nhập.
+3. **Kết nối:** `ConnectionsPanel.tsx` (lưới, trang chi tiết), `WebhooksPanel` nhận `provider` để lọc và bỏ ô chọn nền tảng. Chunk lazy như hiện nay, ngân sách entry không đổi.
+4. **e2e và tài liệu:** sửa các spec đang dùng `settings=teams|grants|email|google|webhooks|banks|system|password`. Thêm `settings-merge.spec.ts`: lưới Kết nối và trạng thái, mở chi tiết rồi Back, địa chỉ cũ, tab theo quyền. axe, 390 và 1280 px, sáng và tối. Cập nhật `AGENTS.md` (Cài đặt, one dialog) và `.agents/rules/ui-conventions.md` nếu có quy ước mới cho lưới thẻ.
+
+Typecheck, lint, unit, build, budget, e2e xanh trước mỗi commit. Đọc `modern-web-guidance` trước khi làm giao diện. Code và commit tiếng Anh, giao diện tiếng Việt theo `docs/wording.md`.
+
+---
+
+# Plan DV: Đẩy thông báo của CLB ra ntfy, Discord, Telegram và Webhook chung (ĐÃ DUYỆT 03/12/2026, mặc định ở mục 9)
+
+## Mục tiêu và ranh giới
+
+Một số thông báo của CLB được gửi thêm vào kênh chat chung, ví dụ `#thong-bao-clb` hoặc `#tai-chinh`, để mọi người thấy ngay mà không phải mở app. Mỗi sự kiện chỉ gửi **một tin cho một kênh**, không nhân theo số người nhận. Plan này **chỉ gửi đi**, không thêm đường nhận nào vào Worker.
+
+- **Không mở cửa công khai mới.** Vẫn đúng 6 public action, không có route nhận webhook. `public-surface.md` không đổi.
+- **Không trái quyết định 20/11/2026 (Plan LIVE).** Quyết định đó chọn WebSocket cho việc cập nhật màn hình trong app thay cho HTTP webhook, và vẫn giữ nguyên. Plan này là kênh gửi ra ngoài app, giống mail, nên khi duyệt sẽ ghi thêm một mục vào `docs/decisions.md`.
+- **Đi qua hàng đợi như mail.** Hàng đợi là bảng D1, lấy việc bằng `UPDATE … RETURNING`, gửi ở nền qua `env.defer` và job mỗi phút `mailTick` làm phần còn lại. Không thêm dịch vụ, binding hay gói trả phí. Lỗi khi gửi ra kênh ngoài không bao giờ làm hỏng thao tác chính.
+- **Kênh chung không chứa dữ liệu cá nhân.** Không có số tài khoản, QR, email, số điện thoại, số tiền của từng người. Tin chỉ có tiêu đề và link về HBAC; người đọc mở app để xem tiếp, và app tự kiểm quyền.
+- **Ngoài phạm vi đợt này:** kênh cá nhân cho từng thành viên (Giai đoạn 2, plan riêng, xem mục 7), lọc theo Ban, Slack và Mattermost.
+
+## 1. Dữ liệu (`api/migrations/0077_webhooks.sql`, chỉ thêm bảng)
+
+**`webhook_channels`**, mỗi dòng một kênh:
+
+| Cột | Ý nghĩa |
+|---|---|
+| `id`, `name` (tối đa 80 ký tự) | |
+| `provider` | `CHECK IN ('ntfy', 'discord', 'telegram', 'generic')` |
+| `target_json` | Phần không bí mật: ntfy `origin`, `topic`; Telegram `chatId`, `threadId`; Discord `threadId`; generic `url` |
+| `secret_enc` | Mã hoá bằng `encryptSecret` (`lib/config-secrets.ts`, `CONFIG_ENCRYPTION_KEY`), cùng cách lưu mật khẩu SMTP và khoá Google. Chứa URL webhook Discord, token bot Telegram, token ntfy hoặc khoá ký của webhook chung |
+| `kinds` | Các loại thông báo kênh nhận, nối bằng dấu phẩy, lấy trong `CLUB_WEBHOOK_KINDS` |
+| `enabled`, `failures`, `disabled_reason`, `last_sent_at`, `last_error` | Trạng thái để hiện trên màn hình |
+| `created_by` | `REFERENCES members(id) ON DELETE SET NULL`, để không chặn việc xoá hẳn thành viên |
+| `created_at`, `updated_at` | Mặc định `datetime('now', '+7 hours')` |
+
+**`webhook_outbox`**: `id`, `channel_id` (`ON DELETE CASCADE`), `event_key`, `payload_json` (`{ title, body, link }`), `status` (`pending`, `sent`, `failed`), `attempts`, `next_at`, `claimed_at`, `sent_at`, `error`, `created_at`. Có `UNIQUE(channel_id, event_key)` và index `(status, next_at)`.
+
+- `event_key` là `n:<id thông báo đầu tiên của nhóm>`, hoặc `a:<id thông báo CLB>` với thông báo do người gửi. Một lần gọi `deliver` ghi nhiều dòng thông báo nhưng chỉ ra một khoá, nên gửi một lượt cho nhiều người vẫn chỉ thành một tin.
+- Công tắc tổng `WEBHOOKS_ENABLED` nằm trong `system_config`, mặc định `'true'`. Tắt được mà không cần deploy, theo cùng cách với `TASKS_LIVE_ENABLED`.
+- Job hằng giờ xoá các dòng outbox đã xong quá 14 ngày.
+
+## 2. Loại thông báo được gửi ra kênh chung (`shared/contract/src/webhooks.ts`)
+
+`CLUB_WEBHOOK_KINDS` là bảng cố định trong contract, có test giữ. Mỗi loại ghi nhóm và cho biết có kèm nội dung hay không:
+
+| Nhóm | Loại | Tin gửi |
+|---|---|---|
+| Tin CLB | `ANNOUNCEMENT`, `EVENT_NEW`, `EVENT_CHANGED`, `EVENT_CANCELLED`, `EVENT_REMINDER`, `DOC_UPDATED` | Tiêu đề, nội dung cắt còn 300 ký tự, link |
+| Việc chờ xử lý | `BILL_PENDING_APPROVAL`, `REIMBURSE_TO_PAY`, `TASK_SUBMITTED`, `CAMPAIGN_PENDING` | Chỉ tiêu đề và link, không kèm nội dung (nội dung có số tiền và tên người) |
+
+- Thông báo và sự kiện chỉ ra kênh chung khi **người nhận là cả CLB** (`audience.kind === 'all'`). Thông báo gửi cho một vai trò, một Ban hay vài người thì không gửi ra, vì kênh chung có thể có người ngoài nhóm đó.
+- Loại gửi cho từng người (thanh toán, vai trò, giao việc…) không có trong bảng, nên không bao giờ ra kênh chung.
+- Tiêu đề và nội dung lấy từ thông báo trong app, đã viết theo `docs/wording.md`. Không thêm chữ mới ngoài nhãn nút "Mở trên HBAC" và tiền tố `[Staging]`.
+
+## 3. Gửi theo từng nền tảng (`api/src/webhooks/`)
+
+Tổ chức như `api/src/mail/`. Phần dựng nội dung là hàm thuần, có test; phần gửi là một `fetch` có `redirect: 'manual'` và `AbortSignal.timeout(5000)`.
+
+- **`ntfy.ts`:** `POST <origin>/` với JSON `{ topic, title, message, click, tags }` (JSON API, nên tiếng Việt có dấu không bị hỏng trong header). Gửi kèm `Authorization: Bearer` khi kênh có token.
+- **`discord.ts`:** `POST <webhook URL>?wait=true`, thêm `&thread_id=` khi có thread. Gửi một embed (tiêu đề gắn link, mô tả, footer tên CLB) kèm **`allowed_mentions: { parse: [] }`**, để chữ trong khoản hay thông báo không thể gọi `@everyone`.
+- **`telegram.ts`:** `POST https://api.telegram.org/bot<token>/sendMessage`, `parse_mode: 'HTML'` có escape `& < >`, tuỳ chọn `message_thread_id`, nút inline "Mở trên HBAC". Có thêm `findTelegramChats`, gọi `getUpdates` ở server để admin chọn nhóm vừa nhắn cho bot mà không phải tự tìm Chat ID.
+- **`generic.ts`:** `POST` JSON `{ id, kind, title, body, url, occurredAt, club }`, kèm `X-HBAC-Event` và `X-HBAC-Timestamp`. Khi kênh có khoá ký, gửi thêm `X-HBAC-Signature: sha256=<hex>`, là HMAC-SHA256 trên `<timestamp>.<body>`; có timestamp thì bên nhận chống được việc gửi lại tin cũ.
+- Mỗi lần gửi trả về `ok`, `retry` (kèm số giây chờ nếu có) hoặc `dead` (cấu hình hỏng).
+
+## 4. An toàn
+
+- **Kiểm địa chỉ khi lưu và trước mỗi lần gửi (`webhooks/safety.ts`):**
+  - Discord: host `discord.com` hoặc `discordapp.com`, đường dẫn `/api/webhooks/<id>/<token>`.
+  - Telegram: không nhận URL, luôn gọi `api.telegram.org`.
+  - ntfy và generic: chỉ `https`, không cho host là IP, `localhost`, `*.local` hay `*.internal`, không có `user:pass@`, không trỏ về `hbac.io.vn` hoặc `staging.hbac.io.vn`.
+  - Worker vốn không gọi được vào mạng nội bộ, nên lớp chặn chính là danh sách host cho phép và `redirect: 'manual'`. Không có bước kiểm DNS.
+  - ntfy: topic phải khớp `^[A-Za-z0-9_-]{1,64}$`. Màn hình cảnh báo khi dùng `ntfy.sh` mà không có token: topic công khai, ai biết tên là đọc được.
+- **Bí mật không quay về trình duyệt.** API chỉ trả `hasSecret` và 4 ký tự cuối. Khi sửa, để trống ô bí mật nghĩa là giữ khoá cũ. `cleanWebhookError()` xoá token và URL khỏi lỗi trước khi ghi vào `last_error`, outbox và nhật ký.
+- **Staging:** tiêu đề mọi tin có tiền tố `[Staging]`. Staging có dữ liệu riêng (`staging:refresh` chỉ nạp dữ liệu giả), nên kênh chỉ tồn tại khi có người tạo trên staging. Có test giữ việc `staging-refresh` không chép `webhook_channels`.
+- **Development:** `WEBHOOK_TEST_ORIGIN` cho phép `http://127.0.0.1` để e2e bắn vào sink local. Biến này chỉ có tác dụng khi `ENVIRONMENT` là `development`, cùng cách với `GOOGLE_API_BASE`.
+
+## 5. Hàng đợi, giới hạn Workers Free, thử lại
+
+- **Điểm nối duy nhất là `domain/inbox.ts`.** Sau khi ghi thông báo, `deliver`, `deliverEach` và `sendAnnouncement` gọi `queueWebhooks(env, rows)` trong `try/catch`. Hàm này lọc loại theo `CLUB_WEBHOOK_KINDS` và người nhận, gom nhóm theo `(kind, link, title)`, rồi `INSERT OR IGNORE` một dòng cho mỗi kênh khớp. Mọi việc chạy trong `env.defer`, nên không làm chậm câu trả lời.
+- **Gửi:** `drainWebhooks(env, limit)` lấy hàng bằng `UPDATE … RETURNING` (lượt lấy cũ quá 3 phút thì được lấy lại).
+  - Gọi qua `env.defer` ngay sau khi ghi, tối đa 5 tin.
+  - Gọi trong `mailTick`, tối đa 10 tin, cho phần dư và lượt thử lại.
+  - Mức 5 và 10 giữ tổng `fetch` mỗi lần chạy dưới trần 50 subrequest của gói Free, chừa chỗ cho mail. Thời gian chờ mạng không tính vào CPU.
+- **Thử lại:**
+  - `429`: chờ theo `Retry-After` hoặc `retry_after` (tối đa 1 giờ), không tính là một lần thử.
+  - `5xx`, timeout, lỗi mạng: thử lại sau 1, 5, rồi 15 phút, sau đó `failed`.
+  - `401`, `403`, `404`, `410` (webhook bị xoá hoặc token thu hồi): **tắt kênh ngay**, ghi `disabled_reason`, ghi `WARN` vào nhật ký.
+  - `400` lặp 5 lần liên tiếp: cũng tắt kênh. Gửi thành công thì đặt `failures` về 0.
+
+## 6. API, quyền và giao diện
+
+**Action** (`settings.manage`, khai trong `actions.ts`, handler trong `routes/handlers.ts`, thêm vào `mock-transport.ts`):
+
+| Action | Hiệu ứng live (`live/effects.ts`) |
+|---|---|
+| `listWebhookChannels`: kênh kèm trạng thái, lần gửi gần nhất, lỗi gần nhất | đọc |
+| `saveWebhookChannel`: tạo hoặc sửa | topic `settings` |
+| `deleteWebhookChannel` | topic `settings` |
+| `testWebhookChannel`: gửi một tin thử, trả lỗi bằng tiếng Việt | `none` (không ghi gì) |
+| `findTelegramChats` | `none` (chỉ đọc) |
+
+Mỗi lần tạo, sửa hay xoá kênh ghi một dòng nhật ký (`WEBHOOK_SAVE`, `WEBHOOK_DELETE`), không chứa bí mật.
+
+**Giao diện:** Cài đặt, nhóm Hệ thống, mục **Kênh ngoài** (`?settings=webhooks`, chunk của `ClubSection`). Dùng `settings-ui.tsx`, `Modal size="form"`, `Select`, `Switch`, `MoreMenu`, `useConfirm`, `useToast`, chế độ tối, không dùng `·` và `—`. Đọc `modern-web-guidance` trước khi làm.
+
+- **Danh sách:** tên, nền tảng, công tắc bật, số loại đang nhận, lần gửi gần nhất. Kênh lỗi hoặc tự tắt hiện lý do bằng chữ. Nút ⋯ có Sửa, Gửi thử, Xoá.
+- **Form:**
+  - Chọn nền tảng, rồi hiện đúng các ô của nền tảng đó kèm một dòng hướng dẫn (Discord: Cài đặt kênh → Tích hợp → Webhook; Telegram: @BotFather, rồi nút "Tìm nhóm"; ntfy: máy chủ và topic).
+  - Chọn loại thông báo theo hai nhóm của mục 2.
+  - Nút Gửi thử báo lỗi ngay trong form.
+
+## 7. Giai đoạn 2 (plan riêng, chỉ ghi ràng buộc)
+
+Mỗi thành viên tự gắn tối đa 2 kênh riêng (ntfy, Telegram, Discord) trong Cài đặt → Thông báo, theo 4 nhóm `MAIL_GROUPS`, áp dụng quy tắc `memberSkip`. Bắt buộc:
+
+- Kênh ntfy cá nhân phải có token hoặc topic ngẫu nhiên do server tạo.
+- Tin cá nhân chỉ có tiêu đề và link.
+- Bản đồ dữ liệu cá nhân ghi rõ đây là dữ liệu gửi sang bên thứ ba.
+
+Phần này sẽ thêm cột `member_id` vào `webhook_channels`.
+
+## 8. Commit và nghiệm thu
+
+1. **Nền:** migration 0077, contract (`webhooks.ts`, `CLUB_WEBHOOK_KINDS`), `safety.ts`, bốn adapter. Unit test cho payload từng nền tảng, escape HTML, `allowed_mentions`, chữ ký HMAC, danh sách host cho phép, xoá bí mật khỏi lỗi.
+2. **Hàng đợi:** `queueWebhooks` trong `inbox.ts`, `drainWebhooks`, `mailTick`, dọn hằng giờ, các action, `effects.ts`. Test D1: một tin cho mỗi kênh khi gửi cho nhiều người, bỏ qua người nhận không phải cả CLB, lấy hàng không trùng, thử lại, tắt kênh khi 401/404, công tắc tổng. Phải xanh `contract.test`, `live-effects.test`, `no-separators.test` và test giờ Việt Nam trong SQL.
+3. **Giao diện và e2e:** `e2e/tests/webhooks.spec.ts` chạy qua Worker và D1 thật, bắn vào sink trong `e2e/server.mjs`. Kiểm tạo, sửa, tắt, gửi thử, xoá; thông báo cả CLB đến được sink, còn thông báo cho một vai trò thì không; thành viên thường bị `403`. Kiểm axe, 390 và 1280 px, sáng và tối. Ngân sách entry không đổi vì mục này nằm trong chunk của Cài đặt.
+4. **Tài liệu:** `AGENTS.md` (mục Notifications), mục mới trong `docs/decisions.md`, một dòng trong bảng bằng chứng rà soát dữ liệu cá nhân.
+
+Mỗi bước là một PR vào `staging`, CI xanh rồi mới merge. Thử trên staging với ntfy, Discord và Telegram thật, rồi xin duyệt riêng trước khi lên `main`.
+
+## 9. Mặc định đã chọn (đổi được khi duyệt)
+
+- **Chỉ làm Giai đoạn 1.** Giai đoạn 2 cần quyết định về dữ liệu cá nhân trước.
+- **4 nền tảng: ntfy, Discord, Telegram, Webhook chung.** Slack và Mattermost cần payload riêng, để sau.
+- **Telegram: mỗi kênh một token bot**, không cần cấu hình bot chung. Một CLB vẫn có thể dùng một bot cho mọi kênh, chỉ cần dán cùng token.
+
+---
+
 # Plan DT: Chuẩn hóa kiểu tab trên toàn bộ màn hình (đã duyệt triển khai)
 
 ## Kiểu hiển thị
@@ -164,7 +486,9 @@ HBAC phục vụ cả trang công khai và nghiệp vụ thành viên qua một 
 | Khoản, tài khoản nhận và chứng từ (D1/R2 → người liên quan) | `updateMyBank` dùng ID người gọi. `getBillAttachment` kiểm tra quyền xem khoản và cặp ID khoản/tệp trước khi đọc R2. Hoàn ứng cần `fund.pay`. Cựu thành viên vẫn giải quyết nghĩa vụ cũ. | P1 đã sửa local. Lịch sử phần đã trả từng chứa URL ảnh QR mang tài khoản hiện tại của người ứng, kể cả khi màn hình chỉ cần hiện lịch sử. Kiểm thử SQLite xác nhận khoản chưa trả còn QR, khoản đã trả thiếu ngày vẫn bỏ cả QR lẫn tài khoản. Xem `api/test/bill-link-access.test.ts`, `api/test/reimburse.test.ts`. Chủ CLB chốt thời hạn giữ chứng từ. |
 | VietQR và ứng dụng ngân hàng | Tải ảnh từ màn thanh toán hoặc ứng dụng đọc thư có thể gửi ngân hàng, số tài khoản, tên chủ, số tiền và nội dung đến dịch vụ ảnh. Riêng ảnh xem trước khi sửa tài khoản chỉ có ngân hàng và số tài khoản. Đường mở app chỉ truyền khi người dùng bấm, có thêm đường quay về. | Thời gian giữ ở bên nhận chưa xác minh. Tạo QR tại chỗ có thể bỏ lượt tải ảnh ngoài; cần kiểm tra BIN, tài khoản bí danh, số tiền, nội dung, ảnh lưu và khả năng đọc QR trong email bằng dữ liệu giả trước khi thay thế. Xem `api/src/lib/qr.ts`, `frontend/src/lib/bank-apps.test.ts`. |
 | Điểm danh, thông báo và live (D1, Durable Objects → máy chiếu hoặc người nhận) | Sửa điểm danh cần `events.manage`, thành viên đọc lịch sử của mình. TaskHub gửi thông báo riêng theo ID người nhận; khóa, xóa hoặc rời CLB gọi đóng socket. Vé máy chiếu gắn với sự kiện; projector đã mở chưa có bằng chứng bị đóng khi người mở mất quyền. | Thông báo giữ theo quyết định của CLB. Chủ sự kiện và kỹ thuật cần nghiệm thu vòng đời máy chiếu đang mở và thời hạn lưu điểm danh. Xem `api/test/live.test.ts`, `api/test/task-live.test.ts`, `api/test/notifications.test.ts`. |
+| Kênh ngoài (D1 → ntfy, Discord, Telegram hoặc HTTPS do CLB cấu hình) | `settings.manage` cấu hình điểm nhận. Tin CLB chỉ gửi cho đối tượng cả CLB. Tin chờ duyệt dùng tiêu đề cố định và link. Trích đoạn tin CLB bỏ mẫu email, URL và chuỗi số dài; người soạn cần giữ dữ liệu cá nhân ngoài phần văn bản tự do. | Khoá mã hoá trong D1. Hàng đã xử lý được dọn sau 14 ngày. Bản tin đã gửi tuân theo thời hạn lưu tại nơi nhận. Xem `api/test/webhooks-queue.test.ts`, `api/test/webhooks-adapters.test.ts` và `e2e/tests/webhooks.spec.ts`. |
 | Thư, người nhận và tệp (D1/R2 → SMTP, Email Routing, hộp thư đích) | Đọc tệp trả lời cần `mail.campaigns`, đúng thread/message/index và prefix inbox. Mail đến có bản sao ở nhà cung cấp và người nhận. | Đã bỏ địa chỉ người gửi/nhận và lỗi nhà cung cấp thô khỏi log xử lý thư đến; ca thử SPF kiểm tra log chỉ giữ lý do. Hội thoại yên 90 ngày được dọn, tệp dùng chung còn giữ. Chủ mail xác minh lưu giữ tại nhà cung cấp. Xem `api/test/mail-replies.test.ts`. |
+| Kênh ngoài (Plan DV: D1 `webhook_outbox` → ntfy, Discord, Telegram, webhook chung) | Cấu hình kênh cần `settings.manage`; khoá, URL webhook và token mã hoá bằng `CONFIG_ENCRYPTION_KEY`, màn hình chỉ thấy 4 ký tự cuối. Bên nhận là nền tảng chat và mọi người trong kênh đó. | Chỉ tin cho cả CLB (đoạn trích đã bỏ link, email, số điện thoại) và việc chờ xử lý với tiêu đề cố định, không tên người hay số tiền. Hàng đợi xoá sau 14 ngày; bản đã gửi nằm ở nền tảng theo chính sách của họ, HBAC không thu hồi được. Chủ CLB chọn kênh nào được nhận. Xem `api/test/webhooks-queue.test.ts`, `e2e/tests/webhooks.spec.ts`. |
 | CSV phân tích (D1 → R2 → Sheets), nhật ký | Quản lý khóa cần `analytics.manage`; mỗi lần tải xét hạn, thu hồi, trạng thái và quyền hiện tại của chủ khóa. Đọc audit log cần admin. | Khóa xuất có hạn một năm; thu hồi chặn lần tải tiếp theo. Chủ Sheet và quản trị viên phải xác nhận chia sẻ, lịch xóa bản tải, người đọc Worker logs và thời hạn giữ bản sao. Xem `api/test/export.test.ts`, `api/src/domain/analytics.ts`. |
 | Phụ thuộc trình duyệt và CI | Lock đã chọn React Router/DOM 7.18.7. Hai lần chạy npm audit trên cùng lock, có và không tính devDependencies. | Kết quả local: 0 mục trong cây production, 14 mục khi tính công cụ phát triển/build (3 critical, 7 high, 4 moderate, gồm cả phụ thuộc bắc cầu). Người phụ trách CI cần thử nâng các nhóm Vite/Vitest/Wrangler tương thích trước PR. Kết quả audit phản ánh advisory tại thời điểm chạy. |
 

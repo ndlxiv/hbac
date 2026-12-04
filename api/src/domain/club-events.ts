@@ -140,7 +140,7 @@ export async function createEvent(env: Env, me: Me, raw: unknown): Promise<ClubE
   if (project.mode !== 'keep' && project.mode !== 'none') refreshBoards(env);
   await logEvent(env.DB, 'INFO', 'CREATE_EVENT', `"${input.title}" ${input.startsAt}`, me.fullName);
   // Plan CN 2: the people invited hear of it (after the commit, never failing the create).
-  await eventCreated(env, { title: input.title, startsAt: input.startsAt, location: input.location ?? null }, await invitedNow(env, input.audience), me.memberId);
+  await eventCreated(env, { title: input.title, startsAt: input.startsAt, location: input.location ?? null, audience: input.audience }, await invitedNow(env, input.audience), me.memberId);
   return one(env, id);
 }
 
@@ -154,7 +154,7 @@ export async function updateEvent(env: Env, me: Me, id: number, raw: unknown): P
   if (project.mode !== 'keep') refreshBoards(env);
   await logEvent(env.DB, 'INFO', 'UPDATE_EVENT', `#${id} "${input.title}"`, me.fullName);
   if (before.starts_at !== input.startsAt || (before.location ?? '') !== (input.location ?? '')) {
-    await eventChanged(env, { title: input.title, startsAt: input.startsAt, location: input.location ?? null }, await invitedNow(env, input.audience), me.memberId);
+    await eventChanged(env, { title: input.title, startsAt: input.startsAt, location: input.location ?? null, audience: input.audience }, await invitedNow(env, input.audience), me.memberId);
   }
   return one(env, id);
 }
@@ -175,7 +175,7 @@ export async function deleteEvent(env: Env, me: Me, id: number): Promise<Ok> {
   const row = await deleteEventRow(env.DB, id, Number(me.memberId));
   if (!row) throw notFound('Không tìm thấy sự kiện.');
   await logEvent(env.DB, 'INFO', 'DELETE_EVENT', `"${row.title}"`, me.fullName);
-  if (before) await eventCancelled(env, { title: before.title, startsAt: before.starts_at, location: before.location }, invited, me.memberId);
+  if (before) await eventCancelled(env, { title: before.title, startsAt: before.starts_at, location: before.location, audience: JSON.parse(before.audience) as Audience }, invited, me.memberId);
   return { success: true };
 }
 

@@ -10,6 +10,7 @@ import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAccountDialog } from '../../hooks/use-account-dialog';
+import { SETTINGS_LINKS } from '../settings/account-dialog';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useCheckSheet, useGoogleStatus, useMailFormAction, useMailFormFailures, useMailForms, useMailTemplates } from '../../services/mail-queries';
 import { Spinner } from '../../components/ui/Spinner';
@@ -37,7 +38,7 @@ export function GoogleBanner() {
           Chưa kết nối Google nên chưa đọc được Google Sheet.{can('settings.manage') ? '' : ' Nhờ quản trị viên cài ở Cài đặt → Google.'}
         </p>
         {/* Plan AF: set up on the web, one click away for whoever may. */}
-        {can('settings.manage') && <Link {...settingsDialog.link('google')} className={ui.button.primarySm}>Kết nối Google</Link>}
+        {can('settings.manage') && <Link {...settingsDialog.link(SETTINGS_LINKS.google)} className={ui.button.primarySm}>Kết nối Google</Link>}
       </div>
     );
   }

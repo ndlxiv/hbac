@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { getApi } from '../../api';
 import { FieldError, FormError } from '../../components/ui/FieldError';
 import { useFieldErrors } from '../../hooks/use-field-errors';
@@ -8,12 +9,15 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAppData, useInvalidateAppData } from '../../services/queries';
 import { BanksPanel } from './BanksPanel';
-import { MailSettingsPanel } from './MailSettingsPanel';
+import { ConnectionsPanel } from './ConnectionsPanel';
 import { MailKindsPanel } from './MailKindsPanel';
 import { SchedulesPanel } from './SchedulesPanel';
 import { MembersPanel } from './MembersPanel';
 import { RolesPanel } from './RolesPanel';
-import type { SettingsKey } from './settings-sections';
+import { ANCHOR_PARAM, TAB_PARAM } from './account-dialog';
+import { useSettingsAbout } from './settings-actions';
+import { activeTab, SETTINGS_GROUPS, type SettingsKey } from './settings-sections';
+import { useAuth } from '../../contexts/auth';
 import { SaveBar, SettingsCard, SettingsRow } from './settings-ui';
 import { TeamsPanel } from './TeamsPanel';
 import { GrantsPanel } from './GrantsPanel';
@@ -21,33 +25,75 @@ import { GrantsPanel } from './GrantsPanel';
 // Plan AF: the Google connection, with its mail-queries hooks, only when its section opens.
 // Plan U: periods, export keys and the tables, only when its section opens.
 const AnalyticsPanel = lazy(() => import('./AnalyticsPanel').then((m) => ({ default: m.AnalyticsPanel })));
-const GooglePanel = lazy(() => import('./GooglePanel').then((m) => ({ default: m.GooglePanel })));
 
-/** One of the club's sections inside the Cài đặt dialog (Plan BY); each only loads its own data. */
+const TEAMS_ABOUT = 'Các ban và người trong từng ban. Ban chỉ để nhóm người, không cấp quyền.';
+const GRANTS_ABOUT = 'Cho một thành viên trong Ban đăng 1 bài hoặc gửi 1 đợt mail, trong 3 ngày; dùng xong thì quyền tự thu hồi.';
+
+/** Puts a tab's own line under the section's title while the tab is open. */
+function TabAbout({ text }: { text: string }) {
+  useSettingsAbout(text);
+  return null;
+}
+
+/**
+ * The open tab of a section with tabs (Plan DW): Thành viên (Danh sách, Ban), Vai trò (Vai trò, Cấp tạm). Each follows its
+ * own permission and is named in the address (`stab`); the dialog's column draws them as sub-items (Plan DX part 5).
+ */
+function TabbedSection({ section, children }: { section: 'members' | 'roles'; children: (tab: string) => ReactNode }) {
+  const { can } = useAuth();
+  const [params] = useSearchParams();
+  const def = SETTINGS_GROUPS.flatMap((g) => g.sections).find((s) => s.key === section)!;
+  const tab = activeTab(def, params.get(TAB_PARAM), can);
+  return tab ? <>{children(tab)}</> : null;
+}
+
+/** One of the club's sections inside the Cài đặt dialog (Plan BY, merged by Plan DW); each only loads its own data. */
 export function ClubSection({ section }: { section: SettingsKey }) {
   const { data: appData } = useAppData();
   const onMembersChanged = useInvalidateAppData();
   return (
     <div className={ui.stack} data-testid={`settings-${section}`}>
-      {section === 'system' && <SystemTab />}
-      {section === 'email' && <MailSettingsPanel />}
+      {section === 'system' && <SystemSection />}
       {section === 'automation' && (appData?.settings ? <><MailKindsPanel settings={appData.settings} /><SchedulesPanel settings={appData.settings} /></> : <Spinner />)}
-      {section === 'google' && (
-        <Suspense fallback={<Spinner />}>
-          <GooglePanel />
-        </Suspense>
-      )}
-      {section === 'banks' && <BanksPanel />}
+      {section === 'connections' && <ConnectionsPanel />}
       {section === 'analytics' && (
         <Suspense fallback={<Spinner />}>
           <AnalyticsPanel />
         </Suspense>
       )}
-      {section === 'members' && <MembersPanel members={appData?.members ?? []} loading={!appData} onMembersChanged={onMembersChanged} />}
-      {section === 'teams' && <TeamsPanel />}
-      {section === 'grants' && <GrantsPanel />}
-      {section === 'roles' && <RolesPanel />}
+      {section === 'members' && (
+        <TabbedSection section="members">
+          {(tab) => (tab === 'teams'
+            ? <><TabAbout text={TEAMS_ABOUT} /><TeamsPanel /></>
+            : <MembersPanel members={appData?.members ?? []} loading={!appData} onMembersChanged={onMembersChanged} />)}
+        </TabbedSection>
+      )}
+      {section === 'roles' && (
+        <TabbedSection section="roles">
+          {(tab) => (tab === 'grants' ? <><TabAbout text={GRANTS_ABOUT} /><GrantsPanel /></> : <RolesPanel />)}
+        </TabbedSection>
+      )}
     </div>
+  );
+}
+
+/** Thông tin CLB: the club's name and website, then the banks the QR codes are built from (moved here by Plan DW). */
+function SystemSection() {
+  const [params] = useSearchParams();
+  const banks = useRef<HTMLElement>(null);
+  const anchor = params.get(ANCHOR_PARAM);
+  // An old `?settings=banks` link lands here and brings the banks into view.
+  useEffect(() => {
+    if (anchor === 'banks') banks.current?.scrollIntoView({ block: 'start' });
+  }, [anchor]);
+  return (
+    <>
+      <SystemTab />
+      <section ref={banks} id="settings-banks" aria-labelledby="settings-banks-title" className="scroll-mt-4 space-y-3 pt-2">
+        <h3 id="settings-banks-title" className="px-1 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Ngân hàng cho mã QR</h3>
+        <BanksPanel />
+      </section>
+    </>
   );
 }
 

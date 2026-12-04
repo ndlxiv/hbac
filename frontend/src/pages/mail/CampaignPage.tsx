@@ -4,6 +4,8 @@ import { Preview, Progress, ScheduleDialog, VarChip } from './CampaignParts';
 import { ArrowLeft, CalendarClock, CalendarX, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Eye, EyeOff, Loader2, Pause, Play, Pencil, RotateCcw, Send, Trash2, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useAccountDialog } from '../../hooks/use-account-dialog';
+import { SETTINGS_LINKS } from '../settings/account-dialog';
 import { useAuth } from '../../contexts/auth';
 import { CampaignRecipients } from './CampaignRecipients';
 import { HtmlBodyEditor, useHtmlOnly, type BodyEditorHandle } from './MailBodyHtml';
@@ -33,6 +35,7 @@ import { Spinner } from '../../components/ui/Spinner';
  * page is its progress: the bar, the recipients and what they were sent.
  */
 function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
+  const settingsDialog = useAccountDialog();
   const navigate = useNavigate();
   const toast = useToast();
   const confirm = useConfirm();
@@ -532,7 +535,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
                 // Nothing on this page fixes it: where to go, or whom to ask.
                 <span className="text-sm font-medium text-rose-700 dark:text-rose-300" data-testid="campaign-mail-problem">
                   {todo[0].label}{' '}
-                  {can('settings.manage') ? <Link to="/settings?tab=email" className="-my-2 py-2 font-semibold underline">Mở Cài đặt, Email</Link> : 'Nhờ quản trị viên cấu hình.'}
+                  {can('settings.manage') ? <Link {...settingsDialog.link(SETTINGS_LINKS.email)} className="-my-2 py-2 font-semibold underline">Mở Cài đặt, Email</Link> : 'Nhờ quản trị viên cấu hình.'}
                 </span>
               ) : problem ? (
                 <span className="text-sm font-medium text-slate-700 dark:text-slate-200" data-testid="campaign-step-problem">{problem}</span>

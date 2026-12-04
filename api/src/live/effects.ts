@@ -124,6 +124,11 @@ export const LIVE_EFFECTS = {
   saveGoogleKey: t('settings'),
   removeGoogleKey: t('settings'),
   testGoogleSheet: CHECK,
+  saveWebhookChannel: t('settings'),
+  deleteWebhookChannel: t('settings'),
+  // A test that gets through clears the saved channel's last error (Plan DX 7).
+  testWebhookChannel: t('settings'),
+  findTelegramChats: CHECK,
   updateMailSettings: t('settings'),
   removeMailAccount: t('settings'),
   setMailAccountOrder: t('settings'),

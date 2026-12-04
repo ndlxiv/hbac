@@ -17,6 +17,7 @@ import { notifyLive } from '../live/task-push';
 import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { mailProblem } from '../mail/send';
+import { dropQueuedWebhooks, groupSources, queueWebhooks } from './webhooks';
 
 // --- The caller's inbox ------------------------------------------------------
 
@@ -77,6 +78,8 @@ export async function deliver(env: Env, memberIds: number[], n: NewNotification)
     // Plan AM: each recipient sees it at once (a pop-up, the bell), not at the next poll.
     const msg = liveOf({ ...n, link });
     await notifyLive(env, [...new Set(memberIds)].map((id) => [id, msg]));
+    // Plan DV: one message for the club's channels per delivery, not one per recipient. Never throws.
+    if (rows[0]) await queueWebhooks(env, [{ key: `n:${rows[0].id}`, kind: n.kind, title: n.title, body: n.webhookBody ?? n.body, link, ...(n.audience ? { audience: n.audience } : {}) }]);
     await mailToo(env, n.kind, rows);
   } catch (e) {
     try {
@@ -112,6 +115,20 @@ export async function deliverEach(env: Env, items: Array<{ memberId: number } & 
     const clean = items.map((n) => ({ ...n, link: safeInternalLink(n.link) }));
     const rows = await insertNotificationsEach(env.DB, clean);
     await notifyLive(env, clean.map((n) => [n.memberId, liveOf(n)]));
+    // Plan DV: the same notice written for many people is one message, keyed by its first inbox row.
+    const idsByMember = new Map<number, number[]>();
+    for (const { id, member_id } of [...rows].sort((a, b) => b.id - a.id)) {
+      const ids = idsByMember.get(member_id) ?? [];
+      ids.push(id);
+      idsByMember.set(member_id, ids);
+    }
+    await queueWebhooks(
+      env,
+      groupSources(clean, (n) => {
+        const id = idsByMember.get(n.memberId)?.pop();
+        return id ? `n:${id}` : null;
+      }).map(({ item, key }) => ({ key: item.webhookKey ?? key, kind: item.kind, title: item.title, body: item.webhookBody ?? item.body, link: item.link, ...(item.audience ? { audience: item.audience } : {}) })),
+    );
     if (items[0]) await mailToo(env, items[0].kind, rows);
   } catch (e) {
     try {
@@ -212,6 +229,8 @@ export async function sendAnnouncement(env: Env, me: Me, raw: unknown): Promise<
     await enqueue(env, rows.map((r) => ({ kind: 'notification' as const, refId: r.id, memberId: r.member_id })));
     await sendNow(env, { announcementId: id }, EMAIL_ROUND);
   }
+  // Plan DV: an announcement to the whole club also goes to the club's channels (one message, keyed by the announcement).
+  await queueWebhooks(env, [{ key: `a:${id}`, kind: 'ANNOUNCEMENT', title: input.title, body: input.body, link: '/notifications', audience: input.audience }]);
   // Plan AM: every recipient sees it at once, like any other notification.
   await notifyLive(env, recipients.map((m) => [m, liveOf({ kind: 'ANNOUNCEMENT', title: input.title, body: input.body, link: '/notifications' })]));
 
@@ -238,6 +257,8 @@ export async function deleteAnnouncement(env: Env, me: Me, id: number): Promise<
   await mustOwnAnnouncement(env, me, id);
   const row = await deleteAnnouncementRow(env.DB, id, Number(me.memberId));
   if (!row) throw notFound('Không tìm thấy thông báo.');
+  // Plan DX 3: a message still waiting for a club channel is withdrawn with it.
+  await dropQueuedWebhooks(env, `a:${id}`);
   await logEvent(env.DB, 'INFO', 'DELETE_ANNOUNCEMENT', `"${row.title}"`, me.fullName);
   return { success: true };
 }

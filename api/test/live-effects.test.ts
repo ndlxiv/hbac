@@ -76,7 +76,7 @@ describe('the table of live effects', () => {
       },
       {
         reason: 'Updates shared records or configuration. The refreshed view carries the change.',
-        actions: 'setMyAvatar removeMyAvatar uploadBillAttachment deleteBillAttachment addMember addMembers deleteMember setMemberStatus updateGeneration createRole updateRole deleteRole deleteAnnouncement presentEvent checkIn createTeam updateTeam archiveTeam deleteTeam createPeriod updatePeriod deletePeriod createExportKey revokeExportKey buildExportNow deleteProject archiveProject deleteTask deleteDoc updateSettings toggleReminderTrigger createBank updateBank deleteBank saveGoogleKey removeGoogleKey updateMailSettings removeMailAccount setMailAccountOrder createPost updatePost setPostStatus deletePost uploadImage deleteMedia',
+        actions: 'setMyAvatar removeMyAvatar uploadBillAttachment deleteBillAttachment addMember addMembers deleteMember setMemberStatus updateGeneration createRole updateRole deleteRole deleteAnnouncement presentEvent checkIn createTeam updateTeam archiveTeam deleteTeam createPeriod updatePeriod deletePeriod createExportKey revokeExportKey buildExportNow deleteProject archiveProject deleteTask deleteDoc updateSettings toggleReminderTrigger createBank updateBank deleteBank saveGoogleKey removeGoogleKey saveWebhookChannel deleteWebhookChannel testWebhookChannel updateMailSettings removeMailAccount setMailAccountOrder createPost updatePost setPostStatus deletePost uploadImage deleteMedia',
       },
       {
         reason: 'Its writer edits or deletes their own comment (Plan DE B). Open screens get the change; nobody is told.',
@@ -92,7 +92,7 @@ describe('the table of live effects', () => {
       },
       {
         reason: 'Previews and validates input without delivering anything.',
-        actions: 'previewHandover testGoogleSheet checkSheet checkMailHtml convertMailToHtml',
+        actions: 'previewHandover testGoogleSheet findTelegramChats checkSheet checkMailHtml convertMailToHtml',
       },
       {
         reason: 'Edits drafts, recipient preparation or queue controls. The mail screen shows the current state.',

@@ -2,6 +2,8 @@ import { friendlyError, type MailThreadMessage } from '@hbac/contract';
 import { Archive, ArchiveRestore, ArrowLeft, ImageIcon, Inbox, Loader2, Paperclip, Send } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { useAccountDialog } from '../../hooks/use-account-dialog';
+import { SETTINGS_LINKS } from '../settings/account-dialog';
 import { useAuth } from '../../contexts/auth';
 import { ErrorState } from '../../components/ui/StatePanel';
 import * as ui from '../../components/ui/styles';
@@ -26,6 +28,7 @@ export function withoutRemoteImages(html: string): string {
  * made safe, its pictures off until asked for, and a box to answer.
  */
 export function RepliesPanel() {
+  const settingsDialog = useAccountDialog();
   const [params, setParams] = useSearchParams();
   const { can } = useAuth();
   const wide = useMediaQuery('(min-width: 1024px)');
@@ -46,7 +49,7 @@ export function RepliesPanel() {
       <Inbox size={28} aria-hidden className="mx-auto text-slate-400 dark:text-slate-500" />
       <p className="font-semibold text-slate-800 dark:text-slate-100">Chưa bật hòm thư</p>
       {can('settings.manage')
-        ? <Link to="/settings?tab=email" className={ui.button.secondarySm}>Mở Cài đặt Email</Link>
+        ? <Link {...settingsDialog.link(SETTINGS_LINKS.email)} className={ui.button.secondarySm}>Mở Cài đặt Email</Link>
         : <p className="text-sm text-slate-600 dark:text-slate-300">Nhờ quản trị viên cấu hình địa chỉ nhận ở Cài đặt, Email.</p>}
     </div>
   ) : (
